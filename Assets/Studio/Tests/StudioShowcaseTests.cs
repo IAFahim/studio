@@ -8,6 +8,7 @@ using TlUi;
 using Unity.Entities;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityEngine.UIElements;
@@ -18,6 +19,7 @@ namespace Studio.Showcase.Tests
     {
         const string ScenePath = "Assets/Showcase/Studio Showcase.unity";
         const float GameSecondsPerRealSecond = 4f;
+        const string CameraImagePath = "Logs/showcase-camera.png";
 
         [UnityTest]
         public IEnumerator EveryLibraryRunsTogether()
@@ -28,16 +30,63 @@ namespace Studio.Showcase.Tests
         [UnityTest]
         public IEnumerator ThePanelDrawsTheLiveNumbers()
         {
-            yield return PlayTheShowcase(2f, panel =>
-            {
-                var numbers = panel.Root.Query<Label>(className: "number").ToList();
-                Assert.That(numbers.Count, Is.GreaterThanOrEqualTo(7), "the panel has its number labels");
-                Assert.That(numbers.All(label => !string.IsNullOrEmpty(label.text)), Is.True, "every number on the panel has text");
-                Assert.That(panel.Root.Q<Label>(className: "title").text, Is.EqualTo("Every library, one scene"));
-            });
+            yield return PlayTheShowcase(2f, PanelNumbers);
         }
 
-        static IEnumerator PlayTheShowcase(float realSeconds, System.Action<TlUiPanel> panelChecks)
+        [UnityTest]
+        public IEnumerator TheCameraSeesTheLeaderAndTheCrowd()
+        {
+            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null)
+                Assert.Ignore("Drawing needs a graphics device. Run the PlayMode tests without -nographics to check it.");
+            yield return PlayTheShowcase(1f, CameraPixels);
+        }
+
+        static IEnumerator PanelNumbers(TlUiPanel panel)
+        {
+            var loadedBy = Time.realtimeSinceStartup + 30f;
+            while (panel.Root == null && Time.realtimeSinceStartup < loadedBy)
+                yield return null;
+            Assert.That(panel.Root, Is.Not.Null, "the panel loaded its UXML");
+            var numbers = panel.Root.Query<Label>(className: "number").ToList();
+            Assert.That(numbers.Count, Is.GreaterThanOrEqualTo(7), "the panel has its number labels");
+            Assert.That(numbers.All(label => !string.IsNullOrEmpty(label.text)), Is.True, "every number on the panel has text");
+            Assert.That(panel.Root.Q<Label>(className: "title").text, Is.EqualTo("Every library, one scene"));
+        }
+
+        static IEnumerator CameraPixels(TlUiPanel panel)
+        {
+            var camera = Camera.main;
+            Assert.That(camera, Is.Not.Null, "the scene has a main camera");
+            var target = new RenderTexture(960, 540, 24);
+            camera.targetTexture = target;
+            try
+            {
+                for (var frame = 0; frame < 5; frame++)
+                    yield return null;
+                var previous = RenderTexture.active;
+                RenderTexture.active = target;
+                var image = new Texture2D(target.width, target.height, TextureFormat.RGBA32, false);
+                image.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0);
+                image.Apply();
+                RenderTexture.active = previous;
+                Directory.CreateDirectory("Logs");
+                File.WriteAllBytes(CameraImagePath, image.EncodeToPNG());
+                var pixels = image.GetPixels32();
+                Object.Destroy(image);
+                var orange = pixels.Count(pixel => pixel.r > 100 && pixel.r > pixel.g + 40 && pixel.g > pixel.b + 20);
+                var blue = pixels.Count(pixel => pixel.b > 100 && pixel.b > pixel.r + 60);
+                Assert.That(orange, Is.GreaterThan(0), "the orange Leader is drawn (" + CameraImagePath + ")");
+                Assert.That(blue, Is.GreaterThan(50), "the blue followers are drawn (" + CameraImagePath + ")");
+            }
+            finally
+            {
+                camera.targetTexture = null;
+                target.Release();
+                Object.Destroy(target);
+            }
+        }
+
+        static IEnumerator PlayTheShowcase(float realSeconds, System.Func<TlUiPanel, IEnumerator> after)
         {
             if (!File.Exists(ScenePath)) Assert.Ignore("Run Studio > Build Showcase first (./s d builds it).");
 
@@ -73,13 +122,9 @@ namespace Studio.Showcase.Tests
                     sawField |= showcase.Shown.Sensed > 0;
                 }
 
-                if (panelChecks != null)
+                if (after != null)
                 {
-                    var loadedBy = Time.realtimeSinceStartup + 30f;
-                    while (panel.Root == null && Time.realtimeSinceStartup < loadedBy)
-                        yield return null;
-                    Assert.That(panel.Root, Is.Not.Null, "the panel loaded its UXML");
-                    panelChecks(panel);
+                    yield return after(panel);
                     yield break;
                 }
 
