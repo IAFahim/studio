@@ -1,0 +1,127 @@
+.showcase {
+    flex-grow: 1;
+    padding: 36px;
+    align-items: flex-start;
+}
+
+.card {
+    width: 600px;
+    padding: 28px 30px 22px 30px;
+    background-color: rgba(13, 15, 19, 0.88);
+    border-radius: 16px;
+    border-width: 1px;
+    border-color: rgba(255, 255, 255, 0.08);
+}
+
+.kicker {
+    font-size: 13px;
+    letter-spacing: 3px;
+    color: rgb(242, 163, 58);
+    -unity-font-style: bold;
+}
+
+.title {
+    margin-top: 4px;
+    font-size: 32px;
+    color: rgb(244, 245, 248);
+    -unity-font-style: bold;
+}
+
+.lead {
+    margin-top: 6px;
+    margin-bottom: 18px;
+    font-size: 16px;
+    color: rgb(160, 168, 184);
+    white-space: normal;
+}
+
+.lib {
+    flex-direction: row;
+    align-items: flex-start;
+    padding-top: 11px;
+    padding-bottom: 11px;
+    border-top-width: 1px;
+    border-top-color: rgba(255, 255, 255, 0.06);
+}
+
+.lib.dim {
+    opacity: 0.45;
+}
+
+.tag {
+    min-width: 104px;
+    margin-right: 14px;
+    padding: 3px 8px;
+    border-radius: 6px;
+    font-size: 14px;
+    -unity-font-style: bold;
+    -unity-text-align: middle-center;
+    color: rgb(14, 16, 20);
+}
+
+.tag-tl { background-color: rgb(242, 163, 58); }
+.tag-gi { background-color: rgb(63, 184, 175); }
+.tag-bond { background-color: rgb(150, 132, 245); }
+.tag-sv { background-color: rgb(96, 200, 112); }
+.tag-ui { background-color: rgb(84, 158, 242); }
+.tag-sa { background-color: rgb(150, 156, 168); }
+
+.body {
+    flex-grow: 1;
+    flex-shrink: 1;
+}
+
+.what {
+    font-size: 16px;
+    color: rgb(222, 226, 234);
+    white-space: normal;
+}
+
+.numbers {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-top: 4px;
+}
+
+.number {
+    font-size: 20px;
+    color: rgb(244, 245, 248);
+    -unity-font-style: bold;
+    padding: 0;
+    margin: 0 5px 0 0;
+}
+
+.unit {
+    font-size: 14px;
+    color: rgb(140, 148, 164);
+    padding: 0;
+    margin: 0 18px 0 0;
+}
+
+.power.boosted {
+    color: rgb(242, 163, 58);
+}
+
+.health {
+    width: 150px;
+    margin: 0 14px 0 0;
+}
+
+.health .unity-progress-bar__background {
+    height: 10px;
+    border-radius: 5px;
+    border-width: 0;
+    background-color: rgba(255, 255, 255, 0.10);
+}
+
+.health .unity-progress-bar__progress {
+    border-radius: 5px;
+    background-color: rgb(96, 200, 112);
+}
+
+.foot {
+    margin-top: 12px;
+    font-size: 13px;
+    color: rgb(120, 128, 144);
+}

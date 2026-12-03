@@ -1,0 +1,28 @@
+{
+  "name": "Studio.Showcase",
+  "rootNamespace": "Studio.Showcase",
+  "references": [
+    "Bond.Core",
+    "Bond.Unity.Sv",
+    "Bond.Unity.SvLego",
+    "Bond.Unity.InfluencePlayground",
+    "Sv.Engine.Core",
+    "Sv.Engine.Host",
+    "Gi.Entities",
+    "Tl.Unity",
+    "Tl.Unity.UI",
+    "Unity.Collections",
+    "Unity.Entities",
+    "Tl.Core",
+    "Sv.Unity.V4"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

@@ -20,11 +20,12 @@ One Unity project that holds every library of the stack, so they are built, test
 - **Libraries** are git submodules in `libs/`, each on a commit of its own `main`. `Packages/manifest.json` installs them with relative `file:` paths, so an edit in `libs/<repo>` is seen at once by every other library, demo and test here.
 - **Every library package is in `testables`.** `./s t` runs all their tests in one Editor: that is the proof the libraries work together.
 - **Demos** come from the libraries: their package samples and bond's playground builders. *Studio > Demos* lists them; *Set Up All Demos* (or `./s d`) imports and builds them.
+- **The showcase** is the one scene that runs every library together. `Assets/Studio/Showcase` holds its glue: `StudioShowcase` steps bond's sv Lego session and copies live numbers from tl, Gi, bond and sv into one `StudioShowcaseData` singleton, and a tl.unity.ui panel (`Studio Showcase.uxml`) shows it. *Studio > Build Showcase* writes the scene into `Assets/Showcase` (derived, not committed); `./s d` builds it last. `Studio.Showcase.Tests` (PlayMode) proves every library moves and the panel draws its numbers, with or without `-nographics`.
 
 Who uses it:
 
 - The owner and designers: `./s o`, then pick a demo in the Studio window and press Play.
-- People being shown the stack: clone, `./s i`, `./s d`, `./s o`.
+- People being shown the stack: the one line in the README, `git clone https://github.com/IAFahim/studio.git && cd studio && ./s g`. It checks git can read every library, gets them, installs the pinned Unity with the Unity command line tool (`unity install <version> --changeset <cs>`) when it is missing, builds the demos and opens the showcase.
 - Agents and programmers: edit a library in `libs/`, run `./s t`, push the library, then commit the new pin here.
 
 ## Libraries
@@ -39,7 +40,7 @@ Who uses it:
 | sa-motion | `libs/sa-motion` | `com.sa.motion.unity`, `com.sa.unity.ik`, `com.sa.unity.reactions` | animation: motion matching, IK, reactions |
 | com.sa.unity | `libs/com.sa.unity` | `com.sa.unity` | animation: skeletal playback and skinning |
 | bond | `libs/bond` | `com.bond.unity` | glue: commands, rules, and the playgrounds that join the others |
-| studio | `Assets/Studio` | `Studio.Editor` (editor only) | host: lists, imports and builds the demos; no game code |
+| studio | `Assets/Studio` | `Studio.Editor` (editor only), `Studio.Showcase`, `Studio.Showcase.Tests` | host: lists, imports and builds the demos; the showcase glue (the host may reference every library; libraries never reference each other) |
 
 `libs/tl.unity` has submodules of its own (`external/`); its Unity package does not need them, so `./s i` does not fetch them.
 
@@ -58,13 +59,20 @@ Who uses it:
 | Generated demo content is not committed | sample copies drift from the libraries and rebuilt scenes churn; one command rebuilds them from the current code |
 | No `com.unity.ugui` | with it installed, UI Toolkit HUDs drew no text in a batch render while every test stayed green (field notes) |
 | Unity 7000.0.0a22 | every library was verified on it; a23 is a separate move |
+| Entities 7.0.0 and Burst 2.0.0 | sv's columns ask for them; libraries that declare Entities 6.7.0 compile and pass on them here |
+| `./s g` installs Unity but never accepts its licence | the person installing reads and accepts Unity's terms; scripts and agents never answer for them |
+| The showcase only shows, it changes no library | glue lives in the host; a gap the showcase finds is fixed in the library that owns it |
 
 ## Known warnings (in the libraries, shown because `file:` installs show them)
 
-| Library | Count | What |
-|---|---|---|
-| sv | 38 | `UAL0010`/`UAL0013` statics without a cleanup attribute; `CS8602`/`CS8604` in two test files |
-| com.sa.unity | 22 | `UAL0010`/`UAL0013` statics |
-| tl.unity | 2 | `TLGEN113` in a test game; `SYSLIB0050` in a test |
-| tl (Stats pack) | 1 | `TLGEN114` on `Health.Max`: an open owner decision |
-| sa-motion | 1 | `UAC0007` in a test |
+`./s c` compiles every assembly from scratch (it deletes `Library/Bee` first), so these counts are real. Each row has an issue in its library.
+
+| Library | Count | What | Issue |
+|---|---|---|---|
+| sv | 36 | `UAL0010`/`UAL0013` statics without a cleanup attribute; `CS8602`/`CS8604` in two test files | sv#142 |
+| com.sa.unity | 33 | `UAL0010`/`UAL0013` statics | com.sa.unity#7 |
+| tl (Stats pack) | 1 | `TLGEN114` on `Health.Max`: an open owner decision | tl#697 |
+| sa-motion | 1 | `UAC0007` in a test | sa-motion#9 |
+| imported samples | 3 | SA `Benchmark.cs` `CS0618` (`Recorder`, twice); SA `ReactionsDemo.cs` `UAC0005` | com.sa.unity#7, sa-motion#9 |
+
+tl.unity, tl.unity.ui, Gi, bond and the studio's own code: 0.

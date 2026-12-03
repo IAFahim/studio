@@ -1,7 +1,13 @@
 {
   "name": "Studio.Editor",
   "rootNamespace": "Studio.Editor",
-  "references": [],
+  "references": [
+    "Studio.Showcase",
+    "Bond.Unity.SvLego",
+    "Gi.Entities.Authoring",
+    "Tl.Unity.UI",
+    "Unity.Scenes"
+  ],
   "includePlatforms": [
     "Editor"
   ],

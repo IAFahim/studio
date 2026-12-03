@@ -117,6 +117,7 @@ namespace Studio.Editor
             foreach (var menu in settings.MoreBuilders)
                 builders.Add(menu);
 
+            ReimportSampleScreens(settings);
             var failed = new List<string>();
             foreach (var menu in builders.Distinct())
             {
@@ -139,6 +140,17 @@ namespace Studio.Editor
                 }
             }
 
+            try
+            {
+                StudioShowcaseBuilder.Build();
+                Report("built " + StudioShowcaseBuilder.BuildMenu);
+            }
+            catch (Exception error)
+            {
+                failed.Add(StudioShowcaseBuilder.BuildMenu + ": " + error.Message);
+                Report("failed " + StudioShowcaseBuilder.BuildMenu + ": " + error.Message);
+            }
+
             AssetDatabase.SaveAssets();
             return failed;
         }
@@ -155,14 +167,25 @@ namespace Studio.Editor
             };
         }
 
-        static IEnumerable<string> SampleBuilders(StudioSettings settings, Dictionary<string, MethodInfo> menuItems)
+        static void ReimportSampleScreens(StudioSettings settings)
         {
-            var folders = new List<string>();
+            var folders = ImportedSampleFolders(settings).ToArray();
+            if (folders.Length == 0) return;
+            foreach (var guid in AssetDatabase.FindAssets("t:VisualTreeAsset", folders))
+                AssetDatabase.ImportAsset(AssetDatabase.GUIDToAssetPath(guid), ImportAssetOptions.ForceUpdate);
+        }
+
+        static IEnumerable<string> ImportedSampleFolders(StudioSettings settings)
+        {
             foreach (var package in LibraryPackages())
                 foreach (var sample in Sample.FindByPackage(package.name, null))
                     if (sample.isImported && !settings.SamplesNotImported.Contains(Key(package.name, sample.displayName)))
-                        folders.Add(AssetFolder(sample.importPath));
+                        yield return AssetFolder(sample.importPath);
+        }
 
+        static IEnumerable<string> SampleBuilders(StudioSettings settings, Dictionary<string, MethodInfo> menuItems)
+        {
+            var folders = ImportedSampleFolders(settings).ToList();
             if (folders.Count == 0) yield break;
             var typesInSamples = new HashSet<Type>();
             foreach (var guid in AssetDatabase.FindAssets("t:MonoScript", folders.ToArray()))
@@ -206,7 +229,7 @@ namespace Studio.Editor
         {
             foreach (var folder in AssetDatabase.GetSubFolders("Assets"))
             {
-                if (folder == "Assets/Samples" || folder == "Assets/Studio") continue;
+                if (folder == "Assets/Samples" || folder == "Assets/Studio" || folder == StudioShowcaseBuilder.Folder) continue;
                 var scenes = DemoScenes(new[] { folder });
                 if (scenes.Count == 0) continue;
                 var readme = Readme(Path.GetFullPath(folder));

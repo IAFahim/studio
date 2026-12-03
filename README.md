@@ -5,33 +5,36 @@ Every library of the stack in one Unity project: **tl** (time), **tl.unity.ui** 
 
 ## Designers: start here (no code)
 
-You need Unity **7000.0.0a22** (install it with Unity Hub) and git. On Windows, type the commands in **Git Bash**.
+Copy this one line into a terminal (on Windows, into **Git Bash**) and press Enter:
 
-1. Get the project and its libraries:
+```
+git clone https://github.com/IAFahim/studio.git && cd studio && ./s g
+```
 
-   ```
-   git clone https://github.com/IAFahim/studio.git
-   cd studio
-   ./s i
-   ```
+It gets the project and every library, installs Unity **7000.0.0a22** if you do not have it, builds every demo and
+opens Unity on the **Studio Showcase** scene. Press **Play**.
 
-2. Build every demo (a few minutes the first time):
+- Unity asks you to accept its licence while it installs. Read it and answer: `./s` never answers for you.
+- The first run takes a while (Unity downloads, then every demo builds). After that, `./s o` opens Unity again.
+- You need git, and read access to `IAFahim/studio` and `IAFahim/bond` (both private): ask the owner. If git cannot
+  read a library, `./s g` says which one and how to log git in.
 
-   ```
-   ./s d
-   ```
+### The showcase
 
-3. Open Unity:
+One scene runs every library at once. There is nothing to press, and every number on the panel is live.
 
-   ```
-   ./s o
-   ```
+| Library | What you see |
+|---|---|
+| tl | the orange Leader walks a square on a timeline |
+| Gi | the Leader spreads influence over a grid, and sensors read it |
+| bond | 600 followers crowd round the Leader, steered by the field |
+| sv | a unit is hit until its health runs low, then healed back; a pack rule boosts its Power when health runs low |
+| tl.unity.ui | the panel on the left, which shows all of these numbers |
 
-   The **Studio** window opens. It lists every demo, grouped by library. Click **Play** next to one.
-   Closed the window? Choose **Studio > Demos** from the menu bar.
+SA is not in the scene: its demos need character models these packages do not ship.
 
-Try it: in the Studio window, find **bond > more demos > Bond Influence Playground** and click **Play**. An orange Leader
-walks a square and 600 followers crowd round it.
+Each library also has demos of its own. Choose **Studio > Demos**: the Studio window lists them, grouped by library.
+Click **Play** next to one.
 
 ## The `s` command
 
@@ -39,9 +42,10 @@ Type `./s` alone for a menu. One letter is enough, and small typos are fine.
 
 | Key | Does |
 |---|---|
+| `g` | everything at once: get the libraries, install Unity if needed, build the demos, open the showcase |
 | `i` | get the libraries into `libs/` (after cloning) |
-| `d` | import every library's samples and build their demo scenes |
-| `o` | open Unity with the Studio window |
+| `d` | import every library's samples and build their demo scenes and the showcase |
+| `o` | open Unity on the showcase, with the Studio window |
 | `s` | show which commit each library is on, and whether it has edits |
 | `u` | move every library to its latest `main` |
 | `c` | compile everything and count errors and warnings |
@@ -64,8 +68,8 @@ in `libs/<library>` is used at once by every demo and test here.
 
 ## Nothing shows? Check these
 
-- **`./s` says Unity 7000.0.0a22 is not installed.** Install that version with Unity Hub, or set `UNITY` to the path
-  of your editor.
+- **`./s g` says the Unity command line tool is missing.** Run the line it prints, open a new terminal, then run
+  `./s g` again. Or install Unity 7000.0.0a22 with Unity Hub, or set `UNITY` to the path of your editor.
 - **A folder in `libs/` is empty.** Run `./s i`.
 - **`./s i` fails on `libs/bond`.** bond is a private repository: you need access to `IAFahim/bond`.
 - **The Studio window says no demo is set up.** Click **Set Up All Demos** in it, or run `./s d`.

@@ -1,0 +1,121 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:tl="TlUi">
+    <ui:Style src="Studio Showcase.uss" />
+    <ui:VisualElement name="showcase" class="showcase" picking-mode="Ignore">
+        <ui:VisualElement name="card" class="card" picking-mode="Ignore">
+            <ui:Label text="STUDIO" class="kicker" />
+            <ui:Label text="Every library, one scene" class="title" />
+            <ui:Label text="Nothing to press. It all runs on its own, and every number here is live." class="lead" />
+            <ui:VisualElement class="lib" picking-mode="Ignore">
+                <ui:Label text="tl" class="tag tag-tl" />
+                <ui:VisualElement class="body" picking-mode="Ignore">
+                    <ui:Label text="Moves the orange Leader along its timeline." class="what" />
+                    <ui:VisualElement class="numbers" picking-mode="Ignore">
+                    <ui:Label class="number">
+                        <Bindings>
+                            <ui:DataBinding property="text" data-source-path="LeaderTick" binding-mode="ToTarget" source-to-ui-converters="tl-integer" />
+                        </Bindings>
+                    </ui:Label>
+                    <ui:Label text="timeline tick" class="unit" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:VisualElement class="lib" picking-mode="Ignore">
+                <ui:Label text="Gi" class="tag tag-gi" />
+                <ui:VisualElement class="body" picking-mode="Ignore">
+                    <ui:Label text="Holds the pull field. Each follower reads the slope under it." class="what" />
+                    <ui:VisualElement class="numbers" picking-mode="Ignore">
+                    <ui:Label class="number">
+                        <Bindings>
+                            <ui:DataBinding property="text" data-source-path="ChangedTiles" binding-mode="ToTarget" source-to-ui-converters="tl-integer" />
+                        </Bindings>
+                    </ui:Label>
+                    <ui:Label text="tiles changed" class="unit" />
+                    <ui:Label class="number">
+                        <Bindings>
+                            <ui:DataBinding property="text" data-source-path="Sensed" binding-mode="ToTarget" source-to-ui-converters="tl-integer" />
+                        </Bindings>
+                    </ui:Label>
+                    <ui:Label text="reads" class="unit" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:VisualElement class="lib" picking-mode="Ignore">
+                <ui:Label text="bond" class="tag tag-bond" />
+                <ui:VisualElement class="body" picking-mode="Ignore">
+                    <ui:Label text="Turns the slope into steps, so the crowd walks to the Leader." class="what" />
+                    <ui:VisualElement class="numbers" picking-mode="Ignore">
+                    <ui:Label class="number">
+                        <Bindings>
+                            <ui:DataBinding property="text" data-source-path="Followers" binding-mode="ToTarget" source-to-ui-converters="tl-integer" />
+                        </Bindings>
+                    </ui:Label>
+                    <ui:Label text="followers" class="unit" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:VisualElement class="lib" picking-mode="Ignore">
+                <ui:Label text="sv" class="tag tag-sv" />
+                <ui:VisualElement class="body" picking-mode="Ignore">
+                    <ui:Label text="Keeps a Lego unit&apos;s state. It is hit until its health runs low, then healed." class="what" />
+                    <ui:VisualElement class="numbers" picking-mode="Ignore">
+                    <ui:ProgressBar low-value="0" high-value="1" class="health">
+                        <Bindings>
+                            <tl:TlSmoothBinding property="value" data-source-path="HealthFraction" seconds="0.3" />
+                        </Bindings>
+                    </ui:ProgressBar>
+                    <ui:Label class="number">
+                        <Bindings>
+                            <ui:DataBinding property="text" data-source-path="Health" binding-mode="ToTarget" source-to-ui-converters="tl-integer" />
+                        </Bindings>
+                    </ui:Label>
+                    <ui:Label text="health" class="unit" />
+                    <ui:Label class="number power">
+                        <Bindings>
+                            <ui:DataBinding property="text" data-source-path="Power" binding-mode="ToTarget" source-to-ui-converters="tl-integer" />
+                            <tl:TlClassBinding property="boosted-class" data-source-path="Boosted" uss-class="boosted" />
+                        </Bindings>
+                    </ui:Label>
+                    <ui:Label text="power" class="unit" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:VisualElement class="lib" picking-mode="Ignore">
+                <ui:Label text="bond + sv" class="tag tag-bond" />
+                <ui:VisualElement class="body" picking-mode="Ignore">
+                    <ui:Label text="Steps sv in lockstep and fires a pack rule when health runs low: Power jumps." class="what" />
+                    <ui:VisualElement class="numbers" picking-mode="Ignore">
+                    <ui:Label class="number">
+                        <Bindings>
+                            <ui:DataBinding property="text" data-source-path="RulesFired" binding-mode="ToTarget" source-to-ui-converters="tl-integer" />
+                        </Bindings>
+                    </ui:Label>
+                    <ui:Label text="rules fired" class="unit" />
+                    <ui:Label class="number">
+                        <Bindings>
+                            <ui:DataBinding property="text" data-source-path="Frame" binding-mode="ToTarget" source-to-ui-converters="tl-integer" />
+                        </Bindings>
+                    </ui:Label>
+                    <ui:Label text="frame" class="unit" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:VisualElement class="lib" picking-mode="Ignore">
+                <ui:Label text="tl.unity.ui" class="tag tag-ui" />
+                <ui:VisualElement class="body" picking-mode="Ignore">
+                    <ui:Label text="Draws this panel from one ECS value; the health bar eases to each change." class="what" />
+                    <ui:VisualElement class="numbers" picking-mode="Ignore">
+                    </ui:VisualElement>
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:VisualElement class="lib dim" picking-mode="Ignore">
+                <ui:Label text="SA" class="tag tag-sa" />
+                <ui:VisualElement class="body" picking-mode="Ignore">
+                    <ui:Label text="Animates skinned characters. Its demos need models these packages do not ship, so it is not in this scene." class="what" />
+                    <ui:VisualElement class="numbers" picking-mode="Ignore">
+                    </ui:VisualElement>
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:Label text="Studio &gt; Demos opens each library&apos;s own demo." class="foot" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

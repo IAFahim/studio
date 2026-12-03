@@ -50,6 +50,9 @@ namespace Studio.Editor
             actions.Add(new Button(SelectSettings) { text = "Settings" });
             page.Add(actions);
 
+            page.Add(Heading("Showcase", 15));
+            page.Add(ShowcaseCard());
+
             var demos = StudioDemos.All(StudioSettings.LoadOrCreate());
             if (demos.All(demo => !demo.Imported))
                 page.Add(new HelpBox("No demo is set up yet. Click Set Up All Demos: it imports every library's samples and builds their scenes. It takes a few minutes.", HelpBoxMessageType.Info));
@@ -60,6 +63,33 @@ namespace Studio.Editor
                 foreach (var demo in library)
                     page.Add(Card(demo));
             }
+        }
+
+        VisualElement ShowcaseCard()
+        {
+            var card = new VisualElement();
+            card.style.marginBottom = 10f;
+            card.style.paddingLeft = 6f;
+            card.style.borderLeftWidth = 3f;
+            card.style.borderLeftColor = new Color(0.95f, 0.64f, 0.23f);
+            var title = new Label("Studio Showcase");
+            title.style.unityFontStyleAndWeight = FontStyle.Bold;
+            card.Add(title);
+            card.Add(Paragraph("Every library in one scene: a tl timeline leads the orange Leader, Gi holds its pull field, bond walks 600 followers up it, sv keeps a Lego unit's state while a bond rule watches it, and tl.unity.ui draws the live panel."));
+            var row = Row();
+            if (StudioShowcaseBuilder.IsBuilt)
+            {
+                row.Add(new Button(() => StudioShowcaseBuilder.Open(false)) { text = "Open" });
+                row.Add(new Button(() => StudioShowcaseBuilder.Open(true)) { text = "Play" });
+            }
+            else
+            {
+                row.Add(new Label("Not built yet."));
+                row.Add(new Button(() => { if (EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) StudioShowcaseBuilder.Build(); Rebuild(); }) { text = "Build" });
+            }
+
+            card.Add(row);
+            return card;
         }
 
         VisualElement Card(StudioDemo demo)
