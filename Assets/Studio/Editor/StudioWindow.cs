@@ -124,7 +124,9 @@ namespace Studio.Editor
             }
 
             if (demo.Scenes.Count == 0)
-                card.Add(Paragraph("No scene yet. Its README says how to run it, or Set Up All Demos builds it."));
+                card.Add(Paragraph(demo.HasBuilder ? "No scene yet. Set Up All Demos builds it."
+                    : demo.Readme != null ? "This demo has no scene to build. Its README says how to run it."
+                    : "This demo has no scene to build. Its files are in " + demo.Folder + "."));
             if (demo.Readme != null)
                 card.Add(new Button(() => EditorUtility.OpenWithDefaultApp(demo.Readme)) { text = "Read how it works" });
             return card;

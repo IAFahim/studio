@@ -17,6 +17,8 @@ namespace Studio.Editor
         public string Title;
         public string Description;
         public bool Imported;
+        public bool HasBuilder;
+        public string Folder;
         public List<string> Scenes = new List<string>();
         public string Readme;
     }
@@ -29,6 +31,7 @@ namespace Studio.Editor
         public static List<StudioDemo> All(StudioSettings settings)
         {
             var demos = new List<StudioDemo>();
+            var builderTypes = new HashSet<Type>(MenuItems().Where(item => !settings.MenuItemsNeverRun.Contains(item.Key)).Select(item => item.Value.DeclaringType));
             foreach (var package in LibraryPackages())
                 foreach (var sample in Sample.FindByPackage(package.name, null))
                 {
@@ -41,6 +44,8 @@ namespace Studio.Editor
                         Title = sample.displayName,
                         Description = sample.description,
                         Imported = sample.isImported,
+                        HasBuilder = folder != null && HasBuilderIn(folder, builderTypes),
+                        Folder = folder,
                         Scenes = folder == null ? new List<string>() : DemoScenes(new[] { folder }),
                         Readme = Readme(sample.isImported ? Path.GetFullPath(sample.importPath) : sample.resolvedPath),
                     });
@@ -181,6 +186,17 @@ namespace Studio.Editor
                 foreach (var sample in Sample.FindByPackage(package.name, null))
                     if (sample.isImported && !settings.SamplesNotImported.Contains(Key(package.name, sample.displayName)))
                         yield return AssetFolder(sample.importPath);
+        }
+
+        static bool HasBuilderIn(string folder, HashSet<Type> builderTypes)
+        {
+            foreach (var guid in AssetDatabase.FindAssets("t:MonoScript", new[] { folder }))
+            {
+                var type = AssetDatabase.LoadAssetAtPath<MonoScript>(AssetDatabase.GUIDToAssetPath(guid))?.GetClass();
+                if (type != null && builderTypes.Contains(type)) return true;
+            }
+
+            return false;
         }
 
         static IEnumerable<string> SampleBuilders(StudioSettings settings, Dictionary<string, MethodInfo> menuItems)
