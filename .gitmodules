@@ -1,0 +1,24 @@
+[submodule "libs/tl"]
+	path = libs/tl
+	url = https://github.com/IAFahim/tl.git
+[submodule "libs/tl.unity"]
+	path = libs/tl.unity
+	url = https://github.com/IAFahim/tl.unity.git
+[submodule "libs/tl.unity.ui"]
+	path = libs/tl.unity.ui
+	url = https://github.com/IAFahim/tl.unity.ui.git
+[submodule "libs/sv"]
+	path = libs/sv
+	url = https://github.com/IAFahim/sv.git
+[submodule "libs/grid-influence"]
+	path = libs/grid-influence
+	url = https://github.com/IAFahim/grid-influence.git
+[submodule "libs/sa-motion"]
+	path = libs/sa-motion
+	url = https://github.com/IAFahim/sa-motion.git
+[submodule "libs/com.sa.unity"]
+	path = libs/com.sa.unity
+	url = https://github.com/IAFahim/com.sa.unity.git
+[submodule "libs/bond"]
+	path = libs/bond
+	url = https://github.com/IAFahim/bond.git

@@ -1,0 +1,70 @@
+# studio: agent guide
+
+## Start here (mandatory)
+
+1. `git -C <clone of IAFahim/unity-cli-skill> pull --ff-only`, then read `skills/unity-cli-field-notes/SKILL.md` top to bottom. Owner rules 1-23 apply here.
+2. Read this file and `README.md`. Before you change a library under `libs/`, read that library's own `AGENTS.md`: its rules and gates apply to the change.
+
+Hard rules that bite here:
+
+- Decide, do not ask (15). Own the issues (17), in the repo of the library they are about.
+- Libraries never reference each other (19). This project is a host: it may join them, they never learn about it.
+- One Unity process at a time (6): `mkdir /home/os/GitHub/_work/unity.lock` before Unity runs, `rmdir` after.
+- Never hand-edit Unity-serialized files (8). Zero warnings from our code (22): `Assets/Studio` has none; the libraries' own warnings are listed below.
+- Unity 7000.0.0a22. 7000.0.0a23 exists; moving to it is its own step, done when no other session is running Unity, because every script on the machine picks the newest editor.
+
+## What this is
+
+One Unity project that holds every library of the stack, so they are built, tested and shown together.
+
+- **Libraries** are git submodules in `libs/`, each on a commit of its own `main`. `Packages/manifest.json` installs them with relative `file:` paths, so an edit in `libs/<repo>` is seen at once by every other library, demo and test here.
+- **Every library package is in `testables`.** `./s t` runs all their tests in one Editor: that is the proof the libraries work together.
+- **Demos** come from the libraries: their package samples and bond's playground builders. *Studio > Demos* lists them; *Set Up All Demos* (or `./s d`) imports and builds them.
+
+Who uses it:
+
+- The owner and designers: `./s o`, then pick a demo in the Studio window and press Play.
+- People being shown the stack: clone, `./s i`, `./s d`, `./s o`.
+- Agents and programmers: edit a library in `libs/`, run `./s t`, push the library, then commit the new pin here.
+
+## Libraries
+
+| Library | Folder | Packages | Job |
+|---|---|---|---|
+| tl | `libs/tl` | `com.tl.pack.clock`, `.force`, `.influence`, `.inventory`, `.motion`, `.stats` | time: timelines, kinds, packs |
+| tl.unity | `libs/tl.unity` | `com.tl.unity` | the Unity host for tl |
+| tl.unity.ui | `libs/tl.unity.ui` | `com.tl.ui`, `com.tl.unity.ui` | UI Toolkit screens driven by tl timelines |
+| sv | `libs/sv` | `com.sv.engine`, `com.sv.unity.v4`, `com.sv.columns`, `com.sv.columns.entities` | state: stats, events, rules |
+| grid-influence (Gi) | `libs/grid-influence` | `com.gi.entities` | space: influence fields |
+| sa-motion | `libs/sa-motion` | `com.sa.motion.unity`, `com.sa.unity.ik`, `com.sa.unity.reactions` | animation: motion matching, IK, reactions |
+| com.sa.unity | `libs/com.sa.unity` | `com.sa.unity` | animation: skeletal playback and skinning |
+| bond | `libs/bond` | `com.bond.unity` | glue: commands, rules, and the playgrounds that join the others |
+| studio | `Assets/Studio` | `Studio.Editor` (editor only) | host: lists, imports and builds the demos; no game code |
+
+`libs/tl.unity` has submodules of its own (`external/`); its Unity package does not need them, so `./s i` does not fetch them.
+
+## How work flows
+
+- **Change a library.** `cd libs/<repo>`, `git switch main` (a submodule starts detached), edit, run that library's gates and `./s t` here, commit and push in that repo by its rules. Then here: `git add libs/<repo>` and commit the new pin.
+- **Move every library to its latest main.** `./s u`, then `./s t`; commit the pins when green.
+- **What git keeps in `Assets/`.** `.gitignore` is an allowlist: only `Assets/Studio`, `Assets/Settings` and the input actions. Imported samples, built demo scenes, `Tl Generated` (tl writes it on every load), and what tests leave behind are derived and stay out. Add a folder to the allowlist only when it is real studio content.
+
+## Decisions
+
+| Decision | Why |
+|---|---|
+| Submodules plus `file:` paths, not Git URLs or copies | edits are live across libraries; each library keeps its own history, issues and releases; the `sa` repo uses the same shape |
+| The repo is private | `bond` is private; making either public is the owner's call |
+| Generated demo content is not committed | sample copies drift from the libraries and rebuilt scenes churn; one command rebuilds them from the current code |
+| No `com.unity.ugui` | with it installed, UI Toolkit HUDs drew no text in a batch render while every test stayed green (field notes) |
+| Unity 7000.0.0a22 | every library was verified on it; a23 is a separate move |
+
+## Known warnings (in the libraries, shown because `file:` installs show them)
+
+| Library | Count | What |
+|---|---|---|
+| sv | 38 | `UAL0010`/`UAL0013` statics without a cleanup attribute; `CS8602`/`CS8604` in two test files |
+| com.sa.unity | 22 | `UAL0010`/`UAL0013` statics |
+| tl.unity | 2 | `TLGEN113` in a test game; `SYSLIB0050` in a test |
+| tl (Stats pack) | 1 | `TLGEN114` on `Health.Max`: an open owner decision |
+| sa-motion | 1 | `UAC0007` in a test |
