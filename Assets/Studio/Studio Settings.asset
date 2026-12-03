@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 92d9314a911cddd679ad43d2bc6d8d03, type: 3}
+  m_Name: Studio Settings
+  m_EditorClassIdentifier: Studio.Editor::Studio.Editor.StudioSettings
+  SamplesNotImported:
+  - com.tl.unity / Demo hub
+  - com.tl.unity / Scene player IL2CPP and CoreCLR
+  - com.tl.unity / Kinds IL2CPP player
+  - com.tl.unity / Bullets IL2CPP player
+  MenuItemsNeverRun:
+  - Tl Hello/Export Library (HelloTl.tlib)
+  - Tools/SA/Build Reactions Demo
+  - Tools/SA/Build Reactions Demo (UAL)
+  MoreBuilders:
+  - Bond/Build Playground Scene
+  - Bond/Build Sv Lego Playground
+  - Bond/Build Influence Playground
