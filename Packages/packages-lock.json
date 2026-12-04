@@ -65,6 +65,16 @@
         "com.unity.physics": "6.7.0"
       }
     },
+    "com.sa.unity.tl": {
+      "version": "file:../libs/sa-motion/packages/com.sa.unity.tl",
+      "depth": 0,
+      "source": "local",
+      "dependencies": {
+        "com.sa.unity": "0.3.0",
+        "com.sa.motion.unity": "0.1.0",
+        "com.tl.unity": "0.3.0-preview.2"
+      }
+    },
     "com.sv.columns": {
       "version": "file:../libs/sv/packages/com.sv.columns",
       "depth": 0,

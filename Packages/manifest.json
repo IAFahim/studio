@@ -18,6 +18,7 @@
     "com.sa.unity": "file:../libs/com.sa.unity",
     "com.sa.unity.ik": "file:../libs/sa-motion/packages/com.sa.unity.ik",
     "com.sa.unity.reactions": "file:../libs/sa-motion/packages/com.sa.unity.reactions",
+    "com.sa.unity.tl": "file:../libs/sa-motion/packages/com.sa.unity.tl",
     "com.bond.unity": "file:../libs/bond/packages/com.bond.unity",
     "com.unity.ide.rider": "3.1.1",
     "com.unity.ide.visualstudio": "2.0.29",
@@ -69,7 +70,6 @@
     "com.humanoid.clips": "file:../libs/humanoid-clips/com.humanoid.clips"
   },
   "testables": [
-    "com.tl.unity",
     "com.tl.pack.clock",
     "com.tl.pack.force",
     "com.tl.pack.influence",
@@ -87,6 +87,7 @@
     "com.sa.unity",
     "com.sa.unity.ik",
     "com.sa.unity.reactions",
+    "com.sa.unity.tl",
     "com.bond.unity",
     "com.humanoid.clips"
   ]
