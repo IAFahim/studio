@@ -22,6 +22,12 @@
         "com.unity.entities": "6.7.0"
       }
     },
+    "com.humanoid.clips": {
+      "version": "file:../libs/humanoid-clips/com.humanoid.clips",
+      "depth": 0,
+      "source": "local",
+      "dependencies": {}
+    },
     "com.sa.motion.unity": {
       "version": "file:../libs/sa-motion/packages/com.sa.motion.unity",
       "depth": 0,
@@ -257,6 +263,20 @@
         "com.unity.modules.imgui": "1.0.0",
         "com.unity.modules.jsonserialize": "1.0.0"
       }
+    },
+    "com.unity.pipeline": {
+      "version": "1.0.1",
+      "depth": 0,
+      "source": "registry",
+      "dependencies": {
+        "com.unity.test-framework": "1.1.33",
+        "com.unity.nuget.mono-cecil": "1.11.6",
+        "com.unity.modules.uielements": "1.0.0",
+        "com.unity.modules.jsonserialize": "1.0.0",
+        "com.unity.modules.screencapture": "1.0.0",
+        "com.unity.nuget.newtonsoft-json": "3.0.2"
+      },
+      "url": "https://packages.unity.com"
     },
     "com.unity.profiling.core": {
       "version": "1.0.3",

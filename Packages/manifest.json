@@ -22,6 +22,7 @@
     "com.unity.ide.rider": "3.1.1",
     "com.unity.ide.visualstudio": "2.0.29",
     "com.unity.inputsystem": "7.0.0",
+    "com.unity.pipeline": "1.0.1",
     "com.unity.render-pipelines.universal": "17.7.0",
     "com.unity.sdk.linux-x86_64": "1.1.1",
     "com.unity.toolchain.linux-x86_64-linux": "1.1.1",
@@ -64,7 +65,8 @@
     "com.unity.modules.vehicles": "1.0.0",
     "com.unity.modules.video": "1.0.0",
     "com.unity.modules.wind": "1.0.0",
-    "com.unity.modules.xr": "1.0.0"
+    "com.unity.modules.xr": "1.0.0",
+    "com.humanoid.clips": "file:../libs/humanoid-clips/com.humanoid.clips"
   },
   "testables": [
     "com.tl.unity",
@@ -85,6 +87,7 @@
     "com.sa.unity",
     "com.sa.unity.ik",
     "com.sa.unity.reactions",
-    "com.bond.unity"
+    "com.bond.unity",
+    "com.humanoid.clips"
   ]
 }

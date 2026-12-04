@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-LIBS="tl tl.unity tl.unity.ui sv grid-influence sa-motion com.sa.unity bond"
+LIBS="tl tl.unity tl.unity.ui sv grid-influence sa-motion com.sa.unity bond humanoid-clips"
 OUT="$ROOT/Logs/s"
 
 ok() { printf 'ok  %s\n' "$*"; }

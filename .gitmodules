@@ -22,3 +22,6 @@
 [submodule "libs/bond"]
 	path = libs/bond
 	url = https://github.com/IAFahim/bond.git
+[submodule "libs/humanoid-clips"]
+	path = libs/humanoid-clips
+	url = https://github.com/IAFahim/humanoid-clips.git
