@@ -73,9 +73,9 @@ Who uses it:
 
 Every other library, the imported samples and the studio's own code: 0.
 
-## Known failing test
+## GPU-only tests
 
-`MenuSample.Tests.MenuTests.ScreensSwapOnOneChannelSettingsWriteEcsCancelGoesBackAndTheHotkeyPauses` (tl.unity.ui's Menu sample) fails here and passes in tl.unity.ui's own project. In the full run, "the menu at rest allocates nothing in UI Toolkit's update" measures 160 B. Run alone, it fails earlier, at End Hold. It still fails with com.tl.unity out of `testables`. A fresh clone of the same commit passes it: on 2026-12-05, `./s i d c t` gave PlayMode 270 of 278 passed, 0 failed. So it depends on the state of a long-used checkout. Tracked in tl.unity.ui#3. Every other EditMode and PlayMode test passes (GPU-only tests are inconclusive under Xvfb).
+Every EditMode and PlayMode test passes in `./s t` (2026-12-05: EditMode 719 of 777, PlayMode 270 of 279, 0 failed). Tests that need a GPU skip or are inconclusive there, because `./s t` runs with `-nographics`. To run them, use a batch run with graphics: `Unity -batchmode -force-vulkan -projectPath . -runTests -testPlatform PlayMode -testFilter <name>`, with no `-nographics`. Example: `ClipSwitcherTests.OnAGpuTheMannequinsSkinMovesWhileTheTimelinePlays`, which reads SA's skin matrices twice and passes on an RTX 3060.
 
 ## Kinds: 65 here, Tl allows 64
 
