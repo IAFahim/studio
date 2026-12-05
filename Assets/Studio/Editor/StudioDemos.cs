@@ -78,6 +78,26 @@ namespace Studio.Editor
             EditorApplication.Exit(BuildAll().Count == 0 ? 0 : 1);
         }
 
+        static bool DiffersFromItsLibrary(Sample sample)
+        {
+            var library = sample.resolvedPath;
+            var copy = Path.GetFullPath(sample.importPath);
+            if (!Directory.Exists(library) || !Directory.Exists(copy))
+                return false;
+            var libraryFiles = Directory.GetFiles(library, "*", SearchOption.AllDirectories)
+                .Where(file => !file.EndsWith(".meta", StringComparison.Ordinal))
+                .Select(file => Path.GetRelativePath(library, file))
+                .ToList();
+            foreach (var file in libraryFiles)
+            {
+                var copied = Path.Combine(copy, file);
+                if (!File.Exists(copied) || !File.ReadAllBytes(copied).AsSpan().SequenceEqual(File.ReadAllBytes(Path.Combine(library, file))))
+                    return true;
+            }
+            var libraryScripts = new HashSet<string>(libraryFiles);
+            return Directory.GetFiles(copy, "*.cs", SearchOption.AllDirectories).Any(file => !libraryScripts.Contains(Path.GetRelativePath(copy, file)));
+        }
+
         public static int ImportAll()
         {
             var settings = StudioSettings.LoadOrCreate();
@@ -86,11 +106,13 @@ namespace Studio.Editor
                 foreach (var sample in Sample.FindByPackage(package.name, null))
                 {
                     var key = Key(package.name, sample.displayName);
-                    if (sample.isImported || settings.SamplesNotImported.Contains(key)) continue;
-                    if (sample.Import(Sample.ImportOptions.HideImportWindow))
+                    if (settings.SamplesNotImported.Contains(key)) continue;
+                    var changedInItsLibrary = sample.isImported && DiffersFromItsLibrary(sample);
+                    if (sample.isImported && !changedInItsLibrary) continue;
+                    if (sample.Import(Sample.ImportOptions.HideImportWindow | Sample.ImportOptions.OverridePreviousImports))
                     {
                         imported++;
-                        Report("imported " + key);
+                        Report((changedInItsLibrary ? "refreshed " : "imported ") + key);
                     }
                     else
                     {

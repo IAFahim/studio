@@ -7,7 +7,9 @@
     "Studio.Showcase",
     "Bond.Unity.InfluencePlayground",
     "Tl.Unity.UI",
-    "Unity.Entities"
+    "Unity.Entities",
+    "Unity.Collections",
+    "SA.Runtime"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],

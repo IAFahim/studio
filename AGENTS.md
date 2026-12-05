@@ -69,10 +69,14 @@ Who uses it:
 
 | Library | Count | What | Issue |
 |---|---|---|---|
-| sv | 36 | `UAL0010`/`UAL0013` statics without a cleanup attribute; `CS8602`/`CS8604` in two test files | sv#142 |
-| com.sa.unity | 33 | `UAL0010`/`UAL0013` statics | com.sa.unity#7 |
-| tl (Stats pack) | 1 | `TLGEN114` on `Health.Max`: an open owner decision | tl#697 |
-| sa-motion | 1 | `UAC0007` in a test | sa-motion#9 |
-| imported samples | 3 | SA `Benchmark.cs` `CS0618` (`Recorder`, twice); SA `ReactionsDemo.cs` `UAC0005` | com.sa.unity#7, sa-motion#9 |
+| tl (Stats pack) | 1 | `TLGEN114` on `Health.Max`: wire it or remove it is an open owner decision. `#pragma warning disable` does not silence it in Unity. | tl#699 |
 
-tl.unity, tl.unity.ui, Gi, bond and the studio's own code: 0.
+Every other library, the imported samples and the studio's own code: 0.
+
+## Known failing test
+
+`MenuSample.Tests.MenuTests.ScreensSwapOnOneChannelSettingsWriteEcsCancelGoesBackAndTheHotkeyPauses` (tl.unity.ui's Menu sample) fails here and passes in tl.unity.ui's own project. In the full run, "the menu at rest allocates nothing in UI Toolkit's update" measures 160 B. Run alone, it fails earlier, at End Hold. It still fails with com.tl.unity out of `testables`. Tracked in tl.unity.ui#3. Every other EditMode and PlayMode test passes (GPU-only tests are inconclusive under Xvfb).
+
+## Kinds: 65 here, Tl allows 64
+
+With every package in `testables`, this project has 65 tl kinds: 23 real, 37 from com.tl.unity's own test fixtures, 5 from sv's tl test glue. Tl's kind mask is 64 bits. com.tl.unity then leaves its own test-fixture kinds out of the timeline kinds (the Console says so once), and the com.tl.unity tests that need them are skipped here; they run in tl.unity's own project. All other tests run. Lifting the cap is tl.unity#75's other option and an owner decision (it changes `KindMask`).

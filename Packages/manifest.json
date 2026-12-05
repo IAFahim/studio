@@ -70,6 +70,7 @@
     "com.humanoid.clips": "file:../libs/humanoid-clips/com.humanoid.clips"
   },
   "testables": [
+    "com.tl.unity",
     "com.tl.pack.clock",
     "com.tl.pack.force",
     "com.tl.pack.influence",
