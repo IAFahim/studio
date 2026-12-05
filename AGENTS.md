@@ -75,7 +75,7 @@ Every other library, the imported samples and the studio's own code: 0.
 
 ## Known failing test
 
-`MenuSample.Tests.MenuTests.ScreensSwapOnOneChannelSettingsWriteEcsCancelGoesBackAndTheHotkeyPauses` (tl.unity.ui's Menu sample) fails here and passes in tl.unity.ui's own project. In the full run, "the menu at rest allocates nothing in UI Toolkit's update" measures 160 B. Run alone, it fails earlier, at End Hold. It still fails with com.tl.unity out of `testables`. Tracked in tl.unity.ui#3. Every other EditMode and PlayMode test passes (GPU-only tests are inconclusive under Xvfb).
+`MenuSample.Tests.MenuTests.ScreensSwapOnOneChannelSettingsWriteEcsCancelGoesBackAndTheHotkeyPauses` (tl.unity.ui's Menu sample) fails here and passes in tl.unity.ui's own project. In the full run, "the menu at rest allocates nothing in UI Toolkit's update" measures 160 B. Run alone, it fails earlier, at End Hold. It still fails with com.tl.unity out of `testables`. A fresh clone of the same commit passes it: on 2026-12-05, `./s i d c t` gave PlayMode 270 of 278 passed, 0 failed. So it depends on the state of a long-used checkout. Tracked in tl.unity.ui#3. Every other EditMode and PlayMode test passes (GPU-only tests are inconclusive under Xvfb).
 
 ## Kinds: 65 here, Tl allows 64
 
