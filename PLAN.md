@@ -14,9 +14,15 @@ Branches: tl `codex/council-fixes` at `1339e7c5`, tl.unity `codex/council-port` 
 
 Verified: .NET gate green (1,387 solution tests, 238 `tests/Tl.Systems.Tests`, 282 checked core, 0 warnings, source budget 562,967 of 563,000). All 10 benchmarks within 3% of main c39e92ce on paired median time; pure KindShape memory within 9% of main.
 
+Unity gate on 2026-12-07 03:40 (studio with tl `1339e7c5`, tl.unity `4649454`, com.sa.unity `a15df11`): compiles with 0 warnings; EditMode 834 passed, 5 failed; PlayMode 297 passed, 2 failed. The tl and menu failures:
+
+- `KindPure.DenseOracleTests.DenseRowsMatchExplicitRowsEveryStepThroughEveryControl(Mixed,Eager)` and `(Mixed,Glide)`: only 564 of 5,760 row-steps ran dense in Unity (the test wants at least 576; the .NET host runs 856). Unity's dense coverage for mixed rows lags .NET's; find which rows .NET keeps dense that Unity does not.
+- `KindGame.KindRuleTests.SwappingOneTimelinePreservesTheKeyOfAnother` (PlayMode): expected 1, got 0. The swap still loses the untouched timeline's key in Unity.
+- `MenuSample.Tests.MenuTests.ScreensSwapOnOneChannelSettingsWriteEcsCancelGoesBackAndTheHotkeyPauses` (PlayMode): the menu at rest allocates 160 B in UI Toolkit's update. It passed in every earlier gate, so the tl.unity change caused it (likely the pulse queue in `KindTick.cs`).
+
 Open, in order:
 
-1. Fix the three findings in the latest review comment on #704 (P1 Unity live swap leaves a `Next` return point past a swapped timeline's length; P2 disabled pulses diverge between .NET and Unity and Unity buffers grow while disabled; P2 `StorageBytesPerRow` ignores the 4-byte firing cell). Each with a regression test in both hosts.
+1. Fix the four Unity failures above, then the three findings in the latest review comment on #704 (P1 Unity live swap leaves a `Next` return point past a swapped timeline's length; P2 disabled pulses diverge between .NET and Unity and Unity buffers grow while disabled; P2 `StorageBytesPerRow` ignores the 4-byte firing cell). Each with a regression test in both hosts.
 2. Mirror into tl.unity: copy into `external/tl-kinds`, then `bash eng/sync-tl-core.sh`, `bash eng/build-generators.sh`, `bash eng/sync-parity.sh`, `bash eng/sync-tl-bake.sh`, each also with `--check`.
 3. **Unity gate** with studio's `libs/tl` and `libs/tl.unity` on the new commits, and sv's vendored generator updated (step 3.1).
 4. Paired A/B of the 10 benchmarks against main on an idle machine. Merge `main` into the branch if it moved; all CI checks green; merge #704.
@@ -43,7 +49,10 @@ Each verified patch is on an `exp/cloud-perf` branch in its repo, on the base th
 
 ## 4. SA
 
-1. **com.sa.unity 0.4.1**, branch `packet/sa-0.4.1` at `a15df11`: per-playback loop override in the Burst jobs, a valid default sample rate for new rigs, issues #9 and #10. **Unity gate**, then push to main and re-pin the sa superproject.
+1. **com.sa.unity 0.4.1**, branch `packet/sa-0.4.1` at `a15df11`: per-playback loop override in the Burst jobs, a valid default sample rate for new rigs, issues #9 and #10. Its Unity gate (2026-12-07) failed 3 tests:
+   - `SA.Tests.AuthoringTests.NewAndResetRigsUseTheFamilySampleRate`: after `FromJsonOverwrite("{\"SampleRate\":0}")` the rig reads 30, not 0. Loading a saved 0 must keep 0; only new and reset rigs get the default.
+   - `SA.Tests.SharedFamilyJobTests.BurstAndManagedHonorLoopOverridesForTheSameEncodedClip(False)` and `(True)`: `IndexOutOfRangeException`, index 1 in a `DynamicBuffer` of length 1, in the new loop-override test setup (`PlayLoopOverrides`).
+   Fix, rerun the **Unity gate**, then push to main and re-pin the sa superproject.
 2. **sa-inbetween pull request #5**, branch `integrate/shared-family-jobs` at `1f319e5`: review fixes are in. Needs a Unity run through an installer-created project (the package has no test project of its own), then merge. Moving the installer to com.sa.unity 0.4.x needs both the com.sa.unity and Motion Unity pins changed together.
 
 ## 5. Studio
