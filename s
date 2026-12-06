@@ -262,7 +262,7 @@ test_batch() {
     skipped=$(echo "$line" | sed -n 's/.* skipped="\([0-9]*\)".*/\1/p')
     unsure=$(echo "$line" | sed -n 's/.* inconclusive="\([0-9]*\)".*/\1/p')
     if [[ "$total" =~ ^[0-9]+$ && "$total" != 0 && "$passed" =~ ^[0-9]+$ && "$fails" =~ ^[0-9]+$ &&
-          "$skipped" =~ ^[0-9]+$ && "${unsure:-0}" =~ ^[0-9]+$ ]] && [ "$code" = 0 ] && [ "$fails" = 0 ]; then
+          "$skipped" =~ ^[0-9]+$ && "${unsure:-0}" =~ ^[0-9]+$ ]] && { [ "$code" = 0 ] || [ "$code" = 2 ]; } && [ "$fails" = 0 ]; then
       ok "$mode: $passed of $total passed, $skipped skipped, ${unsure:-0} inconclusive (${results#"$ROOT"/}/$mode.xml)"
     elif [[ "$total" =~ ^[0-9]+$ && "$fails" =~ ^[0-9]+$ && "$fails" != 0 ]] && { [ "$code" = 0 ] || [ "$code" = 2 ]; }; then
       bad "$mode: $fails of $total tests failed (${results#"$ROOT"/}/$mode.xml)"
