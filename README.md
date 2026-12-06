@@ -109,7 +109,7 @@ What proves they work together, in plain .NET (bond's `tests/Bond.Integration.Te
   4,096 and 2.9 ms for 16,384 (sv's step is the largest part, then SA, then tl).
 - **The same as Unity.** `UnitySmokeParityTests` plays the sv playground's smoke script with the Unity package's
   own generated tables and prints the line the Unity Editor prints:
-  `BOND_SV_SMOKE frame=300 digest=0x2794B8B92372276B bond=0xBAD7036EDAA1BA42 replay=same rules=hash-ok fires=1`.
+  `BOND_SV_SMOKE frame=300 digest=0xF952A19D3FFBFB14 bond=0xBAD7036EDAA1BA42 replay=same rules=hash-ok fires=1`.
 
 ## Nothing shows? Check these
 
