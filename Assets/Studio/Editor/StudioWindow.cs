@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using UnityEditor;
@@ -9,6 +10,9 @@ namespace Studio.Editor
 {
     public sealed class StudioWindow : EditorWindow
     {
+        const string SetupActionsKey = "Studio.SetupActions";
+        const string SetupFailuresKey = "Studio.SetupFailures";
+
         [MenuItem("Studio/Demos", priority = 0)]
         public static void Open()
         {
@@ -20,9 +24,13 @@ namespace Studio.Editor
         [MenuItem("Studio/Set Up All Demos", priority = 1)]
         public static void SetUpAllDemos()
         {
-            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            if (!CanSetUpDemos()) return;
+            Open();
             StudioDemos.SetUpAll();
         }
+
+        [MenuItem("Studio/Set Up All Demos", true)]
+        static bool CanSetUpDemos() => !EditorApplication.isPlayingOrWillChangePlaymode;
 
         [MenuItem("Studio/Settings", priority = 2)]
         public static void SelectSettings()
@@ -35,6 +43,25 @@ namespace Studio.Editor
             Rebuild();
         }
 
+        void OnEnable() => EditorApplication.playModeStateChanged += PlayModeChanged;
+
+        void OnDisable() => EditorApplication.playModeStateChanged -= PlayModeChanged;
+
+        void PlayModeChanged(PlayModeStateChange _) => Rebuild();
+
+        internal static void ShowSetupResult(List<string> actions, List<string> failures, bool append = false)
+        {
+            SaveResult(SetupActionsKey, actions, append);
+            SaveResult(SetupFailuresKey, failures, append);
+            if (HasOpenInstances<StudioWindow>()) GetWindow<StudioWindow>().Rebuild();
+        }
+
+        static void SaveResult(string key, List<string> lines, bool append)
+        {
+            var previous = append ? SessionState.GetString(key, "") : "";
+            SessionState.SetString(key, string.Join("\n", new[] { previous, string.Join("\n", lines) }.Where(text => text.Length > 0)));
+        }
+
         public void Rebuild()
         {
             rootVisualElement.Clear();
@@ -45,10 +72,14 @@ namespace Studio.Editor
             page.Add(Heading("Studio", 20));
             page.Add(Paragraph("Every library in one project. Open a demo and press Play. Edit a library under libs/ and every demo here runs your change."));
             var actions = Row();
-            actions.Add(new Button(() => { SetUpAllDemos(); Rebuild(); }) { text = "Set Up All Demos" });
+            actions.Add(EditModeButton("Set Up All Demos", SetUpAllDemos));
             actions.Add(new Button(Rebuild) { text = "Refresh" });
             actions.Add(new Button(SelectSettings) { text = "Settings" });
             page.Add(actions);
+
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+                page.Add(new HelpBox("Stop Play mode to open another demo.", HelpBoxMessageType.Info));
+            AddSetupResult(page);
 
             page.Add(Heading("Showcase", 15));
             page.Add(ShowcaseCard());
@@ -63,6 +94,25 @@ namespace Studio.Editor
                 foreach (var demo in library)
                     page.Add(Card(demo));
             }
+
+            page.Add(Heading("Needle", 15));
+            page.Add(Paragraph("Needle runs in a separate Unity project. In Unity Hub, add libs/needle-cs/unity/NeedleDemo."));
+        }
+
+        static void AddSetupResult(VisualElement page)
+        {
+            if (StudioDemos.BuildPending)
+                page.Add(new HelpBox("Building demos after Unity compiles the imported scripts.", HelpBoxMessageType.Info));
+            var failures = SessionState.GetString(SetupFailuresKey, "");
+            if (failures.Length > 0)
+                page.Add(new HelpBox(failures, HelpBoxMessageType.Error));
+            var actions = SessionState.GetString(SetupActionsKey, "");
+            if (actions.Length > 0)
+            {
+                var details = new Foldout { text = "Demo setup results", value = false };
+                details.Add(Paragraph(actions));
+                page.Add(details);
+            }
         }
 
         VisualElement ShowcaseCard()
@@ -75,17 +125,20 @@ namespace Studio.Editor
             var title = new Label("Studio Showcase");
             title.style.unityFontStyleAndWeight = FontStyle.Bold;
             card.Add(title);
-            card.Add(Paragraph("Every library in one scene: a tl timeline leads the orange Leader, Gi holds its pull field, bond walks 600 followers up it, sv keeps a Lego unit's state while a bond rule watches it, and tl.unity.ui draws the live panel."));
+            card.Add(Paragraph("Timelines, influence, crowds, and stats. The live panel follows the Leader, its influence field and crowd, and a Lego unit's health and power."));
             var row = Row();
             if (StudioShowcaseBuilder.IsBuilt)
             {
-                row.Add(new Button(() => StudioShowcaseBuilder.Open(false)) { text = "Open" });
-                row.Add(new Button(() => StudioShowcaseBuilder.Open(true)) { text = "Play" });
+                row.Add(EditModeButton("Open", () => StudioShowcaseBuilder.Open(false)));
+                row.Add(EditModeButton("Play", () => StudioShowcaseBuilder.Open(true)));
+                var rebuild = EditModeButton("Rebuild...", StudioShowcaseBuilder.Rebuild);
+                rebuild.tooltip = "Rebuild the scene. Save it to keep the changes.";
+                row.Add(rebuild);
             }
             else
             {
                 row.Add(new Label("Not built yet."));
-                row.Add(new Button(() => { if (EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) StudioShowcaseBuilder.Build(); Rebuild(); }) { text = "Build" });
+                row.Add(EditModeButton("Build", () => { StudioShowcaseBuilder.Build(); Rebuild(); }));
             }
 
             card.Add(row);
@@ -109,7 +162,7 @@ namespace Studio.Editor
             {
                 var row = Row();
                 row.Add(new Label("Not imported yet."));
-                row.Add(new Button(() => { StudioDemos.Import(demo.Package, demo.Title); Rebuild(); }) { text = "Import" });
+                row.Add(EditModeButton("Import", () => StudioDemos.Import(demo.Package, demo.Title)));
                 card.Add(row);
                 return card;
             }
@@ -118,8 +171,8 @@ namespace Studio.Editor
             {
                 var row = Row();
                 row.Add(new Label(Path.GetFileNameWithoutExtension(scene)) { style = { minWidth = 200f } });
-                row.Add(new Button(() => OpenScene(scene, false)) { text = "Open" });
-                row.Add(new Button(() => OpenScene(scene, true)) { text = "Play" });
+                row.Add(EditModeButton("Open", () => OpenScene(scene, false)));
+                row.Add(EditModeButton("Play", () => OpenScene(scene, true)));
                 card.Add(row);
             }
 
@@ -129,12 +182,21 @@ namespace Studio.Editor
                     : "This demo has no scene to build. Its files are in " + demo.Folder + "."));
             if (demo.Readme != null)
                 card.Add(new Button(() => EditorUtility.OpenWithDefaultApp(demo.Readme)) { text = "Read how it works" });
+            if (demo.Package != null)
+                card.Add(EditModeButton("Reset Sample...", () => StudioDemos.ResetSample(demo.Package, demo.Title)));
             return card;
+        }
+
+        static Button EditModeButton(string title, System.Action action)
+        {
+            var button = new Button(action) { text = title };
+            button.SetEnabled(!EditorApplication.isPlayingOrWillChangePlaymode);
+            return button;
         }
 
         static void OpenScene(string scene, bool play)
         {
-            if (EditorApplication.isPlaying || !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            if (EditorApplication.isPlayingOrWillChangePlaymode || !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
             EditorSceneManager.OpenScene(scene);
             if (play) EditorApplication.EnterPlaymode();
         }

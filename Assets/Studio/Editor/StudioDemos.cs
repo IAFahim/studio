@@ -5,6 +5,7 @@ using System.Linq;
 using System.Reflection;
 using UnityEditor;
 using UnityEditor.PackageManager.UI;
+using UnityEditor.SceneManagement;
 using UnityEngine;
 using PackageInfo = UnityEditor.PackageManager.PackageInfo;
 
@@ -28,6 +29,20 @@ namespace Studio.Editor
         const string BuildAfterReloadKey = "Studio.BuildDemosAfterReload";
         const string MoreDemosLibrary = "more demos";
 
+        internal static bool BuildPending => SessionState.GetBool(BuildAfterReloadKey, false);
+
+        sealed class SetupReport
+        {
+            public readonly List<string> Actions = new List<string>();
+            public readonly List<string> Failures = new List<string>();
+
+            public void Add(string message, bool failed = false)
+            {
+                (failed ? Failures : Actions).Add(message);
+                Report(message);
+            }
+        }
+
         public static List<StudioDemo> All(StudioSettings settings)
         {
             var demos = new List<StudioDemo>();
@@ -36,18 +51,19 @@ namespace Studio.Editor
                 foreach (var sample in Sample.FindByPackage(package.name, null))
                 {
                     if (settings.SamplesNotImported.Contains(Key(package.name, sample.displayName))) continue;
-                    var folder = sample.isImported ? AssetFolder(sample.importPath) : null;
+                    var imported = ImportedFolders(sample).FirstOrDefault();
+                    var folder = imported == null ? null : AssetFolder(imported);
                     demos.Add(new StudioDemo
                     {
                         Library = LibraryOf(package),
                         Package = package.name,
                         Title = sample.displayName,
                         Description = sample.description,
-                        Imported = sample.isImported,
+                        Imported = folder != null,
                         HasBuilder = folder != null && HasBuilderIn(folder, builderTypes),
                         Folder = folder,
                         Scenes = folder == null ? new List<string>() : DemoScenes(new[] { folder }),
-                        Readme = Readme(sample.isImported ? Path.GetFullPath(sample.importPath) : sample.resolvedPath),
+                        Readme = Readme(imported ?? sample.resolvedPath),
                     });
                 }
 
@@ -57,20 +73,25 @@ namespace Studio.Editor
 
         public static void SetUpAll()
         {
-            if (ImportAll() > 0)
+            if (EditorApplication.isPlayingOrWillChangePlaymode || !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            var result = new SetupReport();
+            if (ImportAll(result) > 0)
             {
                 SessionState.SetBool(BuildAfterReloadKey, true);
+                StudioWindow.ShowSetupResult(result.Actions, result.Failures);
                 UnityEditor.Compilation.CompilationPipeline.RequestScriptCompilation();
                 return;
             }
 
-            BuildAll();
+            BuildAll(result);
+            StudioWindow.ShowSetupResult(result.Actions, result.Failures);
         }
 
         public static void ImportAllThenQuit()
         {
-            ImportAll();
-            EditorApplication.Exit(0);
+            var result = new SetupReport();
+            ImportAll(result);
+            EditorApplication.Exit(result.Failures.Count == 0 ? 0 : 1);
         }
 
         public static void BuildAllThenQuit()
@@ -78,47 +99,32 @@ namespace Studio.Editor
             EditorApplication.Exit(BuildAll().Count == 0 ? 0 : 1);
         }
 
-        static bool DiffersFromItsLibrary(Sample sample)
+        static IEnumerable<string> ImportedFolders(Sample sample)
         {
-            var library = sample.resolvedPath;
             var copy = Path.GetFullPath(sample.importPath);
-            if (!Directory.Exists(library) || !Directory.Exists(copy))
-                return false;
-            var libraryFiles = Directory.GetFiles(library, "*", SearchOption.AllDirectories)
-                .Where(file => !file.EndsWith(".meta", StringComparison.Ordinal))
-                .Select(file => Path.GetRelativePath(library, file))
-                .ToList();
-            foreach (var file in libraryFiles)
+            if (Directory.Exists(copy)) yield return copy;
+
+            var version = Path.GetDirectoryName(copy);
+            var package = Path.GetDirectoryName(version);
+            if (!Directory.Exists(package)) yield break;
+            foreach (var otherVersion in Directory.EnumerateDirectories(package))
             {
-                var copied = Path.Combine(copy, file);
-                if (!File.Exists(copied) || !File.ReadAllBytes(copied).AsSpan().SequenceEqual(File.ReadAllBytes(Path.Combine(library, file))))
-                    return true;
+                if (otherVersion == version) continue;
+                var previous = Path.Combine(otherVersion, Path.GetFileName(copy));
+                if (Directory.Exists(previous)) yield return previous;
             }
-            var libraryScripts = new HashSet<string>(libraryFiles);
-            return Directory.GetFiles(copy, "*.cs", SearchOption.AllDirectories).Any(file => !libraryScripts.Contains(Path.GetRelativePath(copy, file)));
         }
 
-        public static int ImportAll()
+        public static int ImportAll() => ImportAll(new SetupReport());
+
+        static int ImportAll(SetupReport result)
         {
-            var settings = StudioSettings.LoadOrCreate();
             var imported = 0;
-            foreach (var package in LibraryPackages())
-                foreach (var sample in Sample.FindByPackage(package.name, null))
-                {
-                    var key = Key(package.name, sample.displayName);
-                    if (settings.SamplesNotImported.Contains(key)) continue;
-                    var changedInItsLibrary = sample.isImported && DiffersFromItsLibrary(sample);
-                    if (sample.isImported && !changedInItsLibrary) continue;
-                    if (sample.Import(Sample.ImportOptions.HideImportWindow | Sample.ImportOptions.OverridePreviousImports))
-                    {
-                        imported++;
-                        Report((changedInItsLibrary ? "refreshed " : "imported ") + key);
-                    }
-                    else
-                    {
-                        Report("could not import " + key);
-                    }
-                }
+            foreach (var sample in EligibleSamples(StudioSettings.LoadOrCreate()))
+            {
+                if (sample.isImported || ImportedFolders(sample).Any()) continue;
+                if (ImportSample(sample, Sample.ImportOptions.HideImportWindow, result)) imported++;
+            }
 
             AssetDatabase.Refresh();
             return imported;
@@ -126,60 +132,144 @@ namespace Studio.Editor
 
         public static bool Import(string package, string title)
         {
+            var result = new SetupReport();
             foreach (var sample in Sample.FindByPackage(package, null))
-                if (sample.displayName == title && sample.Import(Sample.ImportOptions.HideImportWindow))
+                if (sample.displayName == title)
                 {
-                    AssetDatabase.Refresh();
+                    if (sample.isImported || ImportedFolders(sample).Any()) return true;
+                    var imported = ImportSample(sample, Sample.ImportOptions.HideImportWindow, result);
+                    StudioWindow.ShowSetupResult(result.Actions, result.Failures);
+                    return imported;
+                }
+
+            result.Add("Could not import " + title + ". The package sample was not found.", true);
+            StudioWindow.ShowSetupResult(result.Actions, result.Failures);
+            return false;
+        }
+
+        internal static void ResetSample(string package, string title)
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode) return;
+            foreach (var sample in Sample.FindByPackage(package, null))
+            {
+                if (sample.displayName != title) continue;
+                var folders = ImportedFolders(sample).Select(AssetFolder).ToArray();
+                if (folders.Length == 0) return;
+                if (!EditorUtility.DisplayDialog("Reset Sample",
+                    "Replace the imported " + title + " sample with the package version? Changes in these imported sample folders will be lost. Duplicate the sample first to keep them.\n\n" + string.Join("\n", folders),
+                    "Replace Imported Sample", "Cancel")) return;
+                if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+
+                var result = new SetupReport();
+                ImportSample(sample, Sample.ImportOptions.HideImportWindow | Sample.ImportOptions.OverridePreviousImports, result);
+                StudioWindow.ShowSetupResult(result.Actions, result.Failures);
+                return;
+            }
+        }
+
+        static bool ImportSample(Sample sample, Sample.ImportOptions options, SetupReport result)
+        {
+            try
+            {
+                if (sample.Import(options))
+                {
+                    result.Add("Imported " + sample.displayName + ".");
                     return true;
                 }
+
+                result.Add("Could not import " + sample.displayName + ".", true);
+            }
+            catch (Exception error)
+            {
+                result.Add("Could not import " + sample.displayName + ". " + error.Message, true);
+            }
 
             return false;
         }
 
         public static List<string> BuildAll()
         {
+            var result = new SetupReport();
+            BuildAll(result);
+            return result.Failures;
+        }
+
+        static void BuildAll(SetupReport result)
+        {
             var settings = StudioSettings.LoadOrCreate();
             var menuItems = MenuItems();
-            var builders = SampleBuilders(settings, menuItems).ToList();
-            foreach (var menu in settings.MoreBuilders)
-                builders.Add(menu);
-
+            var builders = SampleBuilders(settings, menuItems, result).Distinct().ToList();
             ReimportSampleScreens(settings);
-            var failed = new List<string>();
-            foreach (var menu in builders.Distinct())
+            foreach (var menu in builders)
+                RunBuilder(menuItems, menu, menu, result);
+
+            foreach (var menu in settings.MoreBuilders.Distinct())
             {
-                if (!menuItems.TryGetValue(menu, out var method))
+                var title = menu.Substring(menu.LastIndexOf('/') + 1);
+                if (title.StartsWith("Build ", StringComparison.Ordinal)) title = title.Substring(6);
+                if (!menuItems.ContainsKey(menu))
                 {
-                    failed.Add(menu + ": no such menu item");
-                    Report("missing " + menu);
+                    result.Add("Could not build " + title + ". The menu ‘" + menu + "’ was not found. Check Studio > Settings > More Builders.", true);
                     continue;
                 }
 
+                var outputs = BuilderOutputs(menu);
+                if (outputs.Length == 0)
+                    result.Add("To build " + title + ", use ‘" + menu + "’ in Unity.");
+                else if (outputs.Any(File.Exists))
+                    result.Add("Kept the existing " + title + ".");
+                else
+                    RunBuilder(menuItems, menu, title, result);
+            }
+
+            if (StudioShowcaseBuilder.IsBuilt)
+                result.Add("Kept the existing Studio Showcase.");
+            else
                 try
                 {
-                    method.Invoke(null, null);
-                    Report("built " + menu);
+                    StudioShowcaseBuilder.BuildMissing();
+                    result.Add("Built Studio Showcase.");
                 }
-                catch (TargetInvocationException error)
+                catch (Exception error)
                 {
-                    failed.Add(menu + ": " + error.InnerException?.Message);
-                    Report("failed " + menu + ": " + error.InnerException?.Message);
+                    result.Add("Could not build Studio Showcase. " + error.Message, true);
                 }
-            }
-
-            try
-            {
-                StudioShowcaseBuilder.Build();
-                Report("built " + StudioShowcaseBuilder.BuildMenu);
-            }
-            catch (Exception error)
-            {
-                failed.Add(StudioShowcaseBuilder.BuildMenu + ": " + error.Message);
-                Report("failed " + StudioShowcaseBuilder.BuildMenu + ": " + error.Message);
-            }
 
             AssetDatabase.SaveAssets();
-            return failed;
+        }
+
+        static void RunBuilder(Dictionary<string, MethodInfo> menuItems, string menu, string title, SetupReport result)
+        {
+            try
+            {
+                menuItems[menu].Invoke(null, null);
+                result.Add("Built " + title + ".");
+            }
+            catch (TargetInvocationException error)
+            {
+                result.Add("Could not build " + title + ". " + (error.InnerException ?? error).Message, true);
+            }
+        }
+
+        internal static string[] BuilderOutputs(string menu)
+        {
+            switch (menu)
+            {
+                case "Bond/Build Playground Scene":
+                    return new[] { "Assets/BondPlayground/BondPlayground.unity", "Assets/BondPlayground/BondShowcaseTimeline.playable" };
+                case StudioShowcaseBuilder.SvBuildMenu:
+                    return new[] { "Assets/BondSvPlayground/BondSvPlayground.unity", "Assets/BondSvPlaygroundWords/BondSvPlaygroundWords.unity" };
+                case StudioShowcaseBuilder.InfluenceBuildMenu:
+                    return new[]
+                    {
+                        "Assets/BondInfluencePlayground/Influence Playground.unity",
+                        StudioShowcaseBuilder.InfluenceObjectsPath,
+                        "Assets/BondInfluencePlayground/World/Leader Pull.asset",
+                        "Assets/BondInfluencePlayground/World/Footprint.asset",
+                    };
+                default:
+                    return Array.Empty<string>();
+            }
         }
 
         [InitializeOnLoadMethod]
@@ -189,8 +279,10 @@ namespace Studio.Editor
             SessionState.EraseBool(BuildAfterReloadKey);
             EditorApplication.delayCall += () =>
             {
-                BuildAll();
-                if (EditorWindow.HasOpenInstances<StudioWindow>()) EditorWindow.GetWindow<StudioWindow>().Rebuild();
+                var result = new SetupReport();
+                if (!EditorApplication.isPlayingOrWillChangePlaymode && EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+                    BuildAll(result);
+                StudioWindow.ShowSetupResult(result.Actions, result.Failures, true);
             };
         }
 
@@ -204,11 +296,14 @@ namespace Studio.Editor
 
         static IEnumerable<string> ImportedSampleFolders(StudioSettings settings)
         {
-            foreach (var package in LibraryPackages())
-                foreach (var sample in Sample.FindByPackage(package.name, null))
-                    if (sample.isImported && !settings.SamplesNotImported.Contains(Key(package.name, sample.displayName)))
-                        yield return AssetFolder(sample.importPath);
+            foreach (var sample in EligibleSamples(settings))
+                foreach (var folder in ImportedFolders(sample))
+                    yield return AssetFolder(folder);
         }
+
+        static IEnumerable<Sample> EligibleSamples(StudioSettings settings) =>
+            LibraryPackages().SelectMany(package => Sample.FindByPackage(package.name, null)
+                .Where(sample => !settings.SamplesNotImported.Contains(Key(package.name, sample.displayName))));
 
         static bool HasBuilderIn(string folder, HashSet<Type> builderTypes)
         {
@@ -221,9 +316,17 @@ namespace Studio.Editor
             return false;
         }
 
-        static IEnumerable<string> SampleBuilders(StudioSettings settings, Dictionary<string, MethodInfo> menuItems)
+        static IEnumerable<string> SampleBuilders(StudioSettings settings, Dictionary<string, MethodInfo> menuItems, SetupReport result)
         {
-            var folders = ImportedSampleFolders(settings).ToList();
+            var folders = new List<string>();
+            foreach (var sample in EligibleSamples(settings))
+            {
+                var imported = ImportedFolders(sample).ToList();
+                if (imported.Any(folder => HasLocalAssets(sample, folder)))
+                    result.Add("Kept the existing " + sample.displayName + " assets.");
+                else
+                    folders.AddRange(imported.Select(AssetFolder));
+            }
             if (folders.Count == 0) yield break;
             var typesInSamples = new HashSet<Type>();
             foreach (var guid in AssetDatabase.FindAssets("t:MonoScript", folders.ToArray()))
@@ -235,6 +338,14 @@ namespace Studio.Editor
             foreach (var item in menuItems)
                 if (typesInSamples.Contains(item.Value.DeclaringType) && !settings.MenuItemsNeverRun.Contains(item.Key))
                     yield return item.Key;
+        }
+
+        static bool HasLocalAssets(Sample sample, string folder)
+        {
+            return Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
+                .Any(file => file.EndsWith(".unity", StringComparison.OrdinalIgnoreCase)
+                    || (!file.EndsWith(".meta", StringComparison.OrdinalIgnoreCase)
+                    && !File.Exists(Path.Combine(sample.resolvedPath, Path.GetRelativePath(folder, file)))));
         }
 
         static Dictionary<string, MethodInfo> MenuItems()

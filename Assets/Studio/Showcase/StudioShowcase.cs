@@ -1,3 +1,4 @@
+using System;
 using Bond.Influence.Playground;
 using Bond.Lego;
 using Bond.Unity.SvLego;
@@ -14,13 +15,12 @@ namespace Studio.Showcase
     {
         [Tooltip("The Lego world that bond runs on sv: its units, verbs and pack rules. Bond > Build Sv Lego Playground makes it.")]
         public BondSvLegoWorldSettings SvWorld;
-        [Tooltip("The pack rule armed at start. Rule 1 (low_hp_shield) boosts Power when the unit's health runs low.")]
-        [Min(0)] public int PackRule = 1;
+        [HideInInspector] public int PackRule = 1;
         [Tooltip("Seconds between the commands sent to sv. It hits the first unit until its health is low, then heals it back to full.")]
         [Min(0.1f)] public float SecondsBetweenCommands = 0.6f;
         [Tooltip("Hits stop and heals start when health falls to this share of the maximum.")]
         [Range(0.05f, 0.9f)] public float HealBelow = 0.25f;
-        [Tooltip("How many times a second bond steps sv, its Tl world and its Gi field together.")]
+        [Tooltip("Controls the health and power demo update rate.")]
         [Range(10, 120)] public int StepsPerSecond = 60;
 
         public BondSvLegoSession Session { get; private set; }
@@ -48,6 +48,7 @@ namespace Studio.Showcase
             }
 
             Session = new BondSvLegoSession(SvWorld);
+            Session.Driver.Paused = false;
             if (Session.Units.Count == 0 || !Session.TryVerb("hit", out hit) || !Session.TryVerb("heal", out heal))
             {
                 Debug.LogError("Studio Showcase: the sv Lego world has no unit, or no hit and heal verbs.", this);
@@ -55,7 +56,7 @@ namespace Studio.Showcase
                 return;
             }
 
-            if (PackRule < BondGeneratedRules.Count) Session.ArmPackRule(PackRule, out _);
+            ArmPowerRule();
             basePower = Session.Power(0);
 
             world = World.DefaultGameObjectInjectionWorld;
@@ -64,6 +65,23 @@ namespace Studio.Showcase
             playbacks = entities.CreateEntityQuery(ComponentType.ReadOnly<Playback>());
             followers = entities.CreateEntityQuery(ComponentType.ReadOnly<BondFollower>());
             fieldStats = entities.CreateEntityQuery(ComponentType.ReadOnly<GiStats>());
+        }
+
+        void ArmPowerRule()
+        {
+            PackRule = Array.IndexOf(BondGeneratedRules.Names, "low_hp_shield");
+            if (PackRule < 0)
+            {
+                shown.PowerRuleFailed = true;
+                Debug.LogError("Studio Showcase could not find the low-health power rule in the Lego pack.", this);
+                return;
+            }
+
+            var result = Session.ArmPackRule(PackRule, out var hashMatches);
+            shown.PowerRuleFailed = result.Verdict != Bond.Verdict.Accepted || !hashMatches;
+            if (shown.PowerRuleFailed)
+                Debug.LogError("Studio Showcase could not arm the low-health power rule. " +
+                    (hashMatches ? result.Reason.ToString() : "The rule does not match the Lego pack."), this);
         }
 
         void Update()

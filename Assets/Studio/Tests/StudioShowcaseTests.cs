@@ -50,7 +50,7 @@ namespace Studio.Showcase.Tests
             var numbers = panel.Root.Query<Label>(className: "number").ToList();
             Assert.That(numbers.Count, Is.GreaterThanOrEqualTo(7), "the panel has its number labels");
             Assert.That(numbers.All(label => !string.IsNullOrEmpty(label.text)), Is.True, "every number on the panel has text");
-            Assert.That(panel.Root.Q<Label>(className: "title").text, Is.EqualTo("Every library, one scene"));
+            Assert.That(panel.Root.Q<Label>(className: "title").text, Is.EqualTo("Studio Showcase: timelines, influence, crowds, and stats"));
         }
 
         static IEnumerator CameraPixels(TlUiPanel panel)
@@ -107,6 +107,8 @@ namespace Studio.Showcase.Tests
                     yield return null;
                 Assert.That(showcase.Shown.Followers, Is.GreaterThan(0), "bond's followers streamed in from the SubScene");
                 Assert.That(showcase.Shown.LeaderTick, Is.GreaterThan(0), "a tl timeline plays the Leader");
+                Assert.That(showcase.PackRule, Is.EqualTo(1), "the named rule resolves to the original default pack row");
+                Assert.That(showcase.Shown.PowerRuleFailed, Is.False, "the rule armed successfully");
 
                 var first = showcase.Shown;
                 var lowestHealth = first.Health;

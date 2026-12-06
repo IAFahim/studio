@@ -3,7 +3,7 @@
     <ui:VisualElement name="showcase" class="showcase" picking-mode="Ignore">
         <ui:VisualElement name="card" class="card" picking-mode="Ignore">
             <ui:Label text="STUDIO" class="kicker" />
-            <ui:Label text="Every library, one scene" class="title" />
+            <ui:Label text="Studio Showcase: timelines, influence, crowds, and stats" class="title" />
             <ui:Label text="Nothing to press. It all runs on its own, and every number here is live." class="lead" />
             <ui:VisualElement class="lib" picking-mode="Ignore">
                 <ui:Label text="tl" class="tag tag-tl" />
@@ -82,7 +82,16 @@
             <ui:VisualElement class="lib" picking-mode="Ignore">
                 <ui:Label text="bond + sv" class="tag tag-bond" />
                 <ui:VisualElement class="body" picking-mode="Ignore">
-                    <ui:Label text="Steps sv in lockstep and fires a pack rule when health runs low: Power jumps." class="what" />
+                    <ui:Label text="Boosts power when health runs low and shield is zero." class="what">
+                        <Bindings>
+                            <ui:DataBinding property="style.display" data-source-path="PowerRuleFailed" binding-mode="ToTarget" source-to-ui-converters="tl-hidden" />
+                        </Bindings>
+                    </ui:Label>
+                    <ui:Label text="Could not arm the low-health power rule. See the Unity Console for details." class="what" style="display: none;">
+                        <Bindings>
+                            <ui:DataBinding property="style.display" data-source-path="PowerRuleFailed" binding-mode="ToTarget" source-to-ui-converters="tl-visible" />
+                        </Bindings>
+                    </ui:Label>
                     <ui:VisualElement class="numbers" picking-mode="Ignore">
                     <ui:Label class="number">
                         <Bindings>
@@ -110,7 +119,7 @@
             <ui:VisualElement class="lib dim" picking-mode="Ignore">
                 <ui:Label text="SA" class="tag tag-sa" />
                 <ui:VisualElement class="body" picking-mode="Ignore">
-                    <ui:Label text="Animates skinned characters. Its demos need models these packages do not ship, so it is not in this scene." class="what" />
+                    <ui:Label text="For skeletal animation, choose Studio &gt; Demos &gt; sa-motion &gt; Clip Switcher." class="what" />
                     <ui:VisualElement class="numbers" picking-mode="Ignore">
                     </ui:VisualElement>
                 </ui:VisualElement>

@@ -25,7 +25,7 @@ namespace Studio.Editor
             "Tools/SA/Build Reactions Demo (UAL)",
         };
 
-        [Tooltip("Menu items that build demos which are not package samples, run after the samples' own builders. Bond's playgrounds are built this way.")]
+        [Tooltip("Menu paths for additional demos. Set Up All Demos can build missing Bond playgrounds. Run custom builders from their own menus.")]
         public List<string> MoreBuilders = new List<string>
         {
             "Bond/Build Playground Scene",

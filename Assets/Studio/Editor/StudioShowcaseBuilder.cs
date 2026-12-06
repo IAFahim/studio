@@ -8,6 +8,7 @@ using Unity.Scenes;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.UIElements;
 using Object = UnityEngine.Object;
 
@@ -18,10 +19,14 @@ namespace Studio.Editor
         public const string Folder = "Assets/Showcase";
         public const string ScenePath = Folder + "/Studio Showcase.unity";
         public const string BuildMenu = "Studio/Build Showcase";
+        internal const string InfluenceBuildMenu = "Bond/Build Influence Playground";
+        internal const string SvBuildMenu = "Bond/Build Sv Lego Playground";
+        internal const string InfluenceObjectsPath = "Assets/BondInfluencePlayground/Influence Playground Objects.unity";
+        const string UndoName = "Build Studio Showcase";
+        const string RebuildMenu = "Studio/Rebuild Showcase...";
         const string PanelSettingsPath = Folder + "/Studio Showcase Panel Settings.asset";
         const string ThemePath = Folder + "/Studio Showcase Theme.tss";
         const string ScreenPath = "Assets/Studio/Showcase/Studio Showcase.uxml";
-        const string InfluenceObjectsPath = "Assets/BondInfluencePlayground/Influence Playground Objects.unity";
         const string InfluenceProfilePath = "Assets/BondInfluencePlayground/World/Influence Profile.asset";
         const string GroundMaterialPath = "Assets/BondInfluencePlayground/World/Ground.mat";
         const string SvWorldPath = "Assets/BondSvPlayground/Settings/BondSvLegoWorld.asset";
@@ -29,11 +34,39 @@ namespace Studio.Editor
         public static bool IsBuilt => File.Exists(ScenePath);
 
         [MenuItem(BuildMenu, priority = 20)]
-        public static void Build()
-        {
-            if (!File.Exists(InfluenceObjectsPath)) RunMenu("Bond/Build Influence Playground");
-            if (!File.Exists(SvWorldPath)) RunMenu("Bond/Build Sv Lego Playground");
+        public static void Build() => Open(false);
 
+        [MenuItem(RebuildMenu, priority = 21)]
+        internal static void Rebuild()
+        {
+            if (!CanRebuild()) return;
+            if (!EditorUtility.DisplayDialog("Rebuild Studio Showcase?",
+                "This replaces the generated scene and its scene edits.\n\n" + ScenePath,
+                "Rebuild", "Cancel")) return;
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+
+            BuildDependencies();
+            BuildScene(OpenExisting());
+        }
+
+        [MenuItem(RebuildMenu, true)]
+        static bool CanRebuild() => !EditorApplication.isPlayingOrWillChangePlaymode && IsBuilt;
+
+        internal static void BuildMissing()
+        {
+            if (IsBuilt) return;
+            BuildDependencies();
+            BuildScene(default);
+        }
+
+        static void BuildDependencies()
+        {
+            if (!File.Exists(InfluenceObjectsPath)) BuildDependency(InfluenceBuildMenu);
+            if (!File.Exists(SvWorldPath)) BuildDependency(SvBuildMenu);
+        }
+
+        static void BuildScene(Scene destination)
+        {
             var profile = AssetDatabase.LoadAssetAtPath<GiProfile>(InfluenceProfilePath);
             var svWorld = AssetDatabase.LoadAssetAtPath<BondSvLegoWorldSettings>(SvWorldPath);
             var screen = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(ScreenPath);
@@ -45,13 +78,41 @@ namespace Studio.Editor
             LoadOrCreatePanelSettings();
             var grid = profile.Grids[0];
 
-            var scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+            var rebuilding = destination.IsValid();
+            var mode = rebuilding ? NewSceneMode.Additive : NewSceneMode.Single;
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, mode);
+            SceneManager.SetActiveScene(scene);
+            try
+            {
+                PopulateScene(scene, grid.Size, grid.Origin);
+                if (rebuilding)
+                    ReplaceSceneObjects(scene, destination);
+                else
+                {
+                    RegisterNewSceneObjects(scene);
+                    if (!EditorSceneManager.SaveScene(scene, ScenePath))
+                        throw new InvalidOperationException("Could not save " + ScenePath + ".");
+                }
+            }
+            finally
+            {
+                if (rebuilding)
+                {
+                    SceneManager.SetActiveScene(destination);
+                    EditorSceneManager.CloseScene(scene, true);
+                }
+            }
+        }
+
+        static void PopulateScene(Scene scene, float gridSize, Vector2 gridOrigin)
+        {
             var panelSettings = AssetDatabase.LoadAssetAtPath<PanelSettings>(PanelSettingsPath);
-            screen = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(ScreenPath);
-            svWorld = AssetDatabase.LoadAssetAtPath<BondSvLegoWorldSettings>(SvWorldPath);
-            var centre = grid.Origin + new Vector2(grid.Size, grid.Size) * 0.5f;
-            FrameCamera(Camera.main, grid.Size, centre);
-            AddGround(grid.Size, centre);
+            var screen = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(ScreenPath);
+            var svWorld = AssetDatabase.LoadAssetAtPath<BondSvLegoWorldSettings>(SvWorldPath);
+            var centre = gridOrigin + new Vector2(gridSize, gridSize) * 0.5f;
+            foreach (var root in scene.GetRootGameObjects())
+                if (root.TryGetComponent<Camera>(out var camera)) FrameCamera(camera, gridSize, centre);
+            AddGround(gridSize, centre);
 
             var panelObject = new GameObject("Showcase Panel");
             var panelRenderer = panelObject.AddComponent<PanelRenderer>();
@@ -67,24 +128,63 @@ namespace Studio.Editor
             var subScene = new GameObject("Influence Playground Objects").AddComponent<SubScene>();
             subScene.SceneAsset = AssetDatabase.LoadAssetAtPath<SceneAsset>(InfluenceObjectsPath);
             subScene.AutoLoadScene = true;
+        }
 
-            EditorSceneManager.SaveScene(scene, ScenePath);
-            AssetDatabase.SaveAssets();
+        static void RegisterNewSceneObjects(Scene scene)
+        {
+            Undo.IncrementCurrentGroup();
+            var group = Undo.GetCurrentGroup();
+            Undo.SetCurrentGroupName(UndoName);
+            foreach (var root in scene.GetRootGameObjects()) Undo.RegisterCreatedObjectUndo(root, UndoName);
+            Undo.CollapseUndoOperations(group);
+        }
+
+        static void ReplaceSceneObjects(Scene source, Scene destination)
+        {
+            var oldRoots = destination.GetRootGameObjects();
+            Undo.IncrementCurrentGroup();
+            var group = Undo.GetCurrentGroup();
+            Undo.SetCurrentGroupName(UndoName);
+            try
+            {
+                foreach (var root in source.GetRootGameObjects())
+                {
+                    SceneManager.MoveGameObjectToScene(root, destination);
+                    Undo.RegisterCreatedObjectUndo(root, UndoName);
+                }
+                foreach (var root in oldRoots) Undo.DestroyObjectImmediate(root);
+                Undo.CollapseUndoOperations(group);
+                EditorSceneManager.MarkSceneDirty(destination);
+            }
+            catch
+            {
+                Undo.RevertAllDownToGroup(group);
+                throw;
+            }
         }
 
         public static void OpenForPeople()
         {
-            if (!IsBuilt) Build();
-            EditorSceneManager.OpenScene(ScenePath);
+            Open(false);
             StudioWindow.Open();
         }
 
         public static void Open(bool play)
         {
-            if (EditorApplication.isPlaying || !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
-            if (!IsBuilt) Build();
-            EditorSceneManager.OpenScene(ScenePath);
+            if (EditorApplication.isPlayingOrWillChangePlaymode) return;
+            if (SceneManager.GetActiveScene().path != ScenePath)
+            {
+                if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+                BuildMissing();
+                OpenExisting();
+            }
             if (play) EditorApplication.EnterPlaymode();
+        }
+
+        static Scene OpenExisting()
+        {
+            var scene = SceneManager.GetActiveScene();
+            return scene.path == ScenePath ? scene : EditorSceneManager.OpenScene(ScenePath);
         }
 
         static void FrameCamera(Camera camera, float size, Vector2 centre)
@@ -130,9 +230,26 @@ namespace Studio.Editor
             return settings;
         }
 
-        static void RunMenu(string menu)
+        static void BuildDependency(string menu)
         {
+            if (Array.Exists(StudioDemos.BuilderOutputs(menu), File.Exists))
+                throw new InvalidOperationException("Some files for ‘" + menu + "’ are missing. Open that playground to check its saved assets.");
             if (!EditorApplication.ExecuteMenuItem(menu)) throw new InvalidOperationException("The menu item " + menu + " is missing. Is bond in libs/bond?");
+        }
+    }
+
+    [CustomEditor(typeof(StudioShowcase)), CanEditMultipleObjects]
+    sealed class StudioShowcaseInspector : UnityEditor.Editor
+    {
+        public override void OnInspectorGUI()
+        {
+            serializedObject.Update();
+            DrawPropertiesExcluding(serializedObject, nameof(StudioShowcase.PackRule), nameof(StudioShowcase.StepsPerSecond));
+            EditorGUILayout.PropertyField(serializedObject.FindProperty(nameof(StudioShowcase.StepsPerSecond)),
+                new GUIContent("Stat simulation steps per second", "Controls the health and power demo update rate."));
+            EditorGUILayout.LabelField("Pack Rule", EditorStyles.boldLabel);
+            EditorGUILayout.LabelField("Boost power when health runs low and shield is zero", EditorStyles.wordWrappedLabel);
+            serializedObject.ApplyModifiedProperties();
         }
     }
 }

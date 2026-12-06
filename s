@@ -1,34 +1,59 @@
 #!/usr/bin/env bash
 set -u
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)" || exit 1
 LIBS="tl tl.unity tl.unity.ui sv grid-influence sa-motion com.sa.unity bond humanoid-clips needle-cs"
 OUT="$ROOT/Logs/s"
 
 ok() { printf 'ok  %s\n' "$*"; }
 bad() { printf '!   %s\n' "$*"; }
 
-want_version() { sed -n 's/^m_EditorVersion: //p' "$ROOT/ProjectSettings/ProjectVersion.txt"; }
-want_changeset() { sed -n 's/^m_EditorVersionWithRevision: .*(\(.*\))/\1/p' "$ROOT/ProjectSettings/ProjectVersion.txt"; }
+want_version() { sed -n 's/\r$//; s/^m_EditorVersion: //p' "$ROOT/ProjectSettings/ProjectVersion.txt"; }
+want_changeset() { sed -n 's/\r$//; s/^m_EditorVersionWithRevision: .*(\(.*\))/\1/p' "$ROOT/ProjectSettings/ProjectVersion.txt"; }
+
+windows() { [[ "$OSTYPE" = msys* || "$OSTYPE" = cygwin* ]]; }
+
+editor_in() {
+  local path=$1 exe
+  [ -n "$path" ] || return 1
+  if windows; then path=$(cygpath -au "$path") || return 1; fi
+  for exe in "$path" "$path/Editor/Unity" "$path/Editor/Unity.exe" "$path/Contents/MacOS/Unity" "$path/Unity.app/Contents/MacOS/Unity"; do
+    if [ -f "$exe" ] && [ -x "$exe" ]; then printf '%s\n' "$exe"; return 0; fi
+  done
+  return 1
+}
 
 find_editor() {
-  if [ -n "${UNITY:-}" ]; then [ -x "$UNITY" ] && echo "$UNITY"; return; fi
-  local want; want=$(want_version)
+  if [ -n "${UNITY:-}" ]; then editor_in "$UNITY"; return; fi
+  local want registered base
+  want=$(want_version)
+  if command -v unity > /dev/null 2>&1; then
+    registered=$(unity --no-banner editors path "$want" --format human 2>/dev/null) &&
+      editor_in "${registered%$'\r'}" && return
+  fi
   for base in "$HOME/Unity/Hub/Editor" "/c/Program Files/Unity/Hub/Editor" "/Applications/Unity/Hub/Editor"; do
-    for exe in "$base/$want/Editor/Unity" "$base/$want/Editor/Unity.exe" "$base/$want/Unity.app/Contents/MacOS/Unity"; do
-      [ -x "$exe" ] && { echo "$exe"; return; }
-    done
+    editor_in "$base/$want" && return
   done
+  return 1
+}
+
+editor_example() {
+  printf '      Git Bash example: UNITY="D:/Unity/Editors/%s/Editor/Unity.exe" ./s %s\n' "$(want_version)" "$1" >&2
 }
 
 editor() {
-  local exe; exe=$(find_editor)
-  if [ -n "$exe" ]; then echo "$exe"; return; fi
-  bad "Unity $(want_version) is not installed. Run ./s g to install it, or set UNITY to the editor path." >&2
-  exit 1
+  find_editor && return 0
+  if [ -n "${UNITY:-}" ]; then
+    bad "UNITY does not point to a runnable Editor: $UNITY" >&2
+  else
+    bad "Could not find Unity $(want_version). Run ./s g to install it, or set UNITY to the Editor path." >&2
+  fi
+  editor_example o
+  return 1
 }
 
 need_editor() {
-  [ -n "$(find_editor)" ] && { ok "Unity $(want_version) is installed"; return 0; }
+  if find_editor > /dev/null; then ok "Unity $(want_version) is installed"; return 0; fi
+  if [ -n "${UNITY:-}" ]; then editor >/dev/null; return 1; fi
   local want changeset; want=$(want_version); changeset=$(want_changeset)
   if ! command -v unity > /dev/null 2>&1; then
     bad "Unity $want is not installed, and neither is the Unity command line tool. Install the tool, open a new terminal, then run ./s g again:"
@@ -36,10 +61,30 @@ need_editor() {
     echo "      Windows PowerShell:  irm https://unity.com/install.ps1 | iex"
     return 1
   fi
-  echo "Installing Unity $want. Unity asks you to accept its licence: read it and answer."
+  echo "Installing Unity $want. Unity may ask you to accept the Editor Software Terms."
   unity install "$want" --changeset "$changeset" || { bad "Unity did not install. Try: unity install $want --changeset $changeset"; return 1; }
-  [ -n "$(find_editor)" ] || { bad "Unity $want installed somewhere ./s does not look. Set UNITY to the editor path."; return 1; }
+  find_editor > /dev/null || { bad "Could not find the installed Unity $want. Set UNITY to the Editor path."; editor_example g; return 1; }
   ok "Unity $want is installed"
+}
+
+license_guidance() {
+  echo "In Unity Hub, sign in and activate your Unity license. Then run ./s g again."
+}
+
+check_license() {
+  local result code
+  if command -v unity > /dev/null 2>&1; then
+    result=$(unity --no-banner license status --format json 2>&1)
+    code=$?
+    if [[ "$result" = *LICENSE_NOT_ACTIVE* ]] || grep -qi 'no active licen[cs]e' <<< "$result"; then
+      if unity --no-banner license server status --format json >/dev/null 2>&1; then return 0; fi
+      bad "Unity has no active license."
+      license_guidance
+      return 1
+    fi
+    [ "$code" = 0 ] && return 0
+  fi
+  echo "Could not verify the Unity license from the command line. Check the active license in Unity Hub."
 }
 
 check_access() {
@@ -84,31 +129,114 @@ status() {
 }
 
 update() {
+  local lib d top main dirty before after
   for lib in $LIBS; do
-    local d="$ROOT/libs/$lib" main
-    main=$(main_of "$d")
-    git -C "$d" fetch -q origin "$main" || { bad "$lib: fetch failed"; continue; }
-    if [ -n "$(git -C "$d" status --porcelain)" ]; then bad "$lib: has edits, left as it is"; continue; fi
-    local before after
-    before=$(git -C "$d" rev-parse --short HEAD)
-    git -C "$d" checkout -q --detach "origin/$main"
-    after=$(git -C "$d" rev-parse --short HEAD)
+    d="$ROOT/libs/$lib"
+    [ -e "$d/.git" ] &&
+      top=$(git -C "$d" rev-parse --show-toplevel 2>/dev/null) &&
+      top=$(cd "$top" && pwd -P) &&
+      [ "$top" = "$d" ] || {
+        bad "Libraries are missing. Run ./s i first."
+        return 1
+      }
+  done
+
+  for lib in $LIBS; do
+    d="$ROOT/libs/$lib"
+    main=$(main_of "$d") || return 1
+    dirty=$(git -C "$d" status --porcelain) || return 1
+    if [ -n "$dirty" ]; then bad "$lib: has edits, left as it is"; return 1; fi
+    git -C "$d" fetch -q origin "$main" || { bad "$lib: fetch failed"; return 1; }
+    before=$(git -C "$d" rev-parse --short HEAD) || return 1
+    git -C "$d" checkout -q --detach "origin/$main" || { bad "$lib: checkout failed"; return 1; }
+    after=$(git -C "$d" rev-parse --short HEAD) || return 1
     if [ "$before" = "$after" ]; then ok "$lib $after"; else ok "$lib $before -> $after"; fi
   done
   echo "Now run ./s t. When it is green, commit: git add libs && git commit -m 'Move libraries to main'"
 }
 
-batch() {
-  mkdir -p "$OUT"
-  "$(editor)" -batchmode -nographics "$@"
+project_is_open() {
+  if windows; then
+    local native_root
+    native_root=$(cygpath -aw "$ROOT") || return 2
+    STUDIO_PROJECT_PATH="$native_root" MSYS2_ARG_CONV_EXCL='*' powershell.exe -NoProfile -NonInteractive -Command '
+      try {
+        $editors = Get-CimInstance Win32_Process -Filter "Name = `"Unity.exe`"" -ErrorAction Stop
+        foreach ($editor in $editors) {
+          $match = [regex]::Match($editor.CommandLine + "", "(?i)(?:^|\s)-projectPath\s+(?:`"([^`"]+)`"|(\S+))")
+          if ($match.Success) {
+            $path = $match.Groups[1].Value + $match.Groups[2].Value
+            if ([IO.Path]::IsPathRooted($path)) {
+              $fullPath = [IO.Path]::GetFullPath($path).TrimEnd([char]92, [char]47)
+              if ($fullPath -ieq $env:STUDIO_PROJECT_PATH) { exit 0 }
+              continue
+            }
+          }
+          if ([IO.File]::Exists([IO.Path]::Combine($env:STUDIO_PROJECT_PATH, "Temp", "UnityLockfile"))) { exit 0 }
+        }
+        exit 1
+      } catch { exit 2 }
+    '
+    return
+  fi
+
+  if [[ "$OSTYPE" != linux* ]]; then [ -f "$ROOT/Temp/UnityLockfile" ]; return; fi
+  local exe process path arg
+  for process in /proc/[0-9]*; do
+    exe=$(readlink "$process/exe" 2>/dev/null) || continue
+    [ "${exe##*/}" = Unity ] || continue
+    path=""
+    while IFS= read -r -d '' arg; do
+      if [ "$arg" = -projectPath ]; then IFS= read -r -d '' path; break; fi
+    done 2>/dev/null < "$process/cmdline"
+    if [[ "$path" != /* ]]; then path="$process/cwd/$path"; fi
+    [ "$(cd "$path" 2>/dev/null && pwd -P)" = "$ROOT" ] && return 0
+  done
+  return 1
 }
 
-compile() {
-  if pgrep -f "projectPath $ROOT" > /dev/null 2>&1; then bad "Unity has this project open. Close it, then run ./s c again."; return 1; fi
+take_unity_lock() {
+  mkdir -p "$(dirname "$1")" || return 1
+  if ! mkdir "$1" 2>/dev/null; then
+    bad "Could not take the Unity lock at $1. Close this Studio project in Unity first. If Unity is not running, delete that folder."
+    return 1
+  fi
+}
+
+with_batch_editor() (
+  local exe lock="${STUDIO_UNITY_LOCK:-$OUT/unity.lock}" status
+  exe=$(editor) || return 1
+  take_unity_lock "$lock" || return 1
+  trap 'rmdir "$lock"' EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  project_is_open
+  status=$?
+  if [ "$status" = 0 ]; then
+    bad "Close this Studio project in Unity before running this command."
+    return 1
+  elif [ "$status" != 1 ]; then
+    bad "Could not check whether this Studio project is open in Unity."
+    return 1
+  fi
+  mkdir -p "$OUT" || return 1
+  "$@" "$exe"
+)
+
+batch() {
+  local exe=$1; shift
+  "$exe" -batchmode -nographics -projectPath "$ROOT" "$@"
+}
+
+compile() { with_batch_editor compile_batch; }
+
+compile_batch() {
   echo "Compiling every assembly from scratch (a few minutes)."
-  rm -rf "$ROOT/Library/Bee" "$ROOT/Library/ScriptAssemblies"
-  batch -quit -projectPath "$ROOT" -logFile "$OUT/compile.log"
+  rm -rf "$ROOT/Library/Bee" "$ROOT/Library/ScriptAssemblies" || return 1
+  rm -f "$OUT/compile.log" || return 1
+  batch "$1" -quit -logFile "$OUT/compile.log"
   local code=$? errors warnings count
+  if [ ! -f "$OUT/compile.log" ]; then bad "Unity did not create a compile log (exit $code)."; return 1; fi
   errors=$(grep -c 'error CS' "$OUT/compile.log")
   warnings=$(grep -h 'warning [A-Z]*[0-9]*' "$OUT/compile.log" | grep 'libs/\|Assets/' | sort -u)
   count=$(printf '%s' "$warnings" | grep -c .)
@@ -116,43 +244,97 @@ compile() {
   [ "$count" = 0 ] || printf '%s\n' "$warnings" | sed -n 's|.*libs/\([^/]*\)/.*|\1|p; t; s|^.*Assets/.*|Assets|p' | sort | uniq -c | awk '{printf "    %-15s %s warnings\n", $2, $1}'
 }
 
-tests() {
-  local failed=0
+tests() { with_batch_editor test_batch; }
+
+test_batch() {
+  local exe=$1 failed=0 results mode code line total passed fails skipped unsure
+  results=$(mktemp -d "$OUT/tests.XXXXXX") || return 1
   for mode in EditMode PlayMode; do
-    batch -projectPath "$ROOT" -runTests -testPlatform "$mode" -testResults "$OUT/$mode.xml" -logFile "$OUT/$mode.log"
-    local line
-    line=$(grep -o '<test-run [^>]*' "$OUT/$mode.xml" 2>/dev/null | head -1)
-    if [ -z "$line" ]; then bad "$mode: no results (log: Logs/s/$mode.log)"; failed=1; continue; fi
-    local total passed fails skipped unsure
+    batch "$exe" -runTests -testPlatform "$mode" -testResults "$results/$mode.xml" -logFile "$results/$mode.log"
+    code=$?
+    line=""
+    if grep -q '</test-run>' "$results/$mode.xml" 2>/dev/null; then
+      line=$(grep -m1 -o '<test-run [^>]*' "$results/$mode.xml")
+    fi
     total=$(echo "$line" | sed -n 's/.* total="\([0-9]*\)".*/\1/p')
     passed=$(echo "$line" | sed -n 's/.* passed="\([0-9]*\)".*/\1/p')
     fails=$(echo "$line" | sed -n 's/.* failed="\([0-9]*\)".*/\1/p')
     skipped=$(echo "$line" | sed -n 's/.* skipped="\([0-9]*\)".*/\1/p')
     unsure=$(echo "$line" | sed -n 's/.* inconclusive="\([0-9]*\)".*/\1/p')
-    if [ "$fails" = 0 ]; then ok "$mode: $passed of $total passed, $skipped skipped, ${unsure:-0} inconclusive (a test that needs a GPU is inconclusive here)"; else bad "$mode: $fails of $total failed (Logs/s/$mode.xml)"; failed=1; fi
+    if [[ "$total" =~ ^[0-9]+$ && "$total" != 0 && "$passed" =~ ^[0-9]+$ && "$fails" =~ ^[0-9]+$ &&
+          "$skipped" =~ ^[0-9]+$ && "${unsure:-0}" =~ ^[0-9]+$ ]] && [ "$code" = 0 ] && [ "$fails" = 0 ]; then
+      ok "$mode: $passed of $total passed, $skipped skipped, ${unsure:-0} inconclusive (${results#"$ROOT"/}/$mode.xml)"
+    elif [[ "$total" =~ ^[0-9]+$ && "$fails" =~ ^[0-9]+$ && "$fails" != 0 ]] && { [ "$code" = 0 ] || [ "$code" = 2 ]; }; then
+      bad "$mode: $fails of $total tests failed (${results#"$ROOT"/}/$mode.xml)"
+      failed=1
+    elif [ ! -f "$results/$mode.log" ]; then
+      bad "$mode: Unity failed to start (exit $code)."
+      failed=1
+    else
+      bad "$mode: Unity did not complete the test run (exit $code, log: ${results#"$ROOT"/}/$mode.log)"
+      failed=1
+    fi
   done
   return $failed
 }
 
-demos() {
-  batch -quit -projectPath "$ROOT" -executeMethod Studio.Editor.StudioDemos.ImportAllThenQuit -logFile "$OUT/demos-import.log"
-  local imported=$?
-  batch -quit -projectPath "$ROOT" -executeMethod Studio.Editor.StudioDemos.BuildAllThenQuit -logFile "$OUT/demos-build.log"
-  local built=$?
-  cat "$OUT/demos-import.log" "$OUT/demos-build.log" | grep 'STUDIO_DEMO' | sed 's/^.*STUDIO_DEMO /    /'
-  if [ "$imported" = 0 ] && [ "$built" = 0 ]; then ok "demos are set up. Run ./s o and pick one in the Studio window."; else bad "demo set-up failed (logs: Logs/s/demos-import.log, Logs/s/demos-build.log)"; return 1; fi
+demos() { with_batch_editor demos_batch; }
+
+demos_batch() {
+  local exe=$1 phase method code log
+  check_license || return 1
+  for phase in import build; do
+    case "$phase" in
+      import) method=ImportAllThenQuit ;;
+      build) method=BuildAllThenQuit ;;
+    esac
+    log="$OUT/demos-$phase.log"
+    rm -f "$log" || return 1
+    batch "$exe" -quit -executeMethod "Studio.Editor.StudioDemos.$method" -logFile "$log"
+    code=$?
+    if [ -f "$log" ]; then sed -n 's/^.*STUDIO_DEMO /    /p' "$log"; fi
+    if [ "$code" != 0 ] || [ ! -f "$log" ]; then
+      if grep -qiE 'no valid unity editor license|no valid licen[cs]e|licen[cs]e is not active' "$log" 2>/dev/null; then
+        bad "Unity could not start without an active license."
+        license_guidance
+      else
+        bad "Demo $phase failed (exit $code, log: Logs/s/demos-$phase.log)."
+      fi
+      return 1
+    fi
+  done
+  ok "Demos are set up. Run ./s o and pick one in the Studio window."
 }
 
-open_editor() {
-  local exe; exe=$(editor)
-  if [ -f "$ROOT/Temp/UnityLockfile" ] && pgrep -f "projectPath $ROOT" > /dev/null 2>&1; then ok "Unity already has this project open"; return; fi
-  if command -v setsid > /dev/null 2>&1; then
-    (setsid nohup "$exe" -projectPath "$ROOT" -executeMethod Studio.Editor.StudioShowcaseBuilder.OpenForPeople > /dev/null 2>&1 &)
-  else
-    (nohup "$exe" -projectPath "$ROOT" -executeMethod Studio.Editor.StudioShowcaseBuilder.OpenForPeople > /dev/null 2>&1 &)
+open_editor() (
+  local exe pid lock="${STUDIO_UNITY_LOCK:-$OUT/unity.lock}" status
+  project_is_open
+  status=$?
+  if [ "$status" = 0 ]; then
+    ok "In Unity, choose Studio > Demos > Showcase > Open."
+    return 0
+  elif [ "$status" != 1 ]; then
+    bad "Could not check whether this Studio project is open in Unity."
+    return 1
   fi
-  ok "Unity is opening on the Studio Showcase. Press Play. The Studio window lists every other demo."
-}
+  exe=$(editor) || return 1
+  take_unity_lock "$lock" || return 1
+  trap 'rmdir "$lock"' EXIT
+  mkdir -p "$OUT" || return 1
+  (
+    trap '' HUP
+    trap 'rmdir "$lock"' EXIT
+    "$exe" -projectPath "$ROOT" -executeMethod Studio.Editor.StudioShowcaseBuilder.OpenForPeople -logFile "$OUT/open.log"
+  ) </dev/null > "$OUT/open-launch.log" 2>&1 &
+  pid=$!
+  trap - EXIT
+  sleep 0.2
+  if ! kill -0 "$pid" 2>/dev/null; then
+    bad "Unity exited during launch. See Logs/s/open-launch.log and Logs/s/open.log."
+    return 1
+  fi
+  ok "Unity launch requested (log: Logs/s/open.log)."
+)
 
 dotnet_ready() {
   [ -x "$HOME/.dotnet/dotnet" ] && export DOTNET_ROOT="$HOME/.dotnet" PATH="$HOME/.dotnet:$PATH"
@@ -202,6 +384,10 @@ net_together() {
 
 bond_lock() {
   local name url pin head bad=0
+  if [ ! -f "$ROOT/libs/bond/eng/siblings.lock" ]; then
+    bad "Could not check bond's sibling pins. Run ./s i first."
+    return 1
+  fi
   while read -r name url pin; do
     case "$name" in ''|'#'*) continue ;; esac
     head=$(git -C "$ROOT/libs/$name" rev-parse HEAD 2>/dev/null)
@@ -209,6 +395,23 @@ bond_lock() {
   done < "$ROOT/libs/bond/eng/siblings.lock"
   [ "$bad" = 0 ] && ok "bond's sibling pins are studio's pins"
   return $bad
+}
+
+needle_reference() {
+  local venv=$1 venv_python
+  local -a python=(python3)
+  if windows; then
+    if command -v python > /dev/null 2>&1; then python=(python)
+    elif command -v py > /dev/null 2>&1; then python=(py -3)
+    fi
+  fi
+  bash tools/fetch.sh && "${python[@]}" -m venv "$venv" || return 1
+  venv_python="$venv/bin/python"
+  if [ -x "$venv/Scripts/python.exe" ]; then venv_python="$venv/Scripts/python.exe"; fi
+  "$venv_python" -m pip install -q numpy sentencepiece soxr &&
+    "$venv_python" tools/golden.py 40 &&
+    "$venv_python" tools/golden_confidence.py &&
+    "$venv_python" tools/golden_whistle.py
 }
 
 net() {
@@ -219,7 +422,7 @@ net() {
   for lib in tl tl.unity tl.unity.ui sv grid-influence sa-motion bond needle-cs; do
     [ -n "$(git -C "$ROOT/libs/$lib" status --porcelain 2>/dev/null)" ] && bad "$lib has edits: they are tested too"
   done
-  echo "Every library outside Unity, in plain .NET, at the commits studio pins (about 30 minutes)."
+  echo "Standalone .NET checks at the commits Studio pins (about 30 minutes)."
   NET_FAILED=0
   net_step tl tl sh -c 'dotnet build tl.slnx -c Release -m:1 -p:NuGetAudit=false -warnaserror && dotnet test tl.slnx -c Release --no-build -p:NuGetAudit=false'
   net_step tl.unity tl.unity dotnet test tests/Tl.Gen.Plain.Tests -c Release -p:NuGetAudit=false -warnaserror
@@ -229,13 +432,18 @@ net() {
   net_step sa-motion sa-motion bash eng/verify.sh --no-unity
   if [ ! -f "$ROOT/libs/needle-cs/ref/golden/whistle/test/meta.json" ] || [ ! -f "$ROOT/libs/needle-cs/ref/golden/golden.json" ]; then
     echo "    needle-cs makes its reference answers once with Python (15-25 minutes)"
-    net_step needle-cs-ref needle-cs sh -c 'bash tools/fetch.sh && python3 -m venv "$0" && "$0/bin/pip" install -q numpy sentencepiece soxr && "$0/bin/python" tools/golden.py 40 && "$0/bin/python" tools/golden_confidence.py && "$0/bin/python" tools/golden_whistle.py' "$OUT/needle-venv"
+    net_step needle-cs-ref needle-cs needle_reference "$OUT/needle-venv"
   fi
   net_step needle-cs needle-cs sh -c 'bash tools/fetch.sh && dotnet test tests/Needle.Tests -c Release'
   net_step bond bond env BOND_SIBLINGS=any bash eng/bond-verify.sh integration
   net_together || NET_FAILED=1
   bond_lock || NET_FAILED=1
-  if [ "$NET_FAILED" = 0 ]; then ok "every library runs outside Unity (logs: Logs/s/net-*.log)"; else bad "see the lines marked ! above"; return 1; fi
+  if [ "$NET_FAILED" = 0 ]; then
+    ok "Standalone .NET checks passed for the libraries with .NET targets. For Unity packages and scenes, use ./s t."
+  else
+    bad "See the lines marked ! above (logs: Logs/s/net-*.log)."
+    return 1
+  fi
 }
 
 go() {
@@ -248,17 +456,22 @@ studio: every library in one Unity project
 
   g  go       everything: libraries, Unity, demos, then open the showcase
   i  init     get the libraries (after cloning)
-  d  demos    import and build every demo
+  d  demos    import missing samples and build demos for the first time
   o  open     open Unity on the showcase scene
   s  status   which commit each library is on
   u  update   move every library to its latest main
   c  compile  compile everything, count errors and warnings
   t  test     run every library's tests together
-  n  net      run every library outside Unity, in plain .NET
+  n  net      run standalone checks for libraries with .NET targets
+  q  Quit
 EOF
-  printf '\nkey: '
-  read -r key
-  run "$key"
+  local key code
+  while printf '\nkey: ' && IFS= read -r key; do
+    [ -n "$key" ] || continue
+    run "$key"
+    code=$?
+    [ "$code" = 64 ] || return "$code"
+  done
 }
 
 run() {
@@ -273,9 +486,9 @@ run() {
     c|co|com|compile|comile|compiel|complie) compile ;;
     t|te|tes|test|tests|tset|tets) tests ;;
     n|ne|net|dotnet|nte|.net) net ;;
-    "") menu ;;
-    *) bad "unknown key '$1'"; menu ;;
+    q|quit) return 0 ;;
+    *) bad "unknown key '$1'"; return 64 ;;
   esac
 }
 
-run "${1:-}"
+if [ -n "${1:-}" ]; then run "$1"; else menu; fi

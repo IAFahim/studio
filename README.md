@@ -5,36 +5,48 @@ Every library of the stack in one Unity project: **tl** (time), **tl.unity.ui** 
 
 ## Designers: start here (no code)
 
-Copy this one line into a terminal (on Windows, into **Git Bash**) and press Enter:
+On Windows, install **Git for Windows** and **Unity 7000.0.0a22** in Unity Hub. Automatic Editor installation
+requires the Unity CLI.
+
+In Unity Hub, sign in and activate your Unity license. Unity may ask you to accept the Editor Software Terms
+separately. Run the setup command in **Git Bash** on Windows, or in your terminal on Linux.
 
 ```
 git clone https://github.com/IAFahim/studio.git && cd studio && ./s g
 ```
 
-It gets the project and every library, installs Unity **7000.0.0a22** if you do not have it, builds every demo and
-opens Unity on the **Studio Showcase** scene. Press **Play**.
+The command gets the project and libraries, installs the pinned Editor if needed and the Unity CLI is available,
+sets up the demos, and opens **Studio Showcase**. Press **Play**.
 
-- Unity asks you to accept its licence while it installs. Read it and answer: `./s` never answers for you.
-- The first run takes a while (Unity downloads, then every demo builds). After that, `./s o` opens Unity again.
+- On the first run, Unity imports the samples and builds their scenes. After that, `./s o` opens Unity again.
 - You need git, and read access to `IAFahim/studio` and `IAFahim/bond` (both private): ask the owner. If git cannot
   read a library, `./s g` says which one and how to log git in.
+- To set up from Unity Hub, run `./s i` from the cloned `studio` folder, then choose **Unity Hub > Add project
+  from disk**, select `studio`, and choose **Studio > Set Up All Demos** in Unity.
+- Needle runs in a separate Unity project. In Unity Hub, add `libs/needle-cs/unity/NeedleDemo`.
 
 ### The showcase
 
-One scene runs every library at once. There is nothing to press, and every number on the panel is live.
+Studio Showcase presents timelines, influence, crowds, and stats. The scene runs on its own and every number
+on the panel is live.
 
 | Library | What you see |
 |---|---|
 | tl | the orange Leader walks a square on a timeline |
 | Gi | the Leader spreads influence over a grid, and sensors read it |
 | bond | 600 followers crowd round the Leader, steered by the field |
-| sv | a unit is hit until its health runs low, then healed back; a pack rule boosts its Power when health runs low |
+| sv | a unit is hit until its health runs low, then healed back. A pack rule boosts its Power when health runs low and shield is zero |
 | tl.unity.ui | the panel on the left, which shows all of these numbers |
 
-SA is not in the scene: its demos need character models these packages do not ship.
+For skeletal animation, choose **Studio > Demos > sa-motion > Clip Switcher**.
 
 Each library also has demos of its own. Choose **Studio > Demos**: the Studio window lists them, grouped by library.
 Click **Play** next to one.
+
+**Set Up All Demos** imports missing samples and builds demos that have no generated files yet. Use
+**Reset Sample...** on an imported sample to replace it with the package version. To regenerate the Showcase,
+choose **Studio > Rebuild Showcase...** and save the scene when you want to keep the changes.
+Run custom builders listed in **Studio > Settings > More Builders** from their own menus in Unity.
 
 ## The `s` command
 
@@ -44,13 +56,14 @@ Type `./s` alone for a menu. One letter is enough, and small typos are fine.
 |---|---|
 | `g` | everything at once: get the libraries, install Unity if needed, build the demos, open the showcase |
 | `i` | get the libraries into `libs/` (after cloning) |
-| `d` | import every library's samples and build their demo scenes and the showcase |
+| `d` | import missing samples and build demo scenes and the Showcase for the first time |
 | `o` | open Unity on the showcase, with the Studio window |
 | `s` | show which commit each library is on, and whether it has edits |
 | `u` | move every library to its latest `main` |
 | `c` | compile everything and count errors and warnings |
 | `t` | run every library's tests together |
-| `n` | run every library outside Unity, in plain .NET (needs .NET SDK 10.0.404 or newer and Python 3, about 35 minutes; the first run takes longer) |
+| `n` | run standalone checks for libraries with .NET targets (needs .NET SDK 10.0.404 or newer and Python 3, about 35 minutes, longer on the first run) |
+| `q` | quit the menu |
 
 ## What is inside
 
@@ -70,8 +83,9 @@ in `libs/<library>` is used at once by every demo and test here.
 ## Outside Unity
 
 Most of the stack is plain C#: it builds and runs with the .NET 10 SDK (10.0.404 or newer), with no Unity installed.
-`./s n` runs each library's own .NET checks at the commits this project pins, then the tests where the libraries run
-together. needle-cs checks its answers against reference files made by its Python tools: the first `./s n` makes them
+`./s n` runs standalone checks for libraries with .NET targets at the commits this project pins, then the tests where
+the libraries run together. For Unity packages and scenes, use `./s t`. Needle checks its answers against reference files
+made by its Python tools. The first `./s n` makes them
 (15-25 minutes, in a Python venv under `Logs/s`), later runs reuse them.
 
 | Library | Runs in plain .NET | Needs Unity |
@@ -100,10 +114,11 @@ What proves they work together, in plain .NET (bond's `tests/Bond.Integration.Te
 ## Nothing shows? Check these
 
 - **`./s g` says the Unity command line tool is missing.** Run the line it prints, open a new terminal, then run
-  `./s g` again. Or install Unity 7000.0.0a22 with Unity Hub, or set `UNITY` to the path of your editor.
+  `./s g` again. You can also install Unity 7000.0.0a22 with Unity Hub. For an Editor installed on another drive,
+  Git Bash accepts `UNITY="D:/Unity/Editors/7000.0.0a22/Editor/Unity.exe" ./s g`.
 - **A folder in `libs/` is empty.** Run `./s i`.
 - **`./s i` fails on `libs/bond`.** bond is a private repository: you need access to `IAFahim/bond`.
 - **The Studio window says no demo is set up.** Click **Set Up All Demos** in it, or run `./s d`.
 - **A demo has no Play button.** It is set up by hand; click **Read how it works** next to it.
-- **SA demos have no scene.** They need character models that are not in these packages (they live in the `sa`
-  workspace).
+- **To see skeletal animation**, choose **Studio > Demos > sa-motion > Clip Switcher > Play**. Clip Switcher
+  uses the bundled Humanoid Clips mannequin. Robot Kyle is a separate asset for the Kyle Reactions demo.

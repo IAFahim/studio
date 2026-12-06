@@ -17,5 +17,6 @@ namespace Studio.Showcase
         public int Power;
         public bool Boosted;
         public int RulesFired;
+        public bool PowerRuleFailed;
     }
 }
