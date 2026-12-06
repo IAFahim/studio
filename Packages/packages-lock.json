@@ -39,7 +39,7 @@
       "depth": 0,
       "source": "local",
       "dependencies": {
-        "com.sa.motion.unity": "0.1.1",
+        "com.sa.motion.unity": "0.1.2",
         "com.unity.entities": "6.7.0",
         "com.unity.entities.graphics": "6.7.0",
         "com.unity.nuget.newtonsoft-json": "3.2.1"
@@ -50,8 +50,8 @@
       "depth": 0,
       "source": "local",
       "dependencies": {
-        "com.sa.unity": "0.3.9",
-        "com.sa.motion.unity": "0.1.1"
+        "com.sa.unity": "0.4.0",
+        "com.sa.motion.unity": "0.1.2"
       }
     },
     "com.sa.unity.reactions": {
@@ -59,9 +59,9 @@
       "depth": 0,
       "source": "local",
       "dependencies": {
-        "com.sa.unity": "0.3.9",
-        "com.sa.motion.unity": "0.1.1",
-        "com.sa.unity.ik": "0.1.1",
+        "com.sa.unity": "0.4.0",
+        "com.sa.motion.unity": "0.1.2",
+        "com.sa.unity.ik": "0.1.2",
         "com.unity.physics": "6.7.0"
       }
     },
@@ -70,8 +70,8 @@
       "depth": 0,
       "source": "local",
       "dependencies": {
-        "com.sa.unity": "0.3.9",
-        "com.sa.motion.unity": "0.1.1",
+        "com.sa.unity": "0.4.0",
+        "com.sa.motion.unity": "0.1.2",
         "com.tl.unity": "0.3.0-preview.2"
       }
     },
