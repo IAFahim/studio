@@ -2,6 +2,8 @@
 
 Every library here has a plain .NET core that runs without Unity. Unity packages are thin adapters on top. This page lists the .NET parts, so anyone can build, test and speed them up without opening Unity.
 
+What to build next and the rules for it: [BRIEF.md](BRIEF.md).
+
 ## Git URLs
 
 | Library | Git URL | .NET core | Solution |
