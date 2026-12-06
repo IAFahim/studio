@@ -12,6 +12,5 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: bf23d90b39fd47141850f94bdae8b9d1, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Tl.Unity.Tracks.Editor::Tl.Unity.Editor.TlProjectSettings
-  _ticksPerSecond: 60
   _channelNames: []
   _params: []
