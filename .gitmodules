@@ -25,3 +25,6 @@
 [submodule "libs/humanoid-clips"]
 	path = libs/humanoid-clips
 	url = https://github.com/IAFahim/humanoid-clips.git
+[submodule "libs/needle-cs"]
+	path = libs/needle-cs
+	url = https://github.com/IAFahim/needle-cs.git

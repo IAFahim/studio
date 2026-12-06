@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-LIBS="tl tl.unity tl.unity.ui sv grid-influence sa-motion com.sa.unity bond humanoid-clips"
+LIBS="tl tl.unity tl.unity.ui sv grid-influence sa-motion com.sa.unity bond humanoid-clips needle-cs"
 OUT="$ROOT/Logs/s"
 
 ok() { printf 'ok  %s\n' "$*"; }
@@ -62,28 +62,36 @@ init() {
   ok "libraries are in libs/: $LIBS"
 }
 
+main_of() {
+  local head
+  head=$(git -C "$1" symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null)
+  echo "${head#origin/}" | sed 's/^$/main/'
+}
+
 status() {
   printf '%-15s %-9s %-22s %s\n' library commit branch changes
   for lib in $LIBS; do
     local d="$ROOT/libs/$lib"
     if [ ! -e "$d/.git" ]; then printf '%-15s %s\n' "$lib" "missing: run ./s i"; continue; fi
-    local sha branch dirty behind
+    local sha branch dirty behind main
     sha=$(git -C "$d" rev-parse --short HEAD)
     branch=$(git -C "$d" rev-parse --abbrev-ref HEAD)
     dirty=$(git -C "$d" status --porcelain | wc -l | tr -d ' ')
-    behind=$(git -C "$d" rev-list --count HEAD..origin/main 2>/dev/null || echo "?")
-    printf '%-15s %-9s %-22s %s edited, %s behind main\n' "$lib" "$sha" "$branch" "$dirty" "$behind"
+    main=$(main_of "$d")
+    behind=$(git -C "$d" rev-list --count "HEAD..origin/$main" 2>/dev/null || echo "?")
+    printf '%-15s %-9s %-22s %s edited, %s behind %s\n' "$lib" "$sha" "$branch" "$dirty" "$behind" "$main"
   done
 }
 
 update() {
   for lib in $LIBS; do
-    local d="$ROOT/libs/$lib"
-    git -C "$d" fetch -q origin main || { bad "$lib: fetch failed"; continue; }
+    local d="$ROOT/libs/$lib" main
+    main=$(main_of "$d")
+    git -C "$d" fetch -q origin "$main" || { bad "$lib: fetch failed"; continue; }
     if [ -n "$(git -C "$d" status --porcelain)" ]; then bad "$lib: has edits, left as it is"; continue; fi
     local before after
     before=$(git -C "$d" rev-parse --short HEAD)
-    git -C "$d" checkout -q --detach origin/main
+    git -C "$d" checkout -q --detach "origin/$main"
     after=$(git -C "$d" rev-parse --short HEAD)
     if [ "$before" = "$after" ]; then ok "$lib $after"; else ok "$lib $before -> $after"; fi
   done
@@ -146,6 +154,86 @@ open_editor() {
   ok "Unity is opening on the Studio Showcase. Press Play. The Studio window lists every other demo."
 }
 
+dotnet_ready() {
+  [ -x "$HOME/.dotnet/dotnet" ] && export DOTNET_ROOT="$HOME/.dotnet" PATH="$HOME/.dotnet:$PATH"
+  export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
+  local sdk
+  sdk=$(dotnet --list-sdks 2>/dev/null | sed -n 's/^\(10\.0\.4[0-9]*\) .*/\1/p' | sort -t. -k3 -n | tail -1)
+  if [ -z "$sdk" ] || [ "${sdk##*.}" -lt 404 ]; then
+    bad ".NET SDK 10.0.404 or a later 10.0.4xx is needed (needle-cs refuses the runtime older SDKs bring). Install it, then run ./s n again:"
+    echo "      curl -fsSL https://dot.net/v1/dotnet-install.sh | bash -s -- --version 10.0.404"
+    return 1
+  fi
+  ok ".NET SDK $sdk"
+}
+
+net_counts() {
+  local passed failed
+  passed=$(cat "$@" 2>/dev/null | grep -oE 'Passed: +[0-9]+' | awk '{s+=$2} END {print s+0}')
+  failed=$(cat "$@" 2>/dev/null | grep -oE 'Failed: +[0-9]+' | awk '{s+=$2} END {print s+0}')
+  printf '%s passed, %s failed' "$passed" "$failed"
+}
+
+net_step() {
+  local name=$1 dir=$2; shift 2
+  local log="$OUT/net-$name.log" started=$SECONDS
+  echo "    $name: running"
+  (cd "$ROOT/libs/$dir" && "$@") > "$log" 2>&1
+  local code=$? secs=$((SECONDS - started)) counts
+  counts=$(net_counts "$log")
+  [ "$name" = sa-motion ] && counts=$(net_counts "$ROOT"/libs/sa-motion/artifacts/verify/dotnet-*.log)
+  if [ "$code" = 0 ]; then ok "$name: $counts, ${secs} s"; return; fi
+  bad "$name: failed after ${secs} s, $counts (log: Logs/s/net-$name.log)"
+  grep -v '^\s*$' "$log" | tail -1 | cut -c1-300 | sed 's/^/      /'
+  NET_FAILED=1
+}
+
+net_together() {
+  local log="$OUT/net-together.log" line parity
+  (cd "$ROOT/libs/bond" && dotnet test tests/Bond.Integration.Tests -c Release --no-build --nologo \
+    --filter "FullyQualifiedName~SynergyFrameTests|FullyQualifiedName~UnitySmokeParityTests" --logger "console;verbosity=detailed") > "$log" 2>&1
+  local code=$?
+  line=$(grep -m1 -o 'synergy units=.*' "$log")
+  parity=$(grep -c 'Passed .*TheSvPlaygroundSmokeScriptPrintsTheUnityEditorsLineInPlainDotNet' "$log")
+  if [ "$code" != 0 ] || [ -z "$line" ]; then bad "the libraries together: failed (log: Logs/s/net-together.log)"; return 1; fi
+  ok "the libraries in one frame: ${line#synergy }"
+  [ "$parity" -ge 1 ] && ok "plain .NET prints the Unity Editor's BOND_SV_SMOKE line"
+}
+
+bond_lock() {
+  local name url pin head bad=0
+  while read -r name url pin; do
+    case "$name" in ''|'#'*) continue ;; esac
+    head=$(git -C "$ROOT/libs/$name" rev-parse HEAD 2>/dev/null)
+    if [ "$head" != "$pin" ]; then bad "bond's eng/siblings.lock pins $name ${pin:0:7}, studio has ${head:0:7}"; bad=1; fi
+  done < "$ROOT/libs/bond/eng/siblings.lock"
+  [ "$bad" = 0 ] && ok "bond's sibling pins are studio's pins"
+  return $bad
+}
+
+net() {
+  dotnet_ready || return 1
+  mkdir -p "$OUT"
+  git -C "$ROOT" submodule update --init libs/needle-cs > /dev/null 2>&1
+  git -C "$ROOT/libs/tl.unity" submodule update --init external/tl-kinds > /dev/null 2>&1
+  for lib in tl tl.unity tl.unity.ui sv grid-influence sa-motion bond needle-cs; do
+    [ -n "$(git -C "$ROOT/libs/$lib" status --porcelain 2>/dev/null)" ] && bad "$lib has edits: they are tested too"
+  done
+  echo "Every library outside Unity, in plain .NET, at the commits studio pins (about 30 minutes)."
+  NET_FAILED=0
+  net_step tl tl sh -c 'dotnet build tl.slnx -c Release -m:1 -p:NuGetAudit=false -warnaserror && dotnet test tl.slnx -c Release --no-build -p:NuGetAudit=false'
+  net_step tl.unity tl.unity dotnet test tests/Tl.Gen.Plain.Tests -c Release -p:NuGetAudit=false -warnaserror
+  net_step tl.unity.ui tl.unity.ui dotnet test "com.tl.ui/Tests~/Tl.Ui.Tests" -c Release -p:NuGetAudit=false -warnaserror "-p:TlRoot=$ROOT/libs/tl/"
+  net_step sv sv env "TL_ROOT=$ROOT/libs/tl" "TL_UNITY_ROOT=$ROOT/libs/tl.unity" bash eng/v3-verify.sh
+  net_step grid-influence grid-influence sh -c 'dotnet build Gi.slnx -c Release -m:1 -warnaserror && dotnet test Gi.slnx -c Release --no-build'
+  net_step sa-motion sa-motion bash eng/verify.sh --no-unity
+  net_step needle-cs needle-cs sh -c 'bash tools/fetch.sh && if [ ! -f ref/golden/golden.json ]; then echo "needle-cs needs its reference answers once (about 15 CPU minutes): cd libs/needle-cs && pip install numpy sentencepiece && python3 tools/golden.py 40 && python3 tools/golden_confidence.py"; exit 1; fi && dotnet test tests/Needle.Tests -c Release'
+  net_step bond bond env BOND_SIBLINGS=any bash eng/bond-verify.sh integration
+  net_together || NET_FAILED=1
+  bond_lock || NET_FAILED=1
+  if [ "$NET_FAILED" = 0 ]; then ok "every library runs outside Unity (logs: Logs/s/net-*.log)"; else bad "see the lines marked ! above"; return 1; fi
+}
+
 go() {
   check_access && init && need_editor && demos && open_editor
 }
@@ -162,6 +250,7 @@ studio: every library in one Unity project
   u  update   move every library to its latest main
   c  compile  compile everything, count errors and warnings
   t  test     run every library's tests together
+  n  net      run every library outside Unity, in plain .NET
 EOF
   printf '\nkey: '
   read -r key
@@ -179,6 +268,7 @@ run() {
     u|up|upd|update|udpate|upate|updte) update ;;
     c|co|com|compile|comile|compiel|complie) compile ;;
     t|te|tes|test|tests|tset|tets) tests ;;
+    n|ne|net|dotnet|nte|.net) net ;;
     "") menu ;;
     *) bad "unknown key '$1'"; menu ;;
   esac

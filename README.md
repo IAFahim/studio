@@ -50,6 +50,7 @@ Type `./s` alone for a menu. One letter is enough, and small typos are fine.
 | `u` | move every library to its latest `main` |
 | `c` | compile everything and count errors and warnings |
 | `t` | run every library's tests together |
+| `n` | run every library outside Unity, in plain .NET (needs .NET SDK 10.0.404 or newer, about 35 minutes) |
 
 ## What is inside
 
@@ -65,6 +66,36 @@ Type `./s` alone for a menu. One letter is enough, and small typos are fine.
 
 Each library keeps its own repository, history and README; this project only brings them together. A change you make
 in `libs/<library>` is used at once by every demo and test here.
+
+## Outside Unity
+
+Most of the stack is plain C#: it builds and runs with the .NET 10 SDK (10.0.404 or newer), with no Unity installed.
+`./s n` runs each library's own .NET checks at the commits this project pins, then the tests where the libraries run
+together. needle-cs checks its answers against reference files made once by its Python tools (about 15 CPU minutes);
+`./s n` prints the command when they are missing.
+
+| Library | Runs in plain .NET | Needs Unity |
+|---|---|---|
+| tl | all of it: timelines, packs, the generator, the tools | nothing |
+| tl.unity | the plain kind generator | Timeline window authoring, SubScene baking, Burst playback |
+| tl.unity.ui | `com.tl.ui`: what each UI clip writes and how clips combine | `com.tl.unity.ui`: drawing with UI Toolkit |
+| sv | the engine: packs, rules, the frame loop, rewind, the v4 columns, the web designer | the Burst and Entities adapters |
+| Gi | grids, layers, stamps, sensing, file formats, validation | the Entities components, bakers and drawing |
+| SA (`sa-motion`) | clip playback and blending, inertialization, the humanoid rig contract, balance and hit reactions | the Unity bridge and ragdoll packages in `sa-motion/packages` |
+| SA (`com.sa.unity`) | nothing: it is the Unity runtime (skinning on the GPU, Unity.Mathematics) | all of it |
+| humanoid-clips | nothing: animation assets and their editor | all of it |
+| bond | the core, rule checks, the generator, and the glue to sv, tl, Gi, SA and Needle | the ECS systems, the HUD, the playgrounds |
+| needle-cs | the language model runtime and its tool calls | its Unity package and demo |
+
+What proves they work together, in plain .NET (bond's `tests/Bond.Integration.Tests`):
+
+- **One frame of everything.** `SynergyFrameTests` runs 4,096 units through sv, tl, Gi, SA and bond in one frame:
+  0 B allocated once warm, every low-health rule fire runs, a 30-frame rewind lands on the same state in every
+  library, and two runs give the same result. On one core it takes about 0.29 ms for 1,024 units, 0.67 ms for
+  4,096 and 2.9 ms for 16,384 (sv's step is the largest part, then SA, then tl).
+- **The same as Unity.** `UnitySmokeParityTests` plays the sv playground's smoke script with the Unity package's
+  own generated tables and prints the line the Unity Editor prints:
+  `BOND_SV_SMOKE frame=300 digest=0x2794B8B92372276B bond=0xBAD7036EDAA1BA42 replay=same rules=hash-ok fires=1`.
 
 ## Nothing shows? Check these
 
