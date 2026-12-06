@@ -227,7 +227,11 @@ net() {
   net_step sv sv env "TL_ROOT=$ROOT/libs/tl" "TL_UNITY_ROOT=$ROOT/libs/tl.unity" bash eng/v3-verify.sh
   net_step grid-influence grid-influence sh -c 'dotnet build Gi.slnx -c Release -m:1 -warnaserror && dotnet test Gi.slnx -c Release --no-build'
   net_step sa-motion sa-motion bash eng/verify.sh --no-unity
-  net_step needle-cs needle-cs sh -c 'bash tools/fetch.sh && if [ ! -f ref/golden/golden.json ]; then echo "needle-cs needs its reference answers once (about 15 CPU minutes): cd libs/needle-cs && pip install numpy sentencepiece && python3 tools/golden.py 40 && python3 tools/golden_confidence.py"; exit 1; fi && dotnet test tests/Needle.Tests -c Release'
+  if [ ! -f "$ROOT/libs/needle-cs/ref/golden/whistle/test/meta.json" ] || [ ! -f "$ROOT/libs/needle-cs/ref/golden/golden.json" ]; then
+    echo "    needle-cs makes its reference answers once with Python (15-25 minutes)"
+    net_step needle-cs-ref needle-cs sh -c 'bash tools/fetch.sh && python3 -m venv "$0" && "$0/bin/pip" install -q numpy sentencepiece soxr && "$0/bin/python" tools/golden.py 40 && "$0/bin/python" tools/golden_confidence.py && "$0/bin/python" tools/golden_whistle.py' "$OUT/needle-venv"
+  fi
+  net_step needle-cs needle-cs sh -c 'bash tools/fetch.sh && dotnet test tests/Needle.Tests -c Release'
   net_step bond bond env BOND_SIBLINGS=any bash eng/bond-verify.sh integration
   net_together || NET_FAILED=1
   bond_lock || NET_FAILED=1

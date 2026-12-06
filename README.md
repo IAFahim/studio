@@ -50,7 +50,7 @@ Type `./s` alone for a menu. One letter is enough, and small typos are fine.
 | `u` | move every library to its latest `main` |
 | `c` | compile everything and count errors and warnings |
 | `t` | run every library's tests together |
-| `n` | run every library outside Unity, in plain .NET (needs .NET SDK 10.0.404 or newer, about 35 minutes) |
+| `n` | run every library outside Unity, in plain .NET (needs .NET SDK 10.0.404 or newer and Python 3, about 35 minutes; the first run takes longer) |
 
 ## What is inside
 
@@ -71,8 +71,8 @@ in `libs/<library>` is used at once by every demo and test here.
 
 Most of the stack is plain C#: it builds and runs with the .NET 10 SDK (10.0.404 or newer), with no Unity installed.
 `./s n` runs each library's own .NET checks at the commits this project pins, then the tests where the libraries run
-together. needle-cs checks its answers against reference files made once by its Python tools (about 15 CPU minutes);
-`./s n` prints the command when they are missing.
+together. needle-cs checks its answers against reference files made by its Python tools: the first `./s n` makes them
+(15-25 minutes, in a Python venv under `Logs/s`), later runs reuse them.
 
 | Library | Runs in plain .NET | Needs Unity |
 |---|---|---|
