@@ -50,12 +50,14 @@ Landed with it:
 
 ## 2. SA
 
-1. **com.sa.unity 0.4.1**, branch `packet/sa-0.4.1` at `a15df11`: per-playback loop override in the Burst jobs, a valid default sample rate for new rigs, issues #9 and #10. Its Unity gate failed 3 tests:
-   - `SA.Tests.AuthoringTests.NewAndResetRigsUseTheFamilySampleRate`: after `FromJsonOverwrite("{\"SampleRate\":0}")` the rig reads 30, not 0. Loading a saved 0 must keep 0; only new and reset rigs get the default.
-   - `SA.Tests.SharedFamilyJobTests.BurstAndManagedHonorLoopOverridesForTheSameEncodedClip(False)` and `(True)`: `IndexOutOfRangeException`, index 1 in a `DynamicBuffer` of length 1, in the new loop-override test setup (`PlayLoopOverrides`).
-   Fix, rerun the **Unity gate**, then push to main and re-pin the sa superproject and studio.
-2. **sa-inbetween pull request #5**, branch `integrate/shared-family-jobs` at `1f319e5`: review fixes are in. Merge `main` into it first (main moved to `ad83a6b`). Needs a Unity run through an installer-created project, then merge. Moving the installer to com.sa.unity 0.4.x needs the com.sa.unity and Motion Unity pins changed together.
-3. **Grounded ragdoll recovery**, sa-motion branch `exp/grounded-recovery` at `7fb53ab`: `GroundedRecoveryAnchor.TryFit` fits a get-up clip's root to the settled ragdoll and refuses instead of teleporting. 247/247 animation tests on both builds. Next: wire it into the Unity reactions demo (snapshot the rendered bones, re-express them under the fitted root, feed the existing pose decay), then test front, back and side falls and a slope in Play mode before merging. See `docs/grounded-recovery.md` on that branch.
+- **com.sa.unity 0.4.1** is on main (`3bff4ba`), pinned in the sa superproject and here, and green in the L13 gate.
+- **sa-inbetween #5** merged 2026-12-08 as `7493ddf`; the sa superproject pins it (`a4de830`). Before merging:
+  - `main` was merged into the branch.
+  - .NET: 181 passed, 17 skipped, 0 failed.
+  - Unity on the gate machine, in a fresh URP project set up by the installer at the PR commit: 170 passed, 22 skipped (missing assets, Windows-only, NVIDIA), 0 failed. The NVIDIA model was not accepted; that licence is the owner's call.
+  - Found on the way: sa-inbetween#6. The installer checks the raw manifest text, so a package named under `testables` counts as installed.
+  - Moving the installer to com.sa.unity 0.4.x needs the com.sa.unity and Motion Unity pins changed together.
+- **Grounded ragdoll recovery**, sa-motion `exp/grounded-recovery` at `ed9c326` (main merged, 331/331 .NET): `GroundedRecoveryAnchor.TryFit` is ready. Wiring it into the reactions demo is **blocked on content**: no get-up clip exists (sa-motion work packet X2), and the demo resets the pose instead. Needs a get-up clip from the owner. Then: snapshot the rendered bones, re-express them under the fitted root, feed the pose decay, and test front, back and side falls and a slope in Play mode.
 
 ## 3. Known flaky test
 
