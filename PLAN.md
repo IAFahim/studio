@@ -4,7 +4,7 @@ Everything still open across the libraries, in the order it should land. Anyone 
 
 Steps marked **Unity gate** need a machine with Unity 7000.0.0a22 and this studio checkout: `./s c` (compile, must show 0 warnings) and `./s t` (EditMode and PlayMode). `./s n` runs every library's plain .NET checks at the pinned commits.
 
-## State on 2026-12-07, 11:00
+## State on 2026-12-07, 20:30
 
 Landed on main today from the cloud performance rounds, each verified locally and in a combined studio Unity gate (0 warnings, every library test green):
 
@@ -23,24 +23,31 @@ Studio pins all of the above. tl and tl.unity stay on their mains until #704 lan
 
 ## 1. tl council work (pull request IAFahim/tl#704)
 
-Branches: tl `codex/council-fixes` at `d13ad3e4`, tl.unity `codex/council-port` at `af0f67f` (its `external/tl-kinds` is at `d13ad3e4`).
+Branches: tl `codex/council-fixes` at `524747ee` (round tl13), tl.unity `codex/council-port` at `28861ec`. Full handoff with every open finding: https://github.com/IAFahim/tl/pull/704#issuecomment-7484207507
 
-Done since the last review: the `StorageBytesPerRow` finding is fixed, and library assembly no longer rescans (36.1 ms to 0.16 ms on the duplicate-heavy case, byte-identical output). .NET gate green: 1,390 solution tests, 238 `tests/Tl.Systems.Tests`, 284 checked core, 0 warnings, source budget 562,966 of 563,000.
+What #704 does now:
+- **Disabled pulses:** a pulse that arrives while its kind is disabled is dropped on both hosts. Pulses admitted while enabled keep their deferred history.
+- **Job handles:** Unity jobs declare their enablement handles as read-only fields.
+- **Dense path:** when every kind is enabled, cleanup is O(1).
+- **Rewind history:** every library reload, publish or swap starts a fresh history.
+- **Lazy decode order:** a Lazy slot decodes its tick before its side state changes.
 
-Unity gate (2026-12-07 with `d13ad3e4` / `af0f67f`): compiles with 0 warnings; three tl failures remain:
+Rounds tl10 to tl12 tried to keep history across reloads, first by clamping, then by comparing content. Each round of review found new holes, so tl13 drops history at every reload instead.
 
-- `KindPure.DenseOracleTests.DenseRowsMatchExplicitRowsEveryStepThroughEveryControl(Mixed,Eager)` and `(Mixed,Glide)`: only 564 of 5,760 row-steps ran dense in Unity (the test wants at least 576; the .NET host runs 856). Find which rows .NET keeps dense that Unity does not.
-- `KindGame.KindRuleTests.SwappingOneTimelinePreservesTheKeyOfAnother` (PlayMode): expected 1, got 0. The swap still loses the untouched timeline's key in Unity.
+.NET gate at tl13: 1,392 solution tests, 257 `Tl.Systems.Tests` and 286 checked core tests passed, 0 warnings. Source is 559,745 of 563,000 bytes.
+
+Unity gate at tl13 (gate machine, checksum-clean tree, 2026-12-07 20:20): EditMode 852 passed / 2 failed; PlayMode 308 passed / 9 failed.
+- **Six failures, one cause:** `TlTimelineSwapJob` schedules with a `Temp` native array, which Unity rejects. It must be `TempJob`.
+- **Five failures, one leak:** `PublishingStartsFreshNextHistory(*, 3)` and `PublishingDoesNotInvertAnActiveTickZeroPulse(False)` show history surviving a publish in Unity.
 
 Open, in order:
+1. **Round tl14 (running):** history depends on one generation counter, bumped wherever its data is written and checked where history is used. That closes the four review findings: `TlLibrary.Publish` skipping the sweep, the sweep missing `Disabled` entities, same-epoch `KindStore` recreation, and marker tables. The round also fixes the two Unity causes above and adds the cloud team's four Lazy-swap cases. Hard limits: no content stamps; no format, ABI or snapshot change; at most the Republish and Mixed digests move; source grows by at most 600 bytes.
+2. **Gates:** mirror into tl.unity with the four syncs, each also with `--check`. Run the studio Unity gate on the gate machine (take `~/ci-home/gate.lock` first) and a clean read-only review.
+3. **Merge:** merge #704, then push tl.unity `codex/council-port` to main.
+4. **sv and bond:** run sv `eng/tl-plain-sync.sh sync`, then the bond `InstanceKey` follow-up and `eng/bond-verify.sh pin`. Repin studio.
+5. **Port the old-main tl performance work** onto the council storage, deliberately and piece by piece.
 
-1. Fix the three Unity failures above, and the two remaining review findings on #704: P1, a Unity live swap leaves a `Next` return point past a swapped timeline's length; P2, a pulse fired while its kind is disabled is dropped by .NET but held by Unity, and Unity's buffers grow while disabled. The cloud team's `council/P2-regression-only.patch` (studio-branch-ready-source bundle) is a failing-first Unity test for that P2; land it with the fix. Each fix needs a regression test in both hosts.
-2. Mirror into tl.unity: copy into `external/tl-kinds`, then `bash eng/sync-tl-core.sh`, `bash eng/build-generators.sh`, `bash eng/sync-parity.sh`, `bash eng/sync-tl-bake.sh`, each also with `--check`.
-3. **Unity gate** with studio's `libs/tl` and `libs/tl.unity` on the new commits, and sv's vendored generator copied from the new tl.unity.
-4. Paired A/B of the 10 benchmarks against main on an idle machine. Merge `main` into the branch if it moved; all CI checks green; merge #704.
-5. Push tl.unity `codex/council-port` to tl.unity main.
-6. sv: `TL_UNITY_ROOT=<tl.unity at main> bash eng/tl-plain-sync.sh sync`, pull request, merge on green. Then bond: use the new `InstanceKey` on grant-owned starts in `src/Sv.Bond/TlBondBridge.cs` and the Unity `BondTlHost` (council decision tl-10), and re-pin `eng/siblings.lock` with `bash eng/bond-verify.sh pin` from `studio/libs/bond`.
-7. The tl performance work for the old main (`from-default/tl.patch`, snapshot fast-path cache) needs a deliberate port onto the council storage: keep its Deferred, Firing, provenance, spill and origin behaviour. Never replace `KindTable.cs` or `PlaybackModel.cs` wholesale.
+Filed and out of scope: tl#705 (.NET Mixed dense coverage fell from 839 to 478 row-steps) and tl.unity#76 (publish drops admitted pulses; this already happens on main).
 
 ## 2. SA
 
@@ -53,7 +60,7 @@ Open, in order:
 
 ## 3. Known flaky test
 
-`MenuSample.Tests.MenuTests.ScreensSwapOnOneChannelSettingsWriteEcsCancelGoesBackAndTheHotkeyPauses` (PlayMode) sometimes reports 160 B allocated by UI Toolkit's update at rest. It failed in two of the last four studio gates with different tl.unity commits (council and main), so it is not caused by the tl work. Find the allocation or make the measurement robust to it.
+The Menu rest-allocation test is resolved. Its 160 B failures came from a stale imported sample, and `./s c`, `./s t` and `./s d` now refresh samples from their packages. On the gate machine with studio's pins it passes in the full PlayMode suite (0 B over 744 ticks). A 344 B failure appeared only with #704's tl.unity. If it returns, the test reports the frame, the timeline state and the profiler's GC.Alloc call stacks.
 
 needle-cs CI has timing tests that fail on shared runners and pass locally: `ChannelTests.MultipleProducersAndConsumersLoseNoTickets(capacity: 1, perProducer: 8192)`, `SharedChannelTests.PingPongRoundTripStaysUnderTwentyMicroseconds`, and `BatchedHostTests.SingleRequestLatencyMatchesSingleHost` (79 ms against 39 ms on linux-arm64; passes 3 of 3 locally). Make them measure relative to the runner, or move them to a benchmark job that reports without failing.
 
