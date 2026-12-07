@@ -4,7 +4,7 @@ Everything still open across the libraries, in the order it should land. Anyone 
 
 Steps marked **Unity gate** need a machine with Unity 7000.0.0a22 and this studio checkout: `./s c` (compile, must show 0 warnings) and `./s t` (EditMode and PlayMode). `./s n` runs every library's plain .NET checks at the pinned commits.
 
-## State on 2026-12-07, 20:30
+## State on 2026-12-08
 
 Landed on main today from the cloud performance rounds, each verified locally and in a combined studio Unity gate (0 warnings, every library test green):
 
@@ -21,48 +21,31 @@ Final studio check on these pins: Unity compiles with 0 warnings, EditMode 839 p
 
 Studio pins all of the above. tl and tl.unity stay on their mains until #704 lands.
 
-## 1. tl council work (pull request IAFahim/tl#704)
+## 1. tl council work: merged 2026-12-08
 
-Branches: tl `codex/council-fixes` at `524747ee` (round tl13), tl.unity `codex/council-port` at `28861ec`. Full handoff with every open finding: https://github.com/IAFahim/tl/pull/704#issuecomment-7484207507
+IAFahim/tl#704 is merged into tl main `6f740e50`. It brings:
+- **tl-1:** exact rated crossings.
+- **tl-3:** rewind back through `Next`, with return points checked when used. A reload, publish or swap starts a fresh history.
+- **tl-10:** keyed instances. A second start of a playing timeline runs a second instance; stop by id stops every match; a start can carry an `InstanceKey`.
+- **Disabled pulses:** one rule on both hosts. A pulse whose kind is disabled when it is delivered is dropped. Unity used to apply it after re-enable; that changed on purpose and closed tl#708.
 
-What #704 does now:
-- **Disabled pulses:** a pulse that arrives while its kind is disabled is dropped on both hosts. Pulses admitted while enabled keep their deferred history.
-- **Job handles:** Unity jobs declare their enablement handles as read-only fields.
-- **Dense path:** when every kind is enabled, cleanup is O(1).
-- **Rewind history:** every library reload, publish or swap starts a fresh history.
-- **Lazy decode order:** a Lazy slot decodes its tick before its side state changes.
+tl-4 (undoing tick-zero pulses on backward exit) left the PR in round 16 and is now tl#707. Recomputing an inverse from data that can change never converged; the design has to store the applied value.
 
-Rounds tl10 to tl12 tried to keep history across reloads, first by clamping, then by comparing content. Each round of review found new holes, so tl13 drops history at every reload instead.
+Landed with it:
+- **tl.unity** main `e730e0c`. CI checks the five syncs, including `eng/sync-unity-fixtures.sh` for the checked-in generated fixtures.
+- **sv** main `1bcec2e` (sv#149): vendored generator, CI pin, and a rollback test that counts live playbacks.
+- **bond** main `c80e427`: grant-owned starts carry the grant id as their `InstanceKey`, and a grant close stops only its own instance. `eng/siblings.lock` is repinned.
 
-.NET gate at tl13: 1,392 solution tests, 257 `Tl.Systems.Tests` and 286 checked core tests passed, 0 warnings. Source is 559,745 of 563,000 bytes.
+**Gate results:**
+- **Studio Unity gate** on the gate machine with all of the above: EditMode 865, PlayMode 342 passed, 0 failed.
+- **KindShape A/B** against old main: step time -2% to +4.4%, 0 B warm allocation, resident memory +3% to +12% per row.
 
-Unity gate at tl13 (gate machine, checksum-clean tree, 2026-12-07 20:20): EditMode 852 passed / 2 failed; PlayMode 308 passed / 9 failed.
-- **Six failures, one cause:** `TlTimelineSwapJob` schedules with a `Temp` native array, which Unity rejects. It must be `TempJob`.
-- **Five failures, one leak:** `PublishingStartsFreshNextHistory(*, 3)` and `PublishingDoesNotInvertAnActiveTickZeroPulse(False)` show history surviving a publish in Unity.
-
-Since then:
-- **tl14:** a generation sweep covers every publish path, including disabled entities, and the swap buffer was fixed. The Unity gate went from 11 failures to 1.
-- **tl15:** history is validated at every point where it is used.
-- **Review of tl15:** 7 P1s remained. 4 came from tl-4 (undoing tick-zero pulses by recomputing the inverse), and 2 broke forward behaviour that main already had.
-- **Council decision (2026-12-07):** tl-4 leaves #704 and becomes tl#707, a design question about storing the applied value. On backward exit, tick-zero pulses stay applied, as on main. Stop rule: if the next review still finds a P1 in tl-3's return points, tl-3 leaves too.
-
-Speed A/B on the gate machine (main c39e92ce against tl14): step time is within -3% to +4%, with 0 B allocated. Entity-domain resident memory per row is up to 3x higher, because every row keeps its own crossings buffer. Follow-up after merge: one shared buffer per tick.
-
-Filed: tl#706 (restoring a snapshot into a new store reads a missing pulse table; pre-existing on main). tl.unity#76 gained the `Add` use-after-free (also on main).
-
-Open, in order:
-1. **Round tl16 (running):**
-   - Remove tl-4 from both hosts and all four emitters.
-   - Marker registration goes back to main's behaviour.
-   - The .NET flush drops hits for disabled rows.
-   - One kind-free return-point rule on both hosts.
-   - A foreign store's `Run` throws.
-   - Regenerate the checked-in Unity fixtures and add a check that fails when they are stale.
-   - Source must shrink. Digests that undo tick-zero pulses may move, as long as Unity and .NET stay equal.
-2. **Gates:** mirror into tl.unity with the four syncs. Run the studio Unity gate on the gate machine and tl.unity CI. Then a strict-bar review: crash, parity break, or a wrong value through supported API introduced by #704. Then rerun the A/B on the final head.
-3. **Merge:** merge #704, then push tl.unity `codex/council-port` to main.
-4. **sv and bond:** run sv `eng/tl-plain-sync.sh sync`, then the bond `InstanceKey` follow-up and `eng/bond-verify.sh pin`. Repin studio.
-5. **Port the old-main tl performance work** onto the council storage, deliberately and piece by piece.
+**Open:**
+- **tl#707:** the tl-4 design.
+- **tl#706:** a snapshot restored into a new store reads a missing pulse table (pre-existing).
+- **tl.unity#76:** publish drops admitted pulses, and `Add` frees tables a published singleton still uses (pre-existing).
+- **tl#705:** .NET Mixed dense coverage.
+- **Old-main tl performance work:** `from-default/tl.patch`, snapshot fast-path cache. Port it onto the council storage piece by piece. Never replace `KindTable.cs` or `PlaybackModel.cs` wholesale.
 
 ## 2. SA
 
