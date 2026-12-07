@@ -44,7 +44,8 @@ Landed with it:
 - **tl#707:** the tl-4 design.
 - **tl#706:** a snapshot restored into a new store reads a missing pulse table (pre-existing).
 - **tl.unity#76:** publish drops admitted pulses, and `Add` frees tables a published singleton still uses (pre-existing).
-- **tl#705:** .NET Mixed dense coverage.
+- **tl#705:** .NET Mixed dense coverage is still 478 on main, against 839 before; spilled rows do not recertify.
+- **tl.unity#77:** recreating the tick system resets the dense clock (pre-existing; #704 adds the `Next` return case). Prefab clones and moved entities keep stale return points.
 - **Old-main tl performance work:** `from-default/tl.patch`, snapshot fast-path cache. Port it onto the council storage piece by piece. Never replace `KindTable.cs` or `PlaybackModel.cs` wholesale.
 
 ## 2. SA
