@@ -40,14 +40,29 @@ Unity gate at tl13 (gate machine, checksum-clean tree, 2026-12-07 20:20): EditMo
 - **Six failures, one cause:** `TlTimelineSwapJob` schedules with a `Temp` native array, which Unity rejects. It must be `TempJob`.
 - **Five failures, one leak:** `PublishingStartsFreshNextHistory(*, 3)` and `PublishingDoesNotInvertAnActiveTickZeroPulse(False)` show history surviving a publish in Unity.
 
+Since then:
+- **tl14:** a generation sweep covers every publish path, including disabled entities, and the swap buffer was fixed. The Unity gate went from 11 failures to 1.
+- **tl15:** history is validated at every point where it is used.
+- **Review of tl15:** 7 P1s remained. 4 came from tl-4 (undoing tick-zero pulses by recomputing the inverse), and 2 broke forward behaviour that main already had.
+- **Council decision (2026-12-07):** tl-4 leaves #704 and becomes tl#707, a design question about storing the applied value. On backward exit, tick-zero pulses stay applied, as on main. Stop rule: if the next review still finds a P1 in tl-3's return points, tl-3 leaves too.
+
+Speed A/B on the gate machine (main c39e92ce against tl14): step time is within -3% to +4%, with 0 B allocated. Entity-domain resident memory per row is up to 3x higher, because every row keeps its own crossings buffer. Follow-up after merge: one shared buffer per tick.
+
+Filed: tl#706 (restoring a snapshot into a new store reads a missing pulse table; pre-existing on main). tl.unity#76 gained the `Add` use-after-free (also on main).
+
 Open, in order:
-1. **Round tl14 (running):** history depends on one generation counter, bumped wherever its data is written and checked where history is used. That closes the four review findings: `TlLibrary.Publish` skipping the sweep, the sweep missing `Disabled` entities, same-epoch `KindStore` recreation, and marker tables. The round also fixes the two Unity causes above and adds the cloud team's four Lazy-swap cases. Hard limits: no content stamps; no format, ABI or snapshot change; at most the Republish and Mixed digests move; source grows by at most 600 bytes.
-2. **Gates:** mirror into tl.unity with the four syncs, each also with `--check`. Run the studio Unity gate on the gate machine (take `~/ci-home/gate.lock` first) and a clean read-only review.
+1. **Round tl16 (running):**
+   - Remove tl-4 from both hosts and all four emitters.
+   - Marker registration goes back to main's behaviour.
+   - The .NET flush drops hits for disabled rows.
+   - One kind-free return-point rule on both hosts.
+   - A foreign store's `Run` throws.
+   - Regenerate the checked-in Unity fixtures and add a check that fails when they are stale.
+   - Source must shrink. Digests that undo tick-zero pulses may move, as long as Unity and .NET stay equal.
+2. **Gates:** mirror into tl.unity with the four syncs. Run the studio Unity gate on the gate machine and tl.unity CI. Then a strict-bar review: crash, parity break, or a wrong value through supported API introduced by #704. Then rerun the A/B on the final head.
 3. **Merge:** merge #704, then push tl.unity `codex/council-port` to main.
 4. **sv and bond:** run sv `eng/tl-plain-sync.sh sync`, then the bond `InstanceKey` follow-up and `eng/bond-verify.sh pin`. Repin studio.
 5. **Port the old-main tl performance work** onto the council storage, deliberately and piece by piece.
-
-Filed and out of scope: tl#705 (.NET Mixed dense coverage fell from 839 to 478 row-steps) and tl.unity#76 (publish drops admitted pulses; this already happens on main).
 
 ## 2. SA
 
