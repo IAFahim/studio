@@ -228,9 +228,52 @@ batch() {
   "$exe" -batchmode -nographics -projectPath "$ROOT" "$@"
 }
 
+sample_list() {
+  awk '
+    function value(line) { sub(/^[^:]*:[[:space:]]*"/, "", line); sub(/".*$/, "", line); return line }
+    /"samples"[[:space:]]*:/ { inside = 1; next }
+    !inside && top == "" && /"displayName"[[:space:]]*:/ { top = value($0) }
+    inside && /"displayName"[[:space:]]*:/ { name = value($0) }
+    inside && /"path"[[:space:]]*:/ { path = value($0) }
+    inside && /}/ { if (name != "" && path != "") print top "\t" name "\t" path; name = ""; path = "" }
+    inside && /^[[:space:]]*\]/ { inside = 0 }
+  ' "$1"
+}
+
+refresh_samples() {
+  local package top name path source copy file relative copied=0 removed=0 before names=""
+  while IFS= read -r package; do
+    [ -f "$ROOT/$package/package.json" ] || continue
+    while IFS=$'\t' read -r top name path; do
+      source="$ROOT/$package/$path"
+      [ -d "$source" ] || continue
+      for copy in "$ROOT/Assets/Samples/$top"/*/"$name"; do
+        [ -d "$copy" ] || continue
+        before=$((copied + removed))
+        while IFS= read -r -d '' file; do
+          relative=${file#"$source"/}
+          cmp -s "$file" "$copy/$relative" && continue
+          mkdir -p "$(dirname "$copy/$relative")" && cp "$file" "$copy/$relative" || return 1
+          copied=$((copied + 1))
+        done < <(find "$source" -type f -print0)
+        while IFS= read -r -d '' file; do
+          relative=${file#"$copy"/}
+          [ -e "$source/$relative" ] && continue
+          rm -f "$file" "$file.meta" || return 1
+          removed=$((removed + 1))
+        done < <(find "$copy" -type f \( -name '*.cs' -o -name '*.asmdef' -o -name '*.asmref' \) -print0)
+        [ $((copied + removed)) = "$before" ] || names="$names, $name"
+      done
+    done < <(sample_list "$ROOT/$package/package.json")
+  done < <(sed -n 's/^ *"[^"]*": *"file:\.\.\/\(libs\/[^"]*\)".*/\1/p' "$ROOT/Packages/manifest.json")
+  if [ $((copied + removed)) = 0 ]; then ok "imported samples match their packages"
+  else ok "imported samples refreshed from their packages: $copied files copied, $removed removed (${names#, })"; fi
+}
+
 compile() { with_batch_editor compile_batch; }
 
 compile_batch() {
+  refresh_samples || return 1
   echo "Compiling every assembly from scratch (a few minutes)."
   rm -rf "$ROOT/Library/Bee" "$ROOT/Library/ScriptAssemblies" || return 1
   rm -f "$OUT/compile.log" || return 1
@@ -248,6 +291,7 @@ tests() { with_batch_editor test_batch; }
 
 test_batch() {
   local exe=$1 failed=0 results mode code line total passed fails skipped unsure
+  refresh_samples || return 1
   results=$(mktemp -d "$OUT/tests.XXXXXX") || return 1
   for mode in EditMode PlayMode; do
     batch "$exe" -runTests -testPlatform "$mode" -testResults "$results/$mode.xml" -logFile "$results/$mode.log"
@@ -283,6 +327,7 @@ demos() { with_batch_editor demos_batch; }
 demos_batch() {
   local exe=$1 phase method code log
   check_license || return 1
+  refresh_samples || return 1
   for phase in import build; do
     case "$phase" in
       import) method=ImportAllThenQuit ;;
