@@ -14,6 +14,7 @@ for pin in "$@"; do
   ref=${pin#*=}
   git -C "$path" fetch -q origin "$ref" && git -C "$path" checkout -q -f FETCH_HEAD || { echo "cannot check out $ref in $path"; exit 1; }
 done
+git submodule --quiet foreach 'git clean -fdq'
 git submodule --quiet foreach 'echo "$sm_path $(git rev-parse --short HEAD)"'
 out=$root/gate-$name
 rm -rf "$out"
