@@ -42,7 +42,7 @@ Push the branches first, then from any PC:
 ssh llm 'bash -s' -- my-run libs/tl.unity=codex/77-dense-clock libs/tl=main < eng/llm/gate.sh
 ```
 
-It waits for the gate lock, checks out studio `origin/main` with the given submodule refs, runs `./s c` and `./s t` in the `ci` container, prints the `ok` and `!` lines and lists `.meta` files Unity created. Copy those `.meta` files back with `scp llm:ci-home/studio/<path> .` and commit them; never write a `.meta` by hand. Logs stay in `~/ci-home/gate-<name>` on llm.
+To run only some tests, put the Unity test filter first: `ssh llm 'S_TEST_FILTER="SA.Reactions" bash -s' -- my-run ... < eng/llm/gate.sh` (passed to Unity as `-testFilter`; an empty filter runs everything). It waits for the gate lock, checks out studio `origin/main` with the given submodule refs, runs `./s c` and `./s t` in the `ci` container, prints the `ok` and `!` lines and lists `.meta` files Unity created. Copy those `.meta` files back with `scp llm:ci-home/studio/<path> .` and commit them; never write a `.meta` by hand. Logs stay in `~/ci-home/gate-<name>` on llm.
 
 ## tl benchmark A/B on llm
 

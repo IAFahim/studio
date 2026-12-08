@@ -294,7 +294,7 @@ test_batch() {
   refresh_samples || return 1
   results=$(mktemp -d "$OUT/tests.XXXXXX") || return 1
   for mode in EditMode PlayMode; do
-    batch "$exe" -runTests -testPlatform "$mode" -testResults "$results/$mode.xml" -logFile "$results/$mode.log"
+    batch "$exe" -runTests -testPlatform "$mode" ${S_TEST_FILTER:+-testFilter "$S_TEST_FILTER"} -testResults "$results/$mode.xml" -logFile "$results/$mode.log"
     code=$?
     line=""
     if grep -q '</test-run>' "$results/$mode.xml" 2>/dev/null; then
