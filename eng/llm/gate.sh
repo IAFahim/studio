@@ -22,5 +22,8 @@ docker exec -u runner -e DISPLAY=:0 -e HOME=/home/runner -e S_TEST_FILTER="${S_T
 d=$(ls -td "$root"/studio/Logs/s/tests.* 2>/dev/null | head -1)
 [ -n "$d" ] && cp -r "$d" "$out/tests"
 grep -hE '^(ok|!) ' "$out/c.log" "$out/t.log"
-git submodule --quiet foreach 'git ls-files --others --exclude-standard -- "*.meta" | sed "s|^|$sm_path/|"'
+git submodule --quiet foreach 'git ls-files --others --exclude-standard -- "*.meta" | sed "s|^|$sm_path/|"' > "$out/new-meta.txt"
+while IFS= read -r meta; do
+  mkdir -p "$out/meta/$(dirname "$meta")" && cp "$root/studio/$meta" "$out/meta/$meta" && echo "$meta (saved as ~/ci-home/gate-$name/meta/$meta)"
+done < "$out/new-meta.txt"
 echo "gate $name done: logs in ~/ci-home/gate-$name"
