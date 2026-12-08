@@ -80,3 +80,6 @@ jobs:
           bash ./s t > Logs/s/driver-tests.log 2>&1 || { echo 'Unity tests failed; inspect runner-local logs.' >&2; exit 1; }
       - name: Verify fresh test receipts and zero owned-source warnings
         run: '"$PYTHON" eng/verify-unity-ci.py results'
+      - name: Verify Unity did not change the pinned project
+        if: ${{ !cancelled() }}
+        run: git diff --quiet HEAD -- Packages ProjectSettings
