@@ -18,7 +18,7 @@ git submodule --quiet foreach 'echo "$sm_path $(git rev-parse --short HEAD)"'
 out=$root/gate-$name
 rm -rf "$out"
 mkdir -p "$out"
-docker exec -u runner -e DISPLAY=:0 -e HOME=/home/runner -e S_TEST_FILTER="${S_TEST_FILTER:-}" -w /home/runner/studio ci bash -lc "export PATH=\$HOME/.dotnet:\$HOME/.local/bin:\$PATH DOTNET_ROOT=\$HOME/.dotnet; ./s c > /home/runner/gate-$name/c.log 2>&1; ./s t > /home/runner/gate-$name/t.log 2>&1"
+docker exec -u runner -e DISPLAY=:0 -e HOME=/home/runner -e S_TEST_FILTER="${S_TEST_FILTER:-}" -e UNITY="${UNITY:-}" -w /home/runner/studio ci bash -lc "export PATH=\$HOME/.dotnet:\$HOME/.local/bin:\$PATH DOTNET_ROOT=\$HOME/.dotnet; ./s c > /home/runner/gate-$name/c.log 2>&1; ./s t > /home/runner/gate-$name/t.log 2>&1"
 d=$(ls -td "$root"/studio/Logs/s/tests.* 2>/dev/null | head -1)
 [ -n "$d" ] && cp -r "$d" "$out/tests"
 grep -hE '^(ok|!) ' "$out/c.log" "$out/t.log"
