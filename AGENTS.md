@@ -47,6 +47,7 @@ Who uses it:
 ## How work flows
 
 - **Change a library.** `cd libs/<repo>`, `git switch main` (a submodule starts detached), edit, run that library's gates and `./s t` here, commit and push in that repo by its rules. Then here: `git add libs/<repo>` and commit the new pin.
+- **Several PCs and vendors at once.** Read `docs/multi-pc.md`: how to hand a task to an agent on another PC, the rules every agent follows, and how to run the Unity gate and benchmarks on the llm PC with `eng/llm/gate.sh` and `eng/llm/ab.sh`.
 - **Move every library to its latest main.** `./s u`, then `./s t`; commit the pins when green.
 - **What git keeps in `Assets/`.** `.gitignore` is an allowlist: only `Assets/Studio`, `Assets/Settings` and the input actions. Imported samples, built demo scenes, `Tl Generated` (tl writes it on every load), and what tests leave behind are derived and stay out. Add a folder to the allowlist only when it is real studio content.
 
