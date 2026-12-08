@@ -3,7 +3,7 @@ set -u
 name=${1:?usage: ssh llm 'bash -s' -- NAME [libs/x=REF ...] < eng/llm/gate.sh}
 shift
 root=$HOME/ci-home
-until mkdir "$root/gate.lock" 2>/dev/null; do echo "waiting for the llm gate lock"; sleep 60; done
+until ! pgrep -f Runner.Worker >/dev/null && mkdir "$root/gate.lock" 2>/dev/null; do echo "waiting for the llm gate lock or a CI job"; sleep 60; done
 trap 'rmdir "$root/gate.lock"' EXIT
 cd "$root/studio" || exit 1
 git fetch -q origin || exit 1

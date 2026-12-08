@@ -5,7 +5,7 @@ pr=${2:?pr ref}
 shift 2
 args=${*:---rows 10000,50000 --active 40,100 --live 8 --runs 3}
 root=$HOME/ci-home
-until ! pgrep -f "projectPat[h] /home/runner/studio" >/dev/null && mkdir "$root/gate.lock" 2>/dev/null; do echo "waiting for the llm box"; sleep 60; done
+until ! pgrep -f "projectPat[h] /home/runner/studio" >/dev/null && ! pgrep -f Runner.Worker >/dev/null && mkdir "$root/gate.lock" 2>/dev/null; do echo "waiting for the llm box"; sleep 60; done
 trap 'rmdir "$root/gate.lock"' EXIT
 for side in base pr; do
   dir=$root/bench-git/$side
