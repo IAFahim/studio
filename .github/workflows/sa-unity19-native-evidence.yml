@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   editmode:
-    if: github.repository == 'IAFahim/studio' && github.event_name == 'push' && github.ref == 'refs/heads/dot/sa-unity19-native-evidence' && github.event.before == '5d157de15fcc346f4b590cc75abbc4f3ddd7480e' && !github.event.deleted
+    if: github.repository == 'IAFahim/studio' && github.event_name == 'push' && github.ref == 'refs/heads/dot/sa-unity19-native-evidence' && github.event.before == 'b45881b6ffbb04c23557d754db29e579e319300e' && !github.event.deleted
     runs-on: [self-hosted, Linux, X64, unity]
     timeout-minutes: 42
     env:
@@ -24,7 +24,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           ref: ${{ github.sha }}
-          fetch-depth: 10
+          fetch-depth: 12
           persist-credentials: false
           submodules: false
           path: _sa-unity19-evidence/studio
@@ -49,7 +49,10 @@ jobs:
           pinfix=18ff39484bf60951d9a4269666cc171abe579aba
           resultfix=ada0150e13099d589492e1226ccd37ebfaa7a5a7
           envelopetest=5d157de15fcc346f4b590cc75abbc4f3ddd7480e
-          [[ "$(git rev-list --parents -n 1 HEAD)" == "$GITHUB_SHA $envelopetest" ]]
+          shapes=b45881b6ffbb04c23557d754db29e579e319300e
+          [[ "$(git rev-list --parents -n 1 HEAD)" == "$GITHUB_SHA $shapes" ]]
+          [[ "$(git rev-list --parents -n 1 "$shapes")" == "$shapes $envelopetest" ]]
+          [[ "$(git rev-parse "$shapes:$workflow")" == c601493eb719e7f15540d657815ef3ad1fba7cd2 ]]
           [[ "$(git rev-list --parents -n 1 "$envelopetest")" == "$envelopetest $resultfix" ]]
           [[ "$(git rev-parse "$envelopetest:$workflow")" == f6160555f95795784282a61a84a8b03066343bd3 ]]
           [[ "$(git rev-list --parents -n 1 "$resultfix")" == "$resultfix $pinfix" ]]
@@ -317,6 +320,116 @@ jobs:
                       if row not in rows: rows.append(row)
                       if len(rows) == 4: return rows
               return rows
+          budget_parts = (
+              ("subject", "SA: Budget rig: clip 'Long clip'"),
+              ("duration", " (85 s)"),
+              ("reason", " exceeds the sampling memory limit at "),
+              ("rate", "120 Hz"),
+              ("bone-count", ": 69 bones, "),
+              ("frame-count", "10201 frames, "),
+              ("sample-count", "703869 samples, "),
+              ("requested-bytes", "estimated 270285696 bytes requested, "),
+              ("allowed-bytes", "268435456 bytes allowed."),
+              ("advice", " Lower Sample Rate on Rig Authoring or split the clip."),
+          )
+          full_original = "".join(text for _, text in budget_parts)
+          full_mutant = full_original.replace("at 120 Hz:", "at the selected rate:", 1)
+          lead_match = re.compile(r"SA:[ \t]{0,8}[^:\r\n]{1,96}:[ \t]{0,8}clip[ \t]{1,8}'")
+          unhandled_marker = re.compile(r"Unhandled log message:[ \t]*'\[(Error|Exception|Assert|Warning|Log)\][ \t]", re.I)
+          absent_marker = re.compile(r"\bExpected logs? (?:did not appear|(?:was|were) not (?:found|received)|never appeared)\b", re.I)
+          guidance_marker = re.compile(r"\bUse UnityEngine[.]TestTools[.]LogAssert[.]Expect\b")
+          worker_marker = re.compile(r"\[Worker[0-9]{1,3}\] ")
+          issue_hints = {
+              "system-create": r"\b(?:could not|failed to|unable to) (?:create|initialize) (?:an? )?(?:managed |unmanaged )?system\b|\bException\b[^\r\n]{0,120}\bOnCreate\b",
+              "system-group": r"\bsystem group\b|\bUpdateInGroup\b|\bnot (?:in|part of) (?:the|this) World\b",
+              "graphics-device": r"\b(?:graphics device|graphics buffer|BatchRendererGroup|compute shader|Entities Graphics)\b",
+              "already-created": r"\b(?:already exists|already been created|already registered|duplicate system)\b",
+              "insufficient-context": r"\b(?:world is not created|world was disposed|default world|missing singleton)\b",
+          }
+          def limited_count(value):
+              return min(value, 64)
+          def char_kind(text):
+              if not text: return "end"
+              value = text[0]
+              if value == " ": return "space"
+              if value == "\t": return "tab"
+              if value.isspace(): return "other-space"
+              if "0" <= value <= "9": return "digit"
+              if "a" <= value.lower() <= "z": return "letter"
+              if ord(value) < 32: return "control"
+              return "non-ascii" if ord(value) > 127 else "punctuation"
+          def prefix_shape(value):
+              if not value: return "none"
+              if worker_marker.fullmatch(value): return "worker"
+              if not value.strip(): return "space"
+              if value.strip() == "Log:": return "log-label"
+              if worker_marker.search(value): return "other-with-worker"
+              return "other"
+          def suffix_shape(value):
+              if not value: return "none"
+              if not value.strip(): return "space"
+              if re.fullmatch(r"'\. Use UnityEngine[.]TestTools[.]LogAssert[.]Expect[ \t]*", value): return "assert-guidance"
+              return "other"
+          def budget_shapes(data, variant):
+              actual = full_mutant if variant == "mutant" else full_original
+              segments = [(name, "the selected rate" if name == "rate" and variant == "mutant" else text)
+                          for name, text in budget_parts]
+              events, count, lost, failures, strict_shapes = [], 0, 0, 0, 0
+              full_by_origin = {key: 0 for key in ("unhandled", "expected", "unlabelled")}
+              for line in data.splitlines():
+                  for subject in lead_match.finditer(line):
+                      left, right = line[:subject.start()], line[subject.start():]
+                      record = unhandled_marker.search(left)
+                      missing = absent_marker.search(left)
+                      origin, level = (("unhandled", record.group(1).lower()) if record else
+                                       (("expected" if missing else "unlabelled"), "none"))
+                      pre = left[record.end():] if record else left
+                      count += 1
+                      failures += origin == "unhandled"
+                      lost += origin == "expected"
+                      complete = right.startswith(actual)
+                      post = right[len(actual):] if complete else None
+                      pre_kind = prefix_shape(pre)
+                      post_kind = suffix_shape(post) if complete else "not-applicable"
+                      if complete: full_by_origin[origin] += 1
+                      strict_shapes += complete and pre_kind in {"none", "worker"} and (
+                          origin == "unlabelled" and post_kind == "none" or
+                          origin == "unhandled" and level == "error" and post_kind == "assert-guidance")
+                      if len(events) == 8: continue
+                      offset, difference, first = 0, "none", "none"
+                      if not complete:
+                          for segment, text in segments:
+                              if right.startswith(text, offset):
+                                  offset += len(text)
+                                  continue
+                              shared = 0
+                              for given, want in zip(right[offset:offset+len(text)], text):
+                                  if given != want: break
+                                  shared += 1
+                              offset += shared
+                              difference = segment
+                              first = char_kind(right[offset:])
+                              break
+                      events.append({"origin": origin, "level": level, "expected_full_body": complete,
+                                     "prefix_kind": pre_kind, "prefix_length": limited_count(len(pre)),
+                                     "suffix_kind": post_kind, "suffix_length": limited_count(len(post)) if complete else None,
+                                     "first_diff_segment": difference, "first_diff_character": first,
+                                     "matching_body_chars": len(actual) if complete else min(offset, len(actual))})
+              original_count, mutant_count = data.count(full_original), data.count(full_mutant)
+              unhandled_levels = {}
+              for event in unhandled_marker.finditer(data):
+                  level = event.group(1).lower()
+                  unhandled_levels[level] = limited_count(unhandled_levels.get(level, 0) + 1)
+              return {"original_body_hits": limited_count(original_count), "mutant_body_hits": limited_count(mutant_count),
+                      "duplicate_original_bodies": limited_count(max(0, original_count-1)),
+                      "duplicate_mutant_bodies": limited_count(max(0, mutant_count-1)),
+                      "budget_candidates": limited_count(count), "unhandled_budget_candidates": limited_count(failures),
+                      "expected_budget_mentions": limited_count(lost), "strict_body_shapes": limited_count(strict_shapes),
+                      "full_expected_body_by_origin": {name: limited_count(value) for name, value in full_by_origin.items()},
+                      "duplicate_actual_body_shapes": limited_count(max(0, full_by_origin["unhandled"] + full_by_origin["unlabelled"] - 1)),
+                      "missing_expectations": limited_count(sum(1 for _ in absent_marker.finditer(data))),
+                      "generic_assert_guidance": limited_count(sum(1 for _ in guidance_marker.finditer(data))),
+                      "unhandled_levels": unhandled_levels, "hint_categories": scan(issue_hints, data), "samples": events}
           def limited_editor(path):
               limit = 4 * 1024 * 1024
               if not path.is_file(): return "missing", ""
@@ -363,6 +476,7 @@ jobs:
                   detail = case.findtext("failure/message", "")[:32768]
                   observed.append({"fullname": name, "result": result if result in verdicts else "other",
                                    "markers": scan(named_rules, detail), "budget_facts": budgets(detail),
+                                   "budget_shapes": budget_shapes(detail, variant) if name == known[0] and result == "Failed" else None,
                                    "allowlisted_frames": safe_frames(case, name, result)})
           if status in {124, 137, 143}: classification = "time-limit-or-signal"
           elif "license-failure" in markers: classification = "license"
@@ -377,6 +491,7 @@ jobs:
                       "editor_scan": editor_state, "xml_state": xml_state, "nunit_xml_sha256": xml_sha,
                       "editor_markers": markers, "compiler_codes": codes, "compiler_files": compiler_files,
                       "editor_budget_facts": budgets(editor), "reported_counts": counters,
+                      "editor_budget_shapes": budget_shapes(editor, variant),
                       "xml_case_count": min(total_cases, 999999), "named_cases": observed}
           (out / f"{variant}.diagnostic.json").write_text(json.dumps(snapshot, indent=2, sort_keys=True) + "\n", encoding="utf-8")
           if xml_state == "valid" and observed:
