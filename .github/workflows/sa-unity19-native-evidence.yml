@@ -10,12 +10,12 @@ concurrency:
   cancel-in-progress: false
 jobs:
   editmode:
-    if: github.repository == 'IAFahim/studio' && github.event_name == 'push' && github.ref == 'refs/heads/dot/sa-unity19-native-evidence' && github.event.before == '18ff39484bf60951d9a4269666cc171abe579aba' && !github.event.deleted
+    if: github.repository == 'IAFahim/studio' && github.event_name == 'push' && github.ref == 'refs/heads/dot/sa-unity19-native-evidence' && github.event.before == 'ada0150e13099d589492e1226ccd37ebfaa7a5a7' && !github.event.deleted
     runs-on: [self-hosted, Linux, X64, unity]
     timeout-minutes: 42
     env:
       STUDIO_BASE: d62025226a44a8f0cbad6740b4b0fa3b9a10c117
-      SA_HEAD: b53c79c0a25f23638b84ce4f8cf498a692541d24
+      SA_HEAD: 101a0d412f4651dba86b9188680bbc2e4c6cc921
       MOTION_HEAD: 94fc5a3a6378818bff918d2fdba6818d2fb7be3a
     steps:
       - name: Assign the runner-owned receipt directory
@@ -24,7 +24,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           ref: ${{ github.sha }}
-          fetch-depth: 8
+          fetch-depth: 9
           persist-credentials: false
           submodules: false
           path: _sa-unity19-evidence/studio
@@ -47,7 +47,10 @@ jobs:
           retry=7a0f39d5e45b2a9108ed310852f7cc959b1211e4
           diagnostic=6661b1735fa5ed3021564e725d70fa442e5a4c27
           pinfix=18ff39484bf60951d9a4269666cc171abe579aba
-          [[ "$(git rev-list --parents -n 1 HEAD)" == "$GITHUB_SHA $pinfix" ]]
+          resultfix=ada0150e13099d589492e1226ccd37ebfaa7a5a7
+          [[ "$(git rev-list --parents -n 1 HEAD)" == "$GITHUB_SHA $resultfix" ]]
+          [[ "$(git rev-list --parents -n 1 "$resultfix")" == "$resultfix $pinfix" ]]
+          [[ "$(git rev-parse "$resultfix:$workflow")" == 31183bc40ee8ebf45191431319b043799fb24fa1 ]]
           [[ "$(git rev-list --parents -n 1 "$pinfix")" == "$pinfix $retry" ]]
           [[ "$(git rev-parse "$pinfix:$workflow")" == 8c5626b6dd3898af12cad2ae3604a71b5b66d915 ]]
           [[ "$(git rev-list --parents -n 1 "$retry")" == "$retry $diagnostic" ]]
@@ -90,7 +93,7 @@ jobs:
           sa="$base/sa"
           motion="$base/motion"
           [[ "$(git -C "$sa" rev-parse HEAD)" == "$SA_HEAD" ]]
-          [[ "$(git -C "$sa" rev-parse 'HEAD^{tree}')" == 3ff488cdb2177810ecd0ff129aac41f043537d36 ]]
+          [[ "$(git -C "$sa" rev-parse 'HEAD^{tree}')" == 40930c862fb2155927bea5a552ef0520b537ce7b ]]
           [[ "$(git -C "$motion" rev-parse HEAD)" == "$MOTION_HEAD" ]]
           [[ "$(git -C "$motion" rev-parse 'HEAD^{tree}')" == dc6950ec2b340f967247231201cc8eb2fc54726e ]]
           [[ -z "$(git -C "$sa" status --porcelain --untracked-files=no)" && -z "$(git -C "$motion" status --porcelain --untracked-files=no)" ]]
@@ -114,7 +117,7 @@ jobs:
             git -C "$motion" archive HEAD packages/com.sa.motion.unity | tar -xf - -C "$project/libs/sa-motion"
             [[ "$(git hash-object "$project/libs/com.sa.unity/Editor/RigBuilder.cs")" == 2d710b847852e250488eaa4581242bf9bdab1070 ]]
             [[ "$(git hash-object "$project/libs/com.sa.unity/Tests/Editor/BakeAndGpuTests.cs")" == 2f080d3fffa84b4eefa6824318718b97321fe3dc ]]
-            [[ "$(git hash-object "$project/libs/com.sa.unity/Tests/Editor/PoseOnlyBakeTests.cs")" == a198baed0fe75e3f439d84a7a2b1a597f1b7092b ]]
+            [[ "$(git hash-object "$project/libs/com.sa.unity/Tests/Editor/PoseOnlyBakeTests.cs")" == 20a94bbe925d8860e79d2633ed30d9b14ad119d9 ]]
             python3 - "$studio" "$project" "$variant" <<'PY'
           import collections, json, re, sys
           from pathlib import Path
@@ -262,6 +265,10 @@ jobs:
               "runner-announced": r"executing test run|starting test run|test runner started",
           }
           named_rules = {
+              "fixture-clip-load": r"the persisted budget clip could not be loaded",
+              "fixture-clip-name": r"the persisted budget clip name changed",
+              "fixture-clip-duration": r"the persisted budget clip duration changed",
+              "untitled-additive": r"cannot create a new scene additively with an untitled scene unsaved",
               "unhandled-log": r"unhandled log message",
               "expected-log-missing": r"expected log(?: message)?|logassert\.expect",
               "subscene-timeout": r"the generated subscene did not finish baking",
@@ -274,19 +281,38 @@ jobs:
               "missing-input": r"\b(?:FileNotFound|DirectoryNotFound)Exception\b",
               "timed-out": r"timed out|timeout",
           }
-          budget_pattern = re.compile(
-              r"SA: Budget rig: clip 'Long clip' \((?P<seconds>[0-9]{1,4}(?:\.[0-9]{1,8})?) s\)"
-              r" exceeds the sampling memory limit at (?P<hz>[0-9]{1,6}(?:\.[0-9]{1,8})? Hz|the selected rate):"
-              r" (?P<bones>[0-9]{1,6}) bones, (?P<frames>[0-9]{1,10}) frames, (?P<samples>[0-9]{1,16}) samples,"
-              r" estimated (?P<requested>[0-9]{1,24}) bytes requested, (?P<limit>[0-9]{1,18}) bytes allowed[.]")
+          prefix = r"SA:[ \t]*(?P<rig>[^:\r\n]{1,96}):[ \t]*"
+          header = (prefix + r"clip '(?P<clip>[^'\r\n]{1,96})'"
+                    r" \((?P<seconds>[0-9]{1,4}(?:\.[0-9]{1,8})?) s\) ")
+          rate = r"(?P<hz>[0-9]{1,6}(?:\.[0-9]{1,8})? Hz|the selected rate)"
+          budget_patterns = (
+              ("memory", re.compile(header + r"exceeds the sampling memory limit at " + rate + r":"
+                 r" (?P<bones>[0-9]{1,6}) bones, (?P<frames>[0-9]{1,10}) frames, (?P<samples>[0-9]{1,16}) samples,"
+                 r" estimated (?P<requested>[0-9]{1,24}) bytes requested, (?P<limit>[0-9]{1,18}) bytes allowed[.]")),
+              ("frame-count", re.compile(header + r"cannot represent the frame count at " + rate
+                 + r" for (?P<bones>[0-9]{1,6}) bones \(maximum (?P<max_frames>[0-9]{1,10}) frames\)[.]")),
+              ("other-sa", re.compile(r"SA:[ \t]*(?P<rig>Budget rig(?: \(Clone\))?):(?=[^\r\n]{1,240})")),
+          )
           def scan(rules, data):
               return sorted(name for name, pattern in rules.items() if re.search(pattern, data, re.I | re.M))
+          def category(value, roles):
+              return roles.get(value.strip(), "other")
           def budgets(data):
-              rows = []
-              for match in budget_pattern.finditer(data):
-                  row = match.groupdict()
-                  if row not in rows: rows.append(row)
-                  if len(rows) == 4: break
+              rows, claimed = [], set()
+              for kind, pattern in budget_patterns:
+                  for match in pattern.finditer(data):
+                      if match.start() in claimed: continue
+                      claimed.add(match.start())
+                      row = match.groupdict()
+                      row["rig_name"] = category(row.pop("rig"), {"Budget rig": "expected", "Budget rig (Clone)": "clone"})
+                      row["clip_name"] = category(row.pop("clip", ""), {"Long clip": "expected", "Long": "fixture-filename"})
+                      left = data.rfind("\n", max(0, match.start() - 256), match.start()) + 1
+                      lead = data[max(left, match.start() - 256):match.start()].lower()
+                      row["origin"] = ("unhandled" if "unhandled log message" in lead else
+                                       "expected" if "expected log" in lead or "logassert.expect" in lead else "unlabelled")
+                      row["kind"] = kind
+                      if row not in rows: rows.append(row)
+                      if len(rows) == 4: return rows
               return rows
           def limited_editor(path):
               limit = 4 * 1024 * 1024
