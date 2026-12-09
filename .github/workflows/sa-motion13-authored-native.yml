@@ -1,0 +1,164 @@
+name: 'SA Motion #13 authored native evidence'
+on:
+  push:
+    branches: [dot/sa-motion13-authored-native]
+    paths:
+      - .github/workflows/sa-motion13-authored-native.yml
+      - eng/ci/sa-motion13-authored.py
+permissions:
+  contents: read
+concurrency:
+  group: sa-motion13-authored-native
+  cancel-in-progress: false
+jobs:
+  authored-native:
+    if: github.repository == 'IAFahim/studio' && github.event_name == 'push' && github.ref == 'refs/heads/dot/sa-motion13-authored-native' && github.event.before == '106cbeb18254bf8e86f8c111ea172694ed6a4c72' && !github.event.deleted
+    runs-on: [self-hosted, Linux, X64, unity]
+    timeout-minutes: 86
+    env:
+      SCOPED_WORKFLOW: 106cbeb18254bf8e86f8c111ea172694ed6a4c72
+      STUDIO_BASE: d62025226a44a8f0cbad6740b4b0fa3b9a10c117
+      STUDIO_TREE: 9237f2c3601ca057821e33ac286692fe9c9f79b0
+      SA_HEAD: 3bff4ba260604b2c7cba7d9dcfae2fef967abcd0
+      SA_TREE: 2da430b3d2f7a8f83ff248df4f6106981b088a1e
+      MOTION_HEAD: 94e0bc8f232dfc18d8b2713142fafbd4bb38b64e
+      MOTION_TREE: 8d157f93999e1cb988dd06219ee5c6c2ab26493b
+      UAL_HEAD: dec2b7848909a51fbc3e0b028ca8e084ad552d03
+      UAL_TREE: 6f5312ac8aaf5e09caed958267806dc5e6b1aa91
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 5
+          submodules: false
+          path: _sa-motion13-authored/studio
+          sparse-checkout: |
+            /.github/workflows/sa-motion13-authored-native.yml
+            /eng/ci/sa-motion13-authored.py
+            /Packages/manifest.json
+            /Packages/packages-lock.json
+            /ProjectSettings/ProjectVersion.txt
+          sparse-checkout-cone-mode: false
+      - name: Bind workflow and Studio dependency pins
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$RUNNER_OS" == Linux && "$RUNNER_ARCH" == X64 ]]
+          cd _sa-motion13-authored/studio
+          [[ "$(git rev-list --parents -n 1 HEAD)" == "$GITHUB_SHA $SCOPED_WORKFLOW" ]]
+          [[ "$(git rev-parse "$SCOPED_WORKFLOW~3")" == "$STUDIO_BASE" && "$(git rev-parse "$STUDIO_BASE^{tree}")" == "$STUDIO_TREE" ]]
+          [[ "$(git diff --name-status "$SCOPED_WORKFLOW" HEAD)" == $'A\t.github/workflows/sa-motion13-authored-native.yml\nA\teng/ci/sa-motion13-authored.py' ]]
+          [[ "$(git rev-parse "$STUDIO_BASE:libs/com.sa.unity")" == "$SA_HEAD" ]]
+          [[ "$(git rev-parse "$STUDIO_BASE:libs/humanoid-clips")" == "$UAL_HEAD" ]]
+          [[ "$(git hash-object Packages/manifest.json)" == 56a79d680c014aa77ecdf95c4cd6fd8b2c2f1faf ]]
+          [[ "$(git hash-object Packages/packages-lock.json)" == 4a423d8596c60cbd0906e9ca5317ea2afda1899a ]]
+          [[ "$(git hash-object ProjectSettings/ProjectVersion.txt)" == 1ce7964afe769065bb094c5e6035c77d61d1f81e ]]
+          [[ "$(git hash-object eng/ci/sa-motion13-authored.py)" == "$(git rev-parse HEAD:eng/ci/sa-motion13-authored.py)" ]]
+          printf 'RECEIPTS=%s/sa-motion13-authored-%s-%s\n' "$RUNNER_TEMP" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" >> "$GITHUB_ENV"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: IAFahim/com.sa.unity
+          ref: ${{ env.SA_HEAD }}
+          persist-credentials: false
+          submodules: false
+          path: _sa-motion13-authored/sa
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: IAFahim/sa-motion
+          ref: ${{ env.MOTION_HEAD }}
+          persist-credentials: false
+          submodules: false
+          path: _sa-motion13-authored/motion
+          sparse-checkout: |
+            packages/com.sa.motion.unity
+            packages/com.sa.unity.ik
+            packages/com.sa.unity.reactions
+      - name: Run authored Reactions tests and planted restore control
+        env:
+          APPROVED_UAL_ARCHIVE: ${{ vars.SA_MOTION13_UAL_ARCHIVE }}
+          GIT_TERMINAL_PROMPT: '0'
+          GIT_NO_LAZY_FETCH: '1'
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          base="$GITHUB_WORKSPACE/_sa-motion13-authored"
+          studio="$base/studio"
+          sa="$base/sa"
+          motion="$base/motion"
+          checker="$studio/eng/ci/sa-motion13-authored.py"
+          [[ "$(git -C "$sa" rev-parse HEAD)" == "$SA_HEAD" && "$(git -C "$sa" rev-parse 'HEAD^{tree}')" == "$SA_TREE" ]]
+          [[ "$(git -C "$motion" rev-parse HEAD)" == "$MOTION_HEAD" && "$(git -C "$motion" rev-parse 'HEAD^{tree}')" == "$MOTION_TREE" ]]
+          [[ -z "$(git -C "$sa" status --porcelain --untracked-files=no)" && -z "$(git -C "$motion" status --porcelain --untracked-files=no)" ]]
+          editor="$HOME/Unity/Hub/Editor/7000.0.0a22/Editor/Unity"
+          [[ -f "$editor" && -x "$editor" ]] || { echo 'BLOCKED-LOCAL: verified label does not have Unity a22.' >&2; exit 1; }
+          work="$(mktemp -d "$RUNNER_TEMP/sa-motion13-authored.XXXXXXXX")"
+          trap 'rm -rf -- "$work"' EXIT
+          mkdir "$RECEIPTS"
+          export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
+          canonical() { [[ "$(realpath -e -- "$1" 2>/dev/null)" == "$1" ]]; }
+          if [[ -n "$APPROVED_UAL_ARCHIVE" ]]; then
+            provisioned="$HOME/sa-motion13-inputs/humanoid-clips-$UAL_HEAD.tar"
+            if [[ "$APPROVED_UAL_ARCHIVE" != "$provisioned" || ! -f "$provisioned" || ! -r "$provisioned" ]] || ! canonical "$provisioned"; then
+              echo 'BLOCKED-LOCAL: provision the approved exact Humanoid Clips archive at the runner-private location.' >&2
+              exit 1
+            fi
+            mode="$(stat -c %a -- "$provisioned")"
+            [[ "$mode" == 400 || "$mode" == 440 ]] || { echo 'BLOCKED-LOCAL: the approved archive must be read-only and not world-accessible.' >&2; exit 1; }
+            archive="$provisioned"
+          else
+            known_studio="$HOME/ci-home/studio"
+            known_repo="$known_studio/libs/humanoid-clips"
+            private_git() { git --no-optional-locks -c protocol.allow=never -C "$known_repo" "$@" 2>/dev/null; }
+            if ! canonical "$known_repo" || [[ ! -f "$known_repo/.git" && ! -d "$known_repo/.git" ]] || [[ -L "$known_repo/.git" ]]; then
+              echo 'BLOCKED-LOCAL: known runner checkout is unavailable; provision the pinned read-only UAL archive.' >&2
+              exit 1
+            fi
+            if ! top="$(private_git rev-parse --show-toplevel)" || ! git_dir="$(private_git rev-parse --absolute-git-dir)" ||
+              [[ "$top" != "$known_repo" ]] || ! canonical "$git_dir" ||
+              [[ "$git_dir" != "$known_repo/.git" && "$git_dir" != "$known_studio/.git/modules/libs/humanoid-clips" ]] ||
+              [[ "$(private_git rev-parse "$UAL_HEAD^{commit}")" != "$UAL_HEAD" || "$(private_git rev-parse "$UAL_HEAD:com.humanoid.clips")" != "$UAL_TREE" ]]; then
+              echo 'BLOCKED-LOCAL: known runner checkout does not resolve the exact UAL pin; provision the pinned read-only archive.' >&2
+              exit 1
+            fi
+            archive="$work/pinned-ual.tar"
+            if ! private_git archive --format=tar "$UAL_HEAD" com.humanoid.clips > "$archive"; then
+              echo 'BLOCKED-LOCAL: unable to archive the pinned UAL package from the known runner checkout.' >&2
+              exit 1
+            fi
+          fi
+          [[ "$(stat -c %s -- "$archive")" -le 55000000 && "$(git get-tar-commit-id < "$archive" 2>/dev/null)" == "$UAL_HEAD" ]] || {
+            echo 'BLOCKED-LOCAL: the UAL archive lacks the exact pinned Git identity.' >&2; exit 1;
+          }
+          python3 "$checker" unpack "$archive" "$work/verified"
+          export UPM_CACHE_ROOT="$work/upm" UPM_NPM_CACHE_PATH="$work/upm/npm" UPM_CACHE_PATH="$work/upm/packages" UPM_GIT_LFS_CACHE_PATH="$work/upm/lfs"
+          failed=0
+          for phase in builder getup isolation standalone planted-adopted; do
+            project="$work/$phase"
+            mkdir -p "$project"/{Assets,Packages,ProjectSettings,libs/com.sa.unity,libs/sa-motion}
+            cp "$studio/ProjectSettings/ProjectVersion.txt" "$project/ProjectSettings/"
+            git -C "$sa" archive "$SA_HEAD" | tar -xf - -C "$project/libs/com.sa.unity"
+            git -C "$motion" archive "$MOTION_HEAD" packages/com.sa.motion.unity packages/com.sa.unity.ik packages/com.sa.unity.reactions | tar -xf - -C "$project/libs/sa-motion"
+            python3 "$checker" prepare "$studio" "$project" "$work/verified" "$phase"
+            cp "$project/Packages/packages-lock.json" "$work/$phase-packages-lock.json"
+            IFS=$'\t' read -r platform assembly filter < <(python3 "$checker" options "$phase")
+            result="$work/$phase.xml"
+            log="$work/$phase.log"
+            [[ ! -e "$result" && ! -e "$log" ]]
+            status=0
+            timeout --kill-after=20s 15m "$editor" -batchmode -nographics -silent-crashes -projectPath "$project" -runTests -testPlatform "$platform" -assemblyNames "$assembly" -testFilter "$filter" -testResults "$result" -logFile "$log" > "$work/$phase.stdout" 2>&1 || status=$?
+            if ! python3 "$checker" seal "$project" "$work/$phase-packages-lock.json" ||
+               ! python3 "$checker" verify "$phase" "$status" "$result" "$log" "$RECEIPTS/$phase.json"; then
+              failed=1
+            fi
+            rm -rf -- "$project"
+          done
+          exit "$failed"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always() && !cancelled() && env.RECEIPTS != ''
+        with:
+          name: sa-motion13-authored-${{ github.sha }}
+          path: ${{ env.RECEIPTS }}/*.json
+          retention-days: 3
+          if-no-files-found: warn
