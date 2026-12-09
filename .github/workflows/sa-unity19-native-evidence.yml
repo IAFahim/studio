@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   editmode:
-    if: github.repository == 'IAFahim/studio' && github.event_name == 'push' && github.ref == 'refs/heads/dot/sa-unity19-native-evidence' && github.event.before == '7a0f39d5e45b2a9108ed310852f7cc959b1211e4' && !github.event.deleted
+    if: github.repository == 'IAFahim/studio' && github.event_name == 'push' && github.ref == 'refs/heads/dot/sa-unity19-native-evidence' && github.event.before == '18ff39484bf60951d9a4269666cc171abe579aba' && !github.event.deleted
     runs-on: [self-hosted, Linux, X64, unity]
     timeout-minutes: 42
     env:
@@ -24,7 +24,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           ref: ${{ github.sha }}
-          fetch-depth: 7
+          fetch-depth: 8
           persist-credentials: false
           submodules: false
           path: _sa-unity19-evidence/studio
@@ -46,7 +46,10 @@ jobs:
           latest=73dcfda25f765d5bfeee5dd7d51bbed2e82cd3c5
           retry=7a0f39d5e45b2a9108ed310852f7cc959b1211e4
           diagnostic=6661b1735fa5ed3021564e725d70fa442e5a4c27
-          [[ "$(git rev-list --parents -n 1 HEAD)" == "$GITHUB_SHA $retry" ]]
+          pinfix=18ff39484bf60951d9a4269666cc171abe579aba
+          [[ "$(git rev-list --parents -n 1 HEAD)" == "$GITHUB_SHA $pinfix" ]]
+          [[ "$(git rev-list --parents -n 1 "$pinfix")" == "$pinfix $retry" ]]
+          [[ "$(git rev-parse "$pinfix:$workflow")" == 8c5626b6dd3898af12cad2ae3604a71b5b66d915 ]]
           [[ "$(git rev-list --parents -n 1 "$retry")" == "$retry $diagnostic" ]]
           [[ "$(git rev-list --parents -n 1 "$diagnostic")" == "$diagnostic $latest" ]]
           [[ "$(git rev-parse "$retry:$workflow")" == c2d1a7596ee7127c693c77be43c76383108350be ]]
@@ -87,7 +90,7 @@ jobs:
           sa="$base/sa"
           motion="$base/motion"
           [[ "$(git -C "$sa" rev-parse HEAD)" == "$SA_HEAD" ]]
-          [[ "$(git -C "$sa" rev-parse 'HEAD^{tree}')" == 2b5a23c77c7cbf113acd4b389a9a5a0e4ebcfe39 ]]
+          [[ "$(git -C "$sa" rev-parse 'HEAD^{tree}')" == 3ff488cdb2177810ecd0ff129aac41f043537d36 ]]
           [[ "$(git -C "$motion" rev-parse HEAD)" == "$MOTION_HEAD" ]]
           [[ "$(git -C "$motion" rev-parse 'HEAD^{tree}')" == dc6950ec2b340f967247231201cc8eb2fc54726e ]]
           [[ -z "$(git -C "$sa" status --porcelain --untracked-files=no)" && -z "$(git -C "$motion" status --porcelain --untracked-files=no)" ]]
@@ -111,7 +114,7 @@ jobs:
             git -C "$motion" archive HEAD packages/com.sa.motion.unity | tar -xf - -C "$project/libs/sa-motion"
             [[ "$(git hash-object "$project/libs/com.sa.unity/Editor/RigBuilder.cs")" == 2d710b847852e250488eaa4581242bf9bdab1070 ]]
             [[ "$(git hash-object "$project/libs/com.sa.unity/Tests/Editor/BakeAndGpuTests.cs")" == 2f080d3fffa84b4eefa6824318718b97321fe3dc ]]
-            [[ "$(git hash-object "$project/libs/com.sa.unity/Tests/Editor/PoseOnlyBakeTests.cs")" == 642817d7b43efe8e8ae3f225264605901675cf67 ]]
+            [[ "$(git hash-object "$project/libs/com.sa.unity/Tests/Editor/PoseOnlyBakeTests.cs")" == a198baed0fe75e3f439d84a7a2b1a597f1b7092b ]]
             python3 - "$studio" "$project" "$variant" <<'PY'
           import collections, json, re, sys
           from pathlib import Path
