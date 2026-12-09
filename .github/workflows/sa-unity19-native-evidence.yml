@@ -10,12 +10,12 @@ concurrency:
   cancel-in-progress: false
 jobs:
   editmode:
-    if: github.repository == 'IAFahim/studio' && github.event_name == 'push' && github.ref == 'refs/heads/dot/sa-unity19-native-evidence' && github.event.before == 'bb7fff3b604a6100075ec7ba6bbe7b4ef9d2ca7f' && !github.event.deleted
+    if: github.repository == 'IAFahim/studio' && github.event_name == 'push' && github.ref == 'refs/heads/dot/sa-unity19-native-evidence' && github.event.before == 'ee5e36f18f1a3e5eda24b5d594b0ffb8d80ede83' && !github.event.deleted
     runs-on: [self-hosted, Linux, X64, unity]
     timeout-minutes: 42
     env:
       STUDIO_BASE: d62025226a44a8f0cbad6740b4b0fa3b9a10c117
-      SA_HEAD: 4f5b66bfdf3cd34eb28af6b7d4d1dfcfe0ca753b
+      SA_HEAD: 0c6af27ad6492f8098bb84966621f34614d858d3
       MOTION_HEAD: 94fc5a3a6378818bff918d2fdba6818d2fb7be3a
     steps:
       - name: Assign the runner-owned receipt directory
@@ -41,9 +41,9 @@ jobs:
           [[ "$RUNNER_OS" == Linux && "$RUNNER_ARCH" == X64 ]]
           cd _sa-unity19-evidence/studio
           workflow=.github/workflows/sa-unity19-native-evidence.yml
-          previous=bb7fff3b604a6100075ec7ba6bbe7b4ef9d2ca7f
+          previous=ee5e36f18f1a3e5eda24b5d594b0ffb8d80ede83
           [[ "$(git rev-list --parents -n 1 HEAD)" == "$GITHUB_SHA $previous" ]]
-          [[ "$(git rev-parse "$previous^{tree}")" == b31ca6e2841c977e468470dbda118686b24cc8b4 ]]
+          [[ "$(git rev-parse "$previous^{tree}")" == 8bfdd4d45daa8b6b3e4325963ea0398f0d8d3231 ]]
           [[ "$(git diff --name-status "$previous" HEAD)" == $'M\t'"$workflow" ]]
           [[ "$(git rev-parse "$STUDIO_BASE^{tree}")" == 9237f2c3601ca057821e33ac286692fe9c9f79b0 ]]
           [[ "$(git diff --name-status "$STUDIO_BASE" HEAD)" == $'A\t.github/workflows/sa-unity19-native-evidence.yml' ]]
@@ -75,7 +75,7 @@ jobs:
           sa="$base/sa"
           motion="$base/motion"
           [[ "$(git -C "$sa" rev-parse HEAD)" == "$SA_HEAD" ]]
-          [[ "$(git -C "$sa" rev-parse 'HEAD^{tree}')" == d5ea38913f2338f53271fcee4c37d0f9419e1b13 ]]
+          [[ "$(git -C "$sa" rev-parse 'HEAD^{tree}')" == 678db936e7e3b934be7e2bd8edcbe9ccea343a3b ]]
           [[ "$(git -C "$motion" rev-parse HEAD)" == "$MOTION_HEAD" ]]
           [[ "$(git -C "$motion" rev-parse 'HEAD^{tree}')" == dc6950ec2b340f967247231201cc8eb2fc54726e ]]
           [[ -z "$(git -C "$sa" status --porcelain --untracked-files=no)" && -z "$(git -C "$motion" status --porcelain --untracked-files=no)" ]]
