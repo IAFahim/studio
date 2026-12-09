@@ -1,0 +1,219 @@
+name: SA Unity #19 native evidence
+on:
+  push:
+    branches: [dot/sa-unity19-native-evidence]
+    paths: [.github/workflows/sa-unity19-native-evidence.yml]
+permissions:
+  contents: read
+concurrency:
+  group: sa-unity19-native-evidence
+  cancel-in-progress: false
+jobs:
+  editmode:
+    if: github.repository == 'IAFahim/studio' && github.event_name == 'push' && github.ref == 'refs/heads/dot/sa-unity19-native-evidence' && github.event.before == 'd62025226a44a8f0cbad6740b4b0fa3b9a10c117' && !github.event.deleted
+    runs-on: [self-hosted, Linux, X64, unity]
+    timeout-minutes: 42
+    env:
+      STUDIO_BASE: d62025226a44a8f0cbad6740b4b0fa3b9a10c117
+      SA_HEAD: f7689c48aed70e5dca877a3ccb18c1b96b513ad4
+      MOTION_HEAD: 94fc5a3a6378818bff918d2fdba6818d2fb7be3a
+      RECEIPTS: ${{ runner.temp }}/sa-unity19-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+          submodules: false
+          path: _sa-unity19-evidence/studio
+          sparse-checkout: |
+            /.github/workflows/sa-unity19-native-evidence.yml
+            /Packages/manifest.json
+            /Packages/packages-lock.json
+            /ProjectSettings/ProjectVersion.txt
+          sparse-checkout-cone-mode: false
+      - name: Verify the authorized Studio base and single workflow addition
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$RUNNER_OS" == Linux && "$RUNNER_ARCH" == X64 ]]
+          cd _sa-unity19-evidence/studio
+          [[ "$(git rev-list --parents -n 1 HEAD)" == "$GITHUB_SHA $STUDIO_BASE" ]]
+          [[ "$(git rev-parse "$STUDIO_BASE^{tree}")" == 9237f2c3601ca057821e33ac286692fe9c9f79b0 ]]
+          [[ "$(git diff --name-status "$STUDIO_BASE" HEAD)" == $'A\t.github/workflows/sa-unity19-native-evidence.yml' ]]
+          [[ "$(git hash-object Packages/manifest.json)" == 56a79d680c014aa77ecdf95c4cd6fd8b2c2f1faf ]]
+          [[ "$(git hash-object Packages/packages-lock.json)" == 4a423d8596c60cbd0906e9ca5317ea2afda1899a ]]
+          [[ "$(git hash-object ProjectSettings/ProjectVersion.txt)" == 1ce7964afe769065bb094c5e6035c77d61d1f81e ]]
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: IAFahim/com.sa.unity
+          ref: ${{ env.SA_HEAD }}
+          path: _sa-unity19-evidence/sa
+          persist-credentials: false
+          submodules: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: IAFahim/sa-motion
+          ref: ${{ env.MOTION_HEAD }}
+          path: _sa-unity19-evidence/motion
+          persist-credentials: false
+          submodules: false
+          sparse-checkout: packages/com.sa.motion.unity
+      - name: Run original and diagnostic mutant in fresh isolated native Editor projects
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          base="$GITHUB_WORKSPACE/_sa-unity19-evidence"
+          studio="$base/studio"
+          sa="$base/sa"
+          motion="$base/motion"
+          [[ "$(git -C "$sa" rev-parse HEAD)" == "$SA_HEAD" ]]
+          [[ "$(git -C "$sa" rev-parse 'HEAD^{tree}')" == c6f295238a505ad4038ea3332da26464b1eccf38 ]]
+          [[ "$(git -C "$motion" rev-parse HEAD)" == "$MOTION_HEAD" ]]
+          [[ "$(git -C "$motion" rev-parse 'HEAD^{tree}')" == dc6950ec2b340f967247231201cc8eb2fc54726e ]]
+          [[ -z "$(git -C "$sa" status --porcelain --untracked-files=no)" && -z "$(git -C "$motion" status --porcelain --untracked-files=no)" ]]
+          editor="$HOME/Unity/Hub/Editor/7000.0.0a22/Editor/Unity"
+          if [[ -n "${UNITY_EDITOR:-}" ]]; then editor="$UNITY_EDITOR"; fi
+          [[ "$editor" == /* && -f "$editor" && -x "$editor" ]] || { echo 'BLOCKED: the provisioned Unity Editor is unavailable.'; exit 1; }
+          command -v python3 >/dev/null
+          command -v timeout >/dev/null
+          work="$(mktemp -d "$RUNNER_TEMP/sa-unity19-projects.XXXXXXXX")"
+          trap 'rm -rf -- "$work"' EXIT
+          mkdir "$RECEIPTS"
+          export UPM_CACHE_ROOT="$work/upm"
+          export UPM_NPM_CACHE_PATH="$work/upm/npm"
+          export UPM_CACHE_PATH="$work/upm/packages"
+          export UPM_GIT_LFS_CACHE_PATH="$work/upm/lfs"
+          for variant in original mutant; do
+            project="$work/$variant"
+            mkdir -p "$project"/{Assets,Packages,ProjectSettings,libs/com.sa.unity,libs/sa-motion}
+            cp "$studio/ProjectSettings/ProjectVersion.txt" "$project/ProjectSettings/"
+            git -C "$sa" archive HEAD | tar -xf - -C "$project/libs/com.sa.unity"
+            git -C "$motion" archive HEAD packages/com.sa.motion.unity | tar -xf - -C "$project/libs/sa-motion"
+            [[ "$(git hash-object "$project/libs/com.sa.unity/Editor/RigBuilder.cs")" == 2d710b847852e250488eaa4581242bf9bdab1070 ]]
+            [[ "$(git hash-object "$project/libs/com.sa.unity/Tests/Editor/BakeAndGpuTests.cs")" == 87ed863600e2d26e42fa819263f9ded6331ec43c ]]
+            [[ "$(git hash-object "$project/libs/com.sa.unity/Tests/Editor/PoseOnlyBakeTests.cs")" == 642817d7b43efe8e8ae3f225264605901675cf67 ]]
+            python3 - "$studio" "$project" "$variant" <<'PY'
+          import collections, json, re, sys
+          from pathlib import Path
+
+          studio, project = map(Path, sys.argv[1:3])
+          variant = sys.argv[3]
+          load = lambda path: json.loads(path.read_text(encoding="utf-8"))
+          original = load(studio / "Packages/manifest.json")
+          locked = load(studio / "Packages/packages-lock.json")["dependencies"]
+          local = {"com.sa.unity": "file:../libs/com.sa.unity",
+                   "com.sa.motion.unity": "file:../libs/sa-motion/packages/com.sa.motion.unity"}
+          assert not original.get("scopedRegistries")
+          assert all(original["dependencies"].get(name) == path for name, path in local.items())
+          assert locked["com.unity.test-framework"]["version"] == "1.9.0"
+          assert locked["com.unity.test-framework"]["source"] == "builtin"
+          names = {n: v for n, v in original["dependencies"].items() if n.startswith("com.unity.")}
+          names["com.unity.test-framework"] = "1.9.0"
+          assert all(re.fullmatch(r"[0-9]+[.][0-9]+[.][0-9]+(?:[-.][a-zA-Z0-9.-]+)?", v) for v in names.values())
+          names.update(local)
+          package = load(project / "libs/com.sa.unity/package.json")
+          motion = load(project / "libs/sa-motion/packages/com.sa.motion.unity/package.json")
+          assert package["name"] == "com.sa.unity" and motion["name"] == "com.sa.motion.unity"
+          assert package["dependencies"]["com.sa.motion.unity"] == motion["version"] == "0.1.2"
+          local_dependencies = {"com.sa.unity": package["dependencies"], "com.sa.motion.unity": motion.get("dependencies", {})}
+          pinned, pending = {}, collections.deque((n, 0) for n in sorted(names))
+          while pending:
+              name, depth = pending.popleft()
+              if name in pinned: continue
+              if name in local:
+                  entry = {"version": names[name], "source": "local", "dependencies": local_dependencies[name]}
+              else:
+                  assert name.startswith("com.unity.")
+                  entry = dict(locked[name])
+                  assert entry["source"] in {"builtin", "registry"}
+                  if entry["source"] == "registry": assert entry["url"] == "https://packages.unity.com"
+              entry["depth"] = depth
+              pinned[name] = entry
+              pending.extend((n, depth+1) for n in entry["dependencies"])
+          assert sorted(n for n, p in pinned.items() if p["source"] == "local") == sorted(local)
+          folder = project / "Packages"
+          (folder / "manifest.json").write_text(json.dumps({"dependencies": names, "testables": ["com.sa.unity"]}, indent=2) + "\n")
+          (folder / "packages-lock.json").write_text(json.dumps({"dependencies": pinned}, indent=2) + "\n")
+          if variant == "mutant":
+              source = project / "libs/com.sa.unity/Editor/RigBuilder.cs"
+              data = source.read_bytes()
+              old = b"exceeds the sampling memory limit at {Rate:R} Hz:"
+              assert data.count(old) == 1
+              source.write_bytes(data.replace(old, b"exceeds the sampling memory limit at the selected rate:", 1))
+          PY
+            prefix='SA\.Tests\.'
+            real='PoseOnlyBakeTests\.RealBakerReportsTheOverBudgetClip'
+            required='LongClipRejectionReportsTheAttemptAndTheExactSamplingBudget'
+            adaptive='AdaptiveBakeCanAcceptNativeRateWhenTheMaximumRateWouldExceedTheBudget'
+            filter="^$prefix(BakeAndGpuTests\.($required|$adaptive)|$real)$"
+            if [[ "$variant" == mutant ]]; then filter="^$prefix$real\$"; fi
+            result="$work/$variant.xml"
+            log="$work/$variant.log"
+            [[ ! -e "$result" && ! -e "$log" && ! -e "$project/Library" ]]
+            status=0
+            timeout --kill-after=30s 16m "$editor" -batchmode -nographics -silent-crashes -projectPath "$project" -runTests -testPlatform EditMode -assemblyNames SA.Tests -testFilter "$filter" -testResults "$result" -logFile "$log" || status=$?
+            python3 - "$variant" "$status" "$result" "$log" <<'PY'
+          import hashlib, json, os, re, sys
+          from pathlib import Path
+          from xml.etree import ElementTree as ET
+
+          variant, status, xml, log = sys.argv[1:]
+          status = int(status)
+          xml, log = Path(xml), Path(log)
+          def need(ok, reason):
+              if not ok: raise SystemExit(f"BLOCKED {variant}: {reason}")
+          original = variant == "original"
+          need(status in ({0} if original else {1, 2}), f"unexpected Unity process exit {status}")
+          need(log.is_file() and xml.is_file(), "missing fresh native log or NUnit XML")
+          editor = log.read_text(encoding="utf-8", errors="replace")
+          need(re.search(r"(?mi)\b7000[.]0[.]0a22\s*\(dbac4d68c4de\)", editor), "unverified native Unity version/revision")
+          need(not re.search(r"(?mi)(?::\s*error CS[0-9]+:|scripts have compiler errors|an error occurred while resolving packages|package resolution failed)", editor), "Unity compilation or import failed")
+          raw = xml.read_bytes()
+          try:
+              session = ET.fromstring(raw)
+          except ET.ParseError:
+              raise SystemExit(f"BLOCKED {variant}: invalid NUnit XML")
+          group = "SA.Tests.BakeAndGpuTests."
+          target = "SA.Tests.PoseOnlyBakeTests.RealBakerReportsTheOverBudgetClip"
+          expected = {target: "Passed" if original else "Failed"}
+          if original:
+              for test in ("LongClipRejectionReportsTheAttemptAndTheExactSamplingBudget",
+                           "AdaptiveBakeCanAcceptNativeRateWhenTheMaximumRateWouldExceedTheBudget"):
+                  expected[group + test] = "Passed"
+          cases = session.findall(".//test-case")
+          need(session.tag == "test-run" and session.get("result") == ("Passed" if original else "Failed"), "wrong NUnit session result")
+          need(len(cases) == len(expected), "wrong number of executed tests")
+          need({c.get("fullname"): c.get("result") for c in cases} == expected, "wrong test identities or verdicts")
+          counts = {"total": len(expected), "passed": len(expected) if original else 0, "failed": 0 if original else 1, "skipped": 0, "inconclusive": 0}
+          need(all(session.get(k, "0") == str(v) for k, v in counts.items()), "wrong NUnit counts")
+          if not original:
+              message = cases[0].findtext("failure/message", default="")
+              signature = ("SA: Budget rig: clip 'Long clip' (85 s) exceeds the sampling memory limit at the selected rate: "
+                           "69 bones, 10201 frames, 703869 samples, estimated 270285696 bytes requested, 268435456 bytes allowed.")
+              bad_log = "unhandled log message" in message.lower() and signature in message
+              missing_log = ("expected log" in message.lower() and signature.replace("at the selected rate", "at 120 Hz") in message
+                             and signature in editor)
+              need(bad_log or missing_log, "failure does not demonstrate the planted diagnostic mutation")
+          receipt = {"variant": variant, "unity": "7000.0.0a22 (dbac4d68c4de)", "studio": os.environ["STUDIO_BASE"],
+                     "workflow_head": os.environ["GITHUB_SHA"], "com_sa_unity": os.environ["SA_HEAD"],
+                     "sa_motion": os.environ["MOTION_HEAD"], "counts": counts, "tests": expected, "unity_exit": status,
+                     "nunit_xml_sha256": hashlib.sha256(raw).hexdigest()}
+          proof = ET.Element("test-run", {"result": session.get("result"), **{k: str(v) for k, v in counts.items()}})
+          for name, verdict in expected.items():
+              case = ET.SubElement(proof, "test-case", {"fullname": name, "result": verdict})
+              if verdict == "Failed": ET.SubElement(ET.SubElement(case, "failure"), "message").text = signature
+          out = Path(os.environ["RECEIPTS"])
+          ET.ElementTree(proof).write(out / (variant + ".filtered.xml"), encoding="utf-8", xml_declaration=True)
+          (out / (variant + ".json")).write_text(json.dumps(receipt, sort_keys=True, indent=2) + "\n", encoding="utf-8")
+          print(f"PASS {variant}: native Unity result verified ({len(expected)} named cases).")
+          PY
+          done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always() && !cancelled()
+        with:
+          name: sa-unity19-native-${{ github.sha }}
+          path: ${{ env.RECEIPTS }}
+          retention-days: 3
+          if-no-files-found: warn
