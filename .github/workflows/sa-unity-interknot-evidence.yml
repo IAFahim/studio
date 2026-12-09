@@ -1,0 +1,193 @@
+name: SA Unity inter-knot and Foot IK evidence
+on:
+  push:
+    branches: [dot/sa-unity-interknot-evidence]
+    paths: [.github/workflows/sa-unity-interknot-evidence.yml]
+permissions:
+  contents: read
+concurrency:
+  group: sa-unity-interknot-evidence
+  cancel-in-progress: false
+jobs:
+  editmode:
+    if: github.repository == 'IAFahim/studio' && github.event_name == 'push' && github.ref == 'refs/heads/dot/sa-unity-interknot-evidence' && github.event.before == 'd62025226a44a8f0cbad6740b4b0fa3b9a10c117' && !github.event.deleted
+    runs-on: [self-hosted, Linux, X64, unity]
+    timeout-minutes: 28
+    env:
+      STUDIO_BASE: d62025226a44a8f0cbad6740b4b0fa3b9a10c117
+      SA_HEAD: a08a4485fe3e8fd407df5e605894a42e6211e738
+      SA_TREE: 7b00a4fa99466c4796d5c78387e1a774400a1d2a
+      MOTION_HEAD: 94fc5a3a6378818bff918d2fdba6818d2fb7be3a
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 2
+          submodules: false
+          path: _sa-interknot/studio
+          sparse-checkout: |
+            /.github/workflows/sa-unity-interknot-evidence.yml
+            /Packages/manifest.json
+            /Packages/packages-lock.json
+            /ProjectSettings/ProjectVersion.txt
+          sparse-checkout-cone-mode: false
+      - name: Verify the single workflow and dependency pins
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$RUNNER_OS" == Linux && "$RUNNER_ARCH" == X64 ]]
+          cd _sa-interknot/studio
+          [[ "$(git rev-list --parents -n 1 HEAD)" == "$GITHUB_SHA $STUDIO_BASE" ]]
+          [[ "$(git rev-parse "$STUDIO_BASE^{tree}")" == 9237f2c3601ca057821e33ac286692fe9c9f79b0 ]]
+          [[ "$(git diff --name-status "$STUDIO_BASE" HEAD)" == $'A\t.github/workflows/sa-unity-interknot-evidence.yml' ]]
+          [[ "$(git hash-object Packages/manifest.json)" == 56a79d680c014aa77ecdf95c4cd6fd8b2c2f1faf ]]
+          [[ "$(git hash-object Packages/packages-lock.json)" == 4a423d8596c60cbd0906e9ca5317ea2afda1899a ]]
+          [[ "$(git hash-object ProjectSettings/ProjectVersion.txt)" == 1ce7964afe769065bb094c5e6035c77d61d1f81e ]]
+          printf 'RECEIPTS=%s/sa-interknot-%s-%s\n' "$RUNNER_TEMP" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" >> "$GITHUB_ENV"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: IAFahim/com.sa.unity
+          ref: ${{ env.SA_HEAD }}
+          fetch-depth: 2
+          persist-credentials: false
+          submodules: false
+          path: _sa-interknot/sa
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: IAFahim/sa-motion
+          ref: ${{ env.MOTION_HEAD }}
+          persist-credentials: false
+          submodules: false
+          path: _sa-interknot/motion
+          sparse-checkout: packages/com.sa.motion.unity
+      - name: Run seven generated Editor cases and sanitize their evidence
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          base="$GITHUB_WORKSPACE/_sa-interknot"
+          studio="$base/studio"
+          sa="$base/sa"
+          motion="$base/motion"
+          [[ "$(git -C "$sa" rev-parse HEAD)" == "$SA_HEAD" && "$(git -C "$sa" rev-parse 'HEAD^{tree}')" == "$SA_TREE" ]]
+          [[ "$(git -C "$sa" rev-parse HEAD^)" == aca38e508df19f70e3eea5a513c11e1336cb0da2 ]]
+          [[ "$(git -C "$sa" diff --name-status HEAD^ HEAD)" == $'M\tTests/Editor/FamilyClipsTests.cs\nA\tTests/Editor/InterKnotBakeProbeTests.cs' ]]
+          [[ "$(git -C "$motion" rev-parse HEAD)" == "$MOTION_HEAD" && "$(git -C "$motion" rev-parse 'HEAD^{tree}')" == dc6950ec2b340f967247231201cc8eb2fc54726e ]]
+          editor="$HOME/Unity/Hub/Editor/7000.0.0a22/Editor/Unity"
+          [[ -f "$editor" && -x "$editor" ]] || { echo 'BLOCKED-LOCAL: the provisioned Unity a22 Editor is unavailable.'; exit 1; }
+          work="$(mktemp -d "$RUNNER_TEMP/sa-interknot.XXXXXXXX")"
+          trap 'rm -rf -- "$work"' EXIT
+          mkdir "$RECEIPTS"
+          export UPM_CACHE_ROOT="$work/upm" UPM_NPM_CACHE_PATH="$work/upm/npm" UPM_CACHE_PATH="$work/upm/packages" UPM_GIT_LFS_CACHE_PATH="$work/upm/lfs"
+          project="$work/project"
+          mkdir -p "$project"/{Assets,Packages,ProjectSettings,libs/com.sa.unity,libs/sa-motion}
+          cp "$studio/ProjectSettings/ProjectVersion.txt" "$project/ProjectSettings/"
+          git -C "$sa" archive HEAD | tar -xf - -C "$project/libs/com.sa.unity"
+          git -C "$motion" archive HEAD packages/com.sa.motion.unity | tar -xf - -C "$project/libs/sa-motion"
+          python3 - "$studio" "$project" <<'PREP'
+          import collections, json, re, sys
+          from pathlib import Path
+
+          studio, project = map(Path, sys.argv[1:3])
+          load = lambda path: json.loads(path.read_text(encoding="utf-8"))
+          original = load(studio / "Packages/manifest.json")
+          locked = load(studio / "Packages/packages-lock.json")["dependencies"]
+          local = {"com.sa.unity": "file:../libs/com.sa.unity",
+                   "com.sa.motion.unity": "file:../libs/sa-motion/packages/com.sa.motion.unity"}
+          assert not original.get("scopedRegistries")
+          assert all(original["dependencies"].get(name) == path for name, path in local.items())
+          assert locked["com.unity.test-framework"]["version"] == "1.9.0"
+          assert locked["com.unity.test-framework"]["source"] == "builtin"
+          names = {n: v for n, v in original["dependencies"].items() if n.startswith("com.unity.")}
+          names["com.unity.test-framework"] = "1.9.0"
+          assert all(re.fullmatch(r"[0-9]+[.][0-9]+[.][0-9]+(?:[-.][a-zA-Z0-9.-]+)?", v) for v in names.values())
+          names.update(local)
+          package = load(project / "libs/com.sa.unity/package.json")
+          motion = load(project / "libs/sa-motion/packages/com.sa.motion.unity/package.json")
+          assert package["name"] == "com.sa.unity" and motion["name"] == "com.sa.motion.unity"
+          assert package["dependencies"]["com.sa.motion.unity"] == motion["version"] == "0.1.2"
+          local_dependencies = {"com.sa.unity": package["dependencies"], "com.sa.motion.unity": motion.get("dependencies", {})}
+          pinned, pending = {}, collections.deque((n, 0) for n in sorted(names))
+          while pending:
+              name, depth = pending.popleft()
+              if name in pinned: continue
+              if name in local:
+                  entry = {"version": names[name], "source": "local", "dependencies": local_dependencies[name]}
+              else:
+                  assert name.startswith("com.unity.")
+                  entry = dict(locked[name])
+                  assert entry["source"] in {"builtin", "registry"}
+                  if entry["source"] == "registry": assert entry["url"] == "https://packages.unity.com"
+              entry["depth"] = depth
+              pinned[name] = entry
+              pending.extend((n, depth+1) for n in entry["dependencies"])
+          assert sorted(n for n, p in pinned.items() if p["source"] == "local") == sorted(local)
+          folder = project / "Packages"
+          (folder / "manifest.json").write_text(json.dumps({"dependencies": names, "testables": ["com.sa.unity"]}, indent=2) + "\n")
+          (folder / "packages-lock.json").write_text(json.dumps({"dependencies": pinned}, indent=2) + "\n")
+          editor_tests = project / "libs/com.sa.unity/Tests/Editor"
+          for name, source, updated in (
+              ("FamilyClipsTests.cs", b'[Test, Explicit("Read-only diagnostic for issue 18; not a parity gate.")]', b'[Test]'),
+              ("InterKnotBakeProbeTests.cs", b'[Explicit("Historical causal control for exact aca38e5; a classifier fix should overturn it.")]', b""),
+          ):
+              path = editor_tests / name
+              data = path.read_bytes()
+              assert data.count(source) == 1
+              path.write_bytes(data.replace(source, updated, 1))
+          PREP
+          filter='^SA[.]Tests[.](InterKnotBakeProbeTests[.]((SyntheticInterKnotReceipt|ControlsPreserveReferenceOutsideTheAuthoredStep)[(]|BaselineAcceptsMidpointBurstOnlyWhenTheSameSegmentIsCut$)|FamilyClipsTests[.]GeneratedFootGoalsFreshHistoryAndOriginDiagnostic$)'
+          result="$work/results.xml"
+          log="$work/editor.log"
+          status=0
+          timeout --kill-after=25s 20m "$editor" -batchmode -nographics -silent-crashes -projectPath "$project" -runTests -testPlatform EditMode -assemblyNames SA.Tests -testFilter "$filter" -testResults "$result" -logFile "$log" > "$work/console.log" 2>&1 || status=$?
+          python3 - "$status" "$result" "$log" <<'VERIFY'
+          import hashlib, json, os, re, sys
+          from pathlib import Path
+          from xml.etree import ElementTree as ET
+
+          status, xml, log = int(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])
+          prefix = "SA.Tests.InterKnotBakeProbeTests."
+          foot = "SA.Tests.FamilyClipsTests.GeneratedFootGoalsFreshHistoryAndOriginDiagnostic"
+          expected = {prefix + "SyntheticInterKnotReceipt(" + k + ")" for k in ("Burst", "BurstPlain", "Quarter")}
+          expected |= {prefix + "ControlsPreserveReferenceOutsideTheAuthoredStep(" + k + ")" for k in ("Step", "Ordinary")}
+          expected |= {prefix + "BaselineAcceptsMidpointBurstOnlyWhenTheSameSegmentIsCut", foot}
+          editor = log.read_text(encoding="utf-8", errors="replace") if log.is_file() and log.stat().st_size <= 20_000_000 else ""
+          revision = bool(re.search(r"\b7000[.]0[.]0a22\s*\(dbac4d68c4de\)", editor))
+          compiler = sorted(set(re.findall(r"\berror (CS[0-9]{4,5})\b", editor)))[:24]
+          raw = xml.read_bytes() if xml.is_file() and xml.stat().st_size <= 5_000_000 else b""
+          cases, stats, counts = {}, {}, {}
+          if raw and not re.search(rb"<!DOCTYPE|<!ENTITY", raw, re.I):
+              node = ET.fromstring(raw)
+              if node.tag == "test-run":
+                  rows = node.findall(".//test-case")
+                  for row in rows:
+                      name = row.get("fullname")
+                      if name not in expected or name in cases: continue
+                      verdict = row.get("result")
+                      cases[name] = verdict if verdict in {"Passed","Failed","Skipped","Inconclusive"} else "other"
+                      out = row.findtext("output") or ""
+                      lines = out.splitlines()
+                      if name == foot:
+                          safe = [l for l in lines if re.fullmatch(r"[A-Za-z0-9_.+-]{1,80},[A-Za-z]{1,40},[-+0-9.eE]{1,22},[-+0-9.eE]{1,22}", l)]
+                      else:
+                          safe = [l for l in lines if re.fullmatch(r"(?:BurstPlain|Burst|Quarter|Step|Ordinary) rate=[A-Za-z0-9 =.:,;+\[\]-]{1,275}", l)]
+                      stats[name] = safe[:400]
+                  counts = {k: node.get(k,"0") for k in ("total","passed","failed","skipped","inconclusive")}
+          passed = (status == 0 and revision and not compiler and set(cases) == expected and all(v == "Passed" for v in cases.values())
+                    and counts == {"total":"7","passed":"7","failed":"0","skipped":"0","inconclusive":"0"}
+                    and len(stats.get(foot, ())) == 128 and all(stats.get(name) for name in expected-{foot}))
+          receipt = {"scope":"generated Editor diagnostics only, no licensed assets", "unity_a22":revision, "status":status,
+                     "compiler_ids":compiler, "tests":cases, "counts":counts, "synthetic_data":stats,
+                     "sha256_nunit":hashlib.sha256(raw).hexdigest(), "verified":passed, "source":os.environ["SA_HEAD"]}
+          Path(os.environ["RECEIPTS"], "synthetic-native.json").write_text(json.dumps(receipt, indent=2, sort_keys=True)+"\n")
+          print(f"Native generated probe: {len(cases)}/7 named cases, {len(stats.get(foot,()))}/128 Foot IK rows, a22={revision}, verified={passed}.")
+          if not passed: raise SystemExit(1)
+          VERIFY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always() && !cancelled() && env.RECEIPTS != ''
+        with:
+          name: sa-unity-synthetic-native-${{ github.sha }}
+          path: ${{ env.RECEIPTS }}/*.json
+          if-no-files-found: warn
+          retention-days: 3
