@@ -10,12 +10,12 @@ concurrency:
   cancel-in-progress: false
 jobs:
   editmode:
-    if: github.repository == 'IAFahim/studio' && github.event_name == 'push' && github.ref == 'refs/heads/dot/sa-unity19-native-evidence' && github.event.before == 'be3991537799956eb7eef6e8e92bbf4927fa27a7' && !github.event.deleted
+    if: github.repository == 'IAFahim/studio' && github.event_name == 'push' && github.ref == 'refs/heads/dot/sa-unity19-native-evidence' && github.event.before == '73dcfda25f765d5bfeee5dd7d51bbed2e82cd3c5' && !github.event.deleted
     runs-on: [self-hosted, Linux, X64, unity]
     timeout-minutes: 42
     env:
       STUDIO_BASE: d62025226a44a8f0cbad6740b4b0fa3b9a10c117
-      SA_HEAD: f7689c48aed70e5dca877a3ccb18c1b96b513ad4
+      SA_HEAD: eae15e553a5ea0dc74c9056927c6a04dbfecb1b0
       MOTION_HEAD: 94fc5a3a6378818bff918d2fdba6818d2fb7be3a
     steps:
       - name: Assign the runner-owned receipt directory
@@ -24,7 +24,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           ref: ${{ github.sha }}
-          fetch-depth: 4
+          fetch-depth: 5
           persist-credentials: false
           submodules: false
           path: _sa-unity19-evidence/studio
@@ -43,7 +43,10 @@ jobs:
           first=7380476bf66d27cbacd35f11c598d1e9435729e7
           previous=be3991537799956eb7eef6e8e92bbf4927fa27a7
           workflow=.github/workflows/sa-unity19-native-evidence.yml
-          [[ "$(git rev-list --parents -n 1 HEAD)" == "$GITHUB_SHA $previous" ]]
+          latest=73dcfda25f765d5bfeee5dd7d51bbed2e82cd3c5
+          [[ "$(git rev-list --parents -n 1 HEAD)" == "$GITHUB_SHA $latest" ]]
+          [[ "$(git rev-list --parents -n 1 "$latest")" == "$latest $previous" ]]
+          [[ "$(git rev-parse "$latest:$workflow")" == 07739e5445321c6dc0ef81b34d06e7d20ede3440 ]]
           [[ "$(git rev-list --parents -n 1 "$previous")" == "$previous $first" ]]
           [[ "$(git rev-list --parents -n 1 "$first")" == "$first $STUDIO_BASE" ]]
           [[ "$(git rev-parse "$first:$workflow")" == 1993e506832c36435ef0055dc2473cd3776bbe15 ]]
@@ -78,7 +81,7 @@ jobs:
           sa="$base/sa"
           motion="$base/motion"
           [[ "$(git -C "$sa" rev-parse HEAD)" == "$SA_HEAD" ]]
-          [[ "$(git -C "$sa" rev-parse 'HEAD^{tree}')" == c6f295238a505ad4038ea3332da26464b1eccf38 ]]
+          [[ "$(git -C "$sa" rev-parse 'HEAD^{tree}')" == 2b5a23c77c7cbf113acd4b389a9a5a0e4ebcfe39 ]]
           [[ "$(git -C "$motion" rev-parse HEAD)" == "$MOTION_HEAD" ]]
           [[ "$(git -C "$motion" rev-parse 'HEAD^{tree}')" == dc6950ec2b340f967247231201cc8eb2fc54726e ]]
           [[ -z "$(git -C "$sa" status --porcelain --untracked-files=no)" && -z "$(git -C "$motion" status --porcelain --untracked-files=no)" ]]
@@ -101,7 +104,7 @@ jobs:
             git -C "$sa" archive HEAD | tar -xf - -C "$project/libs/com.sa.unity"
             git -C "$motion" archive HEAD packages/com.sa.motion.unity | tar -xf - -C "$project/libs/sa-motion"
             [[ "$(git hash-object "$project/libs/com.sa.unity/Editor/RigBuilder.cs")" == 2d710b847852e250488eaa4581242bf9bdab1070 ]]
-            [[ "$(git hash-object "$project/libs/com.sa.unity/Tests/Editor/BakeAndGpuTests.cs")" == 87ed863600e2d26e42fa819263f9ded6331ec43c ]]
+            [[ "$(git hash-object "$project/libs/com.sa.unity/Tests/Editor/BakeAndGpuTests.cs")" == 2f080d3fffa84b4eefa6824318718b97321fe3dc ]]
             [[ "$(git hash-object "$project/libs/com.sa.unity/Tests/Editor/PoseOnlyBakeTests.cs")" == 642817d7b43efe8e8ae3f225264605901675cf67 ]]
             python3 - "$studio" "$project" "$variant" <<'PY'
           import collections, json, re, sys
@@ -178,6 +181,65 @@ jobs:
               "SA.Tests.BakeAndGpuTests.AdaptiveBakeCanAcceptNativeRateWhenTheMaximumRateWouldExceedTheBudget",
           )
           verdicts = {"Passed", "Failed", "Skipped", "Inconclusive", "Warning"}
+          traced_cases = set(known[:2])
+          realload_symbols = (
+              "Unity.Scenes.SceneSystem.LoadSceneAsync",
+              "Unity.Scenes.SceneSystem.IsSceneLoaded",
+              "Unity.Scenes.Editor.SubSceneImporter.OnImportAsset",
+              "Unity.Scenes.Editor.EntitySceneBuildUtility.BakeScene",
+              "Unity.Entities.BakingUtility.BakeScene",
+              "Unity.Entities.BakingUtility.BakeGameObjects",
+              "Unity.Entities.World..ctor",
+              "Unity.Entities.World.Update",
+              "Unity.Entities.World.Dispose",
+              "Unity.Entities.WorldUnmanaged.Update",
+              "Unity.Entities.DefaultWorldInitialization.GetAllSystems",
+              "Unity.Entities.DefaultWorldInitialization.GetAllSystemsCount",
+              "Unity.Entities.DefaultWorldInitialization.AddSystemsToRootLevelSystemGroups",
+              "UnityEditor.SceneManagement.EditorSceneManager.NewScene",
+              "UnityEditor.SceneManagement.EditorSceneManager.SaveScene",
+              "UnityEditor.SceneManagement.EditorSceneManager.CloseScene",
+              "UnityEditor.AssetDatabase.CreateFolder",
+              "UnityEditor.AssetDatabase.CreateAsset",
+              "UnityEditor.AssetDatabase.Refresh",
+              "UnityEditor.AssetDatabase.AssetPathToGUID",
+              "UnityEditor.AssetDatabase.DeleteAsset",
+              "UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene",
+              "UnityEngine.TestTools.LogAssert.Expect",
+              "UnityEngine.TestTools.LogAssert.NoUnexpectedReceived",
+              "SA.Tests.PoseOnlyBakeTests.Load",
+              "SA.Tests.PoseOnlyBakeTests.RealBakerReportsTheOverBudgetClip",
+              "SA.Tests.BakeAndGpuTests.LongClipRejectionReportsTheAttemptAndTheExactSamplingBudget",
+              "SA.Editor.RigBaker.Bake",
+              "SA.Editor.RigBaker.ReportBakeError",
+              "SA.Editor.RigBuilder.BuildClip",
+              "SA.Editor.RigBuilder.BuildClipAt",
+              "Unity.Entities.BlobAssetReferenceData.Dispose",
+              "Unity.Entities.BlobAssetReferenceData.ValidateNotNull",
+              "UnityEngine.AnimationClip.SetCurve",
+          )
+          stack_rules = [(name, re.escape(name)) for name in realload_symbols]
+          stack_rules.extend((
+              ("Unity.Entities.BlobAssetReference.Dispose",
+               r"Unity\.Entities\.BlobAssetReference(?:`1(?:\[[^\]\r\n]{1,160}\])?|<[^>\r\n]{1,160}>)?\.Dispose"),
+              ("SA.Tests.PoseOnlyBakeTests.RealBakerReportsTheOverBudgetClip.MoveNext",
+               r"SA\.Tests\.PoseOnlyBakeTests(?:\+|/|\.)<RealBakerReportsTheOverBudgetClip>d__[0-9]{1,5}\.MoveNext"),
+              ("SA.Editor.RigBuilder.ClipBudget.Rejection",
+               r"SA\.Editor\.RigBuilder(?:\+|/|\.)ClipBudget\.Rejection"),
+          ))
+          stack_rules = [(name, re.compile(r"^[ \t]*(?:at[ \t]+)?" + pattern + r"[ \t]*\("))
+                         for name, pattern in stack_rules]
+          def safe_frames(case, name, verdict):
+              if name not in traced_cases or verdict != "Failed": return []
+              rows = []
+              stack = case.findtext("failure/stack-trace", "")[:32768]
+              for line in stack.splitlines()[:128]:
+                  for symbol, accept in stack_rules:
+                      if accept.match(line):
+                          if not rows or rows[-1] != symbol: rows.append(symbol)
+                          break
+                  if len(rows) >= 16: break
+              return rows
           marker_rules = {
               "expected-unity-revision": r"\b7000[.]0[.]0a22\s*\(dbac4d68c4de\)",
               "editor-started": r"initialize engine version|unity editor version:",
@@ -262,7 +324,8 @@ jobs:
                   result = case.get("result")
                   detail = case.findtext("failure/message", "")[:32768]
                   observed.append({"fullname": name, "result": result if result in verdicts else "other",
-                                   "markers": scan(named_rules, detail), "budget_facts": budgets(detail)})
+                                   "markers": scan(named_rules, detail), "budget_facts": budgets(detail),
+                                   "allowlisted_frames": safe_frames(case, name, result)})
           if status in {124, 137, 143}: classification = "time-limit-or-signal"
           elif "license-failure" in markers: classification = "license"
           elif "project-open-failure" in markers or "project-already-open" in markers: classification = "project-open"
@@ -283,7 +346,10 @@ jobs:
               for row in observed:
                   probe = ET.SubElement(audit, "test-case", {"fullname": row["fullname"], "result": row["result"]})
                   if row["result"] == "Failed":
-                      ET.SubElement(ET.SubElement(probe, "failure"), "message").text = ",".join(row["markers"]) or "unclassified-named-failure"
+                      failure = ET.SubElement(probe, "failure")
+                      ET.SubElement(failure, "message").text = ",".join(row["markers"]) or "unclassified-named-failure"
+                      for symbol in row.get("allowlisted_frames", []):
+                          ET.SubElement(failure, "frame", {"symbol": symbol})
               ET.ElementTree(audit).write(out / f"{variant}.diagnostic.xml", encoding="utf-8", xml_declaration=True)
           print(f"Unity diagnostic {variant}: {classification}, exit {status}, XML {xml_state}; "
                 f"{len(observed)}/{len(known)} known cases, editor markers={','.join(markers) or 'none'}, "
