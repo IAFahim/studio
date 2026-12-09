@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   scoped-native:
-    if: github.repository == 'IAFahim/studio' && github.event_name == 'push' && github.ref == 'refs/heads/dot/sa-motion13-scoped-native' && github.event.before == 'd62025226a44a8f0cbad6740b4b0fa3b9a10c117' && !github.event.deleted
+    if: github.repository == 'IAFahim/studio' && github.event_name == 'push' && github.ref == 'refs/heads/dot/sa-motion13-scoped-native' && github.event.before == 'dd6ddddb235c013ed9e584a8d45b9d0857a1e2d1' && !github.event.deleted
     runs-on: [self-hosted, Linux, X64, unity]
     timeout-minutes: 68
     env:
@@ -28,7 +28,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           ref: ${{ github.sha }}
-          fetch-depth: 2
+          fetch-depth: 3
           persist-credentials: false
           submodules: false
           path: _sa-motion13-native/studio
@@ -44,7 +44,10 @@ jobs:
           set -euo pipefail
           [[ "$RUNNER_OS" == Linux && "$RUNNER_ARCH" == X64 ]]
           cd _sa-motion13-native/studio
-          [[ "$(git rev-list --parents -n 1 HEAD)" == "$GITHUB_SHA $STUDIO_BASE" ]]
+          previous=dd6ddddb235c013ed9e584a8d45b9d0857a1e2d1
+          [[ "$(git rev-list --parents -n 1 HEAD)" == "$GITHUB_SHA $previous" ]]
+          [[ "$(git rev-list --parents -n 1 "$previous")" == "$previous $STUDIO_BASE" ]]
+          [[ "$(git rev-parse "$previous:.github/workflows/sa-motion13-scoped-native.yml")" == 306c8d2c556a2101cfc255cacd3e6c13547934be ]]
           [[ "$(git rev-parse "$STUDIO_BASE^{tree}")" == "$STUDIO_TREE" ]]
           [[ "$(git diff --name-status "$STUDIO_BASE" HEAD)" == $'A\t.github/workflows/sa-motion13-scoped-native.yml' ]]
           [[ "$(git rev-parse "$STUDIO_BASE:libs/com.sa.unity")" == "$SA_HEAD" ]]
@@ -160,9 +163,9 @@ jobs:
               (into / name).write_bytes((demo / name).read_bytes())
           source = (demo / "Tests/ReactionsDemoScopePlayModeTests.cs").read_bytes()
           marker = b"    [PrebuildSetup("
-          assert source.count(marker) == 1
+          assert source.count(marker) == 2, "scoped fixture must exclude both asset-backed classes"
           scoped, authored = source.split(marker, 1)
-          assert b"ReactionsDemoRigIsolationPlayModeTests" in authored
+          assert b"ReactionsDemoRigIsolationPlayModeTests" in authored and b"ReactionsDemoStandalonePlayModeTests" in authored
           assert b"ReactionsDemoScopePlayModeTests" in scoped and b"static class HostRig" in scoped
           assert b"UalTestSetup" not in scoped and b"UAL1_Standard" not in scoped
           (into / "Tests/ReactionsDemoScopePlayModeTests.cs").write_bytes(scoped + b"}\n")
