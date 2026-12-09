@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   editmode:
-    if: github.repository == 'IAFahim/studio' && github.event_name == 'push' && github.ref == 'refs/heads/dot/sa-unity19-native-evidence' && github.event.before == 'ee5e36f18f1a3e5eda24b5d594b0ffb8d80ede83' && !github.event.deleted
+    if: github.repository == 'IAFahim/studio' && github.event_name == 'push' && github.ref == 'refs/heads/dot/sa-unity19-native-evidence' && github.event.before == '07b2f4939dbc5de5f1ac7706a2de17b8bab4147b' && !github.event.deleted
     runs-on: [self-hosted, Linux, X64, unity]
     timeout-minutes: 42
     env:
@@ -41,9 +41,9 @@ jobs:
           [[ "$RUNNER_OS" == Linux && "$RUNNER_ARCH" == X64 ]]
           cd _sa-unity19-evidence/studio
           workflow=.github/workflows/sa-unity19-native-evidence.yml
-          previous=ee5e36f18f1a3e5eda24b5d594b0ffb8d80ede83
+          previous=07b2f4939dbc5de5f1ac7706a2de17b8bab4147b
           [[ "$(git rev-list --parents -n 1 HEAD)" == "$GITHUB_SHA $previous" ]]
-          [[ "$(git rev-parse "$previous^{tree}")" == 8bfdd4d45daa8b6b3e4325963ea0398f0d8d3231 ]]
+          [[ "$(git rev-parse "$previous^{tree}")" == 07247b0e005f4e67df560756826ef6d7caa1504e ]]
           [[ "$(git diff --name-status "$previous" HEAD)" == $'M\t'"$workflow" ]]
           [[ "$(git rev-parse "$STUDIO_BASE^{tree}")" == 9237f2c3601ca057821e33ac286692fe9c9f79b0 ]]
           [[ "$(git diff --name-status "$STUDIO_BASE" HEAD)" == $'A\t.github/workflows/sa-unity19-native-evidence.yml' ]]
@@ -97,8 +97,8 @@ jobs:
             cp "$studio/ProjectSettings/ProjectVersion.txt" "$project/ProjectSettings/"
             git -C "$sa" archive HEAD | tar -xf - -C "$project/libs/com.sa.unity"
             git -C "$motion" archive HEAD packages/com.sa.motion.unity | tar -xf - -C "$project/libs/sa-motion"
-            [[ "$(git hash-object "$project/libs/com.sa.unity/Editor/RigBuilder.cs")" == 2d710b847852e250488eaa4581242bf9bdab1070 ]]
-            [[ "$(git hash-object "$project/libs/com.sa.unity/Tests/Editor/BakeAndGpuTests.cs")" == 2f080d3fffa84b4eefa6824318718b97321fe3dc ]]
+            [[ "$(git hash-object "$project/libs/com.sa.unity/Editor/RigBuilder.cs")" == 0380ad08f00d4afc476e1c3abed98fcb8cf0fffe ]]
+            [[ "$(git hash-object "$project/libs/com.sa.unity/Tests/Editor/BakeAndGpuTests.cs")" == eba38ecd5ff5b272780d1cbabc4dae6642503382 ]]
             [[ "$(git hash-object "$project/libs/com.sa.unity/Tests/Editor/PoseOnlyBakeTests.cs")" == bad66beda1e48eef83963bc666372a50941260a5 ]]
             [[ "$(git hash-object "$project/libs/com.sa.unity/Tests/Editor/SA.Tests.asmdef")" == aa0d533b1b79aa2223fd18cd799e41fcae2fadee ]]
           python3 - "$studio" "$project" "$variant" <<'PY'
