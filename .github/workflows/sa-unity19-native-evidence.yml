@@ -15,7 +15,7 @@ jobs:
     timeout-minutes: 42
     env:
       STUDIO_BASE: d62025226a44a8f0cbad6740b4b0fa3b9a10c117
-      SA_HEAD: eae15e553a5ea0dc74c9056927c6a04dbfecb1b0
+      SA_HEAD: b53c79c0a25f23638b84ce4f8cf498a692541d24
       MOTION_HEAD: 94fc5a3a6378818bff918d2fdba6818d2fb7be3a
     steps:
       - name: Assign the runner-owned receipt directory
