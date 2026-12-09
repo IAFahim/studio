@@ -10,12 +10,12 @@ concurrency:
   cancel-in-progress: false
 jobs:
   editmode:
-    if: github.repository == 'IAFahim/studio' && github.event_name == 'push' && github.ref == 'refs/heads/dot/sa-unity19-native-evidence' && github.event.before == 'b45881b6ffbb04c23557d754db29e579e319300e' && !github.event.deleted
+    if: github.repository == 'IAFahim/studio' && github.event_name == 'push' && github.ref == 'refs/heads/dot/sa-unity19-native-evidence' && github.event.before == 'c198039439fb18180217efedf6c3749907b34dfe' && !github.event.deleted
     runs-on: [self-hosted, Linux, X64, unity]
     timeout-minutes: 42
     env:
       STUDIO_BASE: d62025226a44a8f0cbad6740b4b0fa3b9a10c117
-      SA_HEAD: 476faaa4e62aea0636d5fea7a74ab369b2148c3a
+      SA_HEAD: 4f5b66bfdf3cd34eb28af6b7d4d1dfcfe0ca753b
       MOTION_HEAD: 94fc5a3a6378818bff918d2fdba6818d2fb7be3a
     steps:
       - name: Assign the runner-owned receipt directory
@@ -40,35 +40,11 @@ jobs:
           set -euo pipefail
           [[ "$RUNNER_OS" == Linux && "$RUNNER_ARCH" == X64 ]]
           cd _sa-unity19-evidence/studio
-          first=7380476bf66d27cbacd35f11c598d1e9435729e7
-          previous=be3991537799956eb7eef6e8e92bbf4927fa27a7
           workflow=.github/workflows/sa-unity19-native-evidence.yml
-          latest=73dcfda25f765d5bfeee5dd7d51bbed2e82cd3c5
-          retry=7a0f39d5e45b2a9108ed310852f7cc959b1211e4
-          diagnostic=6661b1735fa5ed3021564e725d70fa442e5a4c27
-          pinfix=18ff39484bf60951d9a4269666cc171abe579aba
-          resultfix=ada0150e13099d589492e1226ccd37ebfaa7a5a7
-          envelopetest=5d157de15fcc346f4b590cc75abbc4f3ddd7480e
-          shapes=b45881b6ffbb04c23557d754db29e579e319300e
-          [[ "$(git rev-list --parents -n 1 HEAD)" == "$GITHUB_SHA $shapes" ]]
-          [[ "$(git rev-list --parents -n 1 "$shapes")" == "$shapes $envelopetest" ]]
-          [[ "$(git rev-parse "$shapes:$workflow")" == c601493eb719e7f15540d657815ef3ad1fba7cd2 ]]
-          [[ "$(git rev-list --parents -n 1 "$envelopetest")" == "$envelopetest $resultfix" ]]
-          [[ "$(git rev-parse "$envelopetest:$workflow")" == f6160555f95795784282a61a84a8b03066343bd3 ]]
-          [[ "$(git rev-list --parents -n 1 "$resultfix")" == "$resultfix $pinfix" ]]
-          [[ "$(git rev-parse "$resultfix:$workflow")" == 31183bc40ee8ebf45191431319b043799fb24fa1 ]]
-          [[ "$(git rev-list --parents -n 1 "$pinfix")" == "$pinfix $retry" ]]
-          [[ "$(git rev-parse "$pinfix:$workflow")" == 8c5626b6dd3898af12cad2ae3604a71b5b66d915 ]]
-          [[ "$(git rev-list --parents -n 1 "$retry")" == "$retry $diagnostic" ]]
-          [[ "$(git rev-list --parents -n 1 "$diagnostic")" == "$diagnostic $latest" ]]
-          [[ "$(git rev-parse "$retry:$workflow")" == c2d1a7596ee7127c693c77be43c76383108350be ]]
-          [[ "$(git rev-parse "$diagnostic:$workflow")" == 46e034ef18f30822bffe4f6c7398af2fb5d780cb ]]
-          [[ "$(git rev-list --parents -n 1 "$latest")" == "$latest $previous" ]]
-          [[ "$(git rev-parse "$latest:$workflow")" == 07739e5445321c6dc0ef81b34d06e7d20ede3440 ]]
-          [[ "$(git rev-list --parents -n 1 "$previous")" == "$previous $first" ]]
-          [[ "$(git rev-list --parents -n 1 "$first")" == "$first $STUDIO_BASE" ]]
-          [[ "$(git rev-parse "$first:$workflow")" == 1993e506832c36435ef0055dc2473cd3776bbe15 ]]
-          [[ "$(git rev-parse "$previous:$workflow")" == d8eb2832d907e490186d1fd70ed9385e50bbc297 ]]
+          previous=c198039439fb18180217efedf6c3749907b34dfe
+          [[ "$(git rev-list --parents -n 1 HEAD)" == "$GITHUB_SHA $previous" ]]
+          [[ "$(git rev-parse "$previous^{tree}")" == 1d3aa601cf1cb1ef028f2ed20958d43ab13477d4 ]]
+          [[ "$(git diff --name-status "$previous" HEAD)" == $'M\t'"$workflow" ]]
           [[ "$(git rev-parse "$STUDIO_BASE^{tree}")" == 9237f2c3601ca057821e33ac286692fe9c9f79b0 ]]
           [[ "$(git diff --name-status "$STUDIO_BASE" HEAD)" == $'A\t.github/workflows/sa-unity19-native-evidence.yml' ]]
           [[ "$(git hash-object Packages/manifest.json)" == 56a79d680c014aa77ecdf95c4cd6fd8b2c2f1faf ]]
@@ -99,7 +75,7 @@ jobs:
           sa="$base/sa"
           motion="$base/motion"
           [[ "$(git -C "$sa" rev-parse HEAD)" == "$SA_HEAD" ]]
-          [[ "$(git -C "$sa" rev-parse 'HEAD^{tree}')" == e140945d860b3ee08cc5576fe7a997dbe1be798f ]]
+          [[ "$(git -C "$sa" rev-parse 'HEAD^{tree}')" == d5ea38913f2338f53271fcee4c37d0f9419e1b13 ]]
           [[ "$(git -C "$motion" rev-parse HEAD)" == "$MOTION_HEAD" ]]
           [[ "$(git -C "$motion" rev-parse 'HEAD^{tree}')" == dc6950ec2b340f967247231201cc8eb2fc54726e ]]
           [[ -z "$(git -C "$sa" status --porcelain --untracked-files=no)" && -z "$(git -C "$motion" status --porcelain --untracked-files=no)" ]]
@@ -123,8 +99,9 @@ jobs:
             git -C "$motion" archive HEAD packages/com.sa.motion.unity | tar -xf - -C "$project/libs/sa-motion"
             [[ "$(git hash-object "$project/libs/com.sa.unity/Editor/RigBuilder.cs")" == 2d710b847852e250488eaa4581242bf9bdab1070 ]]
             [[ "$(git hash-object "$project/libs/com.sa.unity/Tests/Editor/BakeAndGpuTests.cs")" == 2f080d3fffa84b4eefa6824318718b97321fe3dc ]]
-            [[ "$(git hash-object "$project/libs/com.sa.unity/Tests/Editor/PoseOnlyBakeTests.cs")" == 2045eb48dd0285ad5de523b75b8fd1edcefbd778 ]]
-            python3 - "$studio" "$project" "$variant" <<'PY'
+            [[ "$(git hash-object "$project/libs/com.sa.unity/Tests/Editor/PoseOnlyBakeTests.cs")" == bad66beda1e48eef83963bc666372a50941260a5 ]]
+            [[ "$(git hash-object "$project/libs/com.sa.unity/Tests/Editor/SA.Tests.asmdef")" == aa0d533b1b79aa2223fd18cd799e41fcae2fadee ]]
+          python3 - "$studio" "$project" "$variant" <<'PY'
           import collections, json, re, sys
           from pathlib import Path
 
@@ -542,27 +519,37 @@ jobs:
           need({c.get("fullname"): c.get("result") for c in cases} == expected, "wrong test identities or verdicts")
           counts = {"total": len(expected), "passed": len(expected) if original else 0, "failed": 0 if original else 1, "skipped": 0, "inconclusive": 0}
           need(all(session.get(k, "0") == str(v) for k, v in counts.items()), "wrong NUnit counts")
+          rate = "120 Hz" if original else "the selected rate"
+          signature = ("SA: Budget rig: clip 'Long clip' (85 s) exceeds the sampling memory limit at " + rate + ": "
+                       "69 bones, 10201 frames, 703869 samples, estimated 270285696 bytes requested, 268435456 bytes allowed. "
+                       "Lower Sample Rate on Rig Authoring or split the clip.")
+          origins = (r"SA\.Editor\.RigBaker[.:]ReportBakeError", r"SA\.Editor\.RigBaker[.:]Bake",
+                     r"Unity\.Scenes\.Editor\.SubSceneImporter[.:]OnImportAsset")
+          lines = editor.splitlines()
+          exact = re.compile(r"(?P<worker>\[Worker[0-9]{1,3}\] )?" + re.escape(signature))
+          found = 0
+          for index, line in enumerate(lines):
+              match = exact.fullmatch(line)
+              if not match: continue
+              worker = match.group("worker") or ""
+              stack = []
+              for frame in lines[index + 1:index + 41]:
+                  if frame.startswith("[Worker") and (not worker or not frame.startswith(worker)): break
+                  body = frame.removeprefix(worker) if worker else frame
+                  if not body or body.startswith("SA:"): break
+                  stack.append(body)
+              if all(any(re.match(r"\s*(?:at\s+)?" + origin + r"\s*\(", f) for f in stack) for origin in origins):
+                  found += 1
+          need(found > 0, "could not verify the exact fresh baker message and importer origin in the Editor log")
           if not original:
               message = cases[0].findtext("failure/message", default="")
-              first = message.splitlines()[0] if message else ""
-              signature = ("SA: Budget rig: clip 'Long clip' (85 s) exceeds the sampling memory limit at the selected rate: "
-                           "69 bones, 10201 frames, 703869 samples, estimated 270285696 bytes requested, 268435456 bytes allowed. "
-                           "Lower Sample Rate on Rig Authoring or split the clip.")
-              wrapper = (r"(?:(?:UnityEngine\.TestTools\.TestRunner\.)?UnhandledLogMessageException: )?"
-                         r"Unhandled log message: '\[Error\] (?:\[Worker[0-9]{1,3}\] )?")
-              trailer = r"'\. Use UnityEngine\.TestTools\.LogAssert\.Expect"
-              need(re.fullmatch(wrapper + re.escape(signature) + trailer, first),
-                   "failure is not the exact unhandled planted budget error")
-              stack = cases[0].findtext("failure/stack-trace", default="")
-              required = ("SA.Editor.RigBaker.ReportBakeError", "SA.Editor.RigBaker.Bake",
-                          "Unity.Scenes.Editor.SubSceneImporter.OnImportAsset")
-              need(all(re.search(r"(?m)^[ \t]*(?:at[ \t]+)?" + re.escape(symbol) + r"[ \t]*\(", stack)
-                       for symbol in required),
-                   "planted budget error did not come from the real SubScene baker")
+              first = message.strip().splitlines()[0] if message.strip() else ""
+              need(first == "SA bake probe: the fresh SubScene baker diagnostic differed.",
+                   "planted run did not reach the independent exact-message assertion")
           receipt = {"variant": variant, "unity": "7000.0.0a22 (dbac4d68c4de)", "studio": os.environ["STUDIO_BASE"],
                      "workflow_head": os.environ["GITHUB_SHA"], "com_sa_unity": os.environ["SA_HEAD"],
                      "sa_motion": os.environ["MOTION_HEAD"], "counts": counts, "tests": expected, "unity_exit": status,
-                     "nunit_xml_sha256": hashlib.sha256(raw).hexdigest()}
+                     "nunit_xml_sha256": hashlib.sha256(raw).hexdigest(), "fresh_baker_messages": found}
           proof = ET.Element("test-run", {"result": session.get("result"), **{k: str(v) for k, v in counts.items()}})
           for name, verdict in expected.items():
               case = ET.SubElement(proof, "test-case", {"fullname": name, "result": verdict})
