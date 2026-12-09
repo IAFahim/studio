@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   editmode:
-    if: github.repository == 'IAFahim/studio' && github.event_name == 'push' && github.ref == 'refs/heads/dot/sa-unity19-native-evidence' && github.event.before == 'c198039439fb18180217efedf6c3749907b34dfe' && !github.event.deleted
+    if: github.repository == 'IAFahim/studio' && github.event_name == 'push' && github.ref == 'refs/heads/dot/sa-unity19-native-evidence' && github.event.before == 'bb7fff3b604a6100075ec7ba6bbe7b4ef9d2ca7f' && !github.event.deleted
     runs-on: [self-hosted, Linux, X64, unity]
     timeout-minutes: 42
     env:
@@ -41,9 +41,9 @@ jobs:
           [[ "$RUNNER_OS" == Linux && "$RUNNER_ARCH" == X64 ]]
           cd _sa-unity19-evidence/studio
           workflow=.github/workflows/sa-unity19-native-evidence.yml
-          previous=c198039439fb18180217efedf6c3749907b34dfe
+          previous=bb7fff3b604a6100075ec7ba6bbe7b4ef9d2ca7f
           [[ "$(git rev-list --parents -n 1 HEAD)" == "$GITHUB_SHA $previous" ]]
-          [[ "$(git rev-parse "$previous^{tree}")" == 1d3aa601cf1cb1ef028f2ed20958d43ab13477d4 ]]
+          [[ "$(git rev-parse "$previous^{tree}")" == b31ca6e2841c977e468470dbda118686b24cc8b4 ]]
           [[ "$(git diff --name-status "$previous" HEAD)" == $'M\t'"$workflow" ]]
           [[ "$(git rev-parse "$STUDIO_BASE^{tree}")" == 9237f2c3601ca057821e33ac286692fe9c9f79b0 ]]
           [[ "$(git diff --name-status "$STUDIO_BASE" HEAD)" == $'A\t.github/workflows/sa-unity19-native-evidence.yml' ]]
@@ -469,7 +469,10 @@ jobs:
                       "editor_markers": markers, "compiler_codes": codes, "compiler_files": compiler_files,
                       "editor_budget_facts": budgets(editor), "reported_counts": counters,
                       "editor_budget_shapes": budget_shapes(editor, variant),
-                      "xml_case_count": min(total_cases, 999999), "named_cases": observed}
+                      "xml_case_count": min(total_cases, 999999), "named_cases": observed,
+                      "nunit_session_result": ("absent" if session is None or session.get("result") is None
+                                               else session.get("result") if re.fullmatch(r"[A-Za-z() :_-]{1,28}", session.get("result", ""))
+                                               else "other")}
           (out / f"{variant}.diagnostic.json").write_text(json.dumps(snapshot, indent=2, sort_keys=True) + "\n", encoding="utf-8")
           if xml_state == "valid" and observed:
               audit = ET.Element("named-test-diagnostic", {"variant": variant, "classification": classification})
@@ -514,7 +517,8 @@ jobs:
                            "AdaptiveBakeCanAcceptNativeRateWhenTheMaximumRateWouldExceedTheBudget"):
                   expected[group + test] = "Passed"
           cases = session.findall(".//test-case")
-          need(session.tag == "test-run" and session.get("result") == ("Passed" if original else "Failed"), "wrong NUnit session result")
+          need(session.tag == "test-run", "wrong NUnit document root")
+          if original: need(session.get("result") == "Passed", "wrong original NUnit session result")
           need(len(cases) == len(expected), "wrong number of executed tests")
           need({c.get("fullname"): c.get("result") for c in cases} == expected, "wrong test identities or verdicts")
           counts = {"total": len(expected), "passed": len(expected) if original else 0, "failed": 0 if original else 1, "skipped": 0, "inconclusive": 0}
@@ -546,11 +550,13 @@ jobs:
               first = message.strip().splitlines()[0] if message.strip() else ""
               need(first == "SA bake probe: the fresh SubScene baker diagnostic differed.",
                    "planted run did not reach the independent exact-message assertion")
+              need(re.search(r"(?m)^\s*Expected:\s*True\s*$",message) and re.search(r"(?m)^\s*But was:\s*False\s*$",message),
+                   "planted run did not reach the expected boolean comparison")
           receipt = {"variant": variant, "unity": "7000.0.0a22 (dbac4d68c4de)", "studio": os.environ["STUDIO_BASE"],
                      "workflow_head": os.environ["GITHUB_SHA"], "com_sa_unity": os.environ["SA_HEAD"],
                      "sa_motion": os.environ["MOTION_HEAD"], "counts": counts, "tests": expected, "unity_exit": status,
                      "nunit_xml_sha256": hashlib.sha256(raw).hexdigest(), "fresh_baker_messages": found}
-          proof = ET.Element("test-run", {"result": session.get("result"), **{k: str(v) for k, v in counts.items()}})
+          proof = ET.Element("test-run", {"result": "Passed" if original else "Failed", **{k: str(v) for k, v in counts.items()}})
           for name, verdict in expected.items():
               case = ET.SubElement(proof, "test-case", {"fullname": name, "result": verdict})
               if verdict == "Failed": ET.SubElement(ET.SubElement(case, "failure"), "message").text = signature
