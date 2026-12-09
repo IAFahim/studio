@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   editmode:
-    if: github.repository == 'IAFahim/studio' && github.event_name == 'push' && github.ref == 'refs/heads/dot/sa-unity19-native-evidence' && github.event.before == '7380476bf66d27cbacd35f11c598d1e9435729e7' && !github.event.deleted
+    if: github.repository == 'IAFahim/studio' && github.event_name == 'push' && github.ref == 'refs/heads/dot/sa-unity19-native-evidence' && github.event.before == 'be3991537799956eb7eef6e8e92bbf4927fa27a7' && !github.event.deleted
     runs-on: [self-hosted, Linux, X64, unity]
     timeout-minutes: 42
     env:
@@ -24,7 +24,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           ref: ${{ github.sha }}
-          fetch-depth: 3
+          fetch-depth: 4
           persist-credentials: false
           submodules: false
           path: _sa-unity19-evidence/studio
@@ -40,7 +40,14 @@ jobs:
           set -euo pipefail
           [[ "$RUNNER_OS" == Linux && "$RUNNER_ARCH" == X64 ]]
           cd _sa-unity19-evidence/studio
-          [[ "$(git rev-parse HEAD^)" == 7380476bf66d27cbacd35f11c598d1e9435729e7 && "$(git rev-parse HEAD~2)" == "$STUDIO_BASE" ]]
+          first=7380476bf66d27cbacd35f11c598d1e9435729e7
+          previous=be3991537799956eb7eef6e8e92bbf4927fa27a7
+          workflow=.github/workflows/sa-unity19-native-evidence.yml
+          [[ "$(git rev-list --parents -n 1 HEAD)" == "$GITHUB_SHA $previous" ]]
+          [[ "$(git rev-list --parents -n 1 "$previous")" == "$previous $first" ]]
+          [[ "$(git rev-list --parents -n 1 "$first")" == "$first $STUDIO_BASE" ]]
+          [[ "$(git rev-parse "$first:$workflow")" == 1993e506832c36435ef0055dc2473cd3776bbe15 ]]
+          [[ "$(git rev-parse "$previous:$workflow")" == d8eb2832d907e490186d1fd70ed9385e50bbc297 ]]
           [[ "$(git rev-parse "$STUDIO_BASE^{tree}")" == 9237f2c3601ca057821e33ac286692fe9c9f79b0 ]]
           [[ "$(git diff --name-status "$STUDIO_BASE" HEAD)" == $'A\t.github/workflows/sa-unity19-native-evidence.yml' ]]
           [[ "$(git hash-object Packages/manifest.json)" == 56a79d680c014aa77ecdf95c4cd6fd8b2c2f1faf ]]
@@ -156,6 +163,132 @@ jobs:
             [[ ! -e "$result" && ! -e "$log" && ! -e "$project/Library" ]]
             status=0
             timeout --kill-after=30s 16m "$editor" -batchmode -nographics -silent-crashes -projectPath "$project" -runTests -testPlatform EditMode -assemblyNames SA.Tests -testFilter "$filter" -testResults "$result" -logFile "$log" || status=$?
+            python3 - "$variant" "$status" "$result" "$log" <<'DIAG'
+          import hashlib, json, os, re, sys
+          from pathlib import Path
+          from xml.etree import ElementTree as ET
+
+          variant, status, xml, log = sys.argv[1:]
+          status = int(status)
+          xml, log = Path(xml), Path(log)
+          out = Path(os.environ["RECEIPTS"])
+          known = (
+              "SA.Tests.PoseOnlyBakeTests.RealBakerReportsTheOverBudgetClip",
+              "SA.Tests.BakeAndGpuTests.LongClipRejectionReportsTheAttemptAndTheExactSamplingBudget",
+              "SA.Tests.BakeAndGpuTests.AdaptiveBakeCanAcceptNativeRateWhenTheMaximumRateWouldExceedTheBudget",
+          )
+          verdicts = {"Passed", "Failed", "Skipped", "Inconclusive", "Warning"}
+          marker_rules = {
+              "expected-unity-revision": r"\b7000[.]0[.]0a22\s*\(dbac4d68c4de\)",
+              "editor-started": r"initialize engine version|unity editor version:",
+              "project-open-failure": r"couldn't set project path|project path (?:is invalid|does not exist)|no valid unity project",
+              "project-already-open": r"another unity instance is running with this project open",
+              "license-failure": r"no valid unity editor license|failed to (?:obtain|acquire) (?:a )?licen[cs]e|license is not active|license has expired",
+              "package-resolution-failure": r"an error occurred while resolving packages|package resolution failed|package manifest is invalid",
+              "compiler-failure": r":\s*error CS[0-9]+:|scripts have compiler errors|assemblies failed to compile",
+              "crash": r"received (?:signal SIGSEGV|SIGABRT)|segmentation fault|fatal error!",
+              "no-tests": r"no tests (?:were )?found|no tests to run|0 tests executed",
+              "runner-announced": r"executing test run|starting test run|test runner started",
+          }
+          named_rules = {
+              "unhandled-log": r"unhandled log message",
+              "expected-log-missing": r"expected log(?: message)?|logassert\.expect",
+              "subscene-timeout": r"the generated subscene did not finish baking",
+              "rig-present": r"over-budget.*(?:emitted a rig|leave a runtime rig|create a rig)",
+              "incorrect-sample-budget": r"expected:\s*(?:693668|703869|270285696|268435456)\b",
+              "frame-overflow-reason": r"cannot represent the frame count",
+              "assertion": r"assertionexception|(?:^|\n)\s*expected[: ]",
+              "null-reference": r"\bNullReferenceException\b",
+              "invalid-operation": r"\bInvalidOperationException\b",
+              "missing-input": r"\b(?:FileNotFound|DirectoryNotFound)Exception\b",
+              "timed-out": r"timed out|timeout",
+          }
+          budget_pattern = re.compile(
+              r"SA: Budget rig: clip 'Long clip' \((?P<seconds>[0-9]{1,4}(?:\.[0-9]{1,8})?) s\)"
+              r" exceeds the sampling memory limit at (?P<hz>[0-9]{1,6}(?:\.[0-9]{1,8})? Hz|the selected rate):"
+              r" (?P<bones>[0-9]{1,6}) bones, (?P<frames>[0-9]{1,10}) frames, (?P<samples>[0-9]{1,16}) samples,"
+              r" estimated (?P<requested>[0-9]{1,24}) bytes requested, (?P<limit>[0-9]{1,18}) bytes allowed[.]")
+          def scan(rules, data):
+              return sorted(name for name, pattern in rules.items() if re.search(pattern, data, re.I | re.M))
+          def budgets(data):
+              rows = []
+              for match in budget_pattern.finditer(data):
+                  row = match.groupdict()
+                  if row not in rows: rows.append(row)
+                  if len(rows) == 4: break
+              return rows
+          def limited_editor(path):
+              limit = 4 * 1024 * 1024
+              if not path.is_file(): return "missing", ""
+              with path.open("rb") as f:
+                  if path.stat().st_size > limit:
+                      head = f.read(limit // 2)
+                      f.seek(-limit // 2, 2)
+                      return "head-and-tail", (head + b"\n" + f.read(limit // 2)).decode("utf-8", errors="replace")
+                  return "full", f.read(limit).decode("utf-8", errors="replace")
+          def limited_nunit(path):
+              if not path.is_file(): return "missing", None, None
+              with path.open("rb") as f: raw = f.read(1024 * 1024 + 1)
+              if len(raw) > 1024 * 1024: return "over-cap", None, None
+              stamp = hashlib.sha256(raw).hexdigest()
+              if re.search(rb"(?i)<!DOCTYPE|<!ENTITY", raw): return "unsafe-xml", None, stamp
+              try: node = ET.fromstring(raw)
+              except ET.ParseError: return "invalid-xml", None, stamp
+              if node.tag != "test-run": return "unexpected-root", None, stamp
+              return "valid", node, stamp
+
+          editor_state, editor = limited_editor(log)
+          xml_state, session, xml_sha = limited_nunit(xml)
+          markers = scan(marker_rules, editor)
+          codes = sorted(set(re.findall(r"(?mi)\berror\s+(CS[0-9]{4,5})\b", editor)))[:24]
+          scope = {"RigBuilder.cs", "RigBaker.cs", "BakeAndGpuTests.cs", "PoseOnlyBakeTests.cs"}
+          compiler_files = sorted(set(re.findall(r"(?m)([A-Za-z][A-Za-z0-9_]{0,64}[.]cs)\([0-9, ]{1,25}\):\s*error CS[0-9]+", editor)) & scope)
+          observed = []
+          counters = {}
+          total_cases = 0
+          if session is not None:
+              for key in ("total", "passed", "failed", "skipped", "inconclusive"):
+                  value = session.get(key, "")
+                  if re.fullmatch(r"[0-9]{1,6}", value): counters[key] = int(value)
+              cases = session.findall(".//test-case")
+              total_cases = len(cases)
+              for name in known:
+                  matches = [case for case in cases if case.get("fullname") == name]
+                  if not matches: continue
+                  if len(matches) != 1:
+                      observed.append({"fullname": name, "result": "duplicate", "markers": []})
+                      continue
+                  case = matches[0]
+                  result = case.get("result")
+                  detail = case.findtext("failure/message", "")[:32768]
+                  observed.append({"fullname": name, "result": result if result in verdicts else "other",
+                                   "markers": scan(named_rules, detail), "budget_facts": budgets(detail)})
+          if status in {124, 137, 143}: classification = "time-limit-or-signal"
+          elif "license-failure" in markers: classification = "license"
+          elif "project-open-failure" in markers or "project-already-open" in markers: classification = "project-open"
+          elif {"compiler-failure", "package-resolution-failure"} & set(markers): classification = "import-or-compilation"
+          elif xml_state != "valid": classification = "no-verifiable-test-receipt"
+          elif not observed: classification = "no-named-test"
+          elif any(row["result"] == "Failed" for row in observed): classification = "named-test-failure"
+          else: classification = "test-receipt-present"
+
+          snapshot = {"kind": "diagnostic-only", "variant": variant, "unity_exit": status, "classification": classification,
+                      "editor_scan": editor_state, "xml_state": xml_state, "nunit_xml_sha256": xml_sha,
+                      "editor_markers": markers, "compiler_codes": codes, "compiler_files": compiler_files,
+                      "editor_budget_facts": budgets(editor), "reported_counts": counters,
+                      "xml_case_count": min(total_cases, 999999), "named_cases": observed}
+          (out / f"{variant}.diagnostic.json").write_text(json.dumps(snapshot, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+          if xml_state == "valid" and observed:
+              audit = ET.Element("named-test-diagnostic", {"variant": variant, "classification": classification})
+              for row in observed:
+                  probe = ET.SubElement(audit, "test-case", {"fullname": row["fullname"], "result": row["result"]})
+                  if row["result"] == "Failed":
+                      ET.SubElement(ET.SubElement(probe, "failure"), "message").text = ",".join(row["markers"]) or "unclassified-named-failure"
+              ET.ElementTree(audit).write(out / f"{variant}.diagnostic.xml", encoding="utf-8", xml_declaration=True)
+          print(f"Unity diagnostic {variant}: {classification}, exit {status}, XML {xml_state}; "
+                f"{len(observed)}/{len(known)} known cases, editor markers={','.join(markers) or 'none'}, "
+                f"compiler codes={','.join(codes) or 'none'}.")
+          DIAG
             python3 - "$variant" "$status" "$result" "$log" <<'PY'
           import hashlib, json, os, re, sys
           from pathlib import Path
