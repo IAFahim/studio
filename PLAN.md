@@ -21,6 +21,22 @@ Final studio check on these pins: Unity compiles with 0 warnings, EditMode 839 p
 
 Studio pins all of the above. tl and tl.unity stay on their mains until #704 lands.
 
+## State on 2026-12-09
+
+The tl pulse reload fix (IAFahim/tl#710, refs tl#706) is landed and pinned here:
+
+| Repo | Main | What it brought |
+|---|---|---|
+| tl | `79190abc` (#710) | captured pulses are delivered after a reload or restore; instance keys survive a rebind |
+| tl.unity | `3f20bde` (#86) | Core, Tlb packer and generators synced to tl `79190abc` |
+| sv | `59a28f5` (#153) | vendored `Tl.Gen.Plain.dll` synced to tl.unity `3f20bde` |
+| com.sa.unity | `aca38e5` | #15 and #16 |
+| sa-motion | `94fc5a3` | main |
+
+Studio Unity gate `tlland2` on these pins: 0 warnings, EditMode 956 of 1064 passed, PlayMode 412 of 421 passed, 0 failed. The first run (`tlland`) failed only `ForceDemoLiveEditTests.EditingStrengthInPlaySwapsTheTimelineAndKeepsItsTime` on its 1 s wall-clock latency check (1.41 s; 0.40 to 0.65 s in every earlier gate, 0.47 s on the rerun).
+
+Open: bond `eng/siblings.lock` still names sv `1bcec2e`, tl `6f740e50` and sa-motion `735e64d`, so `./s n` reports a mismatch until bond is re-verified and repinned. tl.unity#76 and #77 stay open; #86 only syncs tl.
+
 ## 1. tl council work: merged 2026-12-08
 
 IAFahim/tl#704 is merged into tl main `6f740e50`. It brings:
