@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   editmode:
-    if: github.repository == 'IAFahim/studio' && github.event_name == 'push' && github.ref == 'refs/heads/dot/sa-unity19-native-evidence' && github.event.before == '73dcfda25f765d5bfeee5dd7d51bbed2e82cd3c5' && !github.event.deleted
+    if: github.repository == 'IAFahim/studio' && github.event_name == 'push' && github.ref == 'refs/heads/dot/sa-unity19-native-evidence' && github.event.before == '7a0f39d5e45b2a9108ed310852f7cc959b1211e4' && !github.event.deleted
     runs-on: [self-hosted, Linux, X64, unity]
     timeout-minutes: 42
     env:
@@ -24,7 +24,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           ref: ${{ github.sha }}
-          fetch-depth: 5
+          fetch-depth: 7
           persist-credentials: false
           submodules: false
           path: _sa-unity19-evidence/studio
@@ -44,7 +44,13 @@ jobs:
           previous=be3991537799956eb7eef6e8e92bbf4927fa27a7
           workflow=.github/workflows/sa-unity19-native-evidence.yml
           latest=73dcfda25f765d5bfeee5dd7d51bbed2e82cd3c5
-          [[ "$(git rev-list --parents -n 1 HEAD)" == "$GITHUB_SHA $latest" ]]
+          retry=7a0f39d5e45b2a9108ed310852f7cc959b1211e4
+          diagnostic=6661b1735fa5ed3021564e725d70fa442e5a4c27
+          [[ "$(git rev-list --parents -n 1 HEAD)" == "$GITHUB_SHA $retry" ]]
+          [[ "$(git rev-list --parents -n 1 "$retry")" == "$retry $diagnostic" ]]
+          [[ "$(git rev-list --parents -n 1 "$diagnostic")" == "$diagnostic $latest" ]]
+          [[ "$(git rev-parse "$retry:$workflow")" == c2d1a7596ee7127c693c77be43c76383108350be ]]
+          [[ "$(git rev-parse "$diagnostic:$workflow")" == 46e034ef18f30822bffe4f6c7398af2fb5d780cb ]]
           [[ "$(git rev-list --parents -n 1 "$latest")" == "$latest $previous" ]]
           [[ "$(git rev-parse "$latest:$workflow")" == 07739e5445321c6dc0ef81b34d06e7d20ede3440 ]]
           [[ "$(git rev-list --parents -n 1 "$previous")" == "$previous $first" ]]
