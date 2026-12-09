@@ -10,10 +10,11 @@ concurrency:
   cancel-in-progress: false
 jobs:
   editmode:
-    if: github.repository == 'IAFahim/studio' && github.event_name == 'push' && github.ref == 'refs/heads/dot/sa-unity-interknot-evidence' && github.event.before == 'd62025226a44a8f0cbad6740b4b0fa3b9a10c117' && !github.event.deleted
+    if: github.repository == 'IAFahim/studio' && github.event_name == 'push' && github.ref == 'refs/heads/dot/sa-unity-interknot-evidence' && github.event.before == 'd3bc306251f824665a48f82f8072759d0abb3c47' && !github.event.deleted
     runs-on: [self-hosted, Linux, X64, unity]
     timeout-minutes: 28
     env:
+      STUDIO_PRIOR: d3bc306251f824665a48f82f8072759d0abb3c47
       STUDIO_BASE: d62025226a44a8f0cbad6740b4b0fa3b9a10c117
       SA_HEAD: a08a4485fe3e8fd407df5e605894a42e6211e738
       SA_TREE: 7b00a4fa99466c4796d5c78387e1a774400a1d2a
@@ -23,7 +24,7 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: 3
           submodules: false
           path: _sa-interknot/studio
           sparse-checkout: |
@@ -38,7 +39,10 @@ jobs:
           set -euo pipefail
           [[ "$RUNNER_OS" == Linux && "$RUNNER_ARCH" == X64 ]]
           cd _sa-interknot/studio
-          [[ "$(git rev-list --parents -n 1 HEAD)" == "$GITHUB_SHA $STUDIO_BASE" ]]
+          [[ "$(git rev-list --parents -n 1 HEAD)" == "$GITHUB_SHA $STUDIO_PRIOR" ]]
+          [[ "$(git rev-list --parents -n 1 "$STUDIO_PRIOR")" == "$STUDIO_PRIOR $STUDIO_BASE" ]]
+          [[ "$(git rev-parse "$STUDIO_PRIOR^{tree}")" == a11ccb3a3db51139e0d13232c870b438ad9ec335 ]]
+          [[ "$(git diff --name-status "$STUDIO_PRIOR" HEAD)" == $'M\t.github/workflows/sa-unity-interknot-evidence.yml' ]]
           [[ "$(git rev-parse "$STUDIO_BASE^{tree}")" == 9237f2c3601ca057821e33ac286692fe9c9f79b0 ]]
           [[ "$(git diff --name-status "$STUDIO_BASE" HEAD)" == $'A\t.github/workflows/sa-unity-interknot-evidence.yml' ]]
           [[ "$(git hash-object Packages/manifest.json)" == 56a79d680c014aa77ecdf95c4cd6fd8b2c2f1faf ]]
@@ -142,7 +146,7 @@ jobs:
           status=0
           timeout --kill-after=25s 20m "$editor" -batchmode -nographics -silent-crashes -projectPath "$project" -runTests -testPlatform EditMode -assemblyNames SA.Tests -testFilter "$filter" -testResults "$result" -logFile "$log" > "$work/console.log" 2>&1 || status=$?
           python3 - "$status" "$result" "$log" <<'VERIFY'
-          import hashlib, json, os, re, sys
+          import hashlib, json, math, os, re, sys
           from pathlib import Path
           from xml.etree import ElementTree as ET
 
@@ -152,11 +156,31 @@ jobs:
           expected = {prefix + "SyntheticInterKnotReceipt(" + k + ")" for k in ("Burst", "BurstPlain", "Quarter")}
           expected |= {prefix + "ControlsPreserveReferenceOutsideTheAuthoredStep(" + k + ")" for k in ("Step", "Ordinary")}
           expected |= {prefix + "BaselineAcceptsMidpointBurstOnlyWhenTheSameSegmentIsCut", foot}
+          foot_scenarios = ("fresh-control", "raw-vs-IK-witness", "early-history", "late-history",
+                            "early-after-pre-reset", "late-after-pre-reset", "offset-after-late-history", "offset-then-pre-reset")
+          foot_bones = ("LeftUpLeg", "LeftLeg", "LeftFoot", "LeftToeBase", "RightUpLeg", "RightLeg", "RightFoot", "RightToeBase")
+          foot_keys = {(mode + "/" + scenario, bone) for mode in ("root-motion-on", "root-motion-off")
+                       for scenario in foot_scenarios for bone in foot_bones}
+          number = r"[-+]?(?:[0-9]+(?:[.][0-9]*)?|[.][0-9]+)(?:[eE][-+]?[0-9]+)?"
+          def foot_receipt(lines):
+              safe, seen, invalid = [], set(), False
+              for line in lines:
+                  if not line.startswith(("root-motion-on/", "root-motion-off/")):
+                      continue
+                  fields = line.split(",")
+                  key = tuple(fields[:2])
+                  if len(fields) != 4 or key not in foot_keys or key in seen or not all(
+                          len(v) <= 22 and re.fullmatch(number, v) and math.isfinite(float(v)) for v in fields[2:]):
+                      invalid = True
+                      continue
+                  seen.add(key)
+                  safe.append(line)
+              return safe, not invalid and seen == foot_keys
           editor = log.read_text(encoding="utf-8", errors="replace") if log.is_file() and log.stat().st_size <= 20_000_000 else ""
           revision = bool(re.search(r"\b7000[.]0[.]0a22\s*\(dbac4d68c4de\)", editor))
           compiler = sorted(set(re.findall(r"\berror (CS[0-9]{4,5})\b", editor)))[:24]
           raw = xml.read_bytes() if xml.is_file() and xml.stat().st_size <= 5_000_000 else b""
-          cases, stats, counts = {}, {}, {}
+          cases, stats, counts, foot_valid = {}, {}, {}, False
           if raw and not re.search(rb"<!DOCTYPE|<!ENTITY", raw, re.I):
               node = ET.fromstring(raw)
               if node.tag == "test-run":
@@ -169,14 +193,14 @@ jobs:
                       out = row.findtext("output") or ""
                       lines = out.splitlines()
                       if name == foot:
-                          safe = [l for l in lines if re.fullmatch(r"[A-Za-z0-9_.+-]{1,80},[A-Za-z]{1,40},[-+0-9.eE]{1,22},[-+0-9.eE]{1,22}", l)]
+                          safe, foot_valid = foot_receipt(lines)
                       else:
                           safe = [l for l in lines if re.fullmatch(r"(?:BurstPlain|Burst|Quarter|Step|Ordinary) rate=[A-Za-z0-9 =.:,;+\[\]-]{1,275}", l)]
                       stats[name] = safe[:400]
                   counts = {k: node.get(k,"0") for k in ("total","passed","failed","skipped","inconclusive")}
           passed = (status == 0 and revision and not compiler and set(cases) == expected and all(v == "Passed" for v in cases.values())
                     and counts == {"total":"7","passed":"7","failed":"0","skipped":"0","inconclusive":"0"}
-                    and len(stats.get(foot, ())) == 128 and all(stats.get(name) for name in expected-{foot}))
+                    and foot_valid and all(stats.get(name) for name in expected-{foot}))
           receipt = {"scope":"generated Editor diagnostics only, no licensed assets", "unity_a22":revision, "status":status,
                      "compiler_ids":compiler, "tests":cases, "counts":counts, "synthetic_data":stats,
                      "sha256_nunit":hashlib.sha256(raw).hexdigest(), "verified":passed, "source":os.environ["SA_HEAD"]}
