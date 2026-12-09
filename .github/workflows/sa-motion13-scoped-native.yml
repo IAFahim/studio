@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   scoped-native:
-    if: github.repository == 'IAFahim/studio' && github.event_name == 'push' && github.ref == 'refs/heads/dot/sa-motion13-scoped-native' && github.event.before == 'dd6ddddb235c013ed9e584a8d45b9d0857a1e2d1' && !github.event.deleted
+    if: github.repository == 'IAFahim/studio' && github.event_name == 'push' && github.ref == 'refs/heads/dot/sa-motion13-scoped-native' && github.event.before == '5dca14ba93291aa7298de82c617ec059a4a46531' && !github.event.deleted
     runs-on: [self-hosted, Linux, X64, unity]
     timeout-minutes: 68
     env:
@@ -18,17 +18,17 @@ jobs:
       STUDIO_TREE: 9237f2c3601ca057821e33ac286692fe9c9f79b0
       SA_HEAD: 3bff4ba260604b2c7cba7d9dcfae2fef967abcd0
       SA_TREE: 2da430b3d2f7a8f83ff248df4f6106981b088a1e
-      MOTION_HEAD: a72d19930560069e4542cd96b95142515ba87379
-      MOTION_TREE: 3ec89d07cc13f52ea2aeb5c26aaa4bab52e8cafc
+      MOTION_HEAD: 94e0bc8f232dfc18d8b2713142fafbd4bb38b64e
+      MOTION_TREE: 8d157f93999e1cb988dd06219ee5c6c2ab26493b
       SCALE_FIXTURE: 9b7cb8c695b7ad9696b08c219594c0761148a6c8
-      SCOPE_FIXTURE: cb835299ba8bda312a5e9d01a4941086f24f4d05
+      SCOPE_FIXTURE: 41f740fa53c2e54b112c1bc1067de2d323fca6c5
       CONTROL_SOURCE: 209e7b39631ff7c3e07a29bc77a2f4903ecba1b2
-      DEMO_SOURCE: 3ae35fe5ef30144db09cec290423471c789708b0
+      DEMO_SOURCE: b73c81a1dd057d5b267ceac1eb995dfffd960808
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           ref: ${{ github.sha }}
-          fetch-depth: 3
+          fetch-depth: 4
           persist-credentials: false
           submodules: false
           path: _sa-motion13-native/studio
@@ -44,10 +44,13 @@ jobs:
           set -euo pipefail
           [[ "$RUNNER_OS" == Linux && "$RUNNER_ARCH" == X64 ]]
           cd _sa-motion13-native/studio
-          previous=dd6ddddb235c013ed9e584a8d45b9d0857a1e2d1
+          previous=5dca14ba93291aa7298de82c617ec059a4a46531
+          ancestor=dd6ddddb235c013ed9e584a8d45b9d0857a1e2d1
           [[ "$(git rev-list --parents -n 1 HEAD)" == "$GITHUB_SHA $previous" ]]
-          [[ "$(git rev-list --parents -n 1 "$previous")" == "$previous $STUDIO_BASE" ]]
-          [[ "$(git rev-parse "$previous:.github/workflows/sa-motion13-scoped-native.yml")" == 306c8d2c556a2101cfc255cacd3e6c13547934be ]]
+          [[ "$(git rev-list --parents -n 1 "$previous")" == "$previous $ancestor" ]]
+          [[ "$(git rev-list --parents -n 1 "$ancestor")" == "$ancestor $STUDIO_BASE" ]]
+          [[ "$(git rev-parse "$previous:.github/workflows/sa-motion13-scoped-native.yml")" == 7f375c02d593a0b82512e6f3e4404dfde577f392 ]]
+          [[ "$(git diff --name-status "$previous" HEAD)" == $'M\t.github/workflows/sa-motion13-scoped-native.yml' ]]
           [[ "$(git rev-parse "$STUDIO_BASE^{tree}")" == "$STUDIO_TREE" ]]
           [[ "$(git diff --name-status "$STUDIO_BASE" HEAD)" == $'A\t.github/workflows/sa-motion13-scoped-native.yml' ]]
           [[ "$(git rev-parse "$STUDIO_BASE:libs/com.sa.unity")" == "$SA_HEAD" ]]
@@ -173,16 +176,19 @@ jobs:
           if variant == "hits-mutant":
               path = reactions / "Runtime/Character/RagdollControlSystem.cs"
               sentinel = b"                    DropSuspendedHits(manager, rig, false);\n"
+              planted = b""
           elif variant == "scene-mutant":
               path = into / "ReactionsDemo.cs"
-              sentinel = b"        if (!CanClaimStandalonePhysics())\n            return;\n"
+              guard = b"        if (!CanClaimStandalonePhysics())\n            return;\n        ownsStandalonePhysics = true;\n"
+              configure = b"        ConfigureScope();\n"
+              sentinel, planted = guard + configure, configure + guard
           else:
               assert variant == "original"
               path = None
           if path is not None:
               before = path.read_bytes()
               assert before.count(sentinel) == 1
-              path.write_bytes(before.replace(sentinel, b"", 1))
+              path.write_bytes(before.replace(sentinel, planted, 1))
           PREP
             phases=()
             case "$variant" in
@@ -283,13 +289,19 @@ jobs:
               info["named_cases"] = {named(key): case.get("result") if case.get("result") in allowed else "other" for key, case in actual.items()}
               need(len(actual) == len(expected) and all(actual[k].get("result") == v for k, v in expected.items()), "wrong-case-count-or-verdict")
               counts = {"total": len(expected), "passed": len(expected)-len(failed), "failed": len(failed), "skipped": 0, "inconclusive": 0}
-              need(report.get("result") == goal and all(report.get(k, "0") == str(v) for k, v in counts.items()), "wrong-nunit-totals")
+              root_result = report.get("result")
+              root_counts = {k: report.get(k) for k in counts}
+              info["nunit_root"] = {"result": root_result if root_result in allowed | {"Failed(Child)"} else "other"}
+              info["nunit_root"].update({k: int(v) if v and re.fullmatch(r"[0-9]{1,6}", v) else None for k, v in root_counts.items()})
+              need(root_result in ({"Failed", "Failed(Child)"} if failed else {goal}), "wrong-nunit-root-result")
+              need(all(root_counts[k] == str(v) for k, v in counts.items()), "wrong-nunit-totals")
               need(status in ({1, 2} if failed else {0}), "wrong-editor-exit")
               for key in failed:
                   message = actual[key].findtext("failure/message", "")[:65536]
                   pair = (0, 1) if phase == "scale-mutant" else (47, 60)
-                  need(re.search(r"Expected:\s*" + str(pair[0]) + r"\b", message, re.I)
-                       and re.search(r"But was:\s*" + str(pair[1]) + r"\b", message, re.I), "failure-does-not-prove-planted-assertion")
+                  def exact_line(label, value):
+                      return re.search(r"(?mi)^[ \t]*" + re.escape(label) + r":[ \t]+" + str(value) + r"[ \t]*$", message)
+                  need(exact_line("Expected", pair[0]) and exact_line("But was", pair[1]), "failure-does-not-prove-planted-assertion")
               info.update({"outcome": "VERIFIED", "counts": counts, "planted_fails": [named(key) for key in failed]})
           except (ValueError, ET.ParseError, OSError) as exc:
               info["reason"] = str(exc) if type(exc) is ValueError and re.fullmatch(r"[a-z0-9-]{1,60}", str(exc)) else "invalid-xml-or-evidence"
