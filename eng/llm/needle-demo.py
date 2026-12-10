@@ -14,6 +14,7 @@ import xml.etree.ElementTree as ET
 CASE = "Needle.Unity.PlayMode.Tests.GamePathBench.GamePathStaysOffTheMainThread"
 EDITOR = "7000.0.0a22"
 REV = "dbac4d68c4de"
+FRAME_BUDGET_MS = 1
 
 
 def need(ok, why):
@@ -49,6 +50,13 @@ def receipts(folder):
     t = r["main_thread_us_per_ask"]
     need(all(type(t[k]) in (int, float) and math.isfinite(t[k]) for k in ("p50", "p99", "max"))
          and 0 < t["p50"] <= t["p99"] == t["max"], "invalid 40-ask timing")
+    submit = r["submit_us"]
+    need(all(type(submit[k]) in (int, float) and 0 <= submit[k] <= t[k] for k in ("p50", "p99", "max"))
+         and submit["p50"] <= submit["p99"] == submit["max"], "inconsistent submit and main-thread timings")
+    poll = r["poll_us"]
+    need(all(type(poll.get(k)) in (int, float) for k in ("p50", "p99", "max"))
+         and 0 <= poll["p50"] <= poll["p99"] <= poll["max"] < math.inf, "invalid poll timings")
+    need(max(submit["p99"], poll["p99"]) <= FRAME_BUDGET_MS * 1000, "submit or poll p99 exceeds the frame budget")
     targets = r["targets"]
     def target(key, goal):
         v = targets[key]
@@ -98,7 +106,7 @@ def measure(name, studio):
         need(digest == rows[0][1] and model.stat().st_size == int(rows[0][2]), "wrong cached Needle model")
         (out / "pins.txt").write_text(f"studio={studio}\nneedle={needle}\nmodel_sha256={digest}\neditor={EDITOR} ({REV})\n")
         env = dict(os.environ, NEEDLE_REQUIRE_MODEL="1", NEEDLE_MODEL=str(model), NEEDLE_GAME_TOOLS=str(work / "tools/game_tools.json"),
-                   NEEDLE_GAMEPATH_OUT=str(out / "gamepath.json"), NEEDLE_THREADS="4", NEEDLE_REPS="5", NEEDLE_FRAME_BUDGET_MS="1")
+                   NEEDLE_GAMEPATH_OUT=str(out / "gamepath.json"), NEEDLE_THREADS="4", NEEDLE_REPS="5", NEEDLE_FRAME_BUDGET_MS=str(FRAME_BUDGET_MS))
         project = work / "unity/NeedleDemo"
         def dependencies():
             hashes = {}

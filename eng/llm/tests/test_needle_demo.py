@@ -10,7 +10,7 @@ LLM = Path(__file__).resolve().parents[1]
 CASE = "Needle.Unity.PlayMode.Tests.GamePathBench.GamePathStaysOffTheMainThread"
 EDIT = "7000.0.0a22"
 DATA = dict(schema="needle.unity-gamepath/1", asks=40, threads=4, rounds=5, failed=0, main_thread_alloc_bytes=0,
-            submit_us=dict(n=40), engine_ms=dict(n=40), frames_per_ask=dict(n=40), poll_us=dict(n=1200),
+            submit_us=dict(n=40, p50=3, p99=12, max=12), engine_ms=dict(n=40), frames_per_ask=dict(n=40), poll_us=dict(n=1200, p50=.1, p99=3, max=8),
             frame_work_idle_ms=dict(p99=.500, n=240), frame_work_busy_ms=dict(p99=.515, n=1200),
             main_thread_us_per_ask=dict(p50=6, p99=22, max=22, n=40), targets=dict(
             main_thread_us_per_ask_p99=dict(target=20, measured=22, met=False), zero_main_thread_alloc=dict(met=True),
@@ -102,6 +102,20 @@ d=json.loads(os.environ["TEST_DATA"])
 if mode=="short": d["main_thread_us_per_ask"]["n"]=39
 if mode=="short-engine": d["engine_ms"]["n"] = 39
 if mode=="mismatched-polls": d["poll_us"]["n"] += 1
+if mode=="submit-median-over-total": d["submit_us"]["p50"]=7
+if mode=="submit-over-passing-total":
+    d["submit_us"].update(p99=21,max=21)
+    d["main_thread_us_per_ask"].update(p99=19,max=19)
+    d["targets"]["main_thread_us_per_ask_p99"].update(measured=19,met=True)
+if mode=="submit-equals-total": d["submit_us"].update(p50=6,p99=22,max=22)
+if mode=="zero-submit": d["submit_us"].update(p50=0,p99=0,max=0)
+if mode=="poll-missing-quantiles": d["poll_us"].pop("p99")
+if mode=="poll-over-budget": d["poll_us"].update(p99=1000.001,max=1000.001)
+if mode=="submit-over-budget":
+    d["submit_us"].update(p99=1000.001,max=1000.001)
+    d["main_thread_us_per_ask"].update(p99=1001,max=1001)
+    d["targets"]["main_thread_us_per_ask_p99"].update(measured=1001,met=False)
+if mode=="rounded-budget": d["poll_us"].update(p50=0,p99=1000,max=1100)
 if mode=="bad-ratio": d["frame_work_busy_ms"]["p99"]=.590
 entry="[needle-gamepath] "+json.dumps(d)
 Path(arg("-logFile")).write_text("Initialize engine version: 7000.0.0a22 (dbac4d68c4de)"+chr(10)+(entry if mode!="no-telemetry" else ""))
@@ -120,6 +134,10 @@ Path(os.environ["NEEDLE_GAMEPATH_OUT"]).write_text(json.dumps(d))
                                          ("missing-lock", 1, "not a comparable baseline"), ("unreadable-lock", 1, "not a comparable baseline"),
                                          ("lock-drift", 1, "import changed project dependencies"), ("manifest-drift", 1, "import changed project dependencies"),
                                          ("wrong-case", 1, "exact passing"), ("stale", 1, "editor.log"), ("short", 1, "sample counts"), ("short-engine", 1, "sample counts"), ("mismatched-polls", 1, "sample counts"),
+                                         ("submit-median-over-total", 1, "submit and main-thread timings"), ("submit-over-passing-total", 1, "submit and main-thread timings"),
+                                         ("submit-equals-total", 0, "20 us missed"), ("zero-submit", 0, "20 us missed"),
+                                         ("poll-missing-quantiles", 1, "invalid poll timings"), ("poll-over-budget", 1, "exceeds the frame budget"),
+                                         ("submit-over-budget", 1, "exceeds the frame budget"), ("rounded-budget", 0, "20 us missed"),
                                          ("mismatch", 1, "log and JSON"), ("no-telemetry", 1, "log and JSON"), ("bad-ratio", 1, "frame-work ratio")):
                 r = run(mode, "--project", "NeedleDemo", mode=mode)
                 self.assertEqual(r.returncode, code, r.stdout + r.stderr)
@@ -147,7 +165,7 @@ Path(os.environ["NEEDLE_GAMEPATH_OUT"]).write_text(json.dumps(d))
                     self.assertEqual(after, row["before"])
                 if code:
                     self.assertNotIn("40 asks", r.stdout)
-            self.assertEqual(len(list(ci.glob("gate-*/pins.txt"))), 17)
+            self.assertEqual(len(list(ci.glob("gate-*/pins.txt"))), 25)
             self.assertTrue(all(pin in p.read_text() for p in ci.glob("gate-*/pins.txt")))
             self.assertEqual((needle / "unity/NeedleDemo/Assets/demo").read_text(), "uncommitted")
             write(ci / "needle-ref/hf/needle3.cact", "wrong")
