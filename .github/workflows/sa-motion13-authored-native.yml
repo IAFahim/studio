@@ -68,12 +68,9 @@ jobs:
           repository: IAFahim/sa-motion
           ref: ${{ env.MOTION_HEAD }}
           persist-credentials: false
+          fetch-depth: 1
           submodules: false
-          path: _sa-motion13-authored/motion
-          sparse-checkout: |
-            packages/com.sa.motion.unity
-            packages/com.sa.unity.ik
-            packages/com.sa.unity.reactions
+          path: _sa-motion13-authored/motion-full
       - name: Run authored Reactions tests and planted restore control
         env:
           APPROVED_UAL_ARCHIVE: ${{ vars.SA_MOTION13_UAL_ARCHIVE }}
@@ -86,7 +83,7 @@ jobs:
           base="$GITHUB_WORKSPACE/_sa-motion13-authored"
           studio="$base/studio"
           sa="$base/sa"
-          motion="$base/motion"
+          motion="$base/motion-full"
           checker="$studio/eng/ci/sa-motion13-authored.py"
           [[ "$(git -C "$sa" rev-parse HEAD)" == "$SA_HEAD" && "$(git -C "$sa" rev-parse 'HEAD^{tree}')" == "$SA_TREE" ]]
           [[ "$(git -C "$motion" rev-parse HEAD)" == "$MOTION_HEAD" && "$(git -C "$motion" rev-parse 'HEAD^{tree}')" == "$MOTION_TREE" ]]
