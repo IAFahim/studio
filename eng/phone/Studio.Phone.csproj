@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>studio-phone</AssemblyName>
+    <PublishAot>true</PublishAot>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <ValidateExecutableReferencesMatchSelfContained>false</ValidateExecutableReferencesMatchSelfContained>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../libs/bond/src/Bond.Author/Bond.Author.csproj" />
+    <ProjectReference Include="../../libs/bond/src/Bond.Gen/Bond.Gen.csproj" />
+    <ProjectReference Include="../../libs/bond/src/Sv.Bond/Sv.Bond.csproj" />
+    <ProjectReference Include="../../libs/sv/tests/Sv.Kernels.Lego/Sv.Kernels.Lego.csproj" />
+    <Compile Include="../../libs/bond/tests/Bond.Integration.Tests/SynergyFrameTests.cs" Link="SynergyFrameTests.cs" />
+    <Compile Include="../../libs/bond/tests/Bond.Integration.Tests/TestArenaHelper.cs" Link="TestArenaHelper.cs" />
+    <Compile Include="../../libs/bond/tests/Bond.Integration.Tests/BorrowedGiHistory.cs" Link="BorrowedGiHistory.cs" />
+  </ItemGroup>
+</Project>

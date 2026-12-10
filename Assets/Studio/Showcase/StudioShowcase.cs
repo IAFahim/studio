@@ -7,6 +7,7 @@ using Tl.Unity;
 using Unity.Collections;
 using Unity.Entities;
 using UnityEngine;
+using Stopwatch = System.Diagnostics.Stopwatch;
 
 namespace Studio.Showcase
 {
@@ -25,6 +26,7 @@ namespace Studio.Showcase
 
         public BondSvLegoSession Session { get; private set; }
         public StudioShowcaseData Shown => shown;
+        internal StudioPhoneBench PhoneBench { get; set; }
 
         StudioShowcaseData shown;
         World world;
@@ -87,8 +89,12 @@ namespace Studio.Showcase
         void Update()
         {
             if (Session == null) return;
+            var timing = PhoneBench;
+            var start = timing == null ? 0 : Stopwatch.GetTimestamp();
             StepSv(Time.deltaTime);
+            var stepped = timing == null ? 0 : Stopwatch.GetTimestamp();
             SendCommands(Time.deltaTime);
+            if (timing != null) timing.Record(stepped - start, Stopwatch.GetTimestamp() - stepped);
             if (world != null && world.IsCreated) Show(world.EntityManager);
         }
 
