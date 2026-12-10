@@ -102,7 +102,8 @@ def measure(name, studio):
         model = work / "needle3.cact"
         cached = home / "needle-ref/hf/needle3.cact"
         shutil.copyfile(cached if cached.is_file() else src / "ref/hf/needle3.cact", model)
-        digest = hashlib.sha256(model.read_bytes()).hexdigest()
+        with model.open("rb") as stream:
+            digest = hashlib.file_digest(stream, "sha256").hexdigest()
         need(digest == rows[0][1] and model.stat().st_size == int(rows[0][2]), "wrong cached Needle model")
         (out / "pins.txt").write_text(f"studio={studio}\nneedle={needle}\nmodel_sha256={digest}\neditor={EDITOR} ({REV})\n")
         env = dict(os.environ, NEEDLE_REQUIRE_MODEL="1", NEEDLE_MODEL=str(model), NEEDLE_GAME_TOOLS=str(work / "tools/game_tools.json"),
