@@ -39,8 +39,15 @@ def receipts(folder):
     need(r["schema"] == "needle.unity-gamepath/1" and all(type(r[k]) is int and r[k] == v for k, v in
          (("threads", 4), ("rounds", 5), ("asks", 40), ("failed", 0), ("main_thread_alloc_bytes", 0))),
          "expected 40 successful asks, four threads and zero managed bytes")
+    def count(key):
+        n = r[key]["n"]
+        need(type(n) is int, f"invalid {key} sample count")
+        return n
+    need(all(count(k) == r["asks"] for k in ("submit_us", "main_thread_us_per_ask", "frames_per_ask", "engine_ms"))
+         and count("frame_work_idle_ms") == 240
+         and count("poll_us") == count("frame_work_busy_ms") >= r["asks"], "inconsistent game-path sample counts")
     t = r["main_thread_us_per_ask"]
-    need(t["n"] == 40 and all(type(t[k]) in (int, float) and math.isfinite(t[k]) for k in ("p50", "p99", "max"))
+    need(all(type(t[k]) in (int, float) and math.isfinite(t[k]) for k in ("p50", "p99", "max"))
          and 0 < t["p50"] <= t["p99"] == t["max"], "invalid 40-ask timing")
     targets = r["targets"]
     def target(key, goal):
@@ -53,7 +60,7 @@ def receipts(folder):
     ratio, frame = target("frame_work_p99_busy_over_idle", 1.1)
     idle, busy = r["frame_work_idle_ms"], r["frame_work_busy_ms"]
     i, b = idle["p99"], busy["p99"]
-    need(idle["n"] == 240 and busy["n"] >= 40 and all(type(v) in (float, int) and math.isfinite(v) and v > 0 for v in (i, b))
+    need(all(type(v) in (float, int) and math.isfinite(v) and v > 0 for v in (i, b))
          and abs(b - ratio*i) <= .0005 * (1 + ratio + i) + .00000026, "inconsistent rounded frame-work ratio")
     need(ask == t["p99"] and targets["zero_main_thread_alloc"]["met"] is True, "inconsistent game-path receipt")
     return f"40 asks, 4 threads; p50/p99 {t['p50']}/{ask} us (20 us {outcome}); 0 B; frame p99 {ratio}x (1.10x {frame})"

@@ -10,6 +10,7 @@ LLM = Path(__file__).resolve().parents[1]
 CASE = "Needle.Unity.PlayMode.Tests.GamePathBench.GamePathStaysOffTheMainThread"
 EDIT = "7000.0.0a22"
 DATA = dict(schema="needle.unity-gamepath/1", asks=40, threads=4, rounds=5, failed=0, main_thread_alloc_bytes=0,
+            submit_us=dict(n=40), engine_ms=dict(n=40), frames_per_ask=dict(n=40), poll_us=dict(n=1200),
             frame_work_idle_ms=dict(p99=.500, n=240), frame_work_busy_ms=dict(p99=.515, n=1200),
             main_thread_us_per_ask=dict(p50=6, p99=22, max=22, n=40), targets=dict(
             main_thread_us_per_ask_p99=dict(target=20, measured=22, met=False), zero_main_thread_alloc=dict(met=True),
@@ -99,6 +100,8 @@ case=os.environ["TEST_CASE"] if mode!="wrong-case" else "AnotherTest"
 Path(arg("-testResults")).write_text('<test-run result="Passed"><test-case result="Passed" fullname="'+case+'"/></test-run>')
 d=json.loads(os.environ["TEST_DATA"])
 if mode=="short": d["main_thread_us_per_ask"]["n"]=39
+if mode=="short-engine": d["engine_ms"]["n"] = 39
+if mode=="mismatched-polls": d["poll_us"]["n"] += 1
 if mode=="bad-ratio": d["frame_work_busy_ms"]["p99"]=.590
 entry="[needle-gamepath] "+json.dumps(d)
 Path(arg("-logFile")).write_text("Initialize engine version: 7000.0.0a22 (dbac4d68c4de)"+chr(10)+(entry if mode!="no-telemetry" else ""))
@@ -116,7 +119,7 @@ Path(os.environ["NEEDLE_GAMEPATH_OUT"]).write_text(json.dumps(d))
                                          ("drift-exit", 17, "subprocess failed"), ("finalize-exit", 17, "could not finalize import.json"),
                                          ("missing-lock", 1, "not a comparable baseline"), ("unreadable-lock", 1, "not a comparable baseline"),
                                          ("lock-drift", 1, "import changed project dependencies"), ("manifest-drift", 1, "import changed project dependencies"),
-                                         ("wrong-case", 1, "exact passing"), ("stale", 1, "editor.log"), ("short", 1, "40-ask timing"),
+                                         ("wrong-case", 1, "exact passing"), ("stale", 1, "editor.log"), ("short", 1, "sample counts"), ("short-engine", 1, "sample counts"), ("mismatched-polls", 1, "sample counts"),
                                          ("mismatch", 1, "log and JSON"), ("no-telemetry", 1, "log and JSON"), ("bad-ratio", 1, "frame-work ratio")):
                 r = run(mode, "--project", "NeedleDemo", mode=mode)
                 self.assertEqual(r.returncode, code, r.stdout + r.stderr)
@@ -144,7 +147,7 @@ Path(os.environ["NEEDLE_GAMEPATH_OUT"]).write_text(json.dumps(d))
                     self.assertEqual(after, row["before"])
                 if code:
                     self.assertNotIn("40 asks", r.stdout)
-            self.assertEqual(len(list(ci.glob("gate-*/pins.txt"))), 15)
+            self.assertEqual(len(list(ci.glob("gate-*/pins.txt"))), 17)
             self.assertTrue(all(pin in p.read_text() for p in ci.glob("gate-*/pins.txt")))
             self.assertEqual((needle / "unity/NeedleDemo/Assets/demo").read_text(), "uncommitted")
             write(ci / "needle-ref/hf/needle3.cact", "wrong")
