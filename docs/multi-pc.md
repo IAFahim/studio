@@ -51,3 +51,13 @@ ssh llm 'bash -s' -- main codex/706-restore-tables < eng/llm/ab.sh
 ```
 
 It runs KindShape five times on both refs, entity and pure domains. Extra arguments after the two refs replace the default shape.
+
+## Standalone NeedleDemo game-path probe on llm
+
+```sh
+ssh llm 'bash -s' -- ask-latency --project NeedleDemo < eng/llm/gate.sh
+```
+
+This opt-in gate measures the single canonical PlayMode test in **NeedleDemo**, not the Studio showcase. It takes the usual host gate lock. The operator must first provision a reviewed Studio `origin/main` containing the gate, the Needle gitlink's objects, the licensed Studio a22 Editor, Python with tar extraction filters (3.12+), and the matching `~/needle-ref/hf/needle3.cact` inside the container (or the submodule's `ref/hf/needle3.cact`). No ref overrides, other submodules, forced checkouts, new model downloads or shared project imports. It tests the exact local remote-tracking pin, which need not be today's upstream head.
+
+Each invocation prints its Studio and Needle SHAs and a unique `~/gate-ask-latency-…` folder in the container (`~/ci-home/gate-ask-latency-…` on the host). Keep `pins.txt`, `playmode.xml`, `gamepath.json`, and `editor.log` together. The run must complete the named case: 40 asks, four threads, zero failures and zero managed main-thread bytes. The receipt reports p50/p99 and whether p99 met 20 µs, separately from the 1.10× busy/idle frame-work target. A measured miss is reported as **missed**, not a failed capture or proof the spike is fixed. No Windows or player measurement is implied.

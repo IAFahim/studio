@@ -2,9 +2,28 @@
 set -u
 name=${1:?usage: ssh llm 'bash -s' -- NAME [libs/x=REF ...] < eng/llm/gate.sh}
 shift
+if [[ $name == --project* ]]; then echo 'put the run name before --project' >&2; exit 2; fi
+needle=0
+for arg in "$@"; do
+  if [[ $arg == --project* ]]; then
+    if [[ $# != 2 || $1 != --project || $2 != NeedleDemo || ! $name =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$ || -n ${STUDIO_REF:-}${S_TEST_FILTER:-}${UNITY:-} ]]; then
+      echo 'usage: gate.sh NAME --project NeedleDemo (no ref overrides or test filter)' >&2; exit 2
+    fi
+    needle=1
+  fi
+done
 root=$HOME/ci-home
 until ! pgrep -f Runner.Worker >/dev/null && mkdir "$root/gate.lock" 2>/dev/null; do echo "waiting for the llm gate lock or a CI job"; sleep 60; done
 trap 'rmdir "$root/gate.lock"' EXIT
+if (( needle )); then
+  set -eo pipefail
+  export GIT_NO_REPLACE_OBJECTS=1 GIT_NO_LAZY_FETCH=1 GIT_ALLOW_PROTOCOL=
+  studio=$(git -C "$root/studio" rev-parse --verify 'refs/remotes/origin/main^{commit}')
+  git -C "$root/studio" show "$studio:eng/llm/needle-demo.py" |
+    docker exec -i -u runner -e DISPLAY=:0 -e HOME=/home/runner -w /home/runner/studio ci \
+      python3 -I -B - "$name" "$studio"
+  exit 0
+fi
 cd "$root/studio" || exit 1
 git fetch -q origin || exit 1
 git checkout -q -f "${STUDIO_REF:-origin/main}" || exit 1

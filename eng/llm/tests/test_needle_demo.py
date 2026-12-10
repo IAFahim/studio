@@ -1,0 +1,113 @@
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+
+LLM = Path(__file__).resolve().parents[1]
+CASE = "Needle.Unity.PlayMode.Tests.GamePathBench.GamePathStaysOffTheMainThread"
+EDIT = "7000.0.0a22"
+DATA = dict(schema="needle.unity-gamepath/1", asks=40, threads=4, rounds=5, failed=0, main_thread_alloc_bytes=0,
+            frame_work_idle_ms=dict(p99=.500, n=240), frame_work_busy_ms=dict(p99=.515, n=1200),
+            main_thread_us_per_ask=dict(p50=6, p99=22, max=22, n=40), targets=dict(
+            main_thread_us_per_ask_p99=dict(target=20, measured=22, met=False), zero_main_thread_alloc=dict(met=True),
+            frame_work_p99_busy_over_idle=dict(target=1.1, measured=1.03, met=True)))
+
+
+def write(path, content, executable=False):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(content)
+    if executable:
+        path.chmod(0o755)
+
+
+def git(path, *args):
+    return subprocess.check_output(["git", "-C", path, "-c", "user.name=Test", "-c", "user.email=test@example.invalid", *args],
+                                   text=True, stderr=subprocess.DEVNULL).strip()
+
+
+class Gate(unittest.TestCase):
+    def test_gate(self):
+        with tempfile.TemporaryDirectory() as temp:
+            host = Path(temp)
+            ci = host / "ci-home"
+            studio = ci / "studio"
+            needle = studio / "libs/needle-cs"
+            needle.mkdir(parents=True)
+            git(needle, "init", "-q")
+            write(needle / "unity/NeedleDemo/Assets/demo", "pinned")
+            write(needle / "unity/com.needle.inference/package.json", "{}")
+            write(needle / "tools/game_tools.json", "[]")
+            sha = hashlib.sha256(b"model").hexdigest()
+            write(needle / "tools/ref.lock", f"file {sha} 5 needle3 needle3.cact hf/needle3.cact\n")
+            git(needle, "add", ".")
+            git(needle, "commit", "-qm", "pinned inputs")
+            pin = git(needle, "rev-parse", "HEAD")
+            write(needle / "unity/NeedleDemo/Assets/demo", "uncommitted")
+            git(studio, "init", "-q")
+            write(studio / "eng/llm/needle-demo.py", (LLM / "needle-demo.py").read_text())
+            git(studio, "add", "eng", "libs/needle-cs")
+            git(studio, "commit", "-qm", "selected project")
+            git(studio, "update-ref", "refs/remotes/origin/main", "HEAD")
+            write(studio / "eng/llm/needle-demo.py", "raise SystemExit(77)")
+            write(ci / "needle-ref/hf/needle3.cact", "model")
+            write(host / "bin/pgrep", "#!/bin/sh\nexit 1\n", True)
+            write(host / "bin/docker", """#!/bin/bash
+set -eu
+[[ "$1 $2 $3 $4" == 'exec -i -u runner' ]]
+while [[ $1 != ci ]]; do shift; done
+shift
+cd "$HOME/ci-home/studio"
+export HOME="$HOME/ci-home"
+exec "$@"
+""", True)
+            write(ci / f"Unity/Hub/Editor/{EDIT}/Editor/Unity", """#!/usr/bin/env python3
+import json, os, sys
+from pathlib import Path
+a=sys.argv[1:]
+def arg(k): return a[a.index(k)+1]
+mode=os.getenv("TEST_MODE")
+p=Path(arg("-projectPath"))
+assert (p / "Assets/demo").read_text()=="pinned" and p.name=="NeedleDemo"
+assert arg("-testPlatform")=="PlayMode" and arg("-testFilter")==os.environ["TEST_CASE"]
+assert os.environ["NEEDLE_THREADS"]=="4" and os.environ["NEEDLE_REPS"]=="5"
+assert Path(os.environ["NEEDLE_MODEL"]).read_bytes()==b"model" and Path(os.environ["NEEDLE_GAME_TOOLS"]).read_text()=="[]"
+if mode=="exit": sys.exit(17)
+if mode=="stale": sys.exit(0)
+case=os.environ["TEST_CASE"] if mode!="wrong-case" else "AnotherTest"
+Path(arg("-testResults")).write_text('<test-run result="Passed"><test-case result="Passed" fullname="'+case+'"/></test-run>')
+d=json.loads(os.environ["TEST_DATA"])
+if mode=="short": d["main_thread_us_per_ask"]["n"]=39
+if mode=="bad-ratio": d["frame_work_busy_ms"]["p99"]=.590
+entry="[needle-gamepath] "+json.dumps(d)
+Path(arg("-logFile")).write_text("Initialize engine version: 7000.0.0a22 (dbac4d68c4de)"+chr(10)+(entry if mode!="no-telemetry" else ""))
+if mode=="mismatch": d["targets"]["frame_work_p99_busy_over_idle"].update(measured=1.18, met=False)
+Path(os.environ["NEEDLE_GAMEPATH_OUT"]).write_text(json.dumps(d))
+""", True)
+            env = dict(os.environ, HOME=temp, PATH=str(host / "bin") + ":" + os.environ["PATH"],
+                       TEST_CASE=CASE, TEST_DATA=json.dumps(DATA), S_TEST_FILTER="", UNITY="", STUDIO_REF="")
+            def run(*args, mode="good"):
+                return subprocess.run(["bash", LLM / "gate.sh", *args], env=dict(env, TEST_MODE=mode),
+                                      capture_output=True, text=True, timeout=8)
+            for args in (("--project", "NeedleDemo"), ("probe", "--project", "Other"), ("probe", "--project", "NeedleDemo", "libs/tl=main")):
+                self.assertEqual(run(*args).returncode, 2)
+            for mode, code, expected in (("good", 0, "20 us missed"), ("exit", 17, "subprocess failed"),
+                                         ("wrong-case", 1, "exact passing"), ("stale", 1, "editor.log"), ("short", 1, "40-ask timing"),
+                                         ("mismatch", 1, "log and JSON"), ("no-telemetry", 1, "log and JSON"), ("bad-ratio", 1, "frame-work ratio")):
+                r = run("probe", "--project", "NeedleDemo", mode=mode)
+                self.assertEqual(r.returncode, code, r.stdout + r.stderr)
+                self.assertIn(expected, r.stdout + r.stderr)
+                self.assertFalse((ci / "gate.lock").exists())
+            self.assertEqual(len(list(ci.glob("gate-probe-*/pins.txt"))), 8)
+            self.assertTrue(all(pin in p.read_text() for p in ci.glob("gate-probe-*/pins.txt")))
+            self.assertEqual((needle / "unity/NeedleDemo/Assets/demo").read_text(), "uncommitted")
+            write(ci / "needle-ref/hf/needle3.cact", "wrong")
+            r = run("probe", "--project", "NeedleDemo")
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn("wrong cached Needle model", r.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

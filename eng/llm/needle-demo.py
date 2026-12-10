@@ -1,0 +1,108 @@
+import hashlib
+import json
+import math
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+import xml.etree.ElementTree as ET
+
+CASE = "Needle.Unity.PlayMode.Tests.GamePathBench.GamePathStaysOffTheMainThread"
+EDITOR = "7000.0.0a22"
+REV = "dbac4d68c4de"
+
+
+def need(ok, why):
+    if not ok:
+        raise ValueError(why)
+
+
+def git(root, *args):
+    return subprocess.check_output(["git", "-C", root, *args], text=True).strip()
+
+
+def receipts(folder):
+    log = (folder / "editor.log").read_text(errors="replace")
+    need(re.search(r"(?m)^Initialize engine version: " + re.escape(f"{EDITOR} ({REV})"), log),
+         "wrong or absent Unity editor revision")
+    root = ET.parse(folder / "playmode.xml").getroot()
+    cases = list(root.iter("test-case"))
+    need(root.tag == "test-run" and root.get("result") == "Passed" and len(cases) == 1 and
+         cases[0].get("fullname") == CASE and cases[0].get("result") == "Passed", "missing exact passing PlayMode case")
+    r = json.loads((folder / "gamepath.json").read_text())
+    lines = [line.split("[needle-gamepath] ", 1)[1] for line in log.splitlines() if "[needle-gamepath] " in line]
+    need(len(lines) == 1 and json.loads(lines[0]) == r, "game-path log and JSON do not match")
+    need(r["schema"] == "needle.unity-gamepath/1" and all(type(r[k]) is int and r[k] == v for k, v in
+         (("threads", 4), ("rounds", 5), ("asks", 40), ("failed", 0), ("main_thread_alloc_bytes", 0))),
+         "expected 40 successful asks, four threads and zero managed bytes")
+    t = r["main_thread_us_per_ask"]
+    need(t["n"] == 40 and all(type(t[k]) in (int, float) and math.isfinite(t[k]) for k in ("p50", "p99", "max"))
+         and 0 < t["p50"] <= t["p99"] == t["max"], "invalid 40-ask timing")
+    targets = r["targets"]
+    def target(key, goal):
+        v = targets[key]
+        n = v["measured"]
+        need(v["target"] == goal and type(v["met"]) is bool and type(n) in (float, int) and math.isfinite(n)
+             and n > 0 and (n == goal or v["met"] == (n < goal)), f"invalid {key} target")
+        return n, "met" if v["met"] else "missed"
+    ask, outcome = target("main_thread_us_per_ask_p99", 20)
+    ratio, frame = target("frame_work_p99_busy_over_idle", 1.1)
+    idle, busy = r["frame_work_idle_ms"], r["frame_work_busy_ms"]
+    i, b = idle["p99"], busy["p99"]
+    need(idle["n"] == 240 and busy["n"] >= 40 and all(type(v) in (float, int) and math.isfinite(v) and v > 0 for v in (i, b))
+         and abs(b - ratio*i) <= .0005 * (1 + ratio + i) + .00000026, "inconsistent rounded frame-work ratio")
+    need(ask == t["p99"] and targets["zero_main_thread_alloc"]["met"] is True, "inconsistent game-path receipt")
+    return f"40 asks, 4 threads; p50/p99 {t['p50']}/{ask} us (20 us {outcome}); 0 B; frame p99 {ratio}x (1.10x {frame})"
+
+
+def measure(name, studio):
+    need(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}", name) and re.fullmatch(r"[0-9a-f]{40}", studio),
+         "invalid run name or Studio pin")
+    os.environ.update(GIT_NO_LAZY_FETCH="1", GIT_NO_REPLACE_OBJECTS="1", GIT_ALLOW_PROTOCOL="")
+    root, home = Path.cwd(), Path.home()
+    row = git(root, "ls-tree", studio, "libs/needle-cs")
+    match = re.fullmatch(r"160000 commit ([0-9a-f]{40})\tlibs/needle-cs", row)
+    need(match, "missing Needle gitlink")
+    needle, src = match[1], root / "libs/needle-cs"
+    need(Path(git(src, "rev-parse", "--show-toplevel")).resolve() == src.resolve() and
+         git(src, "rev-parse", "--verify", needle + "^{commit}") == needle, "pinned Needle checkout unavailable")
+    editor = home / "Unity/Hub/Editor" / EDITOR / "Editor/Unity"
+    need(editor.is_file() and os.access(editor, os.X_OK), f"missing licensed Studio editor: {editor}")
+    out = Path(tempfile.mkdtemp(prefix=f"gate-{name}-", dir=home))
+    print(f"NeedleDemo: studio {studio} needle {needle}; receipts: {out}", flush=True)
+    with tempfile.TemporaryDirectory(prefix="project-", dir=out) as scratch:
+        work = Path(scratch)
+        archive = work / "project.tar"
+        git(src, "archive", "-o", str(archive), needle, "unity/NeedleDemo", "unity/com.needle.inference",
+            "tools/ref.lock", "tools/game_tools.json")
+        with tarfile.open(archive) as ar:
+            ar.extractall(work, filter="data")
+        rows = [line.split() for line in (work / "tools/ref.lock").read_text().splitlines()
+                if line.split()[-3:] == ["needle3", "needle3.cact", "hf/needle3.cact"]]
+        need(len(rows) == 1 and rows[0][0] == "file" and len(rows[0]) == 6, "bad Needle model lock")
+        model = work / "needle3.cact"
+        cached = home / "needle-ref/hf/needle3.cact"
+        shutil.copyfile(cached if cached.is_file() else src / "ref/hf/needle3.cact", model)
+        digest = hashlib.sha256(model.read_bytes()).hexdigest()
+        need(digest == rows[0][1] and model.stat().st_size == int(rows[0][2]), "wrong cached Needle model")
+        (out / "pins.txt").write_text(f"studio={studio}\nneedle={needle}\nmodel_sha256={digest}\neditor={EDITOR} ({REV})\n")
+        env = dict(os.environ, NEEDLE_REQUIRE_MODEL="1", NEEDLE_MODEL=str(model), NEEDLE_GAME_TOOLS=str(work / "tools/game_tools.json"),
+                   NEEDLE_GAMEPATH_OUT=str(out / "gamepath.json"), NEEDLE_THREADS="4", NEEDLE_REPS="5", NEEDLE_FRAME_BUDGET_MS="1")
+        subprocess.run([editor, "-batchmode", "-nographics", "-projectPath", work / "unity/NeedleDemo", "-runTests",
+                        "-testPlatform", "PlayMode", "-testFilter", CASE, "-testResults", out / "playmode.xml",
+                        "-logFile", out / "editor.log"], env=env, check=True, timeout=3600)
+        print(receipts(out))
+
+
+if __name__ == "__main__":
+    try:
+        measure(*sys.argv[1:])
+    except subprocess.CalledProcessError as exc:
+        print(f"NeedleDemo: subprocess failed ({exc.returncode})", file=sys.stderr)
+        sys.exit(exc.returncode if exc.returncode > 0 else 128 - exc.returncode)
+    except (OSError, ValueError, TypeError, KeyError, ET.ParseError, tarfile.TarError, subprocess.TimeoutExpired) as exc:
+        sys.exit(f"NeedleDemo: {exc}")
