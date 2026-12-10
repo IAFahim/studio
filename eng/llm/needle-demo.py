@@ -56,6 +56,8 @@ def receipts(folder):
     poll = r["poll_us"]
     need(all(type(poll.get(k)) in (int, float) for k in ("p50", "p99", "max"))
          and 0 <= poll["p50"] <= poll["p99"] <= poll["max"] < math.inf, "invalid poll timings")
+    need(all(t[k] <= submit[k] + poll["max"] + .0015 for k in ("p50", "max")),
+         "main-thread timing exceeds submit plus poll")
     need(max(submit["p99"], poll["p99"]) <= FRAME_BUDGET_MS * 1000, "submit or poll p99 exceeds the frame budget")
     targets = r["targets"]
     def target(key, goal):

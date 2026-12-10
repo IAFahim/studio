@@ -10,7 +10,7 @@ LLM = Path(__file__).resolve().parents[1]
 CASE = "Needle.Unity.PlayMode.Tests.GamePathBench.GamePathStaysOffTheMainThread"
 EDIT = "7000.0.0a22"
 DATA = dict(schema="needle.unity-gamepath/1", asks=40, threads=4, rounds=5, failed=0, main_thread_alloc_bytes=0,
-            submit_us=dict(n=40, p50=3, p99=12, max=12), engine_ms=dict(n=40), frames_per_ask=dict(n=40), poll_us=dict(n=1200, p50=.1, p99=3, max=8),
+            submit_us=dict(n=40, p50=3, p99=12, max=12), engine_ms=dict(n=40), frames_per_ask=dict(n=40), poll_us=dict(n=1200, p50=.1, p99=3, max=25),
             frame_work_idle_ms=dict(p99=.500, n=240), frame_work_busy_ms=dict(p99=.515, n=1200),
             main_thread_us_per_ask=dict(p50=6, p99=22, max=22, n=40), targets=dict(
             main_thread_us_per_ask_p99=dict(target=20, measured=22, met=False), zero_main_thread_alloc=dict(met=True),
@@ -116,6 +116,18 @@ if mode=="submit-over-budget":
     d["main_thread_us_per_ask"].update(p99=1001,max=1001)
     d["targets"]["main_thread_us_per_ask_p99"].update(measured=1001,met=False)
 if mode=="rounded-budget": d["poll_us"].update(p50=0,p99=1000,max=1100)
+if mode=="total-over-parts":
+    d["main_thread_us_per_ask"].update(p99=19,max=19)
+    d["targets"]["main_thread_us_per_ask_p99"].update(measured=19,met=True)
+    d["poll_us"]["max"]=6
+if mode=="median-over-parts":
+    d["submit_us"].update(p50=1,p99=22,max=22)
+    d["poll_us"]["max"]=4
+if mode in ("rounded-parts","over-rounded-parts"):
+    total = 18.001 if mode=="rounded-parts" else 18.002
+    d["main_thread_us_per_ask"].update(p99=total,max=total)
+    d["targets"]["main_thread_us_per_ask_p99"].update(measured=total,met=True)
+    d["poll_us"]["max"]=6
 if mode=="bad-ratio": d["frame_work_busy_ms"]["p99"]=.590
 entry="[needle-gamepath] "+json.dumps(d)
 Path(arg("-logFile")).write_text("Initialize engine version: 7000.0.0a22 (dbac4d68c4de)"+chr(10)+(entry if mode!="no-telemetry" else ""))
@@ -138,6 +150,8 @@ Path(os.environ["NEEDLE_GAMEPATH_OUT"]).write_text(json.dumps(d))
                                          ("submit-equals-total", 0, "20 us missed"), ("zero-submit", 0, "20 us missed"),
                                          ("poll-missing-quantiles", 1, "invalid poll timings"), ("poll-over-budget", 1, "exceeds the frame budget"),
                                          ("submit-over-budget", 1, "exceeds the frame budget"), ("rounded-budget", 0, "20 us missed"),
+                                         ("total-over-parts", 1, "exceeds submit plus poll"), ("median-over-parts", 1, "exceeds submit plus poll"),
+                                         ("rounded-parts", 0, "20 us met"), ("over-rounded-parts", 1, "exceeds submit plus poll"),
                                          ("mismatch", 1, "log and JSON"), ("no-telemetry", 1, "log and JSON"), ("bad-ratio", 1, "frame-work ratio")):
                 r = run(mode, "--project", "NeedleDemo", mode=mode)
                 self.assertEqual(r.returncode, code, r.stdout + r.stderr)
@@ -165,7 +179,7 @@ Path(os.environ["NEEDLE_GAMEPATH_OUT"]).write_text(json.dumps(d))
                     self.assertEqual(after, row["before"])
                 if code:
                     self.assertNotIn("40 asks", r.stdout)
-            self.assertEqual(len(list(ci.glob("gate-*/pins.txt"))), 25)
+            self.assertEqual(len(list(ci.glob("gate-*/pins.txt"))), 29)
             self.assertTrue(all(pin in p.read_text() for p in ci.glob("gate-*/pins.txt")))
             self.assertEqual((needle / "unity/NeedleDemo/Assets/demo").read_text(), "uncommitted")
             write(ci / "needle-ref/hf/needle3.cact", "wrong")
