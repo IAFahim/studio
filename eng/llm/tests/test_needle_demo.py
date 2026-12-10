@@ -40,6 +40,9 @@ class Gate(unittest.TestCase):
             write(needle / "unity/NeedleDemo/Assets/demo", "pinned")
             write(needle / "unity/com.needle.inference/package.json", "{}")
             write(needle / "tools/game_tools.json", "[]")
+            write(needle / "unity/NeedleDemo/ProjectSettings/ProjectVersion.txt", "m_EditorVersion: 7000.0.0a16")
+            for path in ("manifest.json", "packages-lock.json"):
+                write(needle / "unity/NeedleDemo/Packages" / path, '{"dependencies":{}}')
             sha = hashlib.sha256(b"model").hexdigest()
             write(needle / "tools/ref.lock", f"file {sha} 5 needle3 needle3.cact hf/needle3.cact\n")
             git(needle, "add", ".")
@@ -74,7 +77,23 @@ assert (p / "Assets/demo").read_text()=="pinned" and p.name=="NeedleDemo"
 assert arg("-testPlatform")=="PlayMode" and arg("-testFilter")==os.environ["TEST_CASE"]
 assert os.environ["NEEDLE_THREADS"]=="4" and os.environ["NEEDLE_REPS"]=="5"
 assert Path(os.environ["NEEDLE_MODEL"]).read_bytes()==b"model" and Path(os.environ["NEEDLE_GAME_TOOLS"]).read_text()=="[]"
-if mode=="exit": sys.exit(17)
+out = Path(arg("-testResults")).parent
+source = json.loads((out / "import.json").read_text())
+assert source["after"] is None and source["source_version"] == "m_EditorVersion: 7000.0.0a16"
+packages = p / "Packages"
+lock = packages / "packages-lock.json"
+if mode in ("lock-drift","manifest-drift","drift-exit"):
+    changed = lock if mode=="lock-drift" else packages / "manifest.json"
+    changed.write_text('{"dependencies":{"test":"changed"}}')
+if mode in ("missing-lock","unreadable-lock"):
+    lock.unlink()
+    if mode=="unreadable-lock":
+        lock.mkdir()
+if mode=="version-only":
+    (p / "ProjectSettings/ProjectVersion.txt").write_text("m_EditorVersion: 7000.0.0a22")
+if mode=="finalize-exit":
+    (out / "import.tmp").mkdir()
+if mode in ("exit","drift-exit","finalize-exit"): sys.exit(17)
 if mode=="stale": sys.exit(0)
 case=os.environ["TEST_CASE"] if mode!="wrong-case" else "AnotherTest"
 Path(arg("-testResults")).write_text('<test-run result="Passed"><test-case result="Passed" fullname="'+case+'"/></test-run>')
@@ -93,15 +112,40 @@ Path(os.environ["NEEDLE_GAMEPATH_OUT"]).write_text(json.dumps(d))
                                       capture_output=True, text=True, timeout=8)
             for args in (("--project", "NeedleDemo"), ("probe", "--project", "Other"), ("probe", "--project", "NeedleDemo", "libs/tl=main")):
                 self.assertEqual(run(*args).returncode, 2)
-            for mode, code, expected in (("good", 0, "20 us missed"), ("exit", 17, "subprocess failed"),
+            for mode, code, expected in (("good", 0, "20 us missed"), ("version-only", 0, "20 us missed"), ("exit", 17, "subprocess failed"),
+                                         ("drift-exit", 17, "subprocess failed"), ("finalize-exit", 17, "could not finalize import.json"),
+                                         ("missing-lock", 1, "not a comparable baseline"), ("unreadable-lock", 1, "not a comparable baseline"),
+                                         ("lock-drift", 1, "import changed project dependencies"), ("manifest-drift", 1, "import changed project dependencies"),
                                          ("wrong-case", 1, "exact passing"), ("stale", 1, "editor.log"), ("short", 1, "40-ask timing"),
                                          ("mismatch", 1, "log and JSON"), ("no-telemetry", 1, "log and JSON"), ("bad-ratio", 1, "frame-work ratio")):
-                r = run("probe", "--project", "NeedleDemo", mode=mode)
+                r = run(mode, "--project", "NeedleDemo", mode=mode)
                 self.assertEqual(r.returncode, code, r.stdout + r.stderr)
                 self.assertIn(expected, r.stdout + r.stderr)
                 self.assertFalse((ci / "gate.lock").exists())
-            self.assertEqual(len(list(ci.glob("gate-probe-*/pins.txt"))), 8)
-            self.assertTrue(all(pin in p.read_text() for p in ci.glob("gate-probe-*/pins.txt")))
+                folder, = ci.glob(f"gate-{mode}-*")
+                row = json.loads((folder / "import.json").read_text())
+                self.assertEqual(row["source_version"], "m_EditorVersion: 7000.0.0a16")
+                paths = ("manifest.json", "packages-lock.json")
+                expected_hash = hashlib.sha256(b'{"dependencies":{}}').hexdigest()
+                self.assertEqual(row["before"], dict.fromkeys(paths, expected_hash))
+                after = row["after"]
+                if mode == "finalize-exit":
+                    self.assertIsNone(after)
+                    self.assertIn("subprocess failed (17)", r.stderr)
+                elif mode == "missing-lock":
+                    self.assertEqual(after["packages-lock.json"], {"status": "missing"})
+                elif mode == "unreadable-lock":
+                    self.assertEqual(after["packages-lock.json"]["status"], "unreadable")
+                elif mode in ("lock-drift", "manifest-drift", "drift-exit"):
+                    changed = paths[1] if mode == "lock-drift" else paths[0]
+                    digest = hashlib.sha256(b'{"dependencies":{"test":"changed"}}').hexdigest()
+                    self.assertEqual(after, row["before"] | {changed: digest})
+                else:
+                    self.assertEqual(after, row["before"])
+                if code:
+                    self.assertNotIn("40 asks", r.stdout)
+            self.assertEqual(len(list(ci.glob("gate-*/pins.txt"))), 15)
+            self.assertTrue(all(pin in p.read_text() for p in ci.glob("gate-*/pins.txt")))
             self.assertEqual((needle / "unity/NeedleDemo/Assets/demo").read_text(), "uncommitted")
             write(ci / "needle-ref/hf/needle3.cact", "wrong")
             r = run("probe", "--project", "NeedleDemo")

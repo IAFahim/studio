@@ -92,9 +92,40 @@ def measure(name, studio):
         (out / "pins.txt").write_text(f"studio={studio}\nneedle={needle}\nmodel_sha256={digest}\neditor={EDITOR} ({REV})\n")
         env = dict(os.environ, NEEDLE_REQUIRE_MODEL="1", NEEDLE_MODEL=str(model), NEEDLE_GAME_TOOLS=str(work / "tools/game_tools.json"),
                    NEEDLE_GAMEPATH_OUT=str(out / "gamepath.json"), NEEDLE_THREADS="4", NEEDLE_REPS="5", NEEDLE_FRAME_BUDGET_MS="1")
-        subprocess.run([editor, "-batchmode", "-nographics", "-projectPath", work / "unity/NeedleDemo", "-runTests",
-                        "-testPlatform", "PlayMode", "-testFilter", CASE, "-testResults", out / "playmode.xml",
-                        "-logFile", out / "editor.log"], env=env, check=True, timeout=3600)
+        project = work / "unity/NeedleDemo"
+        def dependencies():
+            hashes = {}
+            for path in ("manifest.json", "packages-lock.json"):
+                try:
+                    hashes[path] = hashlib.sha256((project / "Packages" / path).read_bytes()).hexdigest()
+                except FileNotFoundError:
+                    hashes[path] = {"status": "missing"}
+                except OSError as exc:
+                    hashes[path] = {"status": "unreadable", "errno": exc.errno}
+            return hashes
+        receipt = out / "import.json"
+        before = dependencies()
+        provenance = dict(source_version=(project / "ProjectSettings/ProjectVersion.txt").read_text().strip(),
+                          before=before, after=None)
+        receipt.write_text(json.dumps(provenance, indent=2))
+        need(all(isinstance(value, str) for value in before.values()), "missing or unreadable project dependencies; see import.json")
+        succeeded = False
+        try:
+            subprocess.run([editor, "-batchmode", "-nographics", "-projectPath", project, "-runTests",
+                            "-testPlatform", "PlayMode", "-testFilter", CASE, "-testResults", out / "playmode.xml",
+                            "-logFile", out / "editor.log"], env=env, check=True, timeout=3600)
+            succeeded = True
+        finally:
+            try:
+                provenance["after"] = dependencies()
+                pending = receipt.with_suffix(".tmp")
+                pending.write_text(json.dumps(provenance, indent=2))
+                pending.replace(receipt)
+            except OSError as exc:
+                if succeeded:
+                    raise
+                print(f"NeedleDemo: could not finalize import.json: {exc}", file=sys.stderr)
+        need(before == provenance["after"], "import changed project dependencies; see import.json (not a comparable baseline)")
         print(receipts(out))
 
 
