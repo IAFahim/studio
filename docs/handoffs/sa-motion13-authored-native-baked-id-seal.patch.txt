@@ -1,0 +1,332 @@
+--- a/.github/workflows/sa-motion13-authored-native.yml
++++ b/.github/workflows/sa-motion13-authored-native.yml
+@@ -12,17 +12,19 @@
+   cancel-in-progress: false
+ jobs:
+   authored-native:
+-    if: github.repository == 'IAFahim/studio' && github.event_name == 'push' && github.ref == 'refs/heads/dot/sa-motion13-authored-native' && github.event.before == '106cbeb18254bf8e86f8c111ea172694ed6a4c72' && !github.event.deleted
++    if: github.repository == 'IAFahim/studio' && github.event_name == 'push' && github.ref == 'refs/heads/dot/sa-motion13-authored-native' && github.event.before == '45a17b79b87c349e444342d4b472400422960bf6' && github.event.after == github.sha && github.run_attempt == '1' && !github.event.created && !github.event.forced && !github.event.deleted
+     runs-on: [self-hosted, Linux, X64, unity]
+-    timeout-minutes: 86
++    timeout-minutes: 102
+     env:
++      AUTHORIZED_PARENT: 45a17b79b87c349e444342d4b472400422960bf6
+       SCOPED_WORKFLOW: 106cbeb18254bf8e86f8c111ea172694ed6a4c72
+       STUDIO_BASE: d62025226a44a8f0cbad6740b4b0fa3b9a10c117
+       STUDIO_TREE: 9237f2c3601ca057821e33ac286692fe9c9f79b0
+       SA_HEAD: 3bff4ba260604b2c7cba7d9dcfae2fef967abcd0
+       SA_TREE: 2da430b3d2f7a8f83ff248df4f6106981b088a1e
+-      MOTION_HEAD: 94e0bc8f232dfc18d8b2713142fafbd4bb38b64e
+-      MOTION_TREE: 8d157f93999e1cb988dd06219ee5c6c2ab26493b
++      MOTION_HEAD: c6d5742fed9bf32b6eac34ea783b268bf6b05dbb
++      MOTION_TREE: eeb76d320fcf0d25bf84274260ac65948ac67326
++      MOTION_PARENT: d52788918a50d2c2a8d4fbbd5a8cba2a3e786724
+       UAL_HEAD: dec2b7848909a51fbc3e0b028ca8e084ad552d03
+       UAL_TREE: 6f5312ac8aaf5e09caed958267806dc5e6b1aa91
+     steps:
+@@ -30,7 +32,7 @@
+         with:
+           ref: ${{ github.sha }}
+           persist-credentials: false
+-          fetch-depth: 5
++          fetch-depth: 7
+           submodules: false
+           path: _sa-motion13-authored/studio
+           sparse-checkout: |
+@@ -46,15 +48,16 @@
+           set -euo pipefail
+           [[ "$RUNNER_OS" == Linux && "$RUNNER_ARCH" == X64 ]]
+           cd _sa-motion13-authored/studio
+-          [[ "$(git rev-list --parents -n 1 HEAD)" == "$GITHUB_SHA $SCOPED_WORKFLOW" ]]
++          [[ "$(git rev-list --parents -n 1 HEAD)" == "$GITHUB_SHA $AUTHORIZED_PARENT" ]]
++          [[ "$(git rev-parse "$AUTHORIZED_PARENT~2")" == "$SCOPED_WORKFLOW" ]]
+           [[ "$(git rev-parse "$SCOPED_WORKFLOW~3")" == "$STUDIO_BASE" && "$(git rev-parse "$STUDIO_BASE^{tree}")" == "$STUDIO_TREE" ]]
+-          [[ "$(git diff --name-status "$SCOPED_WORKFLOW" HEAD)" == $'A\t.github/workflows/sa-motion13-authored-native.yml\nA\teng/ci/sa-motion13-authored.py' ]]
++          [[ "$(git diff --name-status "$AUTHORIZED_PARENT" HEAD)" == $'M\t.github/workflows/sa-motion13-authored-native.yml\nM\teng/ci/sa-motion13-authored.py' ]]
+           [[ "$(git rev-parse "$STUDIO_BASE:libs/com.sa.unity")" == "$SA_HEAD" ]]
+           [[ "$(git rev-parse "$STUDIO_BASE:libs/humanoid-clips")" == "$UAL_HEAD" ]]
+           [[ "$(git hash-object Packages/manifest.json)" == 56a79d680c014aa77ecdf95c4cd6fd8b2c2f1faf ]]
+           [[ "$(git hash-object Packages/packages-lock.json)" == 4a423d8596c60cbd0906e9ca5317ea2afda1899a ]]
+           [[ "$(git hash-object ProjectSettings/ProjectVersion.txt)" == 1ce7964afe769065bb094c5e6035c77d61d1f81e ]]
+-          [[ "$(git hash-object eng/ci/sa-motion13-authored.py)" == "$(git rev-parse HEAD:eng/ci/sa-motion13-authored.py)" ]]
++          [[ "$(git hash-object eng/ci/sa-motion13-authored.py)" == 913e5767abeaac74b209941c9cd5cdade530f0d2 && "$(git rev-parse HEAD:eng/ci/sa-motion13-authored.py)" == 913e5767abeaac74b209941c9cd5cdade530f0d2 ]]
+           printf 'RECEIPTS=%s/sa-motion13-authored-%s-%s\n' "$RUNNER_TEMP" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" >> "$GITHUB_ENV"
+       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+         with:
+@@ -87,6 +90,7 @@
+           checker="$studio/eng/ci/sa-motion13-authored.py"
+           [[ "$(git -C "$sa" rev-parse HEAD)" == "$SA_HEAD" && "$(git -C "$sa" rev-parse 'HEAD^{tree}')" == "$SA_TREE" ]]
+           [[ "$(git -C "$motion" rev-parse HEAD)" == "$MOTION_HEAD" && "$(git -C "$motion" rev-parse 'HEAD^{tree}')" == "$MOTION_TREE" ]]
++          [[ "$(git -C "$motion" cat-file commit HEAD | sed -n '1,/^$/s/^parent //p')" == "$MOTION_PARENT" ]]
+           [[ -z "$(git -C "$sa" status --porcelain --untracked-files=no)" && -z "$(git -C "$motion" status --porcelain --untracked-files=no)" ]]
+           editor="$HOME/Unity/Hub/Editor/7000.0.0a22/Editor/Unity"
+           [[ -f "$editor" && -x "$editor" ]] || { echo 'BLOCKED-LOCAL: verified label does not have Unity a22.' >&2; exit 1; }
+@@ -95,43 +99,21 @@
+           mkdir "$RECEIPTS"
+           export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
+           canonical() { [[ "$(realpath -e -- "$1" 2>/dev/null)" == "$1" ]]; }
+-          if [[ -n "$APPROVED_UAL_ARCHIVE" ]]; then
+-            provisioned="$HOME/sa-motion13-inputs/humanoid-clips-$UAL_HEAD.tar"
+-            if [[ "$APPROVED_UAL_ARCHIVE" != "$provisioned" || ! -f "$provisioned" || ! -r "$provisioned" ]] || ! canonical "$provisioned"; then
+-              echo 'BLOCKED-LOCAL: provision the approved exact Humanoid Clips archive at the runner-private location.' >&2
+-              exit 1
+-            fi
+-            mode="$(stat -c %a -- "$provisioned")"
+-            [[ "$mode" == 400 || "$mode" == 440 ]] || { echo 'BLOCKED-LOCAL: the approved archive must be read-only and not world-accessible.' >&2; exit 1; }
+-            archive="$provisioned"
+-          else
+-            known_studio="$HOME/ci-home/studio"
+-            known_repo="$known_studio/libs/humanoid-clips"
+-            private_git() { git --no-optional-locks -c protocol.allow=never -C "$known_repo" "$@" 2>/dev/null; }
+-            if ! canonical "$known_repo" || [[ ! -f "$known_repo/.git" && ! -d "$known_repo/.git" ]] || [[ -L "$known_repo/.git" ]]; then
+-              echo 'BLOCKED-LOCAL: known runner checkout is unavailable; provision the pinned read-only UAL archive.' >&2
+-              exit 1
+-            fi
+-            if ! top="$(private_git rev-parse --show-toplevel)" || ! git_dir="$(private_git rev-parse --absolute-git-dir)" ||
+-              [[ "$top" != "$known_repo" ]] || ! canonical "$git_dir" ||
+-              [[ "$git_dir" != "$known_repo/.git" && "$git_dir" != "$known_studio/.git/modules/libs/humanoid-clips" ]] ||
+-              [[ "$(private_git rev-parse "$UAL_HEAD^{commit}")" != "$UAL_HEAD" || "$(private_git rev-parse "$UAL_HEAD:com.humanoid.clips")" != "$UAL_TREE" ]]; then
+-              echo 'BLOCKED-LOCAL: known runner checkout does not resolve the exact UAL pin; provision the pinned read-only archive.' >&2
+-              exit 1
+-            fi
+-            archive="$work/pinned-ual.tar"
+-            if ! private_git archive --format=tar "$UAL_HEAD" com.humanoid.clips > "$archive"; then
+-              echo 'BLOCKED-LOCAL: unable to archive the pinned UAL package from the known runner checkout.' >&2
+-              exit 1
+-            fi
++          provisioned="$HOME/sa-motion13-inputs/humanoid-clips-$UAL_HEAD.tar"
++          if [[ "$APPROVED_UAL_ARCHIVE" != "$provisioned" || ! -f "$provisioned" || ! -r "$provisioned" ]] || ! canonical "$provisioned"; then
++            echo 'BLOCKED-LOCAL: provision the approved exact Humanoid Clips archive at the runner-private location.' >&2
++            exit 1
+           fi
++          mode="$(stat -c %a -- "$provisioned")"
++          [[ "$mode" == 400 || "$mode" == 440 ]] || { echo 'BLOCKED-LOCAL: the approved archive must be read-only and not world-accessible.' >&2; exit 1; }
++          archive="$provisioned"
+           [[ "$(stat -c %s -- "$archive")" -le 55000000 && "$(git get-tar-commit-id < "$archive" 2>/dev/null)" == "$UAL_HEAD" ]] || {
+             echo 'BLOCKED-LOCAL: the UAL archive lacks the exact pinned Git identity.' >&2; exit 1;
+           }
+           python3 "$checker" unpack "$archive" "$work/verified"
+           export UPM_CACHE_ROOT="$work/upm" UPM_NPM_CACHE_PATH="$work/upm/npm" UPM_CACHE_PATH="$work/upm/packages" UPM_GIT_LFS_CACHE_PATH="$work/upm/lfs"
+           failed=0
+-          for phase in builder getup isolation standalone planted-adopted; do
++          for phase in builder getup isolation standalone borrowed-world planted-adopted; do
+             project="$work/$phase"
+             mkdir -p "$project"/{Assets,Packages,ProjectSettings,libs/com.sa.unity,libs/sa-motion}
+             cp "$studio/ProjectSettings/ProjectVersion.txt" "$project/ProjectSettings/"
+@@ -139,13 +121,14 @@
+             git -C "$motion" archive "$MOTION_HEAD" packages/com.sa.motion.unity packages/com.sa.unity.ik packages/com.sa.unity.reactions | tar -xf - -C "$project/libs/sa-motion"
+             python3 "$checker" prepare "$studio" "$project" "$work/verified" "$phase"
+             cp "$project/Packages/packages-lock.json" "$work/$phase-packages-lock.json"
++            cp "$project/Packages/manifest.json" "$work/$phase-manifest.json"
+             IFS=$'\t' read -r platform assembly filter < <(python3 "$checker" options "$phase")
+             result="$work/$phase.xml"
+             log="$work/$phase.log"
+             [[ ! -e "$result" && ! -e "$log" ]]
+             status=0
+             timeout --kill-after=20s 15m "$editor" -batchmode -nographics -silent-crashes -projectPath "$project" -runTests -testPlatform "$platform" -assemblyNames "$assembly" -testFilter "$filter" -testResults "$result" -logFile "$log" > "$work/$phase.stdout" 2>&1 || status=$?
+-            if ! python3 "$checker" seal "$project" "$work/$phase-packages-lock.json" ||
++            if ! python3 "$checker" seal-phase "$phase" "$project" "$work/$phase-packages-lock.json" "$work/$phase-manifest.json" "$RECEIPTS/$phase.json" ||
+                ! python3 "$checker" verify "$phase" "$status" "$result" "$log" "$RECEIPTS/$phase.json"; then
+               failed=1
+             fi
+--- a/eng/ci/sa-motion13-authored.py
++++ b/eng/ci/sa-motion13-authored.py
+@@ -1,5 +1,6 @@
+ import hashlib
+ import json
++import math
+ import os
+ import re
+ import shutil
+@@ -19,15 +20,17 @@
+ }
+ UAL_GUIDS = ("db7f275984ff6676ba74ed7adec9570e", "14058b2e1ef6472bb9582c7eafffc1ba")
+ SAMPLE = {
++    "Editor/ReactionsBuildTemplate.unity": "5c3ee95438aa77891a9cfc75d1f1b27476cbb45c",
++    "Editor/ReactionsBuildTemplate.unity.meta": "e7c5ad75c1bfe8a4eda667871527de32f78c33da",
+     "Editor/ReactionsDemoBuilder.asmdef": "e1b9c52e5303e2f4a12bb0aea9707779572e0c74",
+-    "Editor/ReactionsDemoBuilder.cs": "ff4fbe15e98ab6e9c20e0823133860d581f1448a",
++    "Editor/ReactionsDemoBuilder.cs": "5938c108162572954fa69ae83db9a0b1c9d2183c",
+     "ReactionsDemo.asmdef": "39c8dcf3d06e15e1de9c54ffaf4c71319ea815e0",
+     "ReactionsDemo.cs": "b73c81a1dd057d5b267ceac1eb995dfffd960808",
+     "Tests/Editor/ReactionsDemo.Tests.Editor.asmdef": "06f0e7d530363bc76b0108c2e6095f55fa387cde",
+-    "Tests/Editor/ReactionsDemoUalTestSetup.cs": "d178c5ad06353c5cfa1d9243e29c3a17ff6ea25a",
++    "Tests/Editor/ReactionsDemoUalTestSetup.cs": "655a36f83e092fdec94c1aaab0d851d9126cf984",
+     "Tests/ReactionsDemo.Tests.asmdef": "6b5a928909f3ac0a39c5b2b8da42d928431e5d8a",
+     "Tests/ReactionsDemoGetUpPlayModeTests.cs": "5cd7671c8b4bf17eafdaafd0d7f870f934114cea",
+-    "Tests/ReactionsDemoScopePlayModeTests.cs": "41f740fa53c2e54b112c1bc1067de2d323fca6c5",
++    "Tests/ReactionsDemoScopePlayModeTests.cs": "d5c30a2801ea96aea15e389569a4aeccbd7358f3",
+ }
+ BASE = "SA.Reactions.Samples.Tests."
+ ADOPTED = "StandaloneRetainsHostAdoptedStepAndRestoresOnlyItsOwnFields"
+@@ -42,6 +45,10 @@
+     )),
+     "isolation": ("PlayMode", "ReactionsDemo.Tests", BASE + "ReactionsDemoRigIsolationPlayModeTests.", (
+         "AuthoredAdditiveDemoPreservesForeignRigAndDynamicBody",
++    )),
++    "borrowed-world": ("PlayMode", "ReactionsDemo.Tests", BASE + "ReactionsDemoScopePlayModeTests.", (
++        "AdditiveSceneDoesNotOverrideABorrowedStepOrGlobals",
++        "AdditiveSceneWithoutAHostStepDoesNotCreateOne",
+     )),
+     "standalone": ("PlayMode", "ReactionsDemo.Tests", BASE + "ReactionsDemoStandalonePlayModeTests.", (
+         "StandaloneAddsFloorThenYieldsToAdditiveHostChanges",
+@@ -178,43 +185,114 @@
+         target.write_bytes(data.replace(line, b"", 1))
+ 
+ 
+-def seal(project, before):
++def seal(project, before, manifest_before):
++    manifest = project / "Packages/manifest.json"
++    need(json.loads(manifest.read_text(encoding="utf-8")) == json.loads(manifest_before.read_text(encoding="utf-8")),
++         "unity-changed-generated-manifest")
+     required = json.loads(before.read_text(encoding="utf-8"))["dependencies"]
+     resolved = json.loads((project / "Packages/packages-lock.json").read_text(encoding="utf-8"))["dependencies"]
++    need(isinstance(resolved, dict) and resolved.keys() == required.keys(), "unity-changed-package-set")
+     for name, expected in required.items():
+-        need(name in resolved and all(resolved[name].get(key) == expected.get(key)
+-                                     for key in ("version", "source", "url", "dependencies")), "unity-resolved-an-unpinned-package")
++        need(all(resolved[name].get(key) == expected.get(key)
++                 for key in ("version", "source", "url", "dependencies")), "unity-resolved-an-unpinned-package")
+     assets = project / "libs/humanoid-clips" / UAL
+     for path, digest in UAL_BLOBS.items():
+         need(git_digest("blob", (assets / path).read_bytes()) == digest, "unity-changed-authored-fbx-or-meta")
+ 
+ 
+ def authored_receipt(editor):
++    def rows(marker, count):
++        found = re.findall(r"(?m)^SA_GETUP_RECEIPT[|] " + marker + r" ([^\r\n]*)\r?$", editor)
++        need(len(found) == count and all(found), "wrong-count-" + marker.lower().replace("_", "-"))
++        return found
++
+     def row(marker):
+-        rows = re.findall(r"(?m)^SA_GETUP_RECEIPT[|] " + marker + r" ([^\r\n]+)\r?$", editor)
+-        need(len(rows) == 1, "missing-or-duplicate-" + marker.lower().replace("_", "-"))
+-        return rows[0]
++        return rows(marker, 1)[0]
++
++    def ticks(value):
++        return int(value.replace(".", ""))
++
++    number = r"([0-9]{1,3}\.[0-9]{4})"
++    labels = ("max", "pelvis", "head", "handL", "handR", "footL", "footR")
++    step_pattern = " ".join(name + "=" + number for name in labels)
++
++    def step(value, limit, prefix=""):
++        fields = re.fullmatch(prefix + step_pattern, value)
++        need(fields, "malformed-step-witness")
++        maximum, *distances = map(ticks, fields.groups())
++        need(maximum == max(distances) and maximum <= limit, "wrong-step-witness")
++        return maximum
+ 
+     pins = row("PINS")
+-    guids = "ual1=" + UAL_GUIDS[0] + " ual2=" + UAL_GUIDS[1] + " "
+-    need(pins.startswith(guids) and "layToIdle=" + UAL_GUIDS[1] + ":" in pins
+-         and "idleLoop=" + UAL_GUIDS[0] + ":" in pins and pins.endswith(" layLoop=False"), "wrong-authored-clip-pins")
+-    dimensions = re.search(r"\blayDuration=(\d{1,3}\.\d{4})s layFps=(\d{1,3}\.\d) layLoop=False$", pins)
+-    need(dimensions and all(float(x) > 0 for x in dimensions.groups()), "wrong-authored-clip-dimensions")
+-    row("BAKED_CLIP")
+-    row("HANDOFF")
+-    row("HANDOFF_TICK")
+-    row("STAND_HANDOFF_TICK")
+-    need(re.search(r"(?m)^SA_GETUP_RECEIPT[|] STAND_BLEND_FRAME ", editor), "missing-stand-blend-frame")
+-    complete = re.match(r"getUpFrames=(\d{1,4}) getUpSeconds=(\d{1,3}\.\d{3})s maxPhase=(\d\.\d{4})"
+-                        r" maxStepDuringGetUp=(\d{1,3}\.\d{4})m idleInterruptions=0 standRoot=", row("COMPLETED"))
+-    face = re.fullmatch(r"decision=FaceDown upAgreement=(-\d\.\d{4}) tiltDeg=(\d{1,3}\.\d)"
++    asset_guid = r"[0-9a-fA-F]{32}"
++    asset_index = r"(-?(?:0|[1-9][0-9]{0,18}))"
++    pin_match = re.fullmatch(rf"ual1={UAL_GUIDS[0]} ual2={UAL_GUIDS[1]} "
++                            rf"layToIdle={UAL_GUIDS[1]}:{asset_index} idleLoop={UAL_GUIDS[0]}:{asset_index} "
++                            rf"prefab=({asset_guid}) scene=({asset_guid}) subscene=({asset_guid}) "
++                            r"layDuration=(\d{1,3}\.\d{4})s layFps=(\d{1,3}\.\d) layLoop=False", pins)
++    need(pin_match, "malformed-authored-clip-pins")
++    need(all(-(1 << 63) <= int(v) < (1 << 63) and v != "-0" for v in pin_match.groups()[:2]),
++         "wrong-authored-local-id")
++    need(all(int(v, 16) != 0 for v in pin_match.groups()[2:5]), "missing-authored-scene-guid")
++    need(len({v.lower() for v in pin_match.groups()[2:5]} | set(UAL_GUIDS)) == 5, "aliased-authored-asset-guid")
++    dimensions = (None, pin_match[6], pin_match[7])
++    need(all(float(v) > 0 for v in dimensions[1:]), "wrong-authored-clip-dimensions")
++    # Pinned a22 Names.Hash(FixedString64Bytes("LayToIdle")): low uint of XXH3_64(UTF-8 bytes).
++    baked = re.fullmatch(r"id=[0-9a-f]{32} rigId=[0-9a-f]{32} nameHash=2814964378 duration=([0-9]{1,4}[.][0-9]{4})s frames=([0-9]{1,10})", row("BAKED_CLIP"))
++    # Even a one-bone bake cannot exceed the pinned frame × bone sample budget.
++    need(baked and 2 <= int(baked[2]) <= 699_050, "wrong-baked-clip")
++    source_ticks, baked_ticks = (int(value.replace(".", "")) for value in (dimensions[1], baked[1]))
++    # F4 can print 0.8000 for a passing value. Allow one uncertain display tick;
++    # above 999.9999 a 7-significant-digit Single formatter can round to milliseconds.
++    margin = 6 if baked_ticks >= 10_000_000 else 1
++    need(baked_ticks >= 8000 and abs(baked_ticks - source_ticks) <= 500 + margin, "wrong-baked-clip-duration")
++    sequence = re.findall(r"(?m)^SA_GETUP_RECEIPT[|] (HANDOFF|HANDOFF_TICK|BLEND_FRAME|STAND_HANDOFF_TICK|STAND_BLEND_FRAME|COMPLETED) ", editor)
++    need(sequence == ["HANDOFF", "HANDOFF_TICK"] + ["BLEND_FRAME"] * 5 + ["STAND_HANDOFF_TICK"] +
++         ["STAND_BLEND_FRAME"] * 5 + ["COMPLETED"], "wrong-step-sequence")
++    handoff_f4 = r"(-?(?:0|[1-9][0-9]{0,38})[.][0-9]{4})"
++    vector = r"\(" + ",".join([handoff_f4] * 3) + r"\)"
++    handoff = re.fullmatch(rf"rootMove={handoff_f4}m turn=(-?(?:0|[1-9][0-9]{{0,2}})[.][0-9]{{2}})deg "
++                           rf"pelvisErr={handoff_f4}m upAgree=(-?[01][.][0-9]{{4}}) "
++                           rf"rootBefore={vector} rootAfter={vector}", row("HANDOFF"))
++    need(handoff, "malformed-handoff-witness")
++    move, turn, pelvis, agreement, *positions = map(float, handoff.groups())
++    need(0 <= move <= 3.4028235e38 and 0 <= pelvis <= 3.4028235e38 and 0 <= turn <= 180
++         and 0 <= agreement <= 1 and all(abs(x) <= 3.4028235e38 for x in positions), "wrong-handoff-witness")
++    step(row("HANDOFF_TICK"), 500)
++    step(row("STAND_HANDOFF_TICK"), 500)
++    early = []
++    for i, value in enumerate(rows("BLEND_FRAME", 5), 1):
++        fields = re.fullmatch(rf"n={i} phase=(-?[0-9]\.[0-9]{{4}}) (.+)", value)
++        need(fields, "malformed-blend-witness")
++        early.append((ticks(fields[1]), step(fields[2], 800)))
++    for value in rows("STAND_BLEND_FRAME", 5):
++        step(value, 800)
++    f4 = r"-?(?:0|[1-9][0-9]{0,38})[.][0-9]{4}"
++    complete = re.fullmatch(r"getUpFrames=(\d{1,4}) getUpSeconds=(\d{1,3}\.\d{3})s maxPhase=(\d\.\d{4})"
++                            r" maxStepDuringGetUp=(\d{1,3}\.\d{4})m idleInterruptions=0 standRoot="
++                            rf"\(({f4}),({f4}),({f4})\) pelvisY=({f4})m headY=({f4})m", row("COMPLETED"))
++    face = re.fullmatch(r"decision=FaceDown upAgreement=(-?\d\.\d{4}) tiltDeg=(\d{1,3}\.\d)"
+                         r" warned=1 rootMutated=false framesObserved=(\d{1,4})", row("FACEDOWN_CONTROL"))
+-    need(complete and int(complete[1]) > 0 and float(complete[2]) > 0 and .95 <= float(complete[3]) <= 1, "wrong-completed-witness")
+-    need(face and -1 <= float(face[1]) < 0 and 90 < float(face[2]) <= 180 and int(face[3]) > 0, "wrong-face-down-witness")
++    need(complete and int(complete[1]) > 0 and float(complete[2]) > 0 and .95 <= float(complete[3]) <= 1
++         and all(abs(float(x)) <= 3.4028235e38 for x in complete.groups()[4:])
++         and float(complete[8]) >= .65 and float(complete[9]) >= 1.25, "wrong-completed-witness")
++    # The 600 observations include Limp before GetUp and Tracking after it.
++    need(all(0 <= phase <= ticks(complete[3]) and distance <= ticks(complete[4]) for phase, distance in early),
++         "wrong-completed-blend-aggregate")
++    frames = int(complete[1])
++    need(55 <= frames <= 598 and complete[2] == f"{frames / 60:.3f}", "wrong-completed-clock")
++    need(face and -1 <= float(face[1]) <= 0 and 90 <= float(face[2]) <= 180 and int(face[3]) > 0, "wrong-face-down-witness")
++    # Exact fresh fixture at c6d5742: ceil((4f + 1.5f) * 60f).
++    need(face[3] == "330", "wrong-face-down-frame-count")
++    agreement, tilt = map(float, face.groups()[:2])
++    # Compare possible intervals, not the printed F4/F1 point estimates.
++    lower = math.degrees(math.acos(min(0.0, agreement + .0000501)))
++    upper = math.degrees(math.acos(max(-1.0, agreement - .0000501)))
++    need(lower <= tilt + .0501 and tilt - .0501 <= upper, "inconsistent-face-down-tilt")
+     return {"clip": "LayToIdle", "stand": "Idle_Loop", "ual_guids": UAL_GUIDS, "lay_duration_sec": float(dimensions[1]),
+-            "lay_fps": float(dimensions[2]), "get_up_frames": int(complete[1]), "max_phase": float(complete[3]),
+-            "max_step_m": float(complete[4]), "idle_interruptions": 0, "face_down_deg": float(face[2]), "face_down_root_mutated": False}
++            "lay_fps": float(dimensions[2]), "baked_duration_sec": float(baked[1]), "baked_frames": int(baked[2]), "get_up_frames": int(complete[1]), "max_phase": float(complete[3]),
++            "max_step_m": float(complete[4]), "idle_interruptions": 0, "face_down_deg": float(face[2]),
++            "face_down_frames_observed": int(face[3]), "face_down_root_mutated": False}
+ 
+ 
+ def verify(phase, status, xml, log):
+@@ -287,8 +365,19 @@
+             unpack(Path(archive), Path(destination))
+         case ["prepare", studio, project, assets, phase]:
+             prepare(Path(studio), Path(project), Path(assets), phase)
+-        case ["seal", project, before]:
+-            seal(Path(project), Path(before))
++        case ["seal", project, before, manifest_before]:
++            seal(Path(project), Path(before), Path(manifest_before))
++        case ["seal-phase", phase, project, before, manifest_before, receipt_path]:
++            need(phase in PHASES, "unknown-phase")
++            try:
++                seal(Path(project), Path(before), Path(manifest_before))
++            except (ValueError, OSError, KeyError, TypeError, AttributeError) as exc:
++                reason = safe_reason(exc)
++                note = {"scope": "authored-reactions-only-not-full-studio", "outcome": "BLOCKED",
++                        "phase": phase, "stage": "package-seal", "reason": reason, "test_receipt_accepted": False}
++                Path(receipt_path).write_text(json.dumps(note, indent=2, sort_keys=True) + "\n", encoding="utf-8")
++                print(f"BLOCKED {phase} package seal: {reason}")
++                raise SystemExit(1) from None
+         case ["options", phase]:
+             platform, assembly, prefix, names = PHASES[phase]
+             template = "^" + prefix.replace(".", "[.]") + "(" + "|".join(names) + ")$"
