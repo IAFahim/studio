@@ -10,7 +10,7 @@ LLM = Path(__file__).resolve().parents[1]
 CASE = "Needle.Unity.PlayMode.Tests.GamePathBench.GamePathStaysOffTheMainThread"
 EDIT = "7000.0.0a22"
 DATA = dict(schema="needle.unity-gamepath/1", asks=40, threads=4, rounds=5, failed=0, main_thread_alloc_bytes=0,
-            submit_us=dict(n=40, p50=3, p99=12, max=12), engine_ms=dict(n=40), frames_per_ask=dict(n=40), poll_us=dict(n=1200, p50=.1, p99=3, max=25),
+            submit_us=dict(n=40, p50=3, p99=12, max=12), engine_ms=dict(n=40), frames_per_ask=dict(n=40, p50=30, p99=40, max=40), poll_us=dict(n=1200, p50=.1, p99=3, max=25),
             frame_work_idle_ms=dict(p99=.500, n=240), frame_work_busy_ms=dict(p99=.515, n=1200),
             main_thread_us_per_ask=dict(p50=6, p99=22, max=22, n=40), targets=dict(
             main_thread_us_per_ask_p99=dict(target=20, measured=22, met=False), zero_main_thread_alloc=dict(met=True),
@@ -103,6 +103,11 @@ d=json.loads(os.environ["TEST_DATA"])
 if mode=="short": d["main_thread_us_per_ask"]["n"]=39
 if mode=="short-engine": d["engine_ms"]["n"] = 39
 if mode=="mismatched-polls": d["poll_us"]["n"] += 1
+frame_totals = {"frames-below-floor": 658, "frames-at-floor": 659, "frames-at-ceiling": 1400, "frames-above-ceiling": 1401}
+if mode in frame_totals:
+    d["poll_us"]["n"] = d["frame_work_busy_ms"]["n"] = frame_totals[mode]
+if mode=="fractional-frame-median": d["frames_per_ask"]["p50"] = 30.5
+if mode=="frames-rank-mismatch": d["frames_per_ask"]["p99"] = 39
 if mode=="submit-median-over-total": d["submit_us"]["p50"]=7
 if mode=="submit-over-passing-total":
     d["submit_us"].update(p99=21,max=21)
@@ -171,6 +176,9 @@ Path(os.environ["NEEDLE_GAMEPATH_OUT"]).write_text(json.dumps(d)+(" "*65536 if m
                                          ("missing-lock", 1, "not a comparable baseline"), ("unreadable-lock", 1, "not a comparable baseline"),
                                          ("lock-drift", 1, "import changed project dependencies"), ("manifest-drift", 1, "import changed project dependencies"),
                                          ("wrong-case", 1, "exact passing"), ("stale", 1, "editor.log"), ("short", 1, "sample counts"), ("short-engine", 1, "sample counts"), ("mismatched-polls", 1, "sample counts"),
+                                         ("frames-below-floor", 1, "inconsistent total busy frames"), ("frames-at-floor", 0, "20 us missed"),
+                                         ("frames-at-ceiling", 0, "20 us missed"), ("frames-above-ceiling", 1, "inconsistent total busy frames"),
+                                         ("fractional-frame-median", 1, "invalid frames-per-ask ranks"), ("frames-rank-mismatch", 1, "invalid frames-per-ask ranks"),
                                          ("submit-median-over-total", 1, "submit and main-thread timings"), ("submit-over-passing-total", 1, "submit and main-thread timings"),
                                          ("submit-equals-total", 0, "20 us missed"), ("zero-submit", 0, "20 us missed"),
                                          ("poll-missing-quantiles", 1, "invalid poll timings"), ("poll-over-budget", 1, "exceeds the frame budget"),
@@ -204,7 +212,7 @@ Path(os.environ["NEEDLE_GAMEPATH_OUT"]).write_text(json.dumps(d)+(" "*65536 if m
                     self.assertEqual(after, row["before"])
                 if code:
                     self.assertNotIn("40 asks", r.stdout)
-            self.assertEqual(len(list(ci.glob("gate-*/pins.txt"))), 36)
+            self.assertEqual(len(list(ci.glob("gate-*/pins.txt"))), 42)
             self.assertTrue(all(pin in p.read_text() for p in ci.glob("gate-*/pins.txt")))
             self.assertEqual((needle / "unity/NeedleDemo/Assets/demo").read_text(), "uncommitted")
             write(ci / "needle-ref/hf/needle3.cact", "wrong")

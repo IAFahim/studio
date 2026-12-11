@@ -75,6 +75,12 @@ def receipts(folder):
     need(all(count(k) == r["asks"] for k in ("submit_us", "main_thread_us_per_ask", "frames_per_ask", "engine_ms"))
          and count("frame_work_idle_ms") == 240
          and count("poll_us") == count("frame_work_busy_ms") >= r["asks"], "inconsistent game-path sample counts")
+    median, p99, maximum = (r["frames_per_ask"][key] for key in ("p50", "p99", "max"))
+    need(all(type(n) is int for n in (median, p99, maximum)) and 1 <= median <= p99 == maximum,
+         "invalid frames-per-ask ranks")
+    half = r["asks"] // 2
+    need(half - 1 + half * median + maximum <= count("poll_us") <= half * (median + maximum),
+         "inconsistent total busy frames")
     t = r["main_thread_us_per_ask"]
     need(all(type(t[k]) in (int, float) and math.isfinite(t[k]) for k in ("p50", "p99", "max"))
          and 0 < t["p50"] <= t["p99"] == t["max"], "invalid 40-ask timing")
