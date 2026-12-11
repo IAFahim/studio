@@ -183,6 +183,11 @@ def receipts(folder):
     ask, outcome = target("main_thread_us_per_ask_p99", 20)
     ratio, frame = target("frame_work_p99_busy_over_idle", 1.1)
     idle, busy = r["frame_work_idle_ms"], r["frame_work_busy_ms"]
+    for sample in (idle, busy):
+        mid, high, peak = (sample.get(k) for k in ("p50", "p99", "max"))
+        need(all(type(v) in (float, int) for v in (mid, high, peak))
+             and 0 <= mid <= high <= peak < math.inf and (sample["n"] >= 100 or high == peak),
+             "invalid frame-work ranks")
     i, b = idle["p99"], busy["p99"]
     need(all(type(v) in (float, int) and math.isfinite(v) and v > 0 for v in (i, b))
          and abs(b - ratio*i) <= .0005 * (1 + ratio + i) + .00000026, "inconsistent rounded frame-work ratio")

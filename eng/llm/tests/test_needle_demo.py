@@ -11,7 +11,7 @@ CASE = "Needle.Unity.PlayMode.Tests.GamePathBench.GamePathStaysOffTheMainThread"
 EDIT = "7000.0.0a22"
 DATA = dict(schema="needle.unity-gamepath/1", asks=40, threads=4, rounds=5, failed=0, main_thread_alloc_bytes=0,
             submit_us=dict(n=40, p50=3, p99=12, max=12), engine_ms=dict(n=40, p50=80, p99=190, max=190), frames_per_ask=dict(n=40, p50=30, p99=40, max=40), poll_us=dict(n=1200, p50=.1, p99=3, max=25),
-            frame_work_idle_ms=dict(p99=.500, n=240), frame_work_busy_ms=dict(p99=.515, n=1200),
+            frame_work_idle_ms=dict(p50=.45, p99=.500, max=9, n=240), frame_work_busy_ms=dict(p50=.45, p99=.515, max=9, n=1200),
             main_thread_us_per_ask=dict(p50=6, p99=22, max=22, n=40), targets=dict(
             main_thread_us_per_ask_p99=dict(target=20, measured=22, met=False), zero_main_thread_alloc=dict(met=True),
             frame_work_p99_busy_over_idle=dict(target=1.1, measured=1.03, met=True)))
@@ -138,6 +138,7 @@ if mode in ("small-poll-split", "small-poll-tied", "small-poll-over-budget", "hu
     polls = 100 if mode=="hundred-poll-split" else 99
     d["frames_per_ask"].update(p50=2,p99=3,max=3)
     d["frame_work_busy_ms"]["n"] = polls
+    if polls < 100: d["frame_work_busy_ms"]["max"] = d["frame_work_busy_ms"]["p99"]
     d["poll_us"].update(n=polls,max={"small-poll-tied":3,"small-poll-split":25}.get(mode,1000.001))
     d["main_thread_us_per_ask"].update(p99=14,max=14)
     d["targets"]["main_thread_us_per_ask_p99"].update(measured=14,met=True)
@@ -160,6 +161,13 @@ if mode in ("rounded-parts","over-rounded-parts"):
     d["targets"]["main_thread_us_per_ask_p99"].update(measured=total,met=True)
     d["poll_us"]["max"]=6
 if mode=="bad-ratio": d["frame_work_busy_ms"]["p99"]=.590
+if mode=="receipt-rank-busy-median": d["frame_work_busy_ms"]["p50"] = .75
+if mode=="receipt-rank-idle-max": d["frame_work_idle_ms"]["max"] = .4
+if mode=="receipt-rank-tied": d["frame_work_busy_ms"].update(p50=.515, max=.515)
+if mode=="receipt-rank-short-max":
+    d["frame_work_busy_ms"]["n"] = d["poll_us"]["n"] = 99
+    d["frames_per_ask"].update(p50=2, p99=3, max=3)
+    d["poll_us"]["p99"] = d["poll_us"]["max"]
 if mode.startswith("receipt-frame-"):
     busy, met = {"receipt-frame-false-met": (8.803, True), "receipt-frame-false-miss": (8.797, False),
                  "receipt-frame-real-met": (8.797, True), "receipt-frame-real-miss": (8.803, False),
@@ -220,6 +228,10 @@ Path(os.environ["NEEDLE_GAMEPATH_OUT"]).write_text(json.dumps(d)+(" "*65536 if m
             for args in (("--project", "NeedleDemo"), ("probe", "--project", "Other"), ("probe", "--project", "NeedleDemo", "libs/tl=main")):
                 self.assertEqual(run(*args).returncode, 2)
             for mode, code, expected in (("good", 0, "engine p50/p99 80/190 ms"),
+                                         ("receipt-rank-busy-median", 1, "frame-work ranks"),
+                                         ("receipt-rank-idle-max", 1, "frame-work ranks"),
+                                         ("receipt-rank-short-max", 1, "frame-work ranks"),
+                                         ("receipt-rank-tied", 0, "1.10x met"),
                                          ("receipt-frame-false-met", 1, "frame-work target verdict"),
                                          ("receipt-frame-false-miss", 1, "frame-work target verdict"),
                                          ("receipt-frame-real-met", 0, "1.10x met"),
@@ -288,7 +300,7 @@ Path(os.environ["NEEDLE_GAMEPATH_OUT"]).write_text(json.dumps(d)+(" "*65536 if m
                     self.assertEqual(after, row["before"])
                 if code:
                     self.assertNotIn("40 asks", r.stdout)
-            self.assertEqual(len(list(ci.glob("gate-*/pins.txt"))), 72)
+            self.assertEqual(len(list(ci.glob("gate-*/pins.txt"))), 76)
             self.assertTrue(all(pin in p.read_text() for p in ci.glob("gate-*/pins.txt")))
             self.assertEqual((needle / "unity/NeedleDemo/Assets/demo").read_text(), "uncommitted")
             write(ci / "needle-ref/hf/needle3.cact", "wrong")
