@@ -1,0 +1,18 @@
+PASS direct-plus-transitive seal unity-changed-generated-manifest
+PASS lock-only-additions seal unity-changed-package-set
+PASS lock-source seal unity-resolved-an-unpinned-package
+PASS lock-url seal unity-resolved-an-unpinned-package
+PASS lock-version seal unity-resolved-an-unpinned-package
+PASS lock-dependencies seal unity-resolved-an-unpinned-package
+PASS lock-depth-diagnostic-only seal invalid-or-missing-input
+PASS byte-only-manifest seal invalid-or-missing-input
+PASS missing-lock seal invalid-or-missing-input
+PASS malformed-lock seal invalid-or-missing-input
+PASS wrong-dependencies-shape seal unity-changed-package-set
+PASS duplicate-manifest-root seal unity-changed-generated-manifest
+PASS symlink-manifest seal invalid-or-missing-input
+PASS oversized-manifest seal invalid-or-missing-input
+PASS missing-before-manifest seal invalid-or-missing-input
+PASS 15 receipt cases; exact checker unchanged and all blocked fixtures remained unaccepted
+PASS exact unchanged package files: original verdict identical before and after diagnostics (licensed asset unavailable)
+PASS modeled asset-pin control: unchanged original seal function accepts both before and after diagnostics (not native evidence)

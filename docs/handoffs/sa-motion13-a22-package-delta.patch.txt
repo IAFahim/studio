@@ -1,0 +1,138 @@
+diff --git a/eng/ci/sa-motion13-package-delta.py b/eng/ci/sa-motion13-package-delta.py
+new file mode 100644
+index 0000000..2b1ae4f
+--- /dev/null
++++ b/eng/ci/sa-motion13-package-delta.py
+@@ -0,0 +1,132 @@
++import hashlib
++import json
++import os
++import stat
++import sys
++from pathlib import Path
++
++PHASES = {"builder", "getup", "isolation", "standalone", "borrowed-world", "planted-adopted"}
++WITNESSES = ("com.unity.sdk.linux-x86_64", "com.unity.toolchain.linux-x86_64-linux", "com.unity.sysroot.base")
++SEAL_FIELDS = ("version", "source", "url", "dependencies")
++MAX = 1024 * 1024
++
++
++def strict_object(pairs):
++    result = dict(pairs)
++    if len(result) != len(pairs):
++        raise ValueError
++    return result
++
++
++def reject_constant(_):
++    raise ValueError
++
++
++def snapshot(path):
++    try:
++        parent = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
++        try:
++            with os.fdopen(os.open(path.name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=parent), "rb") as src:
++                if not stat.S_ISREG(os.fstat(src.fileno()).st_mode):
++                    return {"status": "not-regular"}, None
++                raw = src.read(MAX + 1)
++        finally:
++            os.close(parent)
++    except FileNotFoundError:
++        return {"status": "missing"}, None
++    except OSError:
++        return {"status": "unavailable"}, None
++    if len(raw) > MAX:
++        return {"status": "too-large"}, None
++    record = {"bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest()}
++    try:
++        data = json.loads(raw.decode("utf-8"), object_pairs_hook=strict_object, parse_constant=reject_constant)
++    except (ValueError, RecursionError):
++        return dict(record, status="invalid-json"), None
++    if not isinstance(data, dict) or not isinstance(data.get("dependencies"), dict):
++        return dict(record, status="wrong-shape"), None
++    return dict(record, status="ok"), data
++
++
++def same(a, b):
++    return json.dumps(a, sort_keys=True, ensure_ascii=True) == json.dumps(b, sort_keys=True, ensure_ascii=True)
++
++
++def delta(before, after):
++    return {"before": len(before), "after": len(after), "added": len(after.keys() - before.keys()),
++            "removed": len(before.keys() - after.keys()),
++            "changed": sum(not same(before[k], after[k]) for k in before.keys() & after.keys())}
++
++
++def witness(manifest, lock, name):
++    direct = manifest["dependencies"]
++    rows = lock["dependencies"]
++    row = rows.get(name)
++    reference_count = sum(isinstance(v, dict) and isinstance(v.get("dependencies"), dict)
++                          and name in v["dependencies"] for v in rows.values())
++    entry = {"root_present": name in direct, "root_is_reported_version": direct.get(name) == "1.1.1",
++             "lock_present": name in rows, "incoming_lock_edges": reference_count}
++    if isinstance(row, dict):
++        source = row.get("source")
++        depth = row.get("depth")
++        entry.update(lock_is_reported_version=row.get("version") == "1.1.1",
++                     source=source if source in ("registry", "builtin", "local", "git", "embedded") else "other",
++                     unity_public_registry=row.get("url") == "https://packages.unity.com",
++                     depth=depth if type(depth) is int and 0 <= depth <= 64 else None)
++        deps = row.get("dependencies")
++        if isinstance(deps, dict):
++            entry.update(outgoing_lock_edges=len(deps),
++                         reported_family_edges=[other for other in WITNESSES if other in deps])
++    return entry
++
++
++def extra_fields(before, after):
++    return delta({k: v for k, v in before.items() if k != "dependencies"},
++                 {k: v for k, v in after.items() if k != "dependencies"})
++
++
++def findings(bm, am, bl, al):
++    result = {}
++    if bm is not None and am is not None:
++        result["manifest_fields"] = extra_fields(bm, am)
++        result["manifest_roots"] = delta(bm["dependencies"], am["dependencies"])
++    if bl is not None and al is not None:
++        old, new = bl["dependencies"], al["dependencies"]
++        result["lock_fields"] = extra_fields(bl, al)
++        result["lock_rows"] = delta(old, new)
++        result["common_lock_rows_changed_by_field"] = {
++            field: sum(not isinstance(old[k], dict) or not isinstance(new[k], dict)
++                       or not same(old[k].get(field), new[k].get(field)) for k in old.keys() & new.keys())
++            for field in (*SEAL_FIELDS, "depth")
++        }
++    if all(v is not None for v in (bm, am, bl, al)):
++        result["reported_linux_toolchain"] = {
++            name: {"before": witness(bm, bl, name), "after": witness(am, al, name)} for name in WITNESSES
++        }
++    return result
++
++
++def report(phase, project, before_lock, before_manifest, output):
++    package_dir = project / "Packages"
++    before_m, bm = snapshot(before_manifest)
++    before_l, bl = snapshot(before_lock)
++    after_m, am = snapshot(package_dir / "manifest.json")
++    after_l, al = snapshot(package_dir / "packages-lock.json")
++    row = {"schema": "sa-motion13-package-delta.v1", "phase": phase, "purpose": "diagnostic-only",
++           "before": {"manifest": before_m, "lock": before_l}, "after": {"manifest": after_m, "lock": after_l},
++           "changes": findings(bm, am, bl, al)}
++    fd = os.open(output, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
++    with os.fdopen(fd, "w", encoding="utf-8") as stream:
++        json.dump(row, stream, indent=2, sort_keys=True)
++        stream.write("\n")
++
++
++if __name__ == "__main__":
++    try:
++        phase, project, before_lock, before_manifest, output = sys.argv[1:]
++        if phase not in PHASES:
++            raise ValueError
++        report(phase, Path(project), Path(before_lock), Path(before_manifest), Path(output))
++    except (ValueError, OSError, RecursionError):
++        print("Package-delta receipt unavailable.", file=sys.stderr)
++        raise SystemExit(1) from None

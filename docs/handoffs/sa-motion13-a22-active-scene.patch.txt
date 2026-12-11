@@ -1,0 +1,13 @@
+--- a/packages/com.sa.unity.reactions/Samples~/ReactionsDemo/Tests/Editor/ReactionsDemoUalTestSetup.cs
++++ b/packages/com.sa.unity.reactions/Samples~/ReactionsDemo/Tests/Editor/ReactionsDemoUalTestSetup.cs
+@@ -182,7 +182,9 @@
+                 savedObject.transform.position = savedPosition;
+                 Assert.IsTrue(EditorSceneManager.MarkSceneDirty(saved));
+ 
+-                Assert.IsTrue(SceneManager.SetActiveScene(untitled));
++                if (SceneManager.GetActiveScene() != untitled)
++                    SceneManager.SetActiveScene(untitled);
++                Assert.AreEqual(untitled, SceneManager.GetActiveScene(), "The dirty untitled scene must be active before building.");
+                 var untitledRoots = untitled.GetRootGameObjects();
+                 var originalPoses = untitledRoots.Select(root => (root.transform.position, root.transform.rotation, root.transform.localScale)).ToArray();
+                 var selected = untitledRoots[0];
