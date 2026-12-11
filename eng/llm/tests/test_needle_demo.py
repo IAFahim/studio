@@ -196,6 +196,13 @@ if mode.startswith("receipt-completion-"):
         "eighty-one-valid": (81, 90, 90, 17),
         "one-empty-valid": (41, 15, 90, 17),
         "single-valid": (40, 15, 15, 17),
+        "40-upper": (40, 1, 15, 17),
+        "41-upper": (41, 1, 15, 17),
+        "42-upper-valid": (42, 1, 15, 17),
+        "40-low-valid": (40, 1, 15, 3),
+        "41-low-valid": (41, 1, 15, 3),
+        "41-rounded-valid": (41, 1, 15, 3.001),
+        "40-rounded-impossible": (40, 1, 15, 3.002),
     }[mode.removeprefix("receipt-completion-")]
     frames = (polls + 39) // 40
     d["frames_per_ask"].update(p50=polls//40, p99=frames, max=frames)
@@ -269,6 +276,13 @@ Path(os.environ["NEEDLE_GAMEPATH_OUT"]).write_text(json.dumps(d)+(" "*65536 if m
                                          ("receipt-completion-eighty-one-valid", 0, "20 us met"),
                                          ("receipt-completion-one-empty-valid", 0, "20 us met"),
                                          ("receipt-completion-single-valid", 0, "20 us met"),
+                                         ("receipt-completion-40-upper", 1, "maximum submit plus poll median"),
+                                         ("receipt-completion-41-upper", 1, "maximum submit plus poll median"),
+                                         ("receipt-completion-42-upper-valid", 0, "20 us met"),
+                                         ("receipt-completion-40-low-valid", 0, "20 us met"),
+                                         ("receipt-completion-41-low-valid", 0, "20 us met"),
+                                         ("receipt-completion-41-rounded-valid", 0, "20 us met"),
+                                         ("receipt-completion-40-rounded-impossible", 1, "maximum submit plus poll median"),
                                          ("receipt-rank-busy-median", 1, "frame-work ranks"),
                                          ("receipt-rank-idle-max", 1, "frame-work ranks"),
                                          ("receipt-rank-short-max", 1, "frame-work ranks"),
@@ -341,7 +355,7 @@ Path(os.environ["NEEDLE_GAMEPATH_OUT"]).write_text(json.dumps(d)+(" "*65536 if m
                     self.assertEqual(after, row["before"])
                 if code:
                     self.assertNotIn("40 asks", r.stdout)
-            self.assertEqual(len(list(ci.glob("gate-*/pins.txt"))), 87)
+            self.assertEqual(len(list(ci.glob("gate-*/pins.txt"))), 94)
             self.assertTrue(all(pin in p.read_text() for p in ci.glob("gate-*/pins.txt")))
             self.assertEqual((needle / "unity/NeedleDemo/Assets/demo").read_text(), "uncommitted")
             write(ci / "needle-ref/hf/needle3.cact", "wrong")
