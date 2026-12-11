@@ -99,6 +99,14 @@ if mode in ("exit","drift-exit","finalize-exit"): sys.exit(17)
 if mode=="stale": sys.exit(0)
 case=os.environ["TEST_CASE"] if mode!="wrong-case" else "AnotherTest"
 Path(arg("-testResults")).write_text('<test-run result="Passed"><test-case result="Passed" fullname="'+case+'"/></test-run>')
+if mode in ("large-xml-output", "xml-extra-case", "xml-trailing-error"):
+    with Path(arg("-testResults")).open("w") as xml:
+        xml.write('<test-run result="Passed"><test-suite><test-case result="Passed" fullname="'+case+'"><output><![CDATA[')
+        for _ in range(96 if mode=="large-xml-output" else 1): xml.write("x"*1048576)
+        xml.write("]]></output></test-case></test-suite>")
+        if mode=="xml-extra-case": xml.write('<test-case result="Passed" fullname="'+case+'"/>')
+        xml.write('</test-run>')
+        if mode=="xml-trailing-error": xml.write('<')
 d=json.loads(os.environ["TEST_DATA"])
 if mode=="short": d["main_thread_us_per_ask"]["n"]=39
 if mode=="short-engine": d["engine_ms"]["n"] = 39
@@ -177,6 +185,7 @@ Path(os.environ["NEEDLE_GAMEPATH_OUT"]).write_text(json.dumps(d)+(" "*65536 if m
             for args in (("--project", "NeedleDemo"), ("probe", "--project", "Other"), ("probe", "--project", "NeedleDemo", "libs/tl=main")):
                 self.assertEqual(run(*args).returncode, 2)
             for mode, code, expected in (("good", 0, "20 us missed"), ("large-log", 0, "20 us missed"), ("large-line", 0, "20 us missed"),
+                                         ("large-xml-output", 0, "20 us missed"), ("xml-extra-case", 1, "exact passing"), ("xml-trailing-error", 1, "line 1"),
                                          ("late-duplicate", 1, "log and JSON"), ("false-version", 1, "wrong or absent Unity editor revision"),
                                          ("oversized-log-receipt", 1, "log receipt exceeds"), ("oversized-json-receipt", 1, "JSON receipt exceeds"), ("duplicate-log", 1, "log and JSON"), ("version-only", 0, "20 us missed"), ("exit", 17, "subprocess failed"),
                                          ("drift-exit", 17, "subprocess failed"), ("finalize-exit", 17, "could not finalize import.json"),
@@ -222,7 +231,7 @@ Path(os.environ["NEEDLE_GAMEPATH_OUT"]).write_text(json.dumps(d)+(" "*65536 if m
                     self.assertEqual(after, row["before"])
                 if code:
                     self.assertNotIn("40 asks", r.stdout)
-            self.assertEqual(len(list(ci.glob("gate-*/pins.txt"))), 46)
+            self.assertEqual(len(list(ci.glob("gate-*/pins.txt"))), 49)
             self.assertTrue(all(pin in p.read_text() for p in ci.glob("gate-*/pins.txt")))
             self.assertEqual((needle / "unity/NeedleDemo/Assets/demo").read_text(), "uncommitted")
             write(ci / "needle-ref/hf/needle3.cact", "wrong")
