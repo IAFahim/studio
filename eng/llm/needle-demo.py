@@ -151,6 +151,11 @@ def receipts(folder):
     half = r["asks"] // 2
     need(half - 1 + half * median + maximum <= count("poll_us") <= half * (median + maximum),
          "inconsistent total busy frames")
+    engine = r["engine_ms"]
+    # The producer formats signed 64-bit elapsed ticks as ms (0.###); 10**22 leaves room for rounding.
+    need(all(type(engine.get(k)) in (int, float) for k in ("p50", "p99", "max"))
+         and 0 <= engine["p50"] <= engine["p99"] == engine["max"] <= 10**22
+         and all(round(engine[k], 3) == engine[k] for k in ("p50", "p99", "max")), "invalid engine timings")
     t = r["main_thread_us_per_ask"]
     need(all(type(t[k]) in (int, float) and math.isfinite(t[k]) for k in ("p50", "p99", "max"))
          and 0 < t["p50"] <= t["p99"] == t["max"], "invalid 40-ask timing")
@@ -182,7 +187,8 @@ def receipts(folder):
     need(all(type(v) in (float, int) and math.isfinite(v) and v > 0 for v in (i, b))
          and abs(b - ratio*i) <= .0005 * (1 + ratio + i) + .00000026, "inconsistent rounded frame-work ratio")
     need(ask == t["p99"] and targets["zero_main_thread_alloc"]["met"] is True, "inconsistent game-path receipt")
-    return f"40 asks, 4 threads; p50/p99 {t['p50']}/{ask} us (20 us {outcome}); 0 B; frame p99 {ratio}x (1.10x {frame})"
+    return (f"40 asks, 4 threads; main-thread p50/p99 {t['p50']}/{ask} us (20 us {outcome}); 0 B; "
+            f"frame p99 {ratio}x (1.10x {frame}); engine p50/p99 {engine['p50']}/{engine['p99']} ms")
 
 
 def measure(name, studio):

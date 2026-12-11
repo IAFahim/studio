@@ -10,7 +10,7 @@ LLM = Path(__file__).resolve().parents[1]
 CASE = "Needle.Unity.PlayMode.Tests.GamePathBench.GamePathStaysOffTheMainThread"
 EDIT = "7000.0.0a22"
 DATA = dict(schema="needle.unity-gamepath/1", asks=40, threads=4, rounds=5, failed=0, main_thread_alloc_bytes=0,
-            submit_us=dict(n=40, p50=3, p99=12, max=12), engine_ms=dict(n=40), frames_per_ask=dict(n=40, p50=30, p99=40, max=40), poll_us=dict(n=1200, p50=.1, p99=3, max=25),
+            submit_us=dict(n=40, p50=3, p99=12, max=12), engine_ms=dict(n=40, p50=80, p99=190, max=190), frames_per_ask=dict(n=40, p50=30, p99=40, max=40), poll_us=dict(n=1200, p50=.1, p99=3, max=25),
             frame_work_idle_ms=dict(p99=.500, n=240), frame_work_busy_ms=dict(p99=.515, n=1200),
             main_thread_us_per_ask=dict(p50=6, p99=22, max=22, n=40), targets=dict(
             main_thread_us_per_ask_p99=dict(target=20, measured=22, met=False), zero_main_thread_alloc=dict(met=True),
@@ -109,6 +109,14 @@ if mode in ("large-xml-output", "xml-extra-case", "xml-trailing-error"):
         if mode=="xml-trailing-error": xml.write('<')
 d=json.loads(os.environ["TEST_DATA"])
 if mode=="short": d["main_thread_us_per_ask"]["n"]=39
+if mode=="receipt-no-engine": d["engine_ms"] = {"n":40}
+if mode=="receipt-engine-negative": d["engine_ms"]["p50"] = -1
+if mode=="receipt-engine-boolean": d["engine_ms"]["p50"] = True
+if mode=="receipt-engine-overflow": d["engine_ms"].update(p99=10**400, max=10**400)
+if mode=="receipt-engine-unrepresentable": d["engine_ms"].update(p99=10**30, max=10**30)
+if mode=="receipt-engine-extra-precision": d["engine_ms"]["p50"] = .0001
+if mode=="receipt-engine-split": d["engine_ms"]["p99"] = 189
+if mode=="receipt-zero-engine": d["engine_ms"].update(p50=0, p99=0, max=0)
 if mode=="short-engine": d["engine_ms"]["n"] = 39
 if mode=="mismatched-polls": d["poll_us"]["n"] += 1
 frame_totals = {"frames-below-floor": 658, "frames-at-floor": 659, "frames-at-ceiling": 1400, "frames-above-ceiling": 1401}
@@ -205,7 +213,15 @@ Path(os.environ["NEEDLE_GAMEPATH_OUT"]).write_text(json.dumps(d)+(" "*65536 if m
                                       capture_output=True, text=True, timeout=8)
             for args in (("--project", "NeedleDemo"), ("probe", "--project", "Other"), ("probe", "--project", "NeedleDemo", "libs/tl=main")):
                 self.assertEqual(run(*args).returncode, 2)
-            for mode, code, expected in (("good", 0, "20 us missed"), ("receipt-agree", 0, "20 us missed"),
+            for mode, code, expected in (("good", 0, "engine p50/p99 80/190 ms"),
+                                         ("receipt-no-engine", 1, "invalid engine timings"),
+                                         ("receipt-engine-negative", 1, "invalid engine timings"),
+                                         ("receipt-engine-split", 1, "invalid engine timings"),
+                                         ("receipt-engine-boolean", 1, "invalid engine timings"),
+                                         ("receipt-engine-overflow", 1, "invalid engine timings"),
+                                         ("receipt-engine-unrepresentable", 1, "invalid engine timings"),
+                                         ("receipt-engine-extra-precision", 1, "invalid engine timings"),
+                                         ("receipt-zero-engine", 0, "engine p50/p99 0/0 ms"), ("receipt-agree", 0, "20 us missed"),
                                          ("receipt-xml-miss", 1, "PlayMode case and JSON do not match"),
                                          ("receipt-xml-type", 1, "PlayMode case and JSON do not match"),
                                          ("receipt-joint-over-budget", 1, "ask median and poll p99"),
@@ -260,7 +276,7 @@ Path(os.environ["NEEDLE_GAMEPATH_OUT"]).write_text(json.dumps(d)+(" "*65536 if m
                     self.assertEqual(after, row["before"])
                 if code:
                     self.assertNotIn("40 asks", r.stdout)
-            self.assertEqual(len(list(ci.glob("gate-*/pins.txt"))), 58)
+            self.assertEqual(len(list(ci.glob("gate-*/pins.txt"))), 66)
             self.assertTrue(all(pin in p.read_text() for p in ci.glob("gate-*/pins.txt")))
             self.assertEqual((needle / "unity/NeedleDemo/Assets/demo").read_text(), "uncommitted")
             write(ci / "needle-ref/hf/needle3.cact", "wrong")
