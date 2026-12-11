@@ -186,6 +186,9 @@ def receipts(folder):
     i, b = idle["p99"], busy["p99"]
     need(all(type(v) in (float, int) and math.isfinite(v) and v > 0 for v in (i, b))
          and abs(b - ratio*i) <= .0005 * (1 + ratio + i) + .00000026, "inconsistent rounded frame-work ratio")
+    # At a displayed 1.1x, either verdict is possible only while the rounded p99 intervals overlap.
+    if ratio == 1.1 and (frame == "met") != (b <= ratio * i):
+        need(abs(b - ratio * i) <= .0005 * (1 + ratio) + 1e-14 * max(i, b), "inconsistent frame-work target verdict")
     need(ask == t["p99"] and targets["zero_main_thread_alloc"]["met"] is True, "inconsistent game-path receipt")
     return (f"40 asks, 4 threads; main-thread p50/p99 {t['p50']}/{ask} us (20 us {outcome}); 0 B; "
             f"frame p99 {ratio}x (1.10x {frame}); engine p50/p99 {engine['p50']}/{engine['p99']} ms")

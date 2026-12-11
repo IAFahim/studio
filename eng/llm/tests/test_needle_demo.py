@@ -160,6 +160,12 @@ if mode in ("rounded-parts","over-rounded-parts"):
     d["targets"]["main_thread_us_per_ask_p99"].update(measured=total,met=True)
     d["poll_us"]["max"]=6
 if mode=="bad-ratio": d["frame_work_busy_ms"]["p99"]=.590
+if mode.startswith("receipt-frame-"):
+    busy, met = {"receipt-frame-false-met": (8.803, True), "receipt-frame-false-miss": (8.797, False),
+                 "receipt-frame-real-met": (8.797, True), "receipt-frame-real-miss": (8.803, False),
+                 "receipt-frame-tie-met": (8.8, True), "receipt-frame-tie-miss": (8.8, False)}[mode]
+    d["frame_work_idle_ms"]["p99"], d["frame_work_busy_ms"]["p99"] = 8, busy
+    d["targets"]["frame_work_p99_busy_over_idle"].update(measured=1.1, met=met)
 if mode.startswith("receipt-joint-"):
     polls = {"receipt-joint-before-rank-boundary": 2099, "receipt-joint-at-rank-boundary": 2100}.get(mode, 1200)
     if polls != 1200:
@@ -214,6 +220,12 @@ Path(os.environ["NEEDLE_GAMEPATH_OUT"]).write_text(json.dumps(d)+(" "*65536 if m
             for args in (("--project", "NeedleDemo"), ("probe", "--project", "Other"), ("probe", "--project", "NeedleDemo", "libs/tl=main")):
                 self.assertEqual(run(*args).returncode, 2)
             for mode, code, expected in (("good", 0, "engine p50/p99 80/190 ms"),
+                                         ("receipt-frame-false-met", 1, "frame-work target verdict"),
+                                         ("receipt-frame-false-miss", 1, "frame-work target verdict"),
+                                         ("receipt-frame-real-met", 0, "1.10x met"),
+                                         ("receipt-frame-real-miss", 0, "1.10x missed"),
+                                         ("receipt-frame-tie-met", 0, "1.10x met"),
+                                         ("receipt-frame-tie-miss", 0, "1.10x missed"),
                                          ("receipt-no-engine", 1, "invalid engine timings"),
                                          ("receipt-engine-negative", 1, "invalid engine timings"),
                                          ("receipt-engine-split", 1, "invalid engine timings"),
@@ -276,7 +288,7 @@ Path(os.environ["NEEDLE_GAMEPATH_OUT"]).write_text(json.dumps(d)+(" "*65536 if m
                     self.assertEqual(after, row["before"])
                 if code:
                     self.assertNotIn("40 asks", r.stdout)
-            self.assertEqual(len(list(ci.glob("gate-*/pins.txt"))), 66)
+            self.assertEqual(len(list(ci.glob("gate-*/pins.txt"))), 72)
             self.assertTrue(all(pin in p.read_text() for p in ci.glob("gate-*/pins.txt")))
             self.assertEqual((needle / "unity/NeedleDemo/Assets/demo").read_text(), "uncommitted")
             write(ci / "needle-ref/hf/needle3.cact", "wrong")
