@@ -166,6 +166,10 @@ def receipts(folder):
     need(all(type(poll.get(k)) in (int, float) for k in ("p50", "p99", "max"))
          and 0 <= poll["p50"] <= poll["p99"] <= poll["max"] < math.inf, "invalid poll timings")
     need(count("poll_us") >= 100 or poll["p99"] == poll["max"], "inconsistent poll p99 and maximum")
+    polls, asks = count("poll_us"), r["asks"]
+    need(polls != asks or poll["p50"] <= t["p50"] and poll["max"] <= t["max"],
+         "completion poll exceeds its ask rank")
+    need(polls > 2 * asks or poll["p50"] <= t["max"], "poll median exceeds every ask")
     need(all(t[k] <= submit[k] + poll["max"] + .0015 for k in ("p50", "max")),
          "main-thread timing exceeds submit plus poll")
     need(max(submit["p99"], poll["p99"]) <= FRAME_BUDGET_MS * 1000, "submit or poll p99 exceeds the frame budget")
