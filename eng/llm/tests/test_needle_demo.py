@@ -116,6 +116,13 @@ if mode=="submit-over-passing-total":
 if mode=="submit-equals-total": d["submit_us"].update(p50=6,p99=22,max=22)
 if mode=="zero-submit": d["submit_us"].update(p50=0,p99=0,max=0)
 if mode=="poll-missing-quantiles": d["poll_us"].pop("p99")
+if mode in ("small-poll-split", "small-poll-tied", "small-poll-over-budget", "hundred-poll-split"):
+    polls = 100 if mode=="hundred-poll-split" else 99
+    d["frames_per_ask"].update(p50=2,p99=3,max=3)
+    d["frame_work_busy_ms"]["n"] = polls
+    d["poll_us"].update(n=polls,max={"small-poll-tied":3,"small-poll-split":25}.get(mode,1000.001))
+    d["main_thread_us_per_ask"].update(p99=14,max=14)
+    d["targets"]["main_thread_us_per_ask_p99"].update(measured=14,met=True)
 if mode=="poll-over-budget": d["poll_us"].update(p99=1000.001,max=1000.001)
 if mode=="submit-over-budget":
     d["submit_us"].update(p99=1000.001,max=1000.001)
@@ -181,7 +188,10 @@ Path(os.environ["NEEDLE_GAMEPATH_OUT"]).write_text(json.dumps(d)+(" "*65536 if m
                                          ("fractional-frame-median", 1, "invalid frames-per-ask ranks"), ("frames-rank-mismatch", 1, "invalid frames-per-ask ranks"),
                                          ("submit-median-over-total", 1, "submit and main-thread timings"), ("submit-over-passing-total", 1, "submit and main-thread timings"),
                                          ("submit-equals-total", 0, "20 us missed"), ("zero-submit", 0, "20 us missed"),
-                                         ("poll-missing-quantiles", 1, "invalid poll timings"), ("poll-over-budget", 1, "exceeds the frame budget"),
+                                         ("poll-missing-quantiles", 1, "invalid poll timings"),
+                                         ("small-poll-over-budget", 1, "inconsistent poll p99"),
+                                         ("small-poll-split", 1, "inconsistent poll p99"), ("small-poll-tied", 0, "20 us met"),
+                                         ("hundred-poll-split", 0, "20 us met"), ("poll-over-budget", 1, "exceeds the frame budget"),
                                          ("submit-over-budget", 1, "exceeds the frame budget"), ("rounded-budget", 0, "20 us missed"),
                                          ("total-over-parts", 1, "exceeds submit plus poll"), ("median-over-parts", 1, "exceeds submit plus poll"),
                                          ("rounded-parts", 0, "20 us met"), ("over-rounded-parts", 1, "exceeds submit plus poll"),
@@ -212,7 +222,7 @@ Path(os.environ["NEEDLE_GAMEPATH_OUT"]).write_text(json.dumps(d)+(" "*65536 if m
                     self.assertEqual(after, row["before"])
                 if code:
                     self.assertNotIn("40 asks", r.stdout)
-            self.assertEqual(len(list(ci.glob("gate-*/pins.txt"))), 42)
+            self.assertEqual(len(list(ci.glob("gate-*/pins.txt"))), 46)
             self.assertTrue(all(pin in p.read_text() for p in ci.glob("gate-*/pins.txt")))
             self.assertEqual((needle / "unity/NeedleDemo/Assets/demo").read_text(), "uncommitted")
             write(ci / "needle-ref/hf/needle3.cact", "wrong")
