@@ -65,6 +65,7 @@ while [[ $1 != ci ]]; do shift; done
 shift
 cd "$HOME/ci-home/studio"
 export HOME="$HOME/ci-home"
+if [[ ${TEST_MODE:-} == large-log && "$(uname -s)" == Linux ]]; then ulimit -v 98304; fi
 exec "$@"
 """, True)
             write(ci / f"Unity/Hub/Editor/{EDIT}/Editor/Unity", """#!/usr/bin/env python3
@@ -131,6 +132,14 @@ if mode in ("rounded-parts","over-rounded-parts"):
 if mode=="bad-ratio": d["frame_work_busy_ms"]["p99"]=.590
 entry="[needle-gamepath] "+json.dumps(d)
 Path(arg("-logFile")).write_text("Initialize engine version: 7000.0.0a22 (dbac4d68c4de)"+chr(10)+(entry if mode!="no-telemetry" else ""))
+if mode in ("large-log","duplicate-log"):
+    with Path(arg("-logFile")).open("a") as log:
+        log.write(chr(10))
+        if mode=="large-log":
+            chunk=("x"*1023+chr(10))*1024
+            for _ in range(48): log.write(chunk)
+        else:
+            log.write(entry+chr(10))
 if mode=="mismatch": d["targets"]["frame_work_p99_busy_over_idle"].update(measured=1.18, met=False)
 Path(os.environ["NEEDLE_GAMEPATH_OUT"]).write_text(json.dumps(d))
 """, True)
@@ -141,7 +150,7 @@ Path(os.environ["NEEDLE_GAMEPATH_OUT"]).write_text(json.dumps(d))
                                       capture_output=True, text=True, timeout=8)
             for args in (("--project", "NeedleDemo"), ("probe", "--project", "Other"), ("probe", "--project", "NeedleDemo", "libs/tl=main")):
                 self.assertEqual(run(*args).returncode, 2)
-            for mode, code, expected in (("good", 0, "20 us missed"), ("version-only", 0, "20 us missed"), ("exit", 17, "subprocess failed"),
+            for mode, code, expected in (("good", 0, "20 us missed"), ("large-log", 0, "20 us missed"), ("duplicate-log", 1, "log and JSON"), ("version-only", 0, "20 us missed"), ("exit", 17, "subprocess failed"),
                                          ("drift-exit", 17, "subprocess failed"), ("finalize-exit", 17, "could not finalize import.json"),
                                          ("missing-lock", 1, "not a comparable baseline"), ("unreadable-lock", 1, "not a comparable baseline"),
                                          ("lock-drift", 1, "import changed project dependencies"), ("manifest-drift", 1, "import changed project dependencies"),
@@ -179,7 +188,7 @@ Path(os.environ["NEEDLE_GAMEPATH_OUT"]).write_text(json.dumps(d))
                     self.assertEqual(after, row["before"])
                 if code:
                     self.assertNotIn("40 asks", r.stdout)
-            self.assertEqual(len(list(ci.glob("gate-*/pins.txt"))), 29)
+            self.assertEqual(len(list(ci.glob("gate-*/pins.txt"))), 31)
             self.assertTrue(all(pin in p.read_text() for p in ci.glob("gate-*/pins.txt")))
             self.assertEqual((needle / "unity/NeedleDemo/Assets/demo").read_text(), "uncommitted")
             write(ci / "needle-ref/hf/needle3.cact", "wrong")

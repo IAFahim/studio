@@ -27,16 +27,23 @@ def git(root, *args):
 
 
 def receipts(folder):
-    log = (folder / "editor.log").read_text(errors="replace")
-    need(re.search(r"(?m)^Initialize engine version: " + re.escape(f"{EDITOR} ({REV})"), log),
-         "wrong or absent Unity editor revision")
+    version = f"Initialize engine version: {EDITOR} ({REV})"
+    marker = "[needle-gamepath] "
+    seen_version, logged = False, None
+    with (folder / "editor.log").open(errors="replace") as stream:
+        for line in stream:
+            if line.startswith(version):
+                seen_version = True
+            if marker in line:
+                need(logged is None, "game-path log and JSON do not match")
+                logged = line.split(marker, 1)[1]
+    need(seen_version, "wrong or absent Unity editor revision")
     root = ET.parse(folder / "playmode.xml").getroot()
     cases = list(root.iter("test-case"))
     need(root.tag == "test-run" and root.get("result") == "Passed" and len(cases) == 1 and
          cases[0].get("fullname") == CASE and cases[0].get("result") == "Passed", "missing exact passing PlayMode case")
     r = json.loads((folder / "gamepath.json").read_text())
-    lines = [line.split("[needle-gamepath] ", 1)[1] for line in log.splitlines() if "[needle-gamepath] " in line]
-    need(len(lines) == 1 and json.loads(lines[0]) == r, "game-path log and JSON do not match")
+    need(logged is not None and json.loads(logged) == r, "game-path log and JSON do not match")
     need(r["schema"] == "needle.unity-gamepath/1" and all(type(r[k]) is int and r[k] == v for k, v in
          (("threads", 4), ("rounds", 5), ("asks", 40), ("failed", 0), ("main_thread_alloc_bytes", 0))),
          "expected 40 successful asks, four threads and zero managed bytes")
