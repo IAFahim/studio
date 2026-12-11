@@ -211,6 +211,8 @@ def receipts(folder):
 def measure(name, studio):
     need(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}", name) and re.fullmatch(r"[0-9a-f]{40}", studio),
          "invalid run name or Studio pin")
+    overrides = [key for key in ("NEEDLE_FORCE_BURST", "NEEDLE_SPIN_US") if key in os.environ]
+    need(not overrides, "unset diagnostic overrides in the ci container for the baseline: " + ", ".join(overrides))
     os.environ.update(GIT_NO_LAZY_FETCH="1", GIT_NO_REPLACE_OBJECTS="1", GIT_ALLOW_PROTOCOL="")
     root, home = Path.cwd(), Path.home()
     row = git(root, "ls-tree", studio, "libs/needle-cs")
@@ -239,7 +241,7 @@ def measure(name, studio):
         with model.open("rb") as stream:
             digest = hashlib.file_digest(stream, "sha256").hexdigest()
         need(digest == rows[0][1] and model.stat().st_size == int(rows[0][2]), "wrong cached Needle model")
-        (out / "pins.txt").write_text(f"studio={studio}\nneedle={needle}\nmodel_sha256={digest}\neditor={EDITOR} ({REV})\n")
+        (out / "pins.txt").write_text(f"studio={studio}\nneedle={needle}\nmodel_sha256={digest}\neditor={EDITOR} ({REV})\nNEEDLE_FORCE_BURST=unset\nNEEDLE_SPIN_US=unset\n")
         env = dict(os.environ, NEEDLE_REQUIRE_MODEL="1", NEEDLE_MODEL=str(model), NEEDLE_GAME_TOOLS=str(work / "tools/game_tools.json"),
                    NEEDLE_GAMEPATH_OUT=str(out / "gamepath.json"), NEEDLE_THREADS="4", NEEDLE_REPS="5", NEEDLE_FRAME_BUDGET_MS=str(FRAME_BUDGET_MS))
         project = work / "unity/NeedleDemo"

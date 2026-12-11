@@ -66,6 +66,13 @@ shift
 cd "$HOME/ci-home/studio"
 export HOME="$HOME/ci-home"
 if [[ ${TEST_MODE:-} == large-* && "$(uname -s)" == Linux ]]; then ulimit -v 98304; fi
+unset NEEDLE_FORCE_BURST NEEDLE_SPIN_US
+case "${TEST_MODE:-}" in
+  env-burst-empty) export NEEDLE_FORCE_BURST= ;;
+  env-burst-zero) export NEEDLE_FORCE_BURST=0 ;;
+  env-spin) export NEEDLE_SPIN_US=500 ;;
+  env-both) export NEEDLE_FORCE_BURST=private_test_value NEEDLE_SPIN_US=500 ;;
+esac
 exec "$@"
 """, True)
             write(ci / f"Unity/Hub/Editor/{EDIT}/Editor/Unity", """#!/usr/bin/env python3
@@ -264,6 +271,14 @@ Path(os.environ["NEEDLE_GAMEPATH_OUT"]).write_text(json.dumps(d)+(" "*65536 if m
                                       capture_output=True, text=True, timeout=8)
             for args in (("--project", "NeedleDemo"), ("probe", "--project", "Other"), ("probe", "--project", "NeedleDemo", "libs/tl=main")):
                 self.assertEqual(run(*args).returncode, 2)
+            for mode, keys in (("env-burst-empty", "NEEDLE_FORCE_BURST"), ("env-burst-zero", "NEEDLE_FORCE_BURST"),
+                               ("env-spin", "NEEDLE_SPIN_US"), ("env-both", "NEEDLE_FORCE_BURST, NEEDLE_SPIN_US")):
+                r = run(mode, "--project", "NeedleDemo", mode=mode)
+                self.assertNotEqual(r.returncode, 0)
+                self.assertIn("unset diagnostic overrides in the ci container for the baseline: " + keys, r.stderr)
+                self.assertNotIn("private_test_value", r.stderr + r.stdout)
+                self.assertFalse((ci / "gate.lock").exists())
+                self.assertFalse(list(ci.glob(f"gate-{mode}-*")))
             for mode, code, expected in (("good", 0, "engine p50/p99 80/190 ms"),
                                          ("receipt-paired-42-impossible", 1, "submit and completion medians"),
                                          ("receipt-paired-43-valid", 0, "20 us met"),
@@ -357,6 +372,8 @@ Path(os.environ["NEEDLE_GAMEPATH_OUT"]).write_text(json.dumps(d)+(" "*65536 if m
                     self.assertNotIn("40 asks", r.stdout)
             self.assertEqual(len(list(ci.glob("gate-*/pins.txt"))), 94)
             self.assertTrue(all(pin in p.read_text() for p in ci.glob("gate-*/pins.txt")))
+            self.assertTrue(all("NEEDLE_FORCE_BURST=unset\nNEEDLE_SPIN_US=unset\n" in p.read_text()
+                                for p in ci.glob("gate-*/pins.txt")))
             self.assertEqual((needle / "unity/NeedleDemo/Assets/demo").read_text(), "uncommitted")
             write(ci / "needle-ref/hf/needle3.cact", "wrong")
             r = run("probe", "--project", "NeedleDemo")
