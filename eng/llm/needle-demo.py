@@ -15,6 +15,7 @@ CASE = "Needle.Unity.PlayMode.Tests.GamePathBench.GamePathStaysOffTheMainThread"
 EDITOR = "7000.0.0a22"
 REV = "dbac4d68c4de"
 FRAME_BUDGET_MS = 1
+RECEIPT_LIMIT = 64 * 1024
 
 
 def need(ok, why):
@@ -26,23 +27,43 @@ def git(root, *args):
     return subprocess.check_output(["git", "-C", root, *args], text=True).strip()
 
 
-def receipts(folder):
+def editor_receipt(path):
     version = f"Initialize engine version: {EDITOR} ({REV})"
     marker = "[needle-gamepath] "
-    seen_version, logged = False, None
-    with (folder / "editor.log").open(errors="replace") as stream:
-        for line in stream:
-            if line.startswith(version):
+    seen_version, line_start, collecting = False, True, False
+    tail, chunks, size = "", [], 0
+    with path.open(errors="replace") as stream:
+        while chunk := stream.readline(RECEIPT_LIMIT):
+            if line_start and chunk.startswith(version):
                 seen_version = True
-            if marker in line:
-                need(logged is None, "game-path log and JSON do not match")
-                logged = line.split(marker, 1)[1]
+            line_start = chunk.endswith("\n")
+            if collecting:
+                data = chunk
+            else:
+                _, found, suffix = (tail + chunk).partition(marker)
+                if found:
+                    need(not chunks, "game-path log and JSON do not match")
+                data = suffix if found else None
+            if data is not None:
+                size += len(data)
+                need(size <= RECEIPT_LIMIT, "game-path log receipt exceeds 64 Ki characters")
+                chunks.append(data)
+            collecting = data is not None and not line_start
+            tail = "" if line_start else chunk[1 - len(marker):]
     need(seen_version, "wrong or absent Unity editor revision")
+    return "".join(chunks) if chunks else None
+
+
+def receipts(folder):
+    logged = editor_receipt(folder / "editor.log")
     root = ET.parse(folder / "playmode.xml").getroot()
     cases = list(root.iter("test-case"))
     need(root.tag == "test-run" and root.get("result") == "Passed" and len(cases) == 1 and
          cases[0].get("fullname") == CASE and cases[0].get("result") == "Passed", "missing exact passing PlayMode case")
-    r = json.loads((folder / "gamepath.json").read_text())
+    with (folder / "gamepath.json").open() as stream:
+        payload = stream.read(RECEIPT_LIMIT + 1)
+    need(len(payload) <= RECEIPT_LIMIT, "game-path JSON receipt exceeds 64 Ki characters")
+    r = json.loads(payload)
     need(logged is not None and json.loads(logged) == r, "game-path log and JSON do not match")
     need(r["schema"] == "needle.unity-gamepath/1" and all(type(r[k]) is int and r[k] == v for k, v in
          (("threads", 4), ("rounds", 5), ("asks", 40), ("failed", 0), ("main_thread_alloc_bytes", 0))),
