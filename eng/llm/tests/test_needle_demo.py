@@ -150,7 +150,16 @@ if mode in ("rounded-parts","over-rounded-parts"):
     d["targets"]["main_thread_us_per_ask_p99"].update(measured=total,met=True)
     d["poll_us"]["max"]=6
 if mode=="bad-ratio": d["frame_work_busy_ms"]["p99"]=.590
-entry="[needle-gamepath] "+json.dumps(d)
+if mode.startswith("receipt-"):
+    from xml.sax.saxutils import escape
+    embedded = dict(reversed(list(d.items())))
+    if mode=="receipt-xml-miss":
+        embedded["targets"] = dict(d["targets"], main_thread_us_per_ask_p99=dict(target=20, measured=19, met=True))
+    if mode=="receipt-xml-type": embedded["failed"] = False
+    xml_row = escape("[needle-gamepath] "+json.dumps(embedded))
+    Path(arg("-testResults")).write_text('<test-run result="Passed"><test-case result="Passed" fullname="'+case+'"><output>'+xml_row+'</output></test-case></test-run>')
+logged = dict(d, failed=False) if mode=="receipt-log-type" else d
+entry="[needle-gamepath] "+json.dumps(logged)
 Path(arg("-logFile")).write_text("Initialize engine version: 7000.0.0a22 (dbac4d68c4de)"+chr(10)+(entry if mode!="no-telemetry" else ""))
 version="Initialize engine version: 7000.0.0a22 (dbac4d68c4de)"
 if mode in ("large-line","late-duplicate","false-version"):
@@ -184,7 +193,10 @@ Path(os.environ["NEEDLE_GAMEPATH_OUT"]).write_text(json.dumps(d)+(" "*65536 if m
                                       capture_output=True, text=True, timeout=8)
             for args in (("--project", "NeedleDemo"), ("probe", "--project", "Other"), ("probe", "--project", "NeedleDemo", "libs/tl=main")):
                 self.assertEqual(run(*args).returncode, 2)
-            for mode, code, expected in (("good", 0, "20 us missed"), ("large-log", 0, "20 us missed"), ("large-line", 0, "20 us missed"),
+            for mode, code, expected in (("good", 0, "20 us missed"), ("receipt-agree", 0, "20 us missed"),
+                                         ("receipt-xml-miss", 1, "PlayMode case and JSON do not match"),
+                                         ("receipt-xml-type", 1, "PlayMode case and JSON do not match"),
+                                         ("receipt-log-type", 1, "log and JSON do not match"), ("large-log", 0, "20 us missed"), ("large-line", 0, "20 us missed"),
                                          ("large-xml-output", 0, "20 us missed"), ("xml-extra-case", 1, "exact passing"), ("xml-trailing-error", 1, "line 1"),
                                          ("late-duplicate", 1, "log and JSON"), ("false-version", 1, "wrong or absent Unity editor revision"),
                                          ("oversized-log-receipt", 1, "log receipt exceeds"), ("oversized-json-receipt", 1, "JSON receipt exceeds"), ("duplicate-log", 1, "log and JSON"), ("version-only", 0, "20 us missed"), ("exit", 17, "subprocess failed"),
@@ -231,7 +243,7 @@ Path(os.environ["NEEDLE_GAMEPATH_OUT"]).write_text(json.dumps(d)+(" "*65536 if m
                     self.assertEqual(after, row["before"])
                 if code:
                     self.assertNotIn("40 asks", r.stdout)
-            self.assertEqual(len(list(ci.glob("gate-*/pins.txt"))), 49)
+            self.assertEqual(len(list(ci.glob("gate-*/pins.txt"))), 53)
             self.assertTrue(all(pin in p.read_text() for p in ci.glob("gate-*/pins.txt")))
             self.assertEqual((needle / "unity/NeedleDemo/Assets/demo").read_text(), "uncommitted")
             write(ci / "needle-ref/hf/needle3.cact", "wrong")

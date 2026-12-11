@@ -9,13 +9,14 @@ import subprocess
 import sys
 import tarfile
 import tempfile
-import xml.etree.ElementTree as ET
+from xml.parsers import expat
 
 CASE = "Needle.Unity.PlayMode.Tests.GamePathBench.GamePathStaysOffTheMainThread"
 EDITOR = "7000.0.0a22"
 REV = "dbac4d68c4de"
 FRAME_BUDGET_MS = 1
 RECEIPT_LIMIT = 64 * 1024
+MARKER = "[needle-gamepath] "
 
 
 def need(ok, why):
@@ -27,9 +28,12 @@ def git(root, *args):
     return subprocess.check_output(["git", "-C", root, *args], text=True).strip()
 
 
+def canonical_json(obj):
+    return json.dumps(obj, sort_keys=True, separators=(",", ":"), allow_nan=False)
+
+
 def editor_receipt(path):
     version = f"Initialize engine version: {EDITOR} ({REV})"
-    marker = "[needle-gamepath] "
     seen_version, line_start, collecting = False, True, False
     tail, chunks, size = "", [], 0
     with path.open(errors="replace") as stream:
@@ -40,7 +44,7 @@ def editor_receipt(path):
             if collecting:
                 data = chunk
             else:
-                _, found, suffix = (tail + chunk).partition(marker)
+                _, found, suffix = (tail + chunk).partition(MARKER)
                 if found:
                     need(not chunks, "game-path log and JSON do not match")
                 data = suffix if found else None
@@ -49,7 +53,7 @@ def editor_receipt(path):
                 need(size <= RECEIPT_LIMIT, "game-path log receipt exceeds 64 Ki characters")
                 chunks.append(data)
             collecting = data is not None and not line_start
-            tail = "" if line_start else chunk[1 - len(marker):]
+            tail = "" if line_start else chunk[1 - len(MARKER):]
     need(seen_version, "wrong or absent Unity editor revision")
     return "".join(chunks) if chunks else None
 
@@ -58,26 +62,79 @@ class PlayModeCase:
     def __init__(self):
         self.passed = None
         self.cases = 0
+        self.depth = self.case_depth = self.output_depth = 0
+        self.line = ""
+        self.embedded = None
+        self.parser = expat.ParserCreate(namespace_separator="}")
+        self.parser.buffer_text = True
+        self.parser.buffer_size = RECEIPT_LIMIT
+        self.parser.StartElementHandler = self.start
+        self.parser.EndElementHandler = self.end
 
     def start(self, tag, attrs):
+        self.depth += 1
         if self.passed is None:
             self.passed = tag == "test-run" and attrs.get("result") == "Passed"
         if tag == "test-case":
+            self.case_depth = self.depth
             self.cases += 1
             self.passed = self.passed and attrs.get("fullname") == CASE and attrs.get("result") == "Passed"
+        elif tag == "output" and self.case_depth and self.depth == self.case_depth + 1:
+            self.output_depth = self.depth
+            self.parser.CharacterDataHandler = self.data
+            self.line = ""
 
-    def close(self):
+    def finish_line(self):
+        if self.line is not None and self.line.startswith(MARKER):
+            row = json.loads(self.line[len(MARKER):])
+            canonical = canonical_json(row)
+            need(isinstance(row, dict) and (self.embedded is None or self.embedded == canonical),
+                 "conflicting PlayMode case receipt")
+            self.embedded = canonical
+        self.line = ""
+
+    def data(self, text):
+        if self.output_depth != self.depth or not self.output_depth:
+            return
+        if self.line in ("", None) and "[" not in text:
+            self.line = "" if text.endswith("\n") else None
+            return
+        for idx, part in enumerate(text.split("\n")):
+            if idx:
+                self.finish_line()
+            if self.line is not None:
+                self.line += part
+                if not self.line.startswith(MARKER) and not MARKER.startswith(self.line):
+                    self.line = None
+                else:
+                    need(len(self.line) <= RECEIPT_LIMIT + len(MARKER), "PlayMode case receipt exceeds 64 Ki characters")
+
+    def end(self, tag):
+        if self.depth == self.output_depth:
+            self.finish_line()
+            self.output_depth = 0
+            self.parser.CharacterDataHandler = None
+        if self.depth == self.case_depth:
+            self.case_depth = 0
+        self.depth -= 1
+
+    def read(self, path):
+        with path.open("rb") as stream:
+            self.parser.ParseFile(stream)
         need(self.passed and self.cases == 1, "missing exact passing PlayMode case")
 
 
 def receipts(folder):
     logged = editor_receipt(folder / "editor.log")
-    ET.parse(folder / "playmode.xml", parser=ET.XMLParser(target=PlayModeCase()))
+    case = PlayModeCase()
+    case.read(folder / "playmode.xml")
     with (folder / "gamepath.json").open() as stream:
         payload = stream.read(RECEIPT_LIMIT + 1)
     need(len(payload) <= RECEIPT_LIMIT, "game-path JSON receipt exceeds 64 Ki characters")
     r = json.loads(payload)
-    need(logged is not None and json.loads(logged) == r, "game-path log and JSON do not match")
+    canonical = canonical_json(r)
+    need(logged is not None and canonical_json(json.loads(logged)) == canonical, "game-path log and JSON do not match")
+    need(case.embedded is None or case.embedded == canonical, "PlayMode case and JSON do not match")
     need(r["schema"] == "needle.unity-gamepath/1" and all(type(r[k]) is int and r[k] == v for k, v in
          (("threads", 4), ("rounds", 5), ("asks", 40), ("failed", 0), ("main_thread_alloc_bytes", 0))),
          "expected 40 successful asks, four threads and zero managed bytes")
@@ -201,5 +258,5 @@ if __name__ == "__main__":
     except subprocess.CalledProcessError as exc:
         print(f"NeedleDemo: subprocess failed ({exc.returncode})", file=sys.stderr)
         sys.exit(exc.returncode if exc.returncode > 0 else 128 - exc.returncode)
-    except (OSError, ValueError, TypeError, KeyError, ET.ParseError, tarfile.TarError, subprocess.TimeoutExpired) as exc:
+    except (OSError, ValueError, TypeError, KeyError, expat.ExpatError, tarfile.TarError, subprocess.TimeoutExpired) as exc:
         sys.exit(f"NeedleDemo: {exc}")
