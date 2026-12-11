@@ -169,6 +169,9 @@ def receipts(folder):
     polls, asks = count("poll_us"), r["asks"]
     need(polls != asks or poll["p50"] <= t["p50"] and poll["max"] <= t["max"],
          "completion poll exceeds its ask rank")
+    # Through two empty polls, the upper halves of submits and completions must overlap.
+    need(polls > asks + 2 or submit["p50"] + poll["p50"] <= t["max"] + .0015,
+         "ask maximum below paired submit and completion medians")
     need(polls > 2 * asks or poll["p50"] <= t["max"], "poll median exceeds every ask")
     need(all(t[k] <= submit[k] + poll["max"] + .0015 for k in ("p50", "max")),
          "main-thread timing exceeds submit plus poll")
