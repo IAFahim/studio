@@ -122,7 +122,9 @@ if mode=="submit-over-passing-total":
     d["main_thread_us_per_ask"].update(p99=19,max=19)
     d["targets"]["main_thread_us_per_ask_p99"].update(measured=19,met=True)
 if mode=="submit-equals-total": d["submit_us"].update(p50=6,p99=22,max=22)
-if mode=="zero-submit": d["submit_us"].update(p50=0,p99=0,max=0)
+if mode=="zero-submit":
+    d["submit_us"].update(p50=0,p99=0,max=0)
+    d["poll_us"]["p99"] = 6
 if mode=="poll-missing-quantiles": d["poll_us"].pop("p99")
 if mode in ("small-poll-split", "small-poll-tied", "small-poll-over-budget", "hundred-poll-split"):
     polls = 100 if mode=="hundred-poll-split" else 99
@@ -150,6 +152,16 @@ if mode in ("rounded-parts","over-rounded-parts"):
     d["targets"]["main_thread_us_per_ask_p99"].update(measured=total,met=True)
     d["poll_us"]["max"]=6
 if mode=="bad-ratio": d["frame_work_busy_ms"]["p99"]=.590
+if mode.startswith("receipt-joint-"):
+    polls = {"receipt-joint-before-rank-boundary": 2099, "receipt-joint-at-rank-boundary": 2100}.get(mode, 1200)
+    if polls != 1200:
+        d["frames_per_ask"].update(p50=45, p99=60, max=60)
+    d["frame_work_busy_ms"]["n"] = polls
+    d["poll_us"].update(n=polls, p99=999.999, max=1010)
+    d["submit_us"].update(p50=900, p99=900, max=900)
+    ask_median = {"receipt-joint-at-rounded-tolerance": 1900, "receipt-joint-one-outlier": 905}.get(mode, 1901)
+    d["main_thread_us_per_ask"].update(p50=ask_median, p99=1910, max=1910)
+    d["targets"]["main_thread_us_per_ask_p99"].update(measured=1910, met=False)
 if mode.startswith("receipt-"):
     from xml.sax.saxutils import escape
     embedded = dict(reversed(list(d.items())))
@@ -196,6 +208,11 @@ Path(os.environ["NEEDLE_GAMEPATH_OUT"]).write_text(json.dumps(d)+(" "*65536 if m
             for mode, code, expected in (("good", 0, "20 us missed"), ("receipt-agree", 0, "20 us missed"),
                                          ("receipt-xml-miss", 1, "PlayMode case and JSON do not match"),
                                          ("receipt-xml-type", 1, "PlayMode case and JSON do not match"),
+                                         ("receipt-joint-over-budget", 1, "ask median and poll p99"),
+                                         ("receipt-joint-at-rounded-tolerance", 0, "20 us missed"),
+                                         ("receipt-joint-before-rank-boundary", 1, "ask median and poll p99"),
+                                         ("receipt-joint-at-rank-boundary", 0, "20 us missed"),
+                                         ("receipt-joint-one-outlier", 0, "20 us missed"),
                                          ("receipt-log-type", 1, "log and JSON do not match"), ("large-log", 0, "20 us missed"), ("large-line", 0, "20 us missed"),
                                          ("large-xml-output", 0, "20 us missed"), ("xml-extra-case", 1, "exact passing"), ("xml-trailing-error", 1, "line 1"),
                                          ("late-duplicate", 1, "log and JSON"), ("false-version", 1, "wrong or absent Unity editor revision"),
@@ -243,7 +260,7 @@ Path(os.environ["NEEDLE_GAMEPATH_OUT"]).write_text(json.dumps(d)+(" "*65536 if m
                     self.assertEqual(after, row["before"])
                 if code:
                     self.assertNotIn("40 asks", r.stdout)
-            self.assertEqual(len(list(ci.glob("gate-*/pins.txt"))), 53)
+            self.assertEqual(len(list(ci.glob("gate-*/pins.txt"))), 58)
             self.assertTrue(all(pin in p.read_text() for p in ci.glob("gate-*/pins.txt")))
             self.assertEqual((needle / "unity/NeedleDemo/Assets/demo").read_text(), "uncommitted")
             write(ci / "needle-ref/hf/needle3.cact", "wrong")

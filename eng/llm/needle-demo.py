@@ -164,6 +164,10 @@ def receipts(folder):
     need(all(t[k] <= submit[k] + poll["max"] + .0015 for k in ("p50", "max")),
          "main-thread timing exceeds submit plus poll")
     need(max(submit["p99"], poll["p99"]) <= FRAME_BUDGET_MS * 1000, "submit or poll p99 exceeds the frame budget")
+    # At least half + 1 asks are at or above the lower median. If each of
+    # those exceeds max submit plus poll p99, that many polls exceed p99.
+    need(count("poll_us") // 100 >= half + 1 or t["p50"] <= submit["max"] + poll["p99"] + .0015,
+         "inconsistent ask median and poll p99")
     targets = r["targets"]
     def target(key, goal):
         v = targets[key]
