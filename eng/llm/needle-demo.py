@@ -54,12 +54,25 @@ def editor_receipt(path):
     return "".join(chunks) if chunks else None
 
 
+class PlayModeCase:
+    def __init__(self):
+        self.passed = None
+        self.cases = 0
+
+    def start(self, tag, attrs):
+        if self.passed is None:
+            self.passed = tag == "test-run" and attrs.get("result") == "Passed"
+        if tag == "test-case":
+            self.cases += 1
+            self.passed = self.passed and attrs.get("fullname") == CASE and attrs.get("result") == "Passed"
+
+    def close(self):
+        need(self.passed and self.cases == 1, "missing exact passing PlayMode case")
+
+
 def receipts(folder):
     logged = editor_receipt(folder / "editor.log")
-    root = ET.parse(folder / "playmode.xml").getroot()
-    cases = list(root.iter("test-case"))
-    need(root.tag == "test-run" and root.get("result") == "Passed" and len(cases) == 1 and
-         cases[0].get("fullname") == CASE and cases[0].get("result") == "Passed", "missing exact passing PlayMode case")
+    ET.parse(folder / "playmode.xml", parser=ET.XMLParser(target=PlayModeCase()))
     with (folder / "gamepath.json").open() as stream:
         payload = stream.read(RECEIPT_LIMIT + 1)
     need(len(payload) <= RECEIPT_LIMIT, "game-path JSON receipt exceeds 64 Ki characters")
