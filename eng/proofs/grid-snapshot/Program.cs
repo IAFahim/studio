@@ -51,11 +51,14 @@ internal static unsafe class Program
             {
                 var newer = File.ReadAllBytes(next);
                 Require(Version(newer) == 5, "refusal fixture not v5");
-                var before = Snapshot(a);
-                Require(!World.TryRestore(a, newer), "old package read v5");
-                Require(before.AsSpan().SequenceEqual(Snapshot(a)), "old refusal changed snapshot bytes");
-                Require(Observe(a) == baseline, "old refusal changed restored v4 state");
-                Console.WriteLine("old package refused v5 and kept v4 state");
+                var before = Snapshot(b);
+                var revision = World.Revision(b);
+                Require(!World.TryRestore(b, newer), "old package read v5");
+                Require(before.AsSpan().SequenceEqual(Snapshot(b)), "old refusal changed empty snapshot bytes");
+                Require(World.Revision(b) == revision, "old refusal changed empty target revision");
+                Require(World.TryRestore(b, File.ReadAllBytes(old)), "old reader did not retry v4 on same target");
+                Require(Observe(a) == baseline && Observe(b) == baseline, "old valid v4 retry changed restored state");
+                Console.WriteLine("old package refused v5 on a fresh target and retried valid v4");
                 return;
             }
 
