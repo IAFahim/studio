@@ -1,0 +1,82 @@
+name: 'Studio #11 packaged Grid snapshot proof'
+on:
+  push:
+    branches: [dot/studio-11-grid-proof]
+
+permissions:
+  contents: read
+
+jobs:
+  shipped-grid-dll:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [coreclr, portable]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          path: proof
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: b859194d80d0404be8acdf34ca84884487f9e247
+          path: baseline
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ed46cfaba83c90f67b22624cf1f598bbfa62d91d
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1
+        with:
+          dotnet-version: '10.0.404'
+      - name: Verify and run the exact packaged DLLs
+        shell: bash
+        env:
+          VARIANT: ${{ matrix.variant }}
+        run: |
+          set -euo pipefail
+          workspace="$GITHUB_WORKSPACE"
+          scratch="$RUNNER_TEMP/grid-proof"
+          proof="$workspace/proof/eng/proofs/grid-snapshot"
+          mkdir -p "$scratch"/{baseline,candidate,receipts}
+          printf '%s\n' '{"sdk":{"version":"10.0.404","rollForward":"disable"}}' > "$scratch/global.json"
+          cd "$scratch"
+          test "$(dotnet --version)" = '10.0.404'
+          verify() {
+            local path="$workspace/$1"
+            test "$(git -C "$path" rev-parse HEAD)" = "$2"
+            test "$(git -C "$path" rev-parse 'HEAD^{tree}')" = "$3"
+            test "$(git -C "$path" rev-parse HEAD:libs/grid-influence)" = "$4"
+            git -C "$path" submodule update --init -- libs/grid-influence
+            test "$(git -C "$path/libs/grid-influence" rev-parse HEAD)" = "$4"
+          }
+          verify baseline b859194d80d0404be8acdf34ca84884487f9e247 1dfe8fe8d8a020deb9a334a7230ad99d7a8fd2dd 2332100238870c8aaf331ce7192d950c51ede26e
+          verify candidate ed46cfaba83c90f67b22624cf1f598bbfa62d91d 3cd00fb4f43e12b3cd77eed104d0f6ecdd19ecb4 9719739b6705b22ed32c0b27d2d6501e9cdc71e2
+          case "$VARIANT" in
+            coreclr) old=1f325f8495b0da7b49b59d8b6c654aa6963d2651; new=bfb6e9a8540cb5350f48331c3d5c78cfadc2e800 ;;
+            portable) old=e23a625b147829bc2248209b15961ac082c1a08d; new=e920a90579bf85dbcb6b22e06ef80abc39cf283c ;;
+            *) exit 1 ;;
+          esac
+          build() {
+            local dst="$scratch/$1"
+            local dll="$workspace/$1/libs/grid-influence/unity/com.gi.entities/Plugins/Gi/$VARIANT/Gi.dll"
+            test "$(git hash-object "$dll")" = "$2"
+            printf '%s %s %s\n' "$1" "$VARIANT" "$2"
+            cp "$proof/Proof.csproj" "$proof/Program.cs" "$dst/"
+            dotnet build "$dst/Proof.csproj" -c Release -warnaserror -p:GridDll="$dll"
+            cmp "$dll" "$dst/bin/Release/net10.0/Gi.dll"
+          }
+          build baseline "$old"
+          build candidate "$new"
+          run() {
+            local folder="$scratch/$1/bin/Release/net10.0"
+            local sha
+            sha=$(sha256sum "$folder/Gi.dll" | cut -d' ' -f1)
+            dotnet "$folder/GridSnapshotProof.dll" "$2" "$scratch/receipts" "$sha"
+          }
+          run baseline emit-v4
+          run candidate migrate-v5
+          run baseline reject-v5
