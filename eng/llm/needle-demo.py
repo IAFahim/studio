@@ -124,6 +124,59 @@ class PlayModeCase:
         need(self.passed and self.cases == 1, "missing exact passing PlayMode case")
 
 
+def poll_ranks_possible(poll, values):
+    success = iter(sorted(values))
+    value = next(success, None)
+    n, start, lo = poll["n"], 0, 0
+    for rank, hi in (((n - 1) // 2, poll["p50"]), (n - 1 - n // 100, poll["p99"]), (n - 1, poll["max"])):
+        if rank < start:
+            if hi != lo:
+                return False
+            continue
+        for lower, slots in ((lo, rank - start), (hi, 1)):
+            while slots and value is not None and lower <= value <= hi:
+                value = next(success, None)
+                slots -= 1
+        start, lo = rank + 1, hi
+    return value is None
+
+
+def check_pairs(r):
+    if "worst_main_thread_ask" not in r and "ask_timeline" not in r:
+        return
+    n, poll, submit, total = r["asks"], r["poll_us"], r["submit_us"], r["main_thread_us_per_ask"]
+
+    def number(x):
+        need(type(x) in (float, int) and 0 <= x <= 10**22 and round(x, 3) == x, "invalid ask time")
+        return x
+
+    def pair(row):
+        need(type(row) is dict and type(row.get("index_zero_based")) is int
+             and 0 <= row["index_zero_based"] < n, "invalid ask index")
+        a, b = number(row.get("submit_us")), number(row.get("successful_poll_us"))
+        need(a <= submit["max"] and b <= poll["max"], "ask outside timing range")
+        return a, b
+
+    worst = r.get("worst_main_thread_ask")
+    parts = pair(worst)
+    need(abs(sum(parts) - total["max"]) <= .0015, "inconsistent worst ask")
+    if "ask_timeline" not in r:
+        return
+    rows = r["ask_timeline"]
+    need(type(rows) is list and len(rows) == n, "incomplete ask timeline")
+    values = [pair(row) for row in rows]
+    times = [number(row.get("submit_at_ms")) for row in rows]
+    need(all(row["index_zero_based"] == i for i, row in enumerate(rows)) and times == sorted(times),
+         "out-of-order ask timeline")
+    need(values[worst["index_zero_based"]] == parts, "wrong worst ask witness")
+    submits = sorted(a for a, b in values)
+    sums = sorted(a + b for a, b in values)
+    for k, i in (("p50", (n - 1) // 2), ("p99", n - 1 - n // 100), ("max", n - 1)):
+        need(submit[k] == submits[i], "inconsistent submit rank")
+        need(abs(total[k] - sums[i]) <= .0015, "inconsistent paired ask rank")
+    need(poll_ranks_possible(poll, (b for a, b in values)), "inconsistent successful polls")
+
+
 def receipts(folder):
     logged = editor_receipt(folder / "editor.log")
     case = PlayModeCase()
@@ -182,6 +235,7 @@ def receipts(folder):
     # those exceeds max submit plus poll p99, that many polls exceed p99.
     need(count("poll_us") // 100 >= half + 1 or t["p50"] <= submit["max"] + poll["p99"] + .0015,
          "inconsistent ask median and poll p99")
+    check_pairs(r)
     targets = r["targets"]
     def target(key, goal):
         v = targets[key]
