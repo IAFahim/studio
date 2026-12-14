@@ -54,6 +54,19 @@
         "com.sa.motion.unity": "0.1.2"
       }
     },
+    "com.sa.unity.layers": {
+      "version": "file:../libs/sa-motion/packages/com.sa.unity.layers",
+      "depth": 0,
+      "source": "local",
+      "dependencies": {
+        "com.sa.unity": "0.4.2",
+        "com.sa.motion.unity": "0.1.3",
+        "com.sa.unity.ik": "0.1.2",
+        "com.sa.unity.reactions": "0.2.2",
+        "com.sa.unity.tl": "0.1.3",
+        "com.unity.physics": "6.7.0"
+      }
+    },
     "com.sa.unity.reactions": {
       "version": "file:../libs/sa-motion/packages/com.sa.unity.reactions",
       "depth": 0,
