@@ -111,6 +111,42 @@ What proves they work together, in plain .NET (bond's `tests/Bond.Integration.Te
   own generated tables and prints the line the Unity Editor prints:
   `BOND_SV_SMOKE frame=300 digest=0xF952A19D3FFBFB14 bond=0xBAD7036EDAA1BA42 replay=same rules=hash-ok fires=1`.
 
+### Measure replay on an Android phone
+
+Use Linux x86-64 with .NET 10.0.404, Python 3, adb, an Android NDK and an authorized
+ARM64 phone with AES, CRC, SHA1 and SHA2 instructions. Set `ANDROID_NDK_HOME` to the
+NDK root if it is outside `~/.android-sdk/ndk/android-ndk-r27d`. Set `ANDROID_SERIAL`
+when more than one device is connected.
+
+```sh
+eng/phone/publish.sh e0deca8
+eng/phone/publish.sh
+python3 eng/phone/run.py --mask 80 --baseline eng/phone/bin/baseline/Studio.Phone
+```
+
+The first command compiles an older Bond revision against the same replay and sibling
+libraries. Skip it and omit `--baseline` to measure just the current checkout. Mask
+`80` selects CPU 7. Choose a valid hexadecimal mask for your phone or omit it to let
+Android schedule the run. Each process runs the same assertions as the integration
+test. The runner checks all five state digests, health, power, 65,536 rule firings
+and zero warm allocations. It removes its temporary files from the phone on exit.
+On devices with `simpleperf`, add `--counters` for user-mode instructions and CPU
+cycles. These include startup, both scripts, warmup, and replay, so collect them
+separately from uninstrumented timing.
+
+On an OPPO CPH2819, two sets of seven alternating process pairs gave these medians
+for 4,096 units, 240 measured frames and a 30-frame rewind.
+
+| NativeAOT replay | Bond e0deca8 | Bond 2a6829a |
+|---|---:|---:|
+| Time per frame | 891.1 µs | 762.9 µs |
+| Peak resident memory (VmHWM) | 168.12 MiB | 45.22 MiB |
+
+This measures the simulation in a standalone process. Unity rendering and app startup
+are outside the measurement. Identical animation rows can share a rewind image.
+Different rows need separate storage, and a previously expanded ring slot keeps
+its capacity for reuse.
+
 ## Nothing shows? Check these
 
 - **`./s g` says the Unity command line tool is missing.** Run the line it prints, open a new terminal, then run
