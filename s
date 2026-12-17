@@ -381,11 +381,18 @@ open_editor() (
   ok "Unity launch requested (log: Logs/s/open.log)."
 )
 
+studio_sdk() {
+  "$1" --list-sdks 2>/dev/null | sed -n 's/^\(10\.0\.4[0-9]*\) .*/\1/p' | sort -t. -k3 -n | tail -1
+}
+
 dotnet_ready() {
-  [ -x "$HOME/.dotnet/dotnet" ] && export DOTNET_ROOT="$HOME/.dotnet" PATH="$HOME/.dotnet:$PATH"
   export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
   local sdk
-  sdk=$(dotnet --list-sdks 2>/dev/null | sed -n 's/^\(10\.0\.4[0-9]*\) .*/\1/p' | sort -t. -k3 -n | tail -1)
+  sdk=$(studio_sdk dotnet)
+  if [ -x "$HOME/.dotnet/dotnet" ] && { [ -z "$sdk" ] || [ "${sdk##*.}" -lt 404 ]; }; then
+    export DOTNET_ROOT="$HOME/.dotnet" PATH="$HOME/.dotnet:$PATH"
+    sdk=$(studio_sdk dotnet)
+  fi
   if [ -z "$sdk" ] || [ "${sdk##*.}" -lt 404 ]; then
     bad ".NET SDK 10.0.404 or a later 10.0.4xx is needed (needle-cs refuses the runtime older SDKs bring). Install it, then run ./s n again:"
     echo "      curl -fsSL https://dot.net/v1/dotnet-install.sh | bash -s -- --version 10.0.404"
