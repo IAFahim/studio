@@ -74,7 +74,7 @@ Type `./s` alone for a menu. One letter is enough, and small typos are fine.
 | tl.unity.ui | `libs/tl.unity.ui` | UI Toolkit screens driven by timelines (HUD, menus, inventory, cards) |
 | sv | `libs/sv` | state: stats, events and rules in JSON packs |
 | Gi | `libs/grid-influence` | influence fields: emitters, sensors, crowds that steer by the field |
-| SA | `libs/com.sa.unity`, `libs/sa-motion` | skeletal animation, motion matching, IK and hit reactions |
+| SA | `libs/com.sa.unity`, `libs/sa-motion` | skeletal animation, motion matching (**Studio > Demos > more demos > Motion Matching Demo**), IK and hit reactions |
 | bond | `libs/bond` | commands and rules, and the playgrounds that put the others together |
 
 Each library keeps its own repository, history and README; this project only brings them together. A change you make
@@ -95,7 +95,7 @@ made by its Python tools. The first `./s n` makes them
 | tl.unity.ui | `com.tl.ui`: what each UI clip writes and how clips combine | `com.tl.unity.ui`: drawing with UI Toolkit |
 | sv | the engine: packs, rules, the frame loop, rewind, the v4 columns, the web designer | the Burst and Entities adapters |
 | Gi | grids, layers, stamps, sensing, file formats, validation | the Entities components, bakers and drawing |
-| SA (`sa-motion`) | clip playback and blending, inertialization, the humanoid rig contract, balance and hit reactions | the Unity bridge and ragdoll packages in `sa-motion/packages` |
+| SA (`sa-motion`) | clip playback and blending, inertialization, the humanoid rig contract, balance and hit reactions | the Unity packages in `sa-motion/packages`: the bridge, ragdoll, IK, Timeline clips and layered motion matching |
 | SA (`com.sa.unity`) | nothing: it is the Unity runtime (skinning on the GPU, Unity.Mathematics) | all of it |
 | humanoid-clips | nothing: animation assets and their editor | all of it |
 | bond | the core, rule checks, the generator, and the glue to sv, tl, Gi, SA and Needle | the ECS systems, the HUD, the playgrounds |

@@ -3,6 +3,7 @@
   "rootNamespace": "Studio.Editor",
   "references": [
     "Studio.Showcase",
+    "Studio.MotionMatching.Editor",
     "Bond.Unity.SvLego",
     "Gi.Entities.Authoring",
     "Tl.Unity.UI",

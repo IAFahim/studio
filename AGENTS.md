@@ -19,7 +19,7 @@ One Unity project that holds every library of the stack, so they are built, test
 
 - **Libraries** are git submodules in `libs/`, each on a commit of its own `main`. `Packages/manifest.json` installs them with relative `file:` paths, so an edit in `libs/<repo>` is seen at once by every other library, demo and test here.
 - **Every library package is in `testables`.** `./s t` runs all their tests in one Editor: that is the proof the libraries work together.
-- **Demos** come from the libraries: their package samples and bond's playground builders. *Studio > Demos* lists them; *Set Up All Demos* (or `./s d`) imports and builds them.
+- **Demos** come from the libraries: their package samples and bond's playground builders. One is studio's own: *Studio > Build Motion Matching Demo* (`Assets/Studio/MotionMatching`, assemblies `Studio.MotionMatching` and `Studio.MotionMatching.Editor`) puts a Humanoid Clips mannequin on SA's layered motion matching, driven by a Walk Program asset, into `Assets/Motion Matching Demo` (derived, not committed). *Studio > Demos* lists them; *Set Up All Demos* (or `./s d`) imports and builds them.
 - **The showcase** is the one scene that runs every library together. `Assets/Studio/Showcase` holds its glue: `StudioShowcase` steps bond's sv Lego session and copies live numbers from tl, Gi, bond and sv into one `StudioShowcaseData` singleton, and a tl.unity.ui panel (`Studio Showcase.uxml`) shows it. *Studio > Build Showcase* writes the scene into `Assets/Showcase` (derived, not committed); `./s d` builds it last. `Studio.Showcase.Tests` (PlayMode) proves every library moves and the panel draws its numbers, with or without `-nographics`.
 
 Who uses it:
@@ -37,7 +37,7 @@ Who uses it:
 | tl.unity.ui | `libs/tl.unity.ui` | `com.tl.ui`, `com.tl.unity.ui` | UI Toolkit screens driven by tl timelines |
 | sv | `libs/sv` | `com.sv.engine`, `com.sv.unity.v4`, `com.sv.columns`, `com.sv.columns.entities` | state: stats, events, rules |
 | grid-influence (Gi) | `libs/grid-influence` | `com.gi.entities` | space: influence fields |
-| sa-motion | `libs/sa-motion` | `com.sa.motion.unity`, `com.sa.unity.ik`, `com.sa.unity.reactions` | animation: motion matching, IK, reactions |
+| sa-motion | `libs/sa-motion` | `com.sa.motion.unity`, `com.sa.unity.ik`, `com.sa.unity.reactions`, `com.sa.unity.tl`, `com.sa.unity.layers` | animation: IK, reactions, SA Timeline clips, and motion matching with eight animation layers (`com.sa.unity.layers`, whose `PostAnimBridgeSystem` also reads the Look At Weight, Reaction Drive, Event Marker, Motion Control and Motion Warp clips) |
 | com.sa.unity | `libs/com.sa.unity` | `com.sa.unity` | animation: skeletal playback and skinning |
 | bond | `libs/bond` | `com.bond.unity` | glue: commands, rules, and the playgrounds that join the others |
 | studio | `Assets/Studio` | `Studio.Editor` (editor only), `Studio.Showcase`, `Studio.Showcase.Tests` | host: lists, imports and builds the demos; the showcase glue (the host may reference every library; libraries never reference each other) |

@@ -1,0 +1,26 @@
+{
+    "name": "Studio.MotionMatching",
+    "rootNamespace": "Studio.MotionMatching",
+    "references": [
+        "SA.Layers",
+        "SA.Runtime",
+        "SA.Motion.Unity",
+        "Unity.Burst",
+        "Unity.Collections",
+        "Unity.Entities",
+        "Unity.Entities.Hybrid",
+        "Unity.Mathematics"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "SA.Motion.dll",
+        "SA.Animation.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using Studio.MotionMatching.Editor;
 using UnityEditor;
 using UnityEditor.PackageManager.UI;
 using UnityEditor.SceneManagement;
@@ -221,6 +222,19 @@ namespace Studio.Editor
                 else
                     RunBuilder(menuItems, menu, title, result);
             }
+
+            if (StudioMotionMatchingBuilder.IsBuilt)
+                result.Add("Kept the existing Motion Matching Demo.");
+            else
+                try
+                {
+                    StudioMotionMatchingBuilder.BuildMissing();
+                    result.Add("Built Motion Matching Demo.");
+                }
+                catch (Exception error)
+                {
+                    result.Add("Could not build Motion Matching Demo. " + error.Message, true);
+                }
 
             if (StudioShowcaseBuilder.IsBuilt)
                 result.Add("Kept the existing Studio Showcase.");
