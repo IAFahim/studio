@@ -38,12 +38,15 @@ on the panel is live.
 | sv | a unit is hit until its health runs low, then healed back. A pack rule boosts its Power when health runs low and shield is zero |
 | tl.unity.ui | the panel on the left, which shows all of these numbers |
 
-For skeletal animation, choose **Studio > Demos > sa-motion > Clip Switcher**.
+For skeletal animation, choose **Studio > Demos > sa-motion > Clip Switcher**. For IK and hit reactions, choose
+**Studio > Demos > more demos > Reactions Demo**: a ragdoll character that takes scripted hits, beside one that looks
+at and reaches for moving targets.
 
 Each library also has demos of its own. Choose **Studio > Demos**: the Studio window lists them, grouped by library.
 Click **Play** next to one.
 
-**Set Up All Demos** imports missing samples and builds demos that have no generated files yet. Use
+**Set Up All Demos** imports missing samples and builds demos that have no generated files yet. It runs only the
+**Build** menu items of the imported samples, never their Reset or Export items. Use
 **Reset Sample...** on an imported sample to replace it with the package version. To regenerate the Showcase,
 choose **Studio > Rebuild Showcase...** and save the scene when you want to keep the changes.
 Run custom builders listed in **Studio > Settings > More Builders** from their own menus in Unity.
@@ -157,4 +160,5 @@ its capacity for reuse.
 - **The Studio window says no demo is set up.** Click **Set Up All Demos** in it, or run `./s d`.
 - **A demo has no Play button.** It is set up by hand; click **Read how it works** next to it.
 - **To see skeletal animation**, choose **Studio > Demos > sa-motion > Clip Switcher > Play**. Clip Switcher
-  uses the bundled Humanoid Clips mannequin. Robot Kyle is a separate asset for the Kyle Reactions demo.
+  and the Reactions Demo use the bundled Humanoid Clips characters. The Kyle version of the Reactions demo
+  (**Tools > SA > Build Reactions Demo**) needs Robot Kyle, a separate asset, so Set Up All Demos skips it.
