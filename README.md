@@ -2,6 +2,8 @@
 
 Every library of the stack in one Unity project: **tl** (time), **tl.unity.ui** (screens), **sv** (state),
 **Gi** (space), **SA** (animation), **py** (physics) and **bond** (the glue between them). Open one project, pick a demo, press Play.
+py has no demo in Unity yet: its Unity package is installed and its tests run with the others, and it runs in plain .NET
+(see [Outside Unity](#outside-unity)).
 
 ## Designers: start here (no code)
 
@@ -19,8 +21,8 @@ The command gets the project and libraries, installs the pinned Editor if needed
 sets up the demos, and opens **Studio Showcase**. Press **Play**.
 
 - On the first run, Unity imports the samples and builds their scenes. After that, `./s o` opens Unity again.
-- You need git, and read access to `IAFahim/studio` and `IAFahim/bond` (both private): ask the owner. If git cannot
-  read a library, `./s g` says which one and how to log git in.
+- You need git. studio and bond are public; if git cannot read a library, `./s g` says which one and how to log
+  git in, and the owner can give you access.
 - To set up from Unity Hub, run `./s i` from the cloned `studio` folder, then choose **Unity Hub > Add project
   from disk**, select `studio`, and choose **Studio > Set Up All Demos** in Unity.
 - Needle runs in a separate Unity project. In Unity Hub, add `libs/needle-cs/unity/NeedleDemo`.
@@ -76,6 +78,8 @@ Type `./s` alone for a menu. One letter is enough, and small typos are fine.
 | Gi | `libs/grid-influence` | influence fields: emitters, sensors, crowds that steer by the field |
 | SA | `libs/com.sa.unity`, `libs/sa-motion` | skeletal animation, motion matching, IK and hit reactions |
 | bond | `libs/bond` | commands and rules, and the playgrounds that put the others together |
+| py | `libs/py` | deterministic physics: rigid bodies, queries, characters and vehicles. Its Unity package is installed and tested; no studio scene uses it yet |
+| humanoid-clips | `libs/humanoid-clips` | the characters and animation clips the SA demos play |
 
 Each library keeps its own repository, history and README; this project only brings them together. A change you make
 in `libs/<library>` is used at once by every demo and test here.
@@ -99,6 +103,7 @@ made by its Python tools. The first `./s n` makes them
 | SA (`com.sa.unity`) | nothing: it is the Unity runtime (skinning on the GPU, Unity.Mathematics) | all of it |
 | humanoid-clips | nothing: animation assets and their editor | all of it |
 | bond | the core, rule checks, the generator, and the glue to sv, tl, Gi, SA and Needle | the ECS systems, the HUD, the playgrounds |
+| py | all of it: shapes, queries, rigid bodies, joints, characters and vehicles | `com.iafahim.py`: the Entities adapter |
 | needle-cs | the language model runtime and its tool calls | its Unity package and demo |
 
 What proves they work together, in plain .NET (bond's `tests/Bond.Integration.Tests`):
@@ -153,7 +158,8 @@ its capacity for reuse.
   `./s g` again. You can also install Unity 7000.0.0a22 with Unity Hub. For an Editor installed on another drive,
   Git Bash accepts `UNITY="D:/Unity/Editors/7000.0.0a22/Editor/Unity.exe" ./s g`.
 - **A folder in `libs/` is empty.** Run `./s i`.
-- **`./s i` fails on `libs/bond`.** bond is a private repository: you need access to `IAFahim/bond`.
+- **`./s i` fails on a library.** It prints which one. Check that git can reach GitHub; if that library is private,
+  ask the owner for access, then run `gh auth login && gh auth setup-git`.
 - **The Studio window says no demo is set up.** Click **Set Up All Demos** in it, or run `./s d`.
 - **A demo has no Play button.** It is set up by hand; click **Read how it works** next to it.
 - **To see skeletal animation**, choose **Studio > Demos > sa-motion > Clip Switcher > Play**. Clip Switcher
