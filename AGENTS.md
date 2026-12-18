@@ -40,6 +40,7 @@ Who uses it:
 | sa-motion | `libs/sa-motion` | `com.sa.motion.unity`, `com.sa.unity.ik`, `com.sa.unity.reactions` | animation: motion matching, IK, reactions |
 | com.sa.unity | `libs/com.sa.unity` | `com.sa.unity` | animation: skeletal playback and skinning |
 | bond | `libs/bond` | `com.bond.unity` | glue: commands, rules, and the playgrounds that join the others |
+| py | `libs/py` | `com.iafahim.py` | physics: deterministic rigid bodies, queries, characters and vehicles; references no other library (bond's `Sv.Bond` joins it to the rest) |
 | studio | `Assets/Studio` | `Studio.Editor` (editor only), `Studio.Showcase`, `Studio.Showcase.Tests` | host: lists, imports and builds the demos; the showcase glue (the host may reference every library; libraries never reference each other) |
 
 `libs/tl.unity` has submodules of its own (`external/`); its Unity package does not need them, so `./s i` does not fetch them.

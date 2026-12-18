@@ -1,7 +1,7 @@
 # Studio
 
 Every library of the stack in one Unity project: **tl** (time), **tl.unity.ui** (screens), **sv** (state),
-**Gi** (space), **SA** (animation) and **bond** (the glue between them). Open one project, pick a demo, press Play.
+**Gi** (space), **SA** (animation), **py** (physics) and **bond** (the glue between them). Open one project, pick a demo, press Play.
 
 ## Designers: start here (no code)
 
