@@ -471,7 +471,7 @@ net() {
   mkdir -p "$OUT"
   git -C "$ROOT" submodule update --init libs/needle-cs > /dev/null 2>&1
   git -C "$ROOT/libs/tl.unity" submodule update --init external/tl-kinds > /dev/null 2>&1
-  for lib in tl tl.unity tl.unity.ui sv grid-influence sa-motion bond needle-cs; do
+  for lib in tl tl.unity tl.unity.ui sv grid-influence sa-motion py bond needle-cs; do
     [ -n "$(git -C "$ROOT/libs/$lib" status --porcelain 2>/dev/null)" ] && bad "$lib has edits: they are tested too"
   done
   echo "Standalone .NET checks at the commits Studio pins (about 30 minutes)."
@@ -482,6 +482,7 @@ net() {
   net_step sv sv env "TL_ROOT=$ROOT/libs/tl" "TL_UNITY_ROOT=$ROOT/libs/tl.unity" bash eng/v3-verify.sh
   net_step grid-influence grid-influence sh -c 'dotnet build Gi.slnx -c Release -m:1 -warnaserror && dotnet test Gi.slnx -c Release --no-build'
   net_step sa-motion sa-motion bash eng/verify.sh --no-unity
+  net_step py py sh -c 'dotnet build py.slnx -c Release && dotnet test py.slnx -c Release --no-build && dotnet test tests/Py.Tests -c Release -p:PyNetStandard=true'
   if [ ! -f "$ROOT/libs/needle-cs/ref/golden/whistle/test/meta.json" ] || [ ! -f "$ROOT/libs/needle-cs/ref/golden/golden.json" ]; then
     echo "    needle-cs makes its reference answers once with Python (15-25 minutes)"
     net_step needle-cs-ref needle-cs needle_reference "$OUT/needle-venv"
