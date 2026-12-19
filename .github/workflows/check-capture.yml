@@ -1,0 +1,25 @@
+name: Check Studio graphics prerequisites
+on:
+  push:
+    branches: [codex/studio-capture-prerequisites]
+permissions: {}
+jobs:
+  readiness:
+    if: github.repository == 'IAFahim/studio' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && !github.event.deleted
+    environment: studio-unity
+    runs-on: [self-hosted, Linux, X64, unity]
+    timeout-minutes: 3
+    steps:
+      - name: Check Linux Editor capture dependencies
+        shell: bash
+        run: |
+          if [ -f /etc/os-release ]; then grep '^PRETTY_NAME=' /etc/os-release; fi
+          for program in Xvfb xvfb-run xauth import identify vulkaninfo xdotool apt-get dpkg-deb python3; do
+            if command -v "$program" >/dev/null; then echo "present $program"; else echo "missing $program"; fi
+          done
+          for file in /usr/share/vulkan/icd.d/*.json /etc/vulkan/icd.d/*.json; do
+            if test -f "$file"; then echo "Vulkan driver: ${file##*/}"; fi
+          done
+          if command -v apt-cache >/dev/null; then apt-cache policy xvfb xauth imagemagick mesa-vulkan-drivers | grep -E 'Candidate:|Installed:|:$' || true; fi
+          if [ -x "$HOME/Unity/Hub/Editor/7000.0.0a22/Editor/Unity" ]; then echo "Hub Editor available"; fi
+          if [ -n "${UNITY:-}" ]; then echo "UNITY override is set"; fi
