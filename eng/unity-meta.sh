@@ -29,3 +29,11 @@ for project in "${projects[@]}"; do
     printf '%s\n' "$path" >> "$out/new-meta.txt"
   done < "$files"
 done
+
+for path in libs/tl.unity.ui/com.tl.unity.ui/Packs/Inventory/Tl.Unity.UI.Pack.Inventory.asmdef.meta libs/tl.unity.ui/com.tl.unity.ui/Packs/Inventory/TlUiBag.cs.meta libs/tl.unity.ui/com.tl.unity.ui/Packs/Inventory/TlUiBagView.cs.meta libs/tl.unity.ui/com.tl.unity.ui/Packs/Stats/Tl.Unity.UI.Pack.Stats.asmdef.meta libs/tl.unity.ui/com.tl.unity.ui/Packs/Stats/TlUiStats.cs.meta libs/tl.unity.ui/com.tl.unity.ui/Packs/Stats/TlUiStatsView.cs.meta libs/tl.unity.ui/com.tl.unity.ui/Runtime/Data/TlUiEntityReadout.cs.meta libs/tl.unity.ui/com.tl.unity.ui/Tests/Packs/Tl.Unity.UI.Packs.Tests.asmdef.meta libs/tl.unity.ui/com.tl.unity.ui/Tests/Packs/TlUiPackViewsTests.cs.meta libs/tl.unity.ui/com.tl.unity.ui/Packs.meta libs/tl.unity.ui/com.tl.unity.ui/Packs/Inventory.meta libs/tl.unity.ui/com.tl.unity.ui/Packs/Stats.meta libs/tl.unity.ui/com.tl.unity.ui/Tests/Packs.meta; do
+  if [ -f "$out/meta/$path" ]; then
+    printf 'UI package import %s ' "$path"
+    base64 < "$out/meta/$path" | tr -d '\n'
+    printf '\n'
+  fi
+done
