@@ -60,6 +60,8 @@ if phase == "compile":
     if scenario == "warn":
         log.write_text("Assets/Studio/Demo.cs(1,2): warning CS1000: warning\\n")
     with log.open("a") as file:
+        if scenario == "menus-loop" or (scenario == "menus" and not log.name.endswith("-menus.log")):
+            file.write("STUDIO_COMPILE Generated Timeline menu scripts.\\n")
         file.write("STUDIO_COMPILE Loaded the Studio Editor assembly in Unity 7000.0.0a22\\n")
     sys.exit(1 if scenario == "fail" else 0)
 
@@ -245,6 +247,17 @@ class GateTests(unittest.TestCase):
                 self.assertNotEqual(result.returncode, 0, result.stdout)
         result = self.studio("c")
         self.assertEqual(result.returncode, 0, result.stdout)
+
+    def test_generated_timeline_menus_compile_before_unity_tests(self):
+        result = self.studio("ci", COMPILE_SCENARIO="menus")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(self.calls.read_text().splitlines(),
+                         ["compile", "compile", "import", "build", "compile", "compile", "tests", "tests"])
+        self.calls.unlink()
+        result = self.studio("ci", COMPILE_SCENARIO="menus-loop")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("changed on both compile passes", result.stdout)
+        self.assertEqual(self.calls.read_text().splitlines(), ["compile", "compile"])
 
     def test_tests_require_successful_process_log_and_matching_nunit_cases(self):
         stale = self.logs / "tests.stale"

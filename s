@@ -397,12 +397,23 @@ check_batch_log() {
 
 compile_scripts() {
   local exe=$1 log=$2 phase=$3
-  batch "$exe" -quit -executeMethod Studio.Editor.StudioDemos.ConfirmCompilation -logFile "$log"
-  check_batch_log "$?" "$log" "$phase" || return 1
-  if ! grep -Fq "STUDIO_COMPILE Loaded the Studio Editor assembly in Unity $(want_version)" "$log"; then
-    bad "$phase: the pinned Editor did not confirm compilation (log: $log)"
-    return 1
-  fi
+  local pass
+  for pass in 1 2; do
+    rm -f "$log" || return 1
+    batch "$exe" -quit -executeMethod Studio.Editor.StudioDemos.ConfirmCompilation -logFile "$log"
+    check_batch_log "$?" "$log" "$phase" || return 1
+    if ! grep -Fq "STUDIO_COMPILE Loaded the Studio Editor assembly in Unity $(want_version)" "$log"; then
+      bad "$phase: the pinned Editor did not confirm compilation (log: $log)"
+      return 1
+    fi
+    if ! grep -Fq 'STUDIO_COMPILE Generated Timeline menu scripts.' "$log"; then return 0; fi
+    if [ "$pass" = 1 ]; then
+      log="${log%.log}-menus.log"
+      phase="Compile generated Timeline menus"
+    fi
+  done
+  bad "Timeline menu scripts changed on both compile passes (log: $log)"
+  return 1
 }
 
 compile_batch() {

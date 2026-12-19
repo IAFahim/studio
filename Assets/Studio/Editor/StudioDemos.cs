@@ -92,6 +92,8 @@ namespace Studio.Editor
         {
             if (EditorUtility.scriptCompilationFailed)
                 throw new InvalidOperationException("Studio scripts failed to compile.");
+            if (Tl.Unity.Editor.TlMenuStubFiles.Sync())
+                Debug.Log("STUDIO_COMPILE Generated Timeline menu scripts.");
             Debug.Log("STUDIO_COMPILE Loaded the Studio Editor assembly in Unity " + Application.unityVersion);
         }
 
@@ -106,6 +108,8 @@ namespace Studio.Editor
         public static void BuildAllThenQuit()
         {
             var failures = BuildAll().Count;
+            if (failures == 0)
+                Tl.Unity.Editor.TlMenuStubFiles.Sync();
             Report("Completed build with " + failures + " failures.");
             EditorApplication.Exit(failures == 0 ? 0 : 1);
         }
