@@ -1,0 +1,46 @@
+name: Review Unity results
+on:
+  push:
+    branches: [codex/results-burst-win-1]
+permissions:
+  actions: read
+jobs:
+  review:
+    if: github.repository == 'IAFahim/studio' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && !github.event.deleted
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Download existing Studio test reports
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for id in 50540755332; do
+            gh run download "$id" --repo IAFahim/studio --pattern 'studio-unity-*' --dir "results/$id"
+          done
+      - name: Report Unity test failures and completion markers
+        shell: python
+        run: |
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          import re
+          for root in Path('results').glob('*'):
+              print('Report', root.name)
+              for xml in sorted(root.glob('**/ci.*/*.xml')):
+                  result=ET.parse(xml).getroot()
+                  print('NUnit', xml.name, result.get('result'), result.get('passed'), result.get('failed'), result.get('inconclusive'))
+                  for case in result.iter('test-case'):
+                      status=case.get('result')
+                      if status in ('Inconclusive','Failed'):
+                          reason = case.findtext('failure/message') or case.findtext('reason/message') or ''
+                          print('Outcome',status,case.get('fullname'),' '.join(reason.split())[:400])
+                      elif any(i in case.get('fullname','') for i in ['TlUiPackViewsTests','MotionMatchingPlaybackTests','AnimateValueMovesWholeNumberControls','EachEntityDataShowsItsOwnEntity','ATwoWayBindingOnEntityDataWarns']):
+                          print('Witness',status,case.get('fullname'))
+              for log in sorted(root.glob('**/ci.*/*.log')):
+                  lines=log.read_text(errors='replace').splitlines()
+                  print('Summary',log.name, len(lines))
+                  pattern=r'burst|[Cc]ompilation.*[Dd]isabled|[Ss]afe [Mm]ode'
+                  for line in [s for s in lines if re.search(pattern,s,re.I)][:38]:
+                      if not re.search('token|password|https?://',line,re.I): print('Editor',line[:250])
+                  if log.name=='compile.log':
+                      for line in lines[-12:]:
+                          if not re.search('token|password|https?://',line,re.I): print('Last',line[:180])
