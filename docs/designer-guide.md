@@ -1,0 +1,165 @@
+# Build and tune gameplay in Studio
+
+Start with [Studio setup](../README.md#designers-start-here-no-code). In Unity, choose **Studio > Set Up All Demos** once and allow scripts to compile. Use **Studio > Demos** to **Open** a scene for editing or **Play** it directly. Start with any recipe. [Needle](#needle-cs--turn-a-typed-order-into-an-action) has its own Unity project.
+
+Play the defaults first, make the suggested change in Edit mode and play again. To edit a SubScene, tick its checkbox in the Hierarchy to expose its authoring objects and save it after editing. Keep copies of any scenes, SubScenes and assets you want to retain before running rebuild menus or **Reset Sample...**, which replaces the imported sample folder.
+
+| Library | Make or tune |
+|---|---|
+| [tl](#tl--animate-a-prop) | A prop that grows and changes colour on a loop |
+| [tl.unity](#tlunity--bind-and-start-a-gameplay-timeline) | A timeline that starts when its entity loads |
+| [tl.unity.ui](#tlunityui--animate-a-progress-bar) | A progress bar that fills on a timeline |
+| [sv](#sv--change-what-a-shield-absorbs) | A character template with a stronger shield |
+| [grid-influence](#grid-influence--make-a-scent-field) | A field a sensor can read to find a source |
+| [bond](#bond--give-one-button-a-temporary-buff) | A rule that grants a timed Power boost |
+| [sa-motion](#sa-motion--switch-blend-and-match-animation) | Clip transitions, motion matching, IK and reactions |
+| [com.sa.unity](#comsaunity--play-an-animation-on-an-ecs-character) | An ECS mannequin with a startup animation |
+| [humanoid-clips](#humanoid-clips--swap-a-retargeted-animation) | A different animation on the same humanoid |
+| [py](#py--make-a-body-dynamic-or-static) | Rigid bodies that can be pushed and replayed |
+| [needle-cs](#needle-cs--turn-a-typed-order-into-an-action) | A squad that responds to a typed order |
+| [Combined gameplay](#combined-gameplay--scatter-a-crowd-with-a-button) | A button that makes a moving Leader repel followers |
+
+[Existing library images](#existing-library-images) show examples of the Timeline Inspector, fields and character playback.
+
+## tl · Animate a prop
+
+1. Import **Motion demo** from **Tl Unity Playback** in Package Manager if needed. Choose **Tl > Samples > Build Motion Demo**, or open the built **Motion Demo** from **Studio > Demos**. Press **Play**. The sphere grows and shrinks as it changes from red to yellow and back.
+2. Stop Play. Open the **Motion Demo Objects** SubScene, select **Sphere**, and open **Window > Sequencing > Timeline**. Its Playable Director opens `Breathe.playable`. Select the clip on the **Scale** track and change **To** from `(1.5, 1.5, 1.5)` to `(2, 2, 2)`. Play again. The sphere reaches a larger peak at the same point in its loop.
+3. Stop and set **To** to `(1, 1, 1)`, the same as **From**. Play again. The sphere keeps a constant size and its colour still cycles. Restore `(1.5, 1.5, 1.5)` to reset. The sample builder regenerates its timelines and materials.
+
+The Motion pack supplies **Move**, **Scale**, **Spin** and **Tint**. Its Unity adapter applies those clips to the entity's transform and URP colour. Check Tint in the Game view during Play. A developer supplies a new clip kind and its consumer when a mechanic needs to write a new kind of gameplay value. [Motion demo at the Studio pin](https://github.com/IAFahim/tl.unity/tree/2b343ea1d71601ea4f0410305690503394a7357b/com.tl.unity/Samples~/MotionDemo)
+
+## tl.unity · Bind and start a gameplay timeline
+
+1. Import **Hello Tl** from **Tl Unity Playback** if needed. Choose **Tl Hello > Build Scene** and enter Play. The Game view and Console show the player move through X positions `0`, `5`, `13` and `5`.
+2. Stop Play. In the **Hello Objects** SubScene, select **Player**. On its **Playable Director**, check that **Playable** is `Teleport.playable` and **Play On Awake** is on. Open the Timeline window, select **Jump and stay** and set **Distance** to `3`. Play again. The jumps now end at `3`, `11` and `3` because the second jump adds eight and then returns.
+3. Stop and untick **Play On Awake** on the Director, then replay. The automatic jumps stop. Restore **Play On Awake** and **Distance** `5`. **Tl Hello > Rebuild Scene…** regenerates the two scenes and reuses the timeline and material. **Tl Hello > Reset Hello Tl Assets…** restores the timeline and material defaults. If the readout stays on the loading message with **Play On Awake** enabled, check the SubScene and look for baking errors in the Console.
+
+The Director is the authoring input for ECS playback. Sample code consumes **Teleport** and writes the transform. Use an existing input bridge such as [Bond's timeline playground](#combined-gameplay--scatter-a-crowd-with-a-button), or have a developer connect your game's trigger to tl playback. [Hello Tl sample at the Studio pin](https://github.com/IAFahim/tl.unity/tree/2b343ea1d71601ea4f0410305690503394a7357b/com.tl.unity/Samples~/HelloTl)
+
+## tl.unity.ui · Animate a progress bar
+
+1. Import **Basics** from **Tl Unity UI** if needed. Choose **Tl UI > Samples > Build Basics**, or open **Basics** from **Studio > Demos**, and press **Play**. The bar fills over three seconds.
+2. Stop Play. Open the **Basics Objects** SubScene and select **UI Sequence**. In the Timeline window select **Progress fills** in `Basics.playable`. Leave **Property** on **Value** and **Hold** ticked. Set **To** from `1` to `0.5`. Replay. It fills to half and holds that value.
+3. Set **To** to `0`, the same as **From**, and replay. The bar stays empty and the other UI clips still run. Restore **To** to `1`. The builder reuses `Basics.playable`, so restore the field directly to keep your other edits.
+4. If the screen is blank, select **UI** in the main scene and check that **Panel Renderer** has Panel Settings and `Basics.uxml` assigned. If only the bar is missing, check that `progress` is named in the layout and in **Target Names** on **Tl UI Timelines**. **Window > Tl UI > Monitor** shows the runtime bindings.
+
+Edit layout in UI Builder and sequence existing targets in Timeline. A developer provides the data binding for a bar fed by a new game stat. [Screen setup and game data](https://github.com/IAFahim/tl.unity.ui/tree/main/com.tl.unity.ui#game-data)
+
+## sv · Change what a shield absorbs
+
+1. In Package Manager select **sv Unity Adapter v4 > Samples > Hello sv > Import**. In an empty scene, create an empty GameObject and add **Hello Sv**. Press **Play** and open the Console. The knight finishes frame 1 at Health `85`, Shield `0`. The hero finishes it at Health `25`.
+2. Stop Play and open **Window > sv > Pack Authoring**. Set **Pack folder** to the imported sample's `Pack` folder and click **Load**. In `templates.sv.json`, change the knight's `"Shield":15` to `"Shield":30`. Click **Validate**, then **Save**.
+3. Set the namespace to `Hello.Sv` and the output folder to the sample's `Generated` folder. Click **Regenerate** and allow Unity to compile. Press **Play**. The knight now finishes frame 1 at Health `100`, Shield `0`. The hero's health stays at `25`.
+4. Try Shield `0` using **Validate**, **Save** and **Regenerate** again. The knight finishes frame 1 at Health `70`, Shield `0`. Restore Shield `15` and regenerate to reset. If Play still prints `85` after an edit, verify the output folder and check the Console for generation or compilation errors.
+
+The sample exposes templates, cards, values and rules as JSON and sends the test hits. A developer wires your game's damage and healing sources to sv and reads the resulting state. [Hello sv sample and pack files](https://github.com/IAFahim/sv/tree/main/packages/com.sv.unity.v4/Samples~/Hello)
+
+## grid-influence · Make a scent field
+
+1. For a working scene, open **Gi Entities > Samples** in Package Manager, import **Crowd**, open `Crowd.unity` and press **Play**. Open **Gi > Field Window** and choose a layer to see what the agents follow.
+2. In a new saved scene, create two assets with **Create > Gi > Profile** and **Create > Gi > Stamp**. On the profile add a grid with **Power** `7`, **Origin** `(-64, -64)` and **Size** `128`. Click **Add Persistent**, open the layer and name it `Smell`. On the stamp choose **Shape** `Cone`, **Radius** `10` and **Value** `100`, then add the stamp to the profile's **Stamps** list.
+3. In a new SubScene, create an empty object with **Gi Profile Authoring** and assign the profile. In the same SubScene create a cube at `(0, 0, 0)` with **Gi Emitter Authoring**. Assign the profile, select layer `Smell` and your stamp, and set **Gain** to `8`.
+4. Create a sphere at `(5, 0, 0)` in the SubScene with **Gi Sensor Authoring**. Assign the same profile and layer, tick **Gradient**, and click **Fix bindings** when prompted. Save the SubScene and press **Play**. Select `Smell` in **Gi > Field Window**. In **Window > Entities > Hierarchy**, inspect the sphere's **Gi Sensor Gradient**. X points toward the cube and is negative.
+5. Stop Play, move the cube to `(10, 0, 0)` and replay. X now points the other way. Set the emitter's **Gain** to `0` and replay. The source stops depositing and the gradient reads zero. Restore the cube's position and **Gain** `8`. If the field is blank, check that the profile is assigned to **Gi Profile Authoring** in a loaded SubScene and that the Inspectors show no binding errors.
+
+Gi gives the sensor a value or direction. A follower, guard or AI decision needs a consumer such as the one in the Crowd sample or the Bond influence playground. [Gi authoring and tools](https://github.com/IAFahim/grid-influence/tree/main/unity/com.gi.entities)
+
+## bond · Give one button a temporary buff
+
+1. Choose **Bond > Build Sv Lego Playground** and press **Play**. Pick **beast** in the Units list. Note its Power. If the HUD is paused, click **Run**.
+2. With **Designer** selected as issuer, put `WHEN input HitButton THEN boost_power 35 for 180 frames` in the Rules box. Click **Check**, then **Arm rule**. Press **Press JumpButton** first and watch Power. Then press **Press HitButton**. The trace shows a rule fire and the unit gets `35` more Power for 180 simulation frames.
+3. Use **Reset**, change `35` to `10` in the rule, **Check** and **Arm rule** again. Select **beast** and use the same buttons. The Hit button grants the smaller boost and the Jump button leaves Power at its baseline. **Revoke** removes an armed rule. **Reset** starts the session and its live rules over.
+4. To keep the rule text ready for the next run, stop Play and select the `BondSvLegoWorld` settings asset with **Bond > Edit Lego Cast Settings**. Set **Starter Rule** under **HUD starts with**. This fills the editor box at startup, where you can check and arm it again.
+
+Use **Bond > Bond Studio** to check sentence rules in Edit mode. A developer adds new verbs, conditions backed by new data, or ports to other systems. [Bond Lego authoring guide](https://github.com/IAFahim/bond/blob/main/unity/BondPlayground/Assets/BondSvPlayground/Designer%20Guide.md)
+
+## sa-motion · Switch, blend and match animation
+
+### Time a clip transition
+
+1. Import **Clip Switcher** from **SA Timeline Clips** if needed, then choose **Tools > SA > Build Clip Switcher**. Enter Play. Click `Idle_Loop`, then `Sprint_Loop` in the panel. **Play timeline** restarts the authored sequence after a manual choice.
+2. Set **Blend seconds** on the panel to zero and switch between those clips. The pose changes immediately. Raise the slider and repeat to see the transition. To save a blend for the sequence, stop Play, open `Clip Switcher.playable` and change **Blend Seconds** on a clip on the **Clips** track. Watch that transition on the next run.
+3. If a clip is missing from the panel, check **Choices** on **Clip Switcher Panel** and the rig's **Animation packs**. Each choice must reference a clip available to the rig. **Tools > SA > Reset Clip Switcher Assets…** restores the sample assets after confirmation.
+
+### Match locomotion with Layers
+
+1. Choose **Studio > Build Motion Matching Demo**. Press **Play**. Over the first loop, the mannequin goes from idle to walk, jog and sprint, then slows back down. It animates in place.
+2. In Edit mode select `Assets/Motion Matching Demo/Walk Program.asset`. Expand **Steps** and change the second step's **Speed** from `1.4` to `0`, leaving **Seconds** at `3`. Play again. The opening idle now lasts about five seconds before the jog request. Restore `1.4` and replay to bring back the walk.
+3. `Motion Database.asset` contains the candidate clips. For the demo's in-place clips, **Use Fallback Velocity** and the forward Y value of **Fallback Planar Velocity** supply the speed used for matching. If the rig never changes gait, check that its **Layered Character Authoring** has the database and **Studio Walk Program Authoring** has the Walk Program asset.
+
+### Try IK and reactions
+
+1. Import **Reactions Demo** from **SA Reactions** if needed, then choose **Tools > SA > Build Reactions Demo (UAL)**. Press **Play**. The scene shows scripted hits and a character looking and reaching toward moving targets.
+2. Stop Play, open the **Subscene** in the Hierarchy and select **UAL Inertial Head Target**. Change **Range** on **IK Target Motion Authoring** from `(0.6, 0.1, 0)` to `(0, 0, 0)`. Replay. The head target stays fixed and the hand target still moves. Restore the original **Range** to reset or check the **Head Target** reference on the character's **IK Authoring** if the head fails to follow the moving target.
+
+A developer supplies new sources for hits or movement intent. On a layered character, **Motion Control**, **Event Marker** and **Motion Warp** have Timeline consumers. **Look At Weight** also needs IK with a head target, and **Reaction Drive** needs ragdoll authoring. [SA Timeline sample](https://github.com/IAFahim/sa-motion/tree/main/packages/com.sa.unity.tl/Samples~/ClipSwitcher) · [Studio motion matching builder](../Assets/Studio/MotionMatching/Editor/StudioMotionMatchingBuilder.cs)
+
+## com.sa.unity · Play an animation on an ECS character
+
+1. In a new saved URP scene, select `UAL1_Standard.fbx` under **Packages > Humanoid Clips > Models**. Choose **Tools > SA > Set Up Character**. The tool creates and selects an SA prefab under `Assets/SA/Characters`.
+2. On the prefab's **Rig Authoring**, choose `Walk_Loop` in **Start animation**. If clips are missing from **Resolved animations**, add `UAL1_Standard.fbx` under **Animation packs**. Leave **In place by default** on. Drag the prefab into a SubScene at `(0, 0, 0)` and save. With a Main Camera at `(0, 1.1, -4)` and zero rotation, enter Play and watch the mannequin walk in place.
+3. Stop Play, set **Advanced (optional) > Time Scale** to `0.5`, and replay. The gait runs at half speed. Set it to `0` and replay to hold the pose. Restore `1` to reset. If the character is absent, verify the SubScene is loaded and look at the character setup report for skin, Avatar and clip discovery.
+
+For game-controlled blends or decisions, use an existing Timeline or Layers driver, or have a developer supply ECS playback commands. [SA character setup and playback](https://github.com/IAFahim/com.sa.unity#setup)
+
+## humanoid-clips · Swap a retargeted animation
+
+1. In the Project window expand `UAL1_Standard.fbx` and `UAL2_Standard.fbx` under **Packages > Humanoid Clips > Models**. Select a clip to preview the source motion. These FBXs supply animations and a male rig. `Mannequin_F.fbx` supplies a female rig.
+2. Open [Clip Switcher](#time-a-clip-transition) and press **Play**. Choose `Idle_Loop`, then `Walk_Loop`. Both animate its female mannequin. Watch the walk cycle in place. The supplied clips bake root position and rotation into the pose.
+3. Stop Play. In `Clip Switcher.playable`, select a clip on **Clips** and drag `Walk_Loop` into **Clip**. Replay and watch that cue. Substitute `Idle_Loop` at the same cue and replay. The legs now stand idle at that time, with the same rig and cue timing. Restore the original clip to reset.
+
+For your own Humanoid rig, use a valid Humanoid Avatar and assign the clip through your controller or SA rig. Generic rigs need compatible clips. To change import settings locally, copy the FBX into `Assets` and adjust that copy in the Import Inspector. Studio's packages point into `libs`, so editing the original there changes the library checkout. [Humanoid Clips assets and import settings](https://github.com/IAFahim/humanoid-clips/tree/main/com.humanoid.clips)
+
+## py · Make a body dynamic or static
+
+1. Choose **Studio > Build Py Demo** and press **Play**. The capsules fall, boxes settle and balls roll down the ramp. Click a body in the Game view and check the recorded push count. Choose **Rewind and replay (R)**. Once ticks have replayed, the panel should report that they gave the same bits.
+2. Stop Play. Select **Py Demo > Capsules > Capsule 0** in the Hierarchy. Change **Mass** on **Py Body** from `1.5` to `0` and play again. That capsule hangs where it started while the other capsules fall. The Py Demo instantiates the bodies under its root at the start of Play.
+3. Restore **Mass** to `1.5` and replay. The capsule falls again. To tune a new body, duplicate one under **Py Demo**, move it clear of the others and adjust **Shape**, **Friction** or **Restitution** in Edit mode. Scale sets its size. If clicks have no effect, make sure **Show Panel** is enabled on **Py Demo** and click a moving body outside the panel. **Rewind and replay (R)** restores the start pose and replays your pushes. Stop and enter Play again for a fresh recording. **Studio > Rebuild Py Demo...** replaces the generated scene, including scene edits.
+
+**Py Body** and **Py Demo** are Studio authoring components. The standalone py package exposes the physics library and optional ECS adapters. A developer integrates game-specific characters, vehicles, joints, contact events or a separate py host. [Studio body authoring](../Assets/Studio/Py/StudioPyBody.cs) · [py Unity integration](https://github.com/IAFahim/py/blob/main/docs/UNITY.md)
+
+## needle-cs · Turn a typed order into an action
+
+1. Open `libs/needle-cs/unity/NeedleDemo` as a separate project in Unity Hub. For the model and optional voice files, run `bash tools/fetch.sh` from `libs/needle-cs`. In the NeedleDemo Editor choose **Tools > Needle > Set Up Demo Files** and select `libs/needle-cs/ref`. The typed demo needs `needle3.cact` in the project's `Assets/StreamingAssets`.
+2. Choose **Tools > Needle > Open Playground Scene**. In Edit mode select **NeedleDemoRig** and turn off **Auto Demo** on **Needle Playground Controller** so your command is the first one. Enter Play and wait for the squad controls to become available. Use the preset `move to 10, 8`, or type it and press **Send**. When Needle accepts the order, inspect the call in the HUD and watch the squad approach the waypoint.
+3. Stop Play, set **Move Speed** from `7.5` to `0` and repeat the same order. An accepted move still sets the waypoint and the squad stays in place. Restore `7.5` and reenable **Auto Demo** to reset the settings. **Reset Arena** resets squad position, formation and other arena state during Play. If input stays disabled, check the Game view and Console for a missing-model message and confirm **Model File** matches the staged file.
+
+To connect existing scene actions in the Inspector, import **Designer Agent**, assign its **Model**, **Tool Set** and **Agent** assets, and use **Add Missing Tool Bindings** on **Needle Agent**. A developer supplies a new game action if you have no listener for it. The Playground exposes **Min Confidence**, and the Designer Agent exposes **Refuse Below**, for evaluating which calls reach those actions. [Needle Designer Agent sample](https://github.com/IAFahim/needle-cs/tree/master/unity/com.needle.inference/Samples~/DesignerAgent)
+
+## Combined gameplay · Scatter a crowd with a button
+
+An input edge on an sv unit fires a Bond rule. The rule starts a tl timeline and the timeline changes the Gi field that followers steer through. The builder wires those parts for you.
+
+1. Choose **Bond > Build Influence Playground with Bond**. This opens `Assets/BondInfluencePlayground/Influence Playground with Bond.unity`. In Play mode, choose **leader** from the HUD's Units list. Click **Run** if the session is paused. Open **Gi > Field Window** and choose **Pull** to see the Leader's field or **Steer** to see the field the followers use.
+2. In the Rules box use `When HitButton is pressed, then play_tl Scatter.` Click **Check**, then **Arm rule**. Use **Press JumpButton** for a comparison. Press **Press HitButton** and check the trace for the rule fire. The `Scatter` timeline adds `-32` Aura gain for three seconds, enough to turn the Leader's usual pull into a push. Watch the field change and how followers respond.
+3. Stop Play. Open `Assets/BondInfluencePlayground/Bond/Scatter.playable` and change **Gain** on its Aura clip on **Pull the crowd** from `-32` to `0`. Run through the same steps from Play. The rule still fires and the extra push disappears from the field. Restore `-32` and restart Play to reset the whole scene. **Rewind** and **Back** in this playground cover Bond and the timelines. Restart Play to reset the Gi marks and follower positions too.
+4. For a variation, change the Aura clip's **Gain** or duration or use the already assigned **Pull Hard** timeline in the rule. **Tl Also Plays** on the Leader in `Bond/Influence Bond Objects` lists the extra timelines, and **Bond Unit** binds that entity to `leader` on the scene's world settings asset. Quote a name with spaces, as in `play_tl "Pull Hard"`.
+
+This playground requires the Bond build with named timelines. If its menu is absent, check Package Manager and the Console for errors resolving the Studio packages. A developer connects a different input source, writes a new follower response, or attaches physics, animation and Needle to this mechanic. [Influence playground designer guide](https://github.com/IAFahim/bond/blob/main/unity/BondPlayground/Assets/BondInfluencePlayground/Designer%20Guide.md)
+
+## Existing library images
+
+These images come from the library checkouts. Each caption identifies the sample or test shown. Use the local links after fetching the submodules, or open the pinned images on GitHub.
+
+| Example | What to look for | Image |
+|---|---|---|
+| **tl.unity Force** | The blue cube moves right between the first and final frame of the dedicated Force sample. | [Local start](../libs/tl.unity/docs/design/phase4/force-demo-start.png), [local end](../libs/tl.unity/docs/design/phase4/force-demo-end.png) · [GitHub start](https://github.com/IAFahim/tl.unity/blob/2b343ea1d71601ea4f0410305690503394a7357b/docs/design/phase4/force-demo-start.png), [GitHub end](https://github.com/IAFahim/tl.unity/blob/2b343ea1d71601ea4f0410305690503394a7357b/docs/design/phase4/force-demo-end.png) |
+| **tl.unity.ui Animate clip** | In the Hello screen, the Inspector shows **From**, **To**, **Ease** and **Hold** while previewing opacity. **Progress fills** uses the same fields with **Property** set to **Value**. | [Local](../libs/tl.unity.ui/docs/images/unity-clip-and-scrub.png) · [GitHub](https://github.com/IAFahim/tl.unity.ui/blob/9b1ca9dbdcedfaf1365bac0bb8bc48d2abf0af81/docs/images/unity-clip-and-scrub.png) |
+| **UI data binding** | The sv Weave notes use a separate tl.unity.ui HUD to show the **Data Source Path** picker listing Health, MaxHealth and HealthFraction. | [Local](../libs/sv/docs/consult/weave-params-ui-builder-picker.png) · [GitHub](https://github.com/IAFahim/sv/blob/0fa09a65fedf8c67bc5faac1337028c6fa862422/docs/consult/weave-params-ui-builder-picker.png) |
+| **Gi heatmap** | A GPU test image shows negative, partial and saturated cell values in the heatmap palette. | [Local](../libs/grid-influence/docs/images/gi-heatmap.png) · [GitHub](https://github.com/IAFahim/grid-influence/blob/343cfdc1bd53c67631697a37f6226d6fbc33b6dd/docs/images/gi-heatmap.png) |
+| **SA Reactions** | Six frames from the Robot Kyle edition show a ragdoll standing, falling and standing again. The recipe uses the UAL edition. | [Local](../libs/sa-motion/docs/demo/reactions-demo.png) · [GitHub](https://github.com/IAFahim/sa-motion/blob/d40b10e0e6bcacf0adfed15cd3c8cca5ab3a0291/docs/demo/reactions-demo.png) |
+| **SA skeletal playback** | Three recorded ECS frames show one Quaternius walk cycle on five body shapes. | [Local](../libs/com.sa.unity/Documentation~/body-shape-walk.png) · [GitHub](https://github.com/IAFahim/com.sa.unity/blob/3e1434eeb6b50129be38765e1e7873364a3fe485/Documentation~/body-shape-walk.png) |
+| **Humanoid Clips** | Two frames show the same female mannequin playing two clips in Clip Switcher. | [Local](../libs/humanoid-clips/docs/clip-switcher-gpu.png) · [GitHub](https://github.com/IAFahim/humanoid-clips/blob/f725b973780310160a4543e8eac26c29a43ae3cd/docs/clip-switcher-gpu.png) |
+
+## Source checks
+
+The steps and expected comparisons use the sample builders, authored defaults, Inspector and HUD code and test assertions below. A Unity run of the full guide is pending.
+
+| Where to check | What it covers |
+|---|---|
+| `MotionDemoTests.cs` and `HelloTlBuilder.cs` | Motion scale checkpoints and teleport clip defaults |
+| `BasicsTests.cs` and `HelloSvTests.cs` | UI progress and default sv health and shield |
+| `GiSenseTests.cs` and `BondInfluenceBondTests.cs` | Sensed gradients and the Leader, rule and scatter asset wiring |
+| `ClipSwitcherTests.cs`, `StudioWalkProgramTests.cs` and `RigAuthoringEditor.cs` | Clip changes, walk program timing and rig controls |
+| `StudioPyDemoTests.cs` and `NeedlePlaygroundController.cs` | Physics replay digests, and Needle movement, model loading and confidence controls |

@@ -6,6 +6,8 @@ py also runs in plain .NET (see [Outside Unity](#outside-unity)).
 
 ## Designers: start here (no code)
 
+The [designer guide](docs/designer-guide.md) walks through one mechanic at a time, with a setting to change and a result to check for each library.
+
 On Windows, install **Git for Windows** and **Unity 7000.0.0a22** in Unity Hub. Automatic Editor installation
 requires the Unity CLI.
 

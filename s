@@ -2,7 +2,8 @@
 set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)" || exit 1
 LIBS="tl tl.unity tl.unity.ui sv grid-influence sa-motion com.sa.unity bond py humanoid-clips needle-cs"
-OUT="$ROOT/Logs/s"
+OUT="${STUDIO_LOG_DIR:-$ROOT/Logs/s}"
+case "$OUT" in /* | [A-Za-z]:/*) ;; *) OUT="$ROOT/$OUT" ;; esac
 
 ok() { printf 'ok  %s\n' "$*"; }
 bad() { printf '!   %s\n' "$*"; }
@@ -128,6 +129,24 @@ status() {
   done
 }
 
+pins() {
+  local entries entry mode expected path directory actual changes count=0
+  entries=$(git -C "$ROOT" ls-tree -r HEAD -- libs) || return 1
+  while IFS=$'\t' read -r entry path; do
+    read -r mode _ expected <<< "$entry"
+    [ "$mode" = 160000 ] || continue
+    directory="$ROOT/$path"
+    if [ ! -e "$directory/.git" ]; then bad "$path is missing. Run ./s i."; return 1; fi
+    actual=$(git -C "$directory" rev-parse --verify HEAD) || return 1
+    if [ "$actual" != "$expected" ]; then bad "$path is at $actual, expected $expected."; return 1; fi
+    changes=$(git -C "$directory" status --porcelain --ignore-submodules=none) || return 1
+    if [ -n "$changes" ]; then bad "$path has local changes."; return 1; fi
+    ok "$path $actual"
+    count=$((count + 1))
+  done <<< "$entries"
+  if [ "$count" = 0 ]; then bad "Studio has no pinned libraries."; return 1; fi
+}
+
 update() {
   local lib d top main dirty before after
   for lib in $LIBS; do
@@ -198,18 +217,31 @@ project_is_open() {
 take_unity_lock() {
   mkdir -p "$(dirname "$1")" || return 1
   if ! mkdir "$1" 2>/dev/null; then
-    bad "Could not take the Unity lock at $1. Close this Studio project in Unity first. If Unity is not running, delete that folder."
+    bad "Could not take the Unity lock at $1. Check for active Studio commands and Unity processes before removing a stale lock."
     return 1
   fi
 }
 
-with_batch_editor() (
-  local exe lock="${STUDIO_UNITY_LOCK:-$OUT/unity.lock}" status
+exit_batch() {
+  local code=$1
+  trap '' HUP INT TERM
+  if [ -n "$unity_pid" ]; then
+    kill -TERM "$unity_pid" 2>/dev/null
+    wait "$unity_pid"
+  fi
+  exit "$code"
+}
+
+with_batch_editor() {
+  local exe status
+  unity_lock="${STUDIO_UNITY_LOCK:-$ROOT/Logs/s/unity.lock}"
+  unity_pid=""
   exe=$(editor) || return 1
-  take_unity_lock "$lock" || return 1
-  trap 'rmdir "$lock"' EXIT
-  trap 'exit 130' INT
-  trap 'exit 143' TERM
+  take_unity_lock "$unity_lock" || return 1
+  trap 'rmdir "$unity_lock"' EXIT
+  trap 'exit_batch 129' HUP
+  trap 'exit_batch 130' INT
+  trap 'exit_batch 143' TERM
   project_is_open
   status=$?
   if [ "$status" = 0 ]; then
@@ -220,12 +252,22 @@ with_batch_editor() (
     return 1
   fi
   mkdir -p "$OUT" || return 1
+  OUT=$(cd "$OUT" && pwd -P) || return 1
   "$@" "$exe"
-)
+}
 
 batch() {
-  local exe=$1; shift
-  "$exe" -batchmode -nographics -projectPath "$ROOT" "$@"
+  local exe=$1 code; shift
+  local -a cmd=("$exe")
+  if [ -n "${STUDIO_UNITY_TIMEOUT:-}" ]; then
+    cmd=(timeout --kill-after=30s "$STUDIO_UNITY_TIMEOUT" "$exe")
+  fi
+  "${cmd[@]}" -batchmode -nographics -projectPath "$ROOT" "$@" &
+  unity_pid=$!
+  wait "$unity_pid"
+  code=$?
+  unity_pid=""
+  return "$code"
 }
 
 sample_list() {
@@ -241,14 +283,22 @@ sample_list() {
 }
 
 refresh_samples() {
-  local package top name path source copy file relative copied=0 removed=0 before names=""
+  local packages package top name path source copy resolved links file relative copied=0 removed=0 before names=""
+  packages=$(sed -n 's/^ *"[^"]*": *"file:\.\.\/\(libs\/[^"]*\)".*/\1/p' "$ROOT/Packages/manifest.json") || return 1
   while IFS= read -r package; do
+    [ -n "$package" ] || continue
     [ -f "$ROOT/$package/package.json" ] || continue
     while IFS=$'\t' read -r top name path; do
       source="$ROOT/$package/$path"
       [ -d "$source" ] || continue
       for copy in "$ROOT/Assets/Samples/$top"/*/"$name"; do
         [ -d "$copy" ] || continue
+        resolved=$(cd "$copy" && pwd -P) || return 1
+        links=$(find "$resolved" -type l -print -quit) || return 1
+        if [[ "$resolved" != "$copy" || "$resolved" != "$ROOT/Assets/Samples/"* || -n "$links" ]]; then
+          bad "Imported sample contains a linked path: $copy"
+          return 1
+        fi
         before=$((copied + removed))
         while IFS= read -r -d '' file; do
           relative=${file#"$source"/}
@@ -265,61 +315,101 @@ refresh_samples() {
         [ $((copied + removed)) = "$before" ] || names="$names, $name"
       done
     done < <(sample_list "$ROOT/$package/package.json")
-  done < <(sed -n 's/^ *"[^"]*": *"file:\.\.\/\(libs\/[^"]*\)".*/\1/p' "$ROOT/Packages/manifest.json")
+  done <<< "$packages"
   if [ $((copied + removed)) = 0 ]; then ok "imported samples match their packages"
   else ok "imported samples refreshed from their packages: $copied files copied, $removed removed (${names#, })"; fi
 }
 
 compile() { with_batch_editor compile_batch; }
 
+check_batch_log() {
+  local code=$1 log=$2 phase=$3 errors warnings
+  if [ ! -s "$log" ]; then bad "$phase: missing Unity log (exit $code, expected $log)"; return 1; fi
+  errors=$(grep -icE 'error (CS|BC)[0-9]+|scripts have compiler errors|aborting batchmode due to failure|no valid Unity Editor license' "$log")
+  warnings=$(grep -E '(libs|Assets)[/\\].*warning [A-Z]+[0-9]+' "$log" | sort -u)
+  if [ "$code" != 0 ] || [ "$errors" != 0 ]; then
+    bad "$phase: exit $code, $errors error lines (log: $log)"
+    return 1
+  fi
+  if [ -n "$warnings" ]; then
+    bad "$phase: $(wc -l <<< "$warnings" | tr -d ' ') warnings from Studio or its libraries (log: $log)"
+    printf '%s\n' "$warnings"
+    return 1
+  fi
+}
+
 compile_batch() {
+  local code log="$OUT/compile.log" library="$ROOT/Library"
+  if [ -L "$library" ] || { [ -d "$library" ] && [ "$(cd "$library" && pwd -P)" != "$library" ]; }; then
+    bad "Cannot clear compile outputs through a linked Library: $library"
+    return 1
+  fi
   refresh_samples || return 1
   echo "Compiling every assembly from scratch (a few minutes)."
-  rm -rf "$ROOT/Library/Bee" "$ROOT/Library/ScriptAssemblies" || return 1
-  rm -f "$OUT/compile.log" || return 1
-  batch "$1" -quit -logFile "$OUT/compile.log"
-  local code=$? errors warnings count
-  if [ ! -f "$OUT/compile.log" ]; then bad "Unity did not create a compile log (exit $code)."; return 1; fi
-  errors=$(grep -c 'error CS' "$OUT/compile.log")
-  warnings=$(grep -h 'warning [A-Z]*[0-9]*' "$OUT/compile.log" | grep 'libs/\|Assets/' | sort -u)
-  count=$(printf '%s' "$warnings" | grep -c .)
-  if [ "$code" = 0 ] && [ "$errors" = 0 ]; then ok "compiles: 0 errors, $count warnings (log: Logs/s/compile.log)"; else bad "compile failed: $errors errors, exit $code (log: Logs/s/compile.log)"; return 1; fi
-  [ "$count" = 0 ] || printf '%s\n' "$warnings" | sed -n 's|.*libs/\([^/]*\)/.*|\1|p; t; s|^.*Assets/.*|Assets|p' | sort | uniq -c | awk '{printf "    %-15s %s warnings\n", $2, $1}'
+  rm -rf "$library/Bee" "$library/ScriptAssemblies" || return 1
+  rm -f "$log" || return 1
+  batch "$1" -quit -logFile "$log"
+  code=$?
+  check_batch_log "$code" "$log" "Compile" || return 1
+  if ! grep -Fq 'Exiting batchmode successfully now!' "$log"; then
+    bad "Compile: Unity did not record a completed batch run (log: $log)"
+    return 1
+  fi
+  ok "compiles: 0 errors, 0 warnings (log: $log)"
 }
 
 tests() { with_batch_editor test_batch; }
 
 test_batch() {
-  local exe=$1 failed=0 results mode code line total passed fails skipped unsure
+  local results
   refresh_samples || return 1
   results=$(mktemp -d "$OUT/tests.XXXXXX") || return 1
-  for mode in EditMode PlayMode; do
-    batch "$exe" -runTests -testPlatform "$mode" ${S_TEST_FILTER:+-testFilter "$S_TEST_FILTER"} -testResults "$results/$mode.xml" -logFile "$results/$mode.log"
-    code=$?
-    line=""
-    if grep -q '</test-run>' "$results/$mode.xml" 2>/dev/null; then
-      line=$(grep -m1 -o '<test-run [^>]*' "$results/$mode.xml")
+  run_tests "$1" "$results"
+}
+
+run_tests() {
+  local exe=$1 results=$2 failed=0 mode code xml log summary
+  local -a python=(python3) platforms=(EditMode PlayMode)
+  case "${S_TEST_PLATFORM:-}" in
+    "") ;;
+    EditMode|PlayMode) platforms=("$S_TEST_PLATFORM") ;;
+    *) bad "S_TEST_PLATFORM must be EditMode or PlayMode."; return 1 ;;
+  esac
+  if windows; then
+    if command -v python >/dev/null 2>&1; then python=(python)
+    elif command -v py >/dev/null 2>&1; then python=(py -3)
     fi
-    total=$(echo "$line" | sed -n 's/.* total="\([0-9]*\)".*/\1/p')
-    passed=$(echo "$line" | sed -n 's/.* passed="\([0-9]*\)".*/\1/p')
-    fails=$(echo "$line" | sed -n 's/.* failed="\([0-9]*\)".*/\1/p')
-    skipped=$(echo "$line" | sed -n 's/.* skipped="\([0-9]*\)".*/\1/p')
-    unsure=$(echo "$line" | sed -n 's/.* inconclusive="\([0-9]*\)".*/\1/p')
-    if [[ "$total" =~ ^[0-9]+$ && "$total" != 0 && "$passed" =~ ^[0-9]+$ && "$fails" =~ ^[0-9]+$ &&
-          "$skipped" =~ ^[0-9]+$ && "${unsure:-0}" =~ ^[0-9]+$ ]] && { [ "$code" = 0 ] || [ "$code" = 2 ]; } && [ "$fails" = 0 ]; then
-      ok "$mode: $passed of $total passed, $skipped skipped, ${unsure:-0} inconclusive (${results#"$ROOT"/}/$mode.xml)"
-    elif [[ "$total" =~ ^[0-9]+$ && "$fails" =~ ^[0-9]+$ && "$fails" != 0 ]] && { [ "$code" = 0 ] || [ "$code" = 2 ]; }; then
-      bad "$mode: $fails of $total tests failed (${results#"$ROOT"/}/$mode.xml)"
-      failed=1
-    elif [ ! -f "$results/$mode.log" ]; then
-      bad "$mode: Unity failed to start (exit $code)."
-      failed=1
+  fi
+  if ! command -v "${python[0]}" >/dev/null 2>&1; then
+    bad "Python 3 is needed to validate Unity test results."
+    return 1
+  fi
+  for mode in "${platforms[@]}"; do
+    xml="$results/$mode.xml"
+    log="$results/$mode.log"
+    batch "$exe" -runTests -testPlatform "$mode" ${S_TEST_FILTER:+-testFilter "$S_TEST_FILTER"} -testResults "$xml" -logFile "$log"
+    code=$?
+    if summary=$("${python[@]}" "$ROOT/eng/unity-test-results.py" "$xml"); then
+      if check_batch_log "$code" "$log" "$mode"; then
+        ok "$mode: $summary ($xml)"
+      else
+        printf '    %s (%s)\n' "$summary" "$xml"
+        failed=1
+      fi
     else
-      bad "$mode: Unity did not complete the test run (exit $code, log: ${results#"$ROOT"/}/$mode.log)"
+      bad "$mode: $summary (exit $code, log: $log, results: $xml)"
       failed=1
     fi
   done
   return $failed
+}
+
+ci() { with_batch_editor ci_batch; }
+
+ci_batch() {
+  OUT=$(mktemp -d "$OUT/ci.XXXXXX") || return 1
+  printf 'Unity gate logs: %s\n' "$OUT"
+  compile_batch "$1" && run_tests "$1" "$OUT"
 }
 
 demos() { with_batch_editor demos_batch; }
@@ -352,7 +442,7 @@ demos_batch() {
 }
 
 open_editor() (
-  local exe pid lock="${STUDIO_UNITY_LOCK:-$OUT/unity.lock}" status
+  local exe pid lock="${STUDIO_UNITY_LOCK:-$ROOT/Logs/s/unity.lock}" status
   project_is_open
   status=$?
   if [ "$status" = 0 ]; then
@@ -515,6 +605,8 @@ studio: every library in one Unity project
   u  update   move every library to its latest main
   c  compile  compile everything, count errors and warnings
   t  test     run every library's tests together
+      ci      compile and test under one Unity lock
+      pins    verify libraries match the committed pins
   n  net      run standalone checks for libraries with .NET targets
   q  Quit
 EOF
@@ -538,6 +630,8 @@ run() {
     u|up|upd|update|udpate|upate|updte) update ;;
     c|co|com|compile|comile|compiel|complie) compile ;;
     t|te|tes|test|tests|tset|tets) tests ;;
+    ci) ci ;;
+    pins) pins ;;
     n|ne|net|dotnet|nte|.net) net ;;
     q|quit) return 0 ;;
     *) bad "unknown key '$1'"; return 64 ;;

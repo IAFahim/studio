@@ -21,7 +21,7 @@ namespace Studio.MotionMatching
                     Debug.LogError("Walk Program on " + authoring.name + " drives motion matching, so it needs a Layered Character Authoring on the same object. Use Tools > SA > Setup Layered Motion Matching Character.", authoring);
                     return;
                 }
-                if (authoring.Program == null || authoring.Program.Steps.Count == 0)
+                if (authoring.Program == null || authoring.Program.Steps is not { Count: > 0 })
                 {
                     Debug.LogError("Walk Program on " + authoring.name + " needs a Walk Program asset with at least one step. Assign one in the Inspector.", authoring);
                     return;
@@ -32,8 +32,8 @@ namespace Studio.MotionMatching
                 foreach (var step in authoring.Program.Steps)
                     steps.Add(new StudioWalkStep
                     {
-                        SpeedMetresPerSecond = Mathf.Max(0f, step.Speed),
-                        Seconds = Mathf.Max(0.1f, step.Seconds),
+                        SpeedMetresPerSecond = StudioWalkStep.FiniteNonNegativeOrZero(step.Speed),
+                        Seconds = StudioWalkStep.ValidDuration(step.Seconds),
                     });
                 AddComponent(entity, new StudioWalkClock());
             }

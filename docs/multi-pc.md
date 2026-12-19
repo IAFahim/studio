@@ -36,13 +36,28 @@ Gemini: use `gemini-pro-orchestrator-neon`. Effort follows the work: `max` for e
 
 ## Unity gate on llm
 
-Push the branches first, then from any PC:
+Use Studio's issue queue to claim a run on an idle licensed PC. Record the full Studio commit SHA and any library overrides in the issue. The operator reviews the Studio commit, its submodule URLs, and the exact library commits before starting Unity. Unity can execute editor code from each checkout. Run the gate from a trusted checkout and use the issue as a handoff for the reviewed SHAs.
+
+For llm, use the existing `ci` container and its runner home mounted from `~/ci-home`. Substitute the reviewed 40-character SHA for `STUDIO_SHA` in this command.
 
 ```sh
-ssh llm 'bash -s' -- my-run libs/tl.unity=codex/77-dense-clock libs/tl=main < eng/llm/gate.sh
+ssh llm 'bash -s -- studio-4 STUDIO_SHA' < eng/llm/gate.sh
 ```
 
-To run only some tests, put the Unity test filter first: `ssh llm 'S_TEST_FILTER="SA.Reactions" bash -s' -- my-run ... < eng/llm/gate.sh` (passed to Unity as `-testFilter`; an empty filter runs everything). `UNITY=<editor path inside the ci container>` passed the same way picks another installed editor; by default the gate uses the project's version. It waits for the gate lock, checks out studio `origin/main` with the given submodule refs, runs `./s c` and `./s t` in the `ci` container, prints the `ok` and `!` lines and lists `.meta` files Unity created. The gate saves a copy of each in `~/ci-home/gate-<name>/meta/<path>` before it releases the lock (the next gate's Unity deletes them from the shared checkout). Copy them back with `scp llm:ci-home/gate-<name>/meta/<path> <dest>` and commit them; never write a `.meta` by hand. Logs stay in `~/ci-home/gate-<name>` on llm.
+Append `libs/tl.unity=LIBRARY_SHA` inside the quoted command to substitute an exact review commit for that library. The gate verifies that the path is a Studio gitlink and that Git checked out the requested SHA. An optional `UNITY` environment value selects a specific Editor binary in the container. The default uses the version in Studio's project settings.
+
+The gate and benchmark share a machine lock and refuse to start while they see a runner job. Schedule the gate in an idle window with no jobs waiting to start. The gate runs compile, EditMode and PlayMode in a fresh checkout. It prints the completed run directory, `~/ci-home/gate-<name>.<suffix>`. Keep that exact path when reporting results. It contains the shell transcript, checked-out library SHAs, Unity logs, NUnit XML and any generated submodule `.meta` files. Copy a generated file back with `scp llm:ci-home/gate-<name>.<suffix>/meta/<path> <dest>` and commit it.
+
+For diagnosis, you can set `S_TEST_FILTER="SA.Reactions"` and `S_TEST_PLATFORM=PlayMode` before the remote `bash -s`. The gate records that selection in the transcript. Report a full gate separately with both settings unset.
+
+On another licensed PC, use a dedicated checkout of the reviewed SHA and run these commands (Git Bash on Windows). Python 3 is required for NUnit validation. Set `STUDIO_UNITY_LOCK` to the machine's shared Unity lock when other checkouts also use it. Record the Studio SHA, library pins, Editor version, exit status and log directory on the issue.
+
+```sh
+git submodule update --init
+./s pins && ./s ci
+```
+
+Set `STUDIO_LOG_DIR` to collect artifacts in a chosen directory. Each `./s ci` invocation makes its own run folder inside it.
 
 ## tl benchmark A/B on llm
 

@@ -8,8 +8,16 @@ namespace Studio.MotionMatching
     [InternalBufferCapacity(8)]
     public struct StudioWalkStep : IBufferElementData
     {
+        internal const float MinimumSeconds = 0.1f;
+
         public float SpeedMetresPerSecond;
         public float Seconds;
+
+        internal static float FiniteNonNegativeOrZero(float value) =>
+            math.isfinite(value) && value > 0f ? value : 0f;
+
+        internal static float ValidDuration(float seconds) =>
+            math.isfinite(seconds) && seconds >= MinimumSeconds ? seconds : MinimumSeconds;
     }
 
     public struct StudioWalkClock : IComponentData
@@ -28,7 +36,7 @@ namespace Studio.MotionMatching
         {
             state.Dependency = new AskForTheStepsSpeedJob
             {
-                SecondsThisFrame = SystemAPI.Time.DeltaTime
+                SecondsThisFrame = StudioWalkStep.FiniteNonNegativeOrZero(SystemAPI.Time.DeltaTime)
             }.ScheduleParallel(state.Dependency);
         }
 
@@ -39,17 +47,40 @@ namespace Studio.MotionMatching
 
             void Execute(ref StudioWalkClock clock, ref MotionBlackboard board, in DynamicBuffer<StudioWalkStep> steps)
             {
-                if (steps.Length == 0)
+                var stepCount = steps.Length;
+                if (stepCount == 0)
                     return;
-                clock.StepIndex = math.clamp(clock.StepIndex, 0, steps.Length - 1);
-                clock.SecondsIntoStep += SecondsThisFrame;
-                while (clock.SecondsIntoStep >= steps[clock.StepIndex].Seconds)
+
+                var stepIndex = math.clamp(clock.StepIndex, 0, stepCount - 1);
+                var step = steps[stepIndex];
+                var stepSeconds = StudioWalkStep.ValidDuration(step.Seconds);
+                double previousSeconds = StudioWalkStep.FiniteNonNegativeOrZero(clock.SecondsIntoStep);
+                var seconds = previousSeconds + SecondsThisFrame;
+                if (seconds >= stepSeconds)
                 {
-                    clock.SecondsIntoStep -= steps[clock.StepIndex].Seconds;
-                    clock.StepIndex = (clock.StepIndex + 1) % steps.Length;
+                    var cycleSeconds = 0d;
+                    for (var index = 0; index < stepCount; index++)
+                        cycleSeconds += StudioWalkStep.ValidDuration(steps[index].Seconds);
+
+                    seconds = previousSeconds % cycleSeconds + SecondsThisFrame % cycleSeconds;
+                    if (seconds >= cycleSeconds)
+                        seconds -= cycleSeconds;
+                    for (var crossedSteps = 0; crossedSteps < stepCount && seconds >= stepSeconds; crossedSteps++)
+                    {
+                        seconds -= stepSeconds;
+                        stepIndex = stepIndex + 1 == stepCount ? 0 : stepIndex + 1;
+                        step = steps[stepIndex];
+                        stepSeconds = StudioWalkStep.ValidDuration(step.Seconds);
+                    }
                 }
 
-                var askedSpeed = steps[clock.StepIndex].SpeedMetresPerSecond;
+                clock.StepIndex = stepIndex;
+                var storedSeconds = (float)seconds;
+                clock.SecondsIntoStep = storedSeconds < stepSeconds
+                    ? storedSeconds
+                    : math.asfloat(math.asuint(stepSeconds) - 1u);
+
+                var askedSpeed = StudioWalkStep.FiniteNonNegativeOrZero(step.SpeedMetresPerSecond);
                 board.MoveInput = askedSpeed > 0f ? new float2(0f, 1f) : float2.zero;
                 board.DesiredSpeed = askedSpeed;
                 board.DesiredFacingRadians = 0f;

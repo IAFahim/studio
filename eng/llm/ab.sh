@@ -1,18 +1,59 @@
 #!/usr/bin/env bash
-set -u
+set -euo pipefail
+
 base=${1:?usage: ssh llm 'bash -s' -- BASE_REF PR_REF [KindShape args] < eng/llm/ab.sh}
 pr=${2:?pr ref}
 shift 2
-args=${*:---rows 10000,50000 --active 40,100 --live 8 --runs 3}
-root=$HOME/ci-home
-until ! pgrep -f "projectPat[h] /home/runner/studio" >/dev/null && ! pgrep -f Runner.Worker >/dev/null && mkdir "$root/gate.lock" 2>/dev/null; do echo "waiting for the llm box"; sleep 60; done
-trap 'rmdir "$root/gate.lock"' EXIT
+if [ "$#" = 0 ]; then set -- --rows 10000,50000 --active 40,100 --live 8 --runs 3; fi
+for ref in "$base" "$pr"; do
+  if [[ "$ref" = -* ]] || ! git check-ref-format --allow-onelevel "$ref"; then
+    echo "Invalid benchmark ref: $ref" >&2
+    exit 1
+  fi
+done
+
+root=${STUDIO_LLM_HOME:-$HOME/ci-home}
+cd "$root"
+root=$(pwd -P)
+exec 9>"$root/studio-gate.flock"
+flock -n 9 || { echo "The llm gate or benchmark already holds $root/studio-gate.flock." >&2; exit 1; }
+[ ! -d "$root/gate.lock" ] || { echo "A legacy llm lock is present at $root/gate.lock." >&2; exit 1; }
+if pgrep -x Runner.Worker >/dev/null; then
+  echo "The llm machine is running a CI job." >&2
+  exit 1
+elif [ "$?" != 1 ]; then
+  echo "Could not check whether the llm machine is idle." >&2
+  exit 1
+fi
+
 for side in base pr; do
   dir=$root/bench-git/$side
   ref=$base
-  [ $side = pr ] && ref=$pr
-  [ -d "$dir/.git" ] || git clone -q https://github.com/IAFahim/tl.git "$dir" || exit 1
-  git -C "$dir" fetch -q origin "$ref" && git -C "$dir" checkout -q -f FETCH_HEAD || { echo "cannot check out $ref"; exit 1; }
-  echo "$side $(git -C "$dir" rev-parse --short HEAD)"
+  [ "$side" = pr ] && ref=$pr
+  [ -d "$dir/.git" ] || git clone -q https://github.com/IAFahim/tl.git "$dir"
+  changes=$(git -C "$dir" status --porcelain)
+  [ -z "$changes" ] || { echo "Benchmark checkout has changes: $dir" >&2; exit 1; }
+  git -C "$dir" fetch -q origin "$ref"
+  git -C "$dir" checkout -q --detach FETCH_HEAD
+  echo "$side $(git -C "$dir" rev-parse HEAD)"
 done
-docker exec -u runner -e HOME=/home/runner ci bash -lc "export PATH=\$HOME/.dotnet:\$PATH DOTNET_ROOT=\$HOME/.dotnet DOTNET_CLI_TELEMETRY_OPTOUT=1; for s in base pr; do cd ~/bench-git/\$s && dotnet build benchmarks/KindShape/KindShape.csproj -c Release -p:NuGetAudit=false -v q 2>&1 | grep -E 'Warn|Error' | tail -2; done; for i in 1 2 3 4 5; do for d in entity pure; do for s in base pr; do cd ~/bench-git/\$s; a='$args'; [ \$d = pure ] && a=\"--domain pure \$a\"; dotnet run --project benchmarks/KindShape -c Release --no-build -- \$a 2>&1 | grep '^cell' | sed \"s/^/\$s \$d \$i | /\"; done; done; done"
+
+docker exec -u runner -e HOME=/home/runner ci bash -c '
+  set -euo pipefail
+  export PATH="$HOME/.dotnet:$HOME/.local/bin:$PATH" DOTNET_ROOT="$HOME/.dotnet" DOTNET_CLI_TELEMETRY_OPTOUT=1
+  for side in base pr; do
+    cd "$HOME/bench-git/$side"
+    dotnet build benchmarks/KindShape/KindShape.csproj -c Release -p:NuGetAudit=false -v q
+  done
+  for iteration in 1 2 3 4 5; do
+    for domain in entity pure; do
+      domain_args=()
+      [ "$domain" = pure ] && domain_args=(--domain pure)
+      for side in base pr; do
+        cd "$HOME/bench-git/$side"
+        dotnet run --project benchmarks/KindShape -c Release --no-build -- "${domain_args[@]}" "$@" |
+          grep "^cell" | sed "s/^/$side $domain $iteration | /"
+      done
+    done
+  done
+' benchmark "$@"

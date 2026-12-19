@@ -1,0 +1,292 @@
+import fcntl
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import time
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+
+FAKE_UNITY = """#!/usr/bin/env python3
+from pathlib import Path
+import os
+import signal
+import sys
+import time
+
+args = sys.argv[1:]
+
+def arg(name):
+    return Path(args[args.index(name) + 1])
+
+with open(os.environ["UNITY_CALLS"], "a") as calls:
+    calls.write(("tests" if "-runTests" in args else "compile") + "\\n")
+log = arg("-logFile")
+if "-runTests" not in args:
+    scenario = os.environ.get("COMPILE_SCENARIO", "pass")
+    if scenario == "early":
+        log.write_text("Unity started\\n")
+        sys.exit(0)
+    if scenario == "hang":
+        def stop(*_):
+            time.sleep(0.3)
+            Path(os.environ["UNITY_CALLS"] + ".stopped").touch()
+            sys.exit(143)
+        signal.signal(signal.SIGTERM, stop)
+        Path(os.environ["UNITY_CALLS"] + ".ready").touch()
+        while True:
+            signal.pause()
+    if scenario == "warn":
+        log.write_text("Assets/Studio/Demo.cs(1,2): warning CS1000: warning\\n")
+    with log.open("a") as file:
+        file.write("Exiting batchmode successfully now!\\n")
+    sys.exit(1 if scenario == "fail" else 0)
+
+scenario = os.environ.get("TEST_SCENARIO", "pass")
+if scenario != "no-log":
+    log.write_text("Assets/Studio/Demo.cs(1,2): error CS1000: compile error\\n" if scenario == "error-log" else "Unity test output\\n")
+if scenario == "no-results":
+    sys.exit(0)
+counts = 'result="Skipped:Ignored" total="2" passed="1" failed="0" skipped="1" inconclusive="0"'
+cases = '<test-case result="Passed" /><test-case result="Skipped" />'
+if scenario == "all-skipped":
+    counts = counts.replace('passed="1"', 'passed="0"').replace('skipped="1"', 'skipped="2"')
+    cases = cases.replace('Passed', 'Skipped')
+if scenario == "inconsistent":
+    cases = cases.replace('Passed', 'Failed')
+if scenario == "malformed":
+    cases = "<test-case"
+arg("-testResults").write_text(f"<test-run {counts}>{cases}</test-run>\\n")
+sys.exit(2 if scenario == "exit-two" else 0)
+"""
+
+FAKE_DOCKER = """#!/usr/bin/env python3
+from pathlib import Path
+import os
+import sys
+
+args = sys.argv[1:]
+Path(os.environ["DOCKER_CALLS"]).touch()
+if os.environ.get("DOCKER_SCENARIO") == "lost-exec":
+    sys.exit(0)
+assert args.pop(0) == "exec"
+root = Path(os.environ["STUDIO_LLM_HOME"])
+while args[0] != "ci":
+    option, value = args[:2]
+    del args[:2]
+    if option == "-e":
+        key, value = value.split("=", 1)
+        if key == "HOME":
+            continue
+        if value.startswith("/home/runner/"):
+            value = str(root / value.removeprefix("/home/runner/"))
+        os.environ[key] = value
+    elif option == "-w":
+        os.chdir(root / value.removeprefix("/home/runner/"))
+    else:
+        assert option == "-u"
+args.pop(0)
+os.execvp(args[0], args)
+"""
+
+
+class GateTests(unittest.TestCase):
+    def setUp(self):
+        self.workspace = tempfile.TemporaryDirectory(prefix="studio gate ")
+        self.addCleanup(self.workspace.cleanup)
+        self.root = Path(self.workspace.name)
+        self.project = self.root / "project"
+        self.project.mkdir()
+        (self.project / "Packages").mkdir()
+        (self.project / "Packages/manifest.json").write_text('{"dependencies": {}}\n')
+        for path in ("s", "eng/unity-test-results.py"):
+            destination = self.project / path
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            if (ROOT / path).exists():
+                shutil.copy2(ROOT / path, destination)
+        self.logs = self.root / "test logs"
+        self.calls = self.root / "unity calls"
+        unity = self.executable("fake-unity", FAKE_UNITY)
+        self.env = os.environ | {
+            "STUDIO_LOG_DIR": str(self.logs),
+            "UNITY": str(unity),
+            "UNITY_CALLS": str(self.calls),
+            "S_TEST_FILTER": "",
+            "S_TEST_PLATFORM": "",
+            "STUDIO_UNITY_TIMEOUT": "",
+            "STUDIO_UNITY_LOCK": str(self.project / "Logs/s/unity.lock"),
+        }
+
+    def executable(self, name, source):
+        path = self.root / name
+        path.write_text(source)
+        path.chmod(0o755)
+        return path
+
+    def run_command(self, args, cwd, **environment):
+        return subprocess.run(
+            args, cwd=cwd, env=self.env | environment, text=True,
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=15,
+        )
+
+    def studio(self, command, **environment):
+        return self.run_command(["bash", "./s", command], self.project, **environment)
+
+    def test_compile_requires_a_completed_log_with_zero_warnings(self):
+        for scenario in ("early", "warn"):
+            with self.subTest(scenario=scenario):
+                result = self.studio("c", COMPILE_SCENARIO=scenario)
+                self.assertNotEqual(result.returncode, 0, result.stdout)
+        result = self.studio("c")
+        self.assertEqual(result.returncode, 0, result.stdout)
+
+    def test_tests_require_successful_process_log_and_matching_nunit_cases(self):
+        stale = self.logs / "tests.stale"
+        stale.mkdir(parents=True)
+        (stale / "EditMode.xml").write_text('<test-run result="Passed" total="1" passed="1" failed="0" skipped="0" inconclusive="0"><test-case result="Passed" /></test-run>')
+        for scenario in ("exit-two", "all-skipped", "no-log", "no-results", "malformed", "inconsistent", "error-log"):
+            with self.subTest(scenario=scenario):
+                result = self.studio("t", TEST_SCENARIO=scenario)
+                self.assertNotEqual(result.returncode, 0, result.stdout)
+        result = self.studio("t")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("1 of 2 passed", result.stdout)
+
+    def test_ci_stops_at_failed_compile_and_keeps_each_run(self):
+        result = self.studio("ci", COMPILE_SCENARIO="fail")
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(self.calls.read_text().splitlines(), ["compile"])
+        result = self.studio("ci")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(self.calls.read_text().splitlines(), ["compile", "compile", "tests", "tests"])
+        runs = list(self.logs.glob("ci.*"))
+        self.assertEqual(len(runs), 2)
+        self.assertEqual(sum((run / "compile.log").exists() for run in runs), 2)
+        self.assertEqual(sum((run / "PlayMode.xml").exists() for run in runs), 1)
+
+    def test_compile_preserves_outputs_through_a_linked_library(self):
+        outside = self.root / "outside"
+        outside.mkdir()
+        (outside / "Bee").mkdir()
+        (self.project / "Library").symlink_to(outside, target_is_directory=True)
+        result = self.studio("c")
+        self.assertTrue((outside / "Bee").is_dir())
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+
+    def test_cancellation_keeps_lock_until_unity_stops(self):
+        process = subprocess.Popen(
+            ["bash", "./s", "c"], cwd=self.project,
+            env=self.env | {"COMPILE_SCENARIO": "hang"},
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+        )
+        lock = Path(self.env["STUDIO_UNITY_LOCK"])
+        ready = Path(str(self.calls) + ".ready")
+        try:
+            deadline = time.monotonic() + 5
+            while not ready.exists() and process.poll() is None and time.monotonic() < deadline:
+                time.sleep(0.025)
+            self.assertTrue(ready.exists())
+            self.assertTrue(lock.is_dir())
+            blocked = self.studio("c", STUDIO_LOG_DIR=str(self.root / "different logs"))
+            self.assertNotEqual(blocked.returncode, 0, blocked.stdout)
+            process.terminate()
+            output, _ = process.communicate(timeout=5)
+            self.assertEqual(process.returncode, 143, output)
+            self.assertTrue(Path(str(self.calls) + ".stopped").exists())
+            self.assertFalse(lock.exists())
+        finally:
+            if process.poll() is None:
+                process.terminate()
+                process.communicate(timeout=5)
+
+    def prepare_llm(self):
+        self.executable("docker", FAKE_DOCKER)
+        self.executable("pgrep", "#!/usr/bin/env bash\nexit 1\n")
+        self.llm = self.root / "llm"
+        self.llm.mkdir()
+        self.docker_calls = self.root / "docker calls"
+        self.env.update({
+            "PATH": str(self.root) + os.pathsep + self.env["PATH"],
+            "STUDIO_LLM_HOME": str(self.llm),
+            "STUDIO_LLM_ORIGIN": str(self.project),
+            "DOCKER_CALLS": str(self.docker_calls),
+            "GIT_ALLOW_PROTOCOL": "file",
+        })
+        library = self.root / "library"
+        library.mkdir()
+        self.git(library, "init", "-q")
+        (library / "fixture").write_text("pin")
+        self.git(library, "add", "fixture")
+        self.git(library, "commit", "-qm", "Pin")
+        self.pin = self.git(library, "rev-parse", "HEAD").strip()
+        (library / "fixture").write_text("next")
+        self.git(library, "commit", "-qam", "Override")
+        self.override = self.git(library, "rev-parse", "HEAD").strip()
+        self.git(self.project, "init", "-q")
+        self.git(self.project, "submodule", "add", "-q", str(library), "libs/example")
+        self.git(self.project / "libs/example", "checkout", "-q", "--detach", self.pin)
+        self.git(self.project, "add", ".")
+        self.git(self.project, "commit", "-qm", "Studio fixture")
+        self.commit = self.git(self.project, "rev-parse", "HEAD").strip()
+
+    def git(self, cwd, *args):
+        result = self.run_command(
+            ["git", "-c", "user.name=Studio Test", "-c", "user.email=studio@example.invalid", *args], cwd,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout)
+        return result.stdout
+
+    def gate(self, *args, **environment):
+        return self.run_command(["bash", str(ROOT / "eng/llm/gate.sh"), *args], self.root, **environment)
+
+    def test_pin_check_rejects_checkout_drift(self):
+        self.prepare_llm()
+        result = self.studio("pins")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.git(self.project / "libs/example", "checkout", "-q", "--detach", self.override)
+        result = self.studio("pins")
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn(self.pin, result.stdout)
+
+    def test_llm_validates_names_overrides_and_lock_before_docker(self):
+        self.prepare_llm()
+        for args in (
+            ("../../outside", self.commit),
+            ("safe", "main"),
+            ("safe", self.commit, "libs/example=main"),
+            ("safe", self.commit, f"libs/unknown={self.override}"),
+            ("safe", self.commit, f"libs/example={self.override}", f"libs/example={self.pin}"),
+        ):
+            with self.subTest(args=args):
+                result = self.gate(*args)
+                self.assertNotEqual(result.returncode, 0, result.stdout)
+                self.assertFalse(self.docker_calls.exists())
+        with (self.llm / "studio-gate.flock").open("w") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            result = self.gate("safe", self.commit)
+            self.assertNotEqual(result.returncode, 0, result.stdout)
+            self.assertIn("already holds", result.stdout)
+            self.assertFalse(self.docker_calls.exists())
+
+    def test_llm_propagates_gate_failure_and_keeps_receipts_separate(self):
+        self.prepare_llm()
+        result = self.gate("repeat", self.commit, COMPILE_SCENARIO="fail")
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        result = self.gate("repeat", self.commit, f"libs/example={self.override}")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        result = self.gate("repeat", self.commit, DOCKER_SCENARIO="lost-exec")
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("did not record its exit status", result.stdout)
+        runs = list(self.llm.glob("gate-repeat.*"))
+        self.assertEqual(len(runs), 3)
+        self.assertEqual(sum(run.joinpath("exit.txt").exists() for run in runs), 2)
+        self.assertEqual(sum(bool(list(run.glob("logs/ci.*/PlayMode.xml"))) for run in runs), 1)
+        self.assertEqual(sum((run / "project").exists() for run in runs), 1)
+        self.assertEqual(sum(self.override in run.joinpath("pins.txt").read_text() for run in runs), 1)
+        self.assertEqual(self.calls.read_text().splitlines(), ["compile", "compile", "tests", "tests"])
+
+
+if __name__ == "__main__":
+    unittest.main()
