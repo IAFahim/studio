@@ -41,6 +41,7 @@ Who uses it:
 | com.sa.unity | `libs/com.sa.unity` | `com.sa.unity` | animation: skeletal playback and skinning |
 | bond | `libs/bond` | `com.bond.unity` | glue: commands, rules, and the playgrounds that join the others |
 | py | `libs/py` | `com.iafahim.py` | physics: deterministic rigid bodies, queries, characters and vehicles; references no other library (bond's `Sv.Bond` joins it to the rest) |
+| humanoid-clips | `libs/humanoid-clips` | `com.humanoid.clips` | animation assets: the characters and clips the SA demos play |
 | studio | `Assets/Studio` | `Studio.Editor` (editor only), `Studio.Showcase`, `Studio.Showcase.Tests` | host: lists, imports and builds the demos; the showcase glue (the host may reference every library; libraries never reference each other) |
 
 `libs/tl.unity` has submodules of its own (`external/`); its Unity package does not need them, so `./s i` does not fetch them.
@@ -57,11 +58,13 @@ Who uses it:
 | Decision | Why |
 |---|---|
 | Submodules plus `file:` paths, not Git URLs or copies | edits are live across libraries; each library keeps its own history, issues and releases; the `sa` repo uses the same shape |
-| The repo is private | `bond` is private; making either public is the owner's call |
+| studio and bond are public | a fresh clone reads them without access; each library's visibility is the owner's call |
 | Generated demo content is not committed | sample copies drift from the libraries and rebuilt scenes churn; one command rebuilds them from the current code |
 | No `com.unity.ugui` | with it installed, UI Toolkit HUDs drew no text in a batch render while every test stayed green (field notes) |
 | Unity 7000.0.0a22 | every library was verified on it; a23 is a separate move |
-| Entities 7.0.0 and Burst 2.0.0 | sv's columns ask for them; libraries that declare Entities 6.7.0 compile and pass on them here |
+| Entities 7.0.0 and Burst 2.0.0 | sv (`com.sv.unity.v4` and the columns packages), bond and Unity Physics ask for them; libraries that declare Entities 6.7.0 compile and pass on them here |
+| `com.tl.unity` is in `testables`, against sv's `docs/UNITY.md` | sv's doc warns that com.tl.unity's test assemblies register kinds twice in a game that installs sv. Studio's job is to run every library's tests together, and `./s t` passes with it: com.tl.unity leaves its own test-fixture kinds out when the project passes tl's 64-kind cap, and skips the tests that need them (see Kinds below) |
+| sv's columns packages are installed though studio's scenes use `com.sv.unity.v4` | they bring the sv > Arena sample and their tests to `./s t`. Their editor hook (`ColumnsWeaveGuide`) sets tl.unity's **Chain…** button, live param values and export param source, so **Chain…** on a tl clip lists only packs on a `ColumnsWorldAuthoring` in the open scenes; in bond's playgrounds and the showcase it says "No sv pack in the open scenes" |
 | `./s g` installs Unity but never accepts its licence | the person installing reads and accepts Unity's terms; scripts and agents never answer for them |
 | The showcase only shows, it changes no library | glue lives in the host; a gap the showcase finds is fixed in the library that owns it |
 
