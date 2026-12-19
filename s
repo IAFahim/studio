@@ -395,8 +395,18 @@ check_batch_log() {
   fi
 }
 
+compile_scripts() {
+  local exe=$1 log=$2 phase=$3
+  batch "$exe" -quit -executeMethod Studio.Editor.StudioDemos.ConfirmCompilation -logFile "$log"
+  check_batch_log "$?" "$log" "$phase" || return 1
+  if ! grep -Fq "STUDIO_COMPILE Loaded the Studio Editor assembly in Unity $(want_version)" "$log"; then
+    bad "$phase: the pinned Editor did not confirm compilation (log: $log)"
+    return 1
+  fi
+}
+
 compile_batch() {
-  local code log="$OUT/compile.log" library="$ROOT/Library"
+  local log="$OUT/compile.log" library="$ROOT/Library"
   if [ -L "$library" ] || { [ -d "$library" ] && [ "$(cd "$library" && pwd -P)" != "$library" ]; }; then
     bad "Cannot clear compile outputs through a linked Library: $library"
     return 1
@@ -405,13 +415,7 @@ compile_batch() {
   echo "Compiling every assembly from scratch (a few minutes)."
   rm -rf "$library/Bee" "$library/ScriptAssemblies" || return 1
   rm -f "$log" || return 1
-  batch "$1" -quit -logFile "$log"
-  code=$?
-  check_batch_log "$code" "$log" "Compile" || return 1
-  if ! grep -Fq 'Exiting batchmode successfully now!' "$log"; then
-    bad "Compile: Unity did not record a completed batch run (log: $log)"
-    return 1
-  fi
+  compile_scripts "$1" "$log" "Compile" || return 1
   ok "compiles: 0 errors, 0 warnings (log: $log)"
 }
 
@@ -483,13 +487,7 @@ ci_batch() {
     run_tests "$1" "$OUT"
   else
     build_demos "$1" && check_sample_sources || return 1
-    local log="$OUT/after-demos.log"
-    batch "$1" -quit -logFile "$log"
-    check_batch_log "$?" "$log" "After demo generation" || return 1
-    if ! grep -Fq 'Exiting batchmode successfully now!' "$log"; then
-      bad "Unity did not finish compiling generated demo scripts (log: $log)"
-      return 1
-    fi
+    compile_scripts "$1" "$OUT/after-demos.log" "After demo generation" || return 1
     ok "generated demo scripts compiled"
     run_tests "$1" "$OUT" 1
   fi

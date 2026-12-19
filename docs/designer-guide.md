@@ -19,6 +19,8 @@ Play the defaults first, make the suggested change in Edit mode and play again. 
 | [needle-cs](#needle-cs--turn-a-typed-order-into-an-action) | A squad that responds to a typed order |
 | [Combined gameplay](#combined-gameplay--scatter-a-crowd-with-a-button) | A button that makes a moving Leader repel followers |
 
+For more mechanics, [push a prop](#push-your-own-prop-with-a-force-clip), [connect a live HUD](#show-live-stats-or-bag-values-on-a-hud), or [spawn unit templates](#spawn-sv-unit-templates-from-a-subscene). Check each recipe’s package requirements first.
+
 [Existing library images](#existing-library-images) show examples of the Timeline Inspector, fields and character playback.
 
 ## tl · Animate a prop
@@ -139,6 +141,38 @@ An input edge on an sv unit fires a Bond rule. The rule starts a tl timeline and
 4. For a variation, change the Aura clip's **Gain** or duration or use the already assigned **Pull Hard** timeline in the rule. **Tl Also Plays** on the Leader in `Bond/Influence Bond Objects` lists the extra timelines, and **Bond Unit** binds that entity to `leader` on the scene's world settings asset. Quote a name with spaces, as in `play_tl "Pull Hard"`.
 
 This playground requires the Bond build with named timelines. If its menu is absent, check Package Manager and the Console for errors resolving the Studio packages. A developer connects a different input source, writes a new follower response, or attaches physics, animation and Needle to this mechanic. [Influence playground designer guide](https://github.com/IAFahim/bond/blob/main/unity/BondPlayground/Assets/BondInfluencePlayground/Designer%20Guide.md)
+
+## Push your own prop with a Force clip
+
+This recipe needs the [Force adapter](https://github.com/IAFahim/tl.unity/pull/89) and the Force pack.
+
+1. In a saved URP scene, put a cube at the origin in a SubScene. Create a timeline with **Project > Create > Tl > Timeline**. Select the timeline asset and set **When it ends** to **Stop**. Assign the asset to the cube's **Playable Director** and tick **Play On Awake**.
+2. Select the cube and open **Window > Sequencing > Timeline**. Choose **+ > Force > Force**, then right-click that track and choose **Add Tl Clip**. Select the clip. Set **Start** to `0 s`, **Duration** to `2 s`, **Direction** to `(1, 0, 0)` and **Strength** to `2`. In **Falloff**, set the endpoints at time `0` and `1` to value `1` and keep the curve horizontal.
+3. Play. In **Window > Entities > Hierarchy**, inspect the cube's **Local Transform**. X reaches about `4 m` and then holds. Stop Play, set **Strength** to `0` and replay. X stays at its initial value. Restore `2` for the baseline. If the track is missing, check `com.tl.pack.force` in Package Manager. If the track exists and the cube stays still, check the Studio `tl.unity` pin, the SubScene, the Director's **Playable** reference and **Play On Awake**.
+
+This adapter moves the transform each tick. Game code supplies collision handling when this push must respect obstacles. [Force adapter and checks](https://github.com/IAFahim/tl.unity/pull/89)
+
+## Show live Stats or Bag values on a HUD
+
+Use a UI package with [Stats and Bag views](https://github.com/IAFahim/tl.unity.ui/pull/6) and install the corresponding pack.
+
+1. Use **Tl > Samples > Build Stats Demo** or **Build Inventory Demo** after importing the corresponding sample. Keep a copy of the scene and timeline before editing. In the main scene, choose **GameObject > Tl UI > Screen** and create the screen. Select **Screen** and add **Tl UI > Tl UI Stats View** or **Tl UI > Tl UI Bag View** with **Add Component**. Drag the component into **Data Source** on **Tl UI Panel**. Leave **Show First Found** enabled in this one-entity sample.
+2. On **Screen**, choose **Layout** to open UI Builder. Use **To Target** bindings. On the Stats screen bind a Label's **Text** to `Health` with `tl-integer` and a ProgressBar's **Value** to `HealthFraction` with **High Value** `1`. On the Bag screen bind a Label's **Text** to `Coin` with `tl-integer`. Set the root's data source type to `TlUi.Packs.TlUiStats, Tl.Unity.UI.Pack.Stats` or `TlUi.Packs.TlUiBag, Tl.Unity.UI.Pack.Inventory` if UI Builder needs the field names.
+3. Play and compare the HUD with the sample readout. The first Stats hit takes health from `100` to `88` at about one second. Set its **Amount** in `Duel.playable` to `0` in Edit mode and replay. Health stays at `100` until the second hit. In Inventory, the `Pickup Coin` marker in `Loot Run.playable` raises **Coin** to `10` at seven seconds. Set that marker's **Count** to `3` and replay for a count of `3`. Restore **Amount** `12` or **Count** `10` when done.
+4. If the view component is absent, check its optional pack and the `tl.unity.ui` pin. If the sample's readout changes and your HUD stays blank, confirm the panel's **Data Source**, the binding path and **To Target** mode. Use a scene with one eligible entity for this recipe. Selecting a particular entity in a multi-player scene needs a game-side **Target** assignment.
+
+[Ready views and package requirements](https://github.com/IAFahim/tl.unity.ui/blob/2f5d783b329c6e2ba8ff1d6da2fcf634637a5267/com.tl.unity.ui/README.md#game-data)
+
+## Spawn sv unit templates from a SubScene
+
+Use an sv revision with [template authoring](https://github.com/IAFahim/sv/pull/154) and regenerate older pack sources first.
+
+1. In Package Manager import **sv Unity Adapter v4 > Samples > Hello sv**. In an empty saved scene, make one SubScene. Inside that SubScene add an empty GameObject with **Sv World Authoring**. Set **Pack** to `Hello.Sv` and **Clock** to **Render Frame**. Keep the default capacity for this check.
+2. Add two cubes in the same SubScene with **Sv Slot Authoring**. Drag the world object into each cube's **World** field. Set **Template** to `hero` on the first and `knight` on the second. Save and Play. In **Window > Entities > Hierarchy**, inspect both cubes for `SvSlot` and `SvSlotCleanup`. Inspect the world entity's `SvFrame` and confirm **Frame** increases.
+3. Stop Play. Change the hero's **Template** to `heroo` and Play again. The Console names the bad template and lists `hero, knight, goblin, dragon`. The mistyped cube has no spawned slot and the knight still has one. Restore `hero` and restart Play to reset.
+4. If **Pack** does not list `Hello.Sv`, open **Window > sv > Pack Authoring** after updating the pin, load the imported sample's `Pack` folder and **Regenerate** with namespace `Hello.Sv` into the sample's `Generated` folder. Wait for compilation. Use one **Sv World Authoring** in this ECS world. The spawner supplies the slots and clock. Your game supplies effects to change health or other values.
+
+[Scene-world authoring and test cases](https://github.com/IAFahim/sv/pull/154)
 
 ## Existing library images
 

@@ -24,6 +24,7 @@ def arg(name):
 phase = "tests" if "-runTests" in args else "compile"
 if "-executeMethod" in args:
     phase = {
+        "ConfirmCompilation": "compile",
         "ImportAllThenQuit": "import",
         "BuildAllThenQuit": "build",
         "OpenForPeople": "open",
@@ -44,6 +45,9 @@ if phase == "compile":
     if scenario == "early":
         log.write_text("Unity started\\n")
         sys.exit(0)
+    if scenario == "no-method":
+        log.write_text("Exiting batchmode successfully now!\\n")
+        sys.exit(0)
     if scenario == "hang":
         def stop(*_):
             time.sleep(0.3)
@@ -56,7 +60,7 @@ if phase == "compile":
     if scenario == "warn":
         log.write_text("Assets/Studio/Demo.cs(1,2): warning CS1000: warning\\n")
     with log.open("a") as file:
-        file.write("Exiting batchmode successfully now!\\n")
+        file.write("STUDIO_COMPILE Loaded the Studio Editor assembly in Unity 7000.0.0a22\\n")
     sys.exit(1 if scenario == "fail" else 0)
 
 scenario = os.environ.get("TEST_SCENARIO", "pass")
@@ -66,6 +70,9 @@ if scenario == "no-results":
     sys.exit(0)
 counts = 'result="Skipped:Ignored" total="2" passed="1" failed="0" skipped="1" inconclusive="0"'
 cases = '<test-case result="Passed" /><test-case result="Skipped" />'
+if scenario == "inconclusive":
+    counts = counts.replace('skipped="1"', 'skipped="0"').replace('inconclusive="0"', 'inconclusive="1"')
+    cases = cases.replace('result="Skipped"', 'result="Inconclusive" fullname="Example.Graphics"')
 if scenario == "all-skipped":
     counts = counts.replace('passed="1"', 'passed="0"').replace('skipped="1"', 'skipped="2"')
     cases = cases.replace('Passed', 'Skipped')
@@ -232,7 +239,7 @@ class GateTests(unittest.TestCase):
         self.assertEqual(code.read_text(), "old package code")
 
     def test_compile_requires_a_completed_log_with_zero_warnings(self):
-        for scenario in ("early", "warn"):
+        for scenario in ("early", "warn", "no-method"):
             with self.subTest(scenario=scenario):
                 result = self.studio("c", COMPILE_SCENARIO=scenario)
                 self.assertNotEqual(result.returncode, 0, result.stdout)
@@ -250,6 +257,11 @@ class GateTests(unittest.TestCase):
         result = self.studio("t")
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertIn("3 of 4 passed", result.stdout)
+
+    def test_inconclusive_case_is_reported_even_when_summary_says_skipped(self):
+        result = self.studio("t", TEST_SCENARIO="inconclusive")
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("Inconclusive test: Example.Graphics", result.stdout)
 
     def test_ci_stops_at_failed_compile_and_keeps_each_run(self):
         result = self.studio("ci", COMPILE_SCENARIO="fail")

@@ -67,6 +67,17 @@ package. Move custom files to a separate folder in Unity and keep obsolete packa
 Use **Studio > Demos > Reset Sample...** after backing up when you want to replace an entire imported sample.
 A fresh Studio checkout can run the gate against clean sample imports.
 
+## Check package independence
+
+After `./s i`, run `python3 eng/audit-unity-packages.py` from the Studio root. The report lists
+cross-library assembly references, including optional bridges that can compile without their providers.
+It also flags runtime classes that directly inherit managed ECS types. Each finding includes a path.
+A graphics or editor bridge may need a managed Unity API, so check how the class is used before changing it.
+
+The audit reads the installed local packages, assembly definitions and C# declarations. It cannot prove that a
+job executed as native code. Run `./s ci` for Unity’s Burst probes, worker tests and scene checks. Exit code
+`1` from the audit means findings need review. Exit code `2` means the audit could not read the project completely.
+
 ## The `s` command
 
 Type `./s` alone for a menu. One letter is enough, and small typos are fine.

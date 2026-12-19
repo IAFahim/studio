@@ -22,15 +22,17 @@ def describe_run(path, required):
     ).format(**counts)
     passed = {case.get("fullname") for case in cases if case.get("result") == "Passed"}
     missing = [name for name in required if name not in passed]
-    if missing:
-        print(f"{summary}. Required tests did not pass: {', '.join(missing)}")
-        return False
     print(summary)
+    if missing:
+        print(f"Required tests did not pass: {', '.join(missing)}")
     failures = [case.get("fullname", "(unnamed)") for case in cases if case.get("result") == "Failed"]
     for name in failures[:15]:
         print(f"Failed test: {name}")
-    accepted = {"Passed", "Skipped", "Skipped:Ignored", "Inconclusive"}
-    return counts["passed"] > 0 and counts["failed"] == 0 and result.get("result") in accepted
+    unresolved = [case.get("fullname", "(unnamed)") for case in cases if case.get("result") == "Inconclusive"]
+    for name in unresolved[:15]:
+        print(f"Inconclusive test: {name}")
+    accepted = {"Passed", "Skipped", "Skipped:Ignored"}
+    return counts["passed"] > 0 and not (missing or failures or unresolved) and result.get("result") in accepted
 
 
 if __name__ == "__main__":

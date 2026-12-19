@@ -88,6 +88,13 @@ namespace Studio.Editor
             StudioWindow.ShowSetupResult(result.Actions, result.Failures);
         }
 
+        public static void ConfirmCompilation()
+        {
+            if (EditorUtility.scriptCompilationFailed)
+                throw new InvalidOperationException("Studio scripts failed to compile.");
+            Debug.Log("STUDIO_COMPILE Loaded the Studio Editor assembly in Unity " + Application.unityVersion);
+        }
+
         public static void ImportAllThenQuit()
         {
             var result = new SetupReport();
