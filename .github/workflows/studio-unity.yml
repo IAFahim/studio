@@ -146,6 +146,11 @@ jobs:
         working-directory: ${{ env.STUDIO_CHECKOUT }}
         run: ./s ci | tee "$STUDIO_LOG_DIR/gate.log"
 
+      - name: Capture the designer views on a graphics runner
+        if: ${{ runner.os == 'Linux' && startsWith(github.ref, 'refs/heads/unity-queue/linux/capture-') }}
+        working-directory: ${{ env.STUDIO_CHECKOUT }}
+        run: python3 eng/capture-designer.py "$STUDIO_LOG_DIR/screenshots"
+
       - name: Save generated Unity metadata
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
         working-directory: ${{ env.STUDIO_CHECKOUT }}

@@ -152,6 +152,18 @@ These images come from the library checkouts. Each caption identifies the sample
 | **SA skeletal playback** | Three recorded ECS frames show one Quaternius walk cycle on five body shapes. | [Local](../libs/com.sa.unity/Documentation~/body-shape-walk.png) · [GitHub](https://github.com/IAFahim/com.sa.unity/blob/3e1434eeb6b50129be38765e1e7873364a3fe485/Documentation~/body-shape-walk.png) |
 | **Humanoid Clips** | Two frames show the same female mannequin playing two clips in Clip Switcher. | [Local](../libs/humanoid-clips/docs/clip-switcher-gpu.png) · [GitHub](https://github.com/IAFahim/humanoid-clips/blob/f725b973780310160a4543e8eac26c29a43ae3cd/docs/clip-switcher-gpu.png) |
 
+### Capture fresh Studio screenshots on Linux
+
+In a Studio checkout with initialized libraries and demos built by `./s d`, use the pinned licensed Unity Editor, a Vulkan driver that works under Xvfb, Python 3.9 or later, `xvfb-run`, `Xvfb`, `xauth` and ImageMagick (`import` and `identify`).
+
+```sh
+python3 eng/capture-designer.py /tmp/studio-shots --unity /path/to/Editor/Unity
+```
+
+Use a new destination outside the checkout. The command copies the built scenes and local packages into a temporary project, adds its Editor helper there, opens a dedicated Xvfb display and cleans up the temporary project. It uses Studio's default Enter Play Mode settings and honors `STUDIO_UNITY_LOCK`. It uses the existing Unity license and package caches.
+
+`manifest.json` names the Walk Program Inspector, Motion and UI clip Inspectors, and the Showcase, Bond Lego, py and Clip Switcher Game views. Each completed row has a matching PNG. Use `editor.log` and `launcher.log` to diagnose a nonzero exit. A timed-out or missing capture is a failure. Review the frames before publishing. The launcher checks the PNG size and colour count, and a visual review confirms the Inspector fields or Game view are legible. Needle uses a separate project and model.
+
 ## Source checks
 
 The steps and expected comparisons use the sample builders, authored defaults, Inspector and HUD code and test assertions below. A Unity run of the full guide is pending.

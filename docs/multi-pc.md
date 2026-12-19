@@ -48,6 +48,8 @@ Push the reviewed Studio SHA as the tip of a branch in `IAFahim/studio`. Put any
 git push origin STUDIO_SHA:refs/heads/unity-queue/linux/TASK
 ```
 
+Use `unity-queue/linux/capture-TASK` on a graphics runner with the [capture dependencies](designer-guide.md#capture-fresh-studio-screenshots-on-linux) to collect the screenshots and capture manifest in the same artifact after the gate passes. A missing capture fails that job.
+
 Alternatively, dispatch the workflow from `main` against a reviewed branch tip.
 
 ```sh
