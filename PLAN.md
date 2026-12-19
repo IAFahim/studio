@@ -10,11 +10,9 @@ Studio pins every library at its own `main` (needle-cs: `master`), except:
 
 | Repo | Pin | Main | Note |
 |---|---|---|---|
-| bond | `a313a0a` | `10c53b4` | same tree: `10c53b4` is the merge commit of bond#42 |
 | humanoid-clips | `f725b97` | `c817102` | main adds a package gate and Package Manager links (#3, #4); it changes `package.json`, so it waits for the Unity gate |
-| py | `a87358b` | (py's own sessions pin it) | bond's `eng/siblings.lock` names py `78d36fa`, so `./s n` reports a bond lock mismatch until bond is re-verified against `a87358b` and re-pinned |
 
-Since bond `61db361` (Bond.Bind), `Sv.Bond` references `../py`, so bond's integration tests and `eng/phone` need `libs/py` checked out. The plain .NET integration last ran green in the cloud at the earlier pins (bond `2f9de6e`, before py joined): bond core 80 tests, integration 98 of 98, the together step 3 of 3, warm allocation 0 B, the Unity smoke line matched (SDK 10.0.116).
+Since bond `61db361` (Bond.Bind), `Sv.Bond` references `../py`, so bond's integration tests and `eng/phone` need `libs/py` checked out. Studio pins py `725fab4` (main through py#86) and bond `81d0bc2` (bond#60), whose `eng/siblings.lock` names that same py, so bond's lock matches studio's pins again. At these pins the plain .NET checks ran green in the cloud (SDK 10.0.116): py 444 tests (442 netstandard), Character 170, Vehicles 120, Unity 40, Examples 25; bond core 83 tests, Bind 14, integration 128 of 128 with every sibling at its pin, the together step 3 of 3, warm allocation 0 B, the Unity smoke line matched. bond's own Unity CI (Linux and Windows) passed on bond#60. The studio Unity gate (`./s c`, `./s t`) has not run at these pins yet.
 
 Every item listed as open below on 2026-12-08 and 2026-12-09 is now closed: tl#705, tl#706, tl#707, tl.unity#76, tl.unity#77, sa-inbetween#6, and bond's sv, tl and sa-motion lock pins. The needle-cs timing tests run behind `LatencyGate` (needle-cs `d070ea6`). Still open: the old-main tl performance work (section 1) and grounded ragdoll recovery (section 2).
 
