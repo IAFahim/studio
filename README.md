@@ -2,8 +2,7 @@
 
 Every library of the stack in one Unity project: **tl** (time), **tl.unity.ui** (screens), **sv** (state),
 **Gi** (space), **SA** (animation), **py** (physics) and **bond** (the glue between them). Open one project, pick a demo, press Play.
-py has no demo in Unity yet: its Unity package is installed and its tests run with the others, and it runs in plain .NET
-(see [Outside Unity](#outside-unity)).
+py also runs in plain .NET (see [Outside Unity](#outside-unity)).
 
 ## Designers: start here (no code)
 
@@ -42,6 +41,12 @@ on the panel is live.
 
 For skeletal animation, choose **Studio > Demos > sa-motion > Clip Switcher**.
 
+For physics, choose **Studio > Build Py Demo** (or **Studio > Demos > py > Py Demo**) and press **Play**. py steps a
+tower and a pyramid of boxes, balls rolling down a ramp, and falling capsules. Click a body to push it. **Rewind and
+replay** (or **R**) puts every body back and replays your pushes, and the panel shows that every replayed tick gives
+the same bits. Every object with a **Py Body** component under the **Py Demo** object is simulated: its shape is sized
+by its scale, and a Mass of 0 makes it static, so you can duplicate, move and retune bodies with no code.
+
 Each library also has demos of its own. Choose **Studio > Demos**: the Studio window lists them, grouped by library.
 Click **Play** next to one.
 
@@ -78,7 +83,7 @@ Type `./s` alone for a menu. One letter is enough, and small typos are fine.
 | Gi | `libs/grid-influence` | influence fields: emitters, sensors, crowds that steer by the field |
 | SA | `libs/com.sa.unity`, `libs/sa-motion` | skeletal animation, motion matching, IK and hit reactions |
 | bond | `libs/bond` | commands and rules, and the playgrounds that put the others together |
-| py | `libs/py` | deterministic physics: rigid bodies, queries, characters and vehicles. Its Unity package is installed and tested; no studio scene uses it yet |
+| py | `libs/py` | deterministic physics: rigid bodies, queries, characters and vehicles. Its Unity package is installed and tested; *Studio > Build Py Demo* shows its rigid bodies and deterministic replay |
 | humanoid-clips | `libs/humanoid-clips` | the characters and animation clips the SA demos play |
 
 Each library keeps its own repository, history and README; this project only brings them together. A change you make

@@ -5,6 +5,7 @@
     "UnityEngine.TestRunner",
     "UnityEditor.TestRunner",
     "Studio.Showcase",
+    "Studio.PyDemo",
     "Bond.Unity.InfluencePlayground",
     "Tl.Unity.UI",
     "Unity.Entities",
