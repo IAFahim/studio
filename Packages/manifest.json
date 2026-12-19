@@ -21,6 +21,7 @@
     "com.sa.unity.tl": "file:../libs/sa-motion/packages/com.sa.unity.tl",
     "com.sa.unity.layers": "file:../libs/sa-motion/packages/com.sa.unity.layers",
     "com.bond.unity": "file:../libs/bond/packages/com.bond.unity",
+    "com.iafahim.py": "file:../libs/py/unity/com.iafahim.py",
     "com.unity.ide.rider": "3.1.1",
     "com.unity.ide.visualstudio": "2.0.29",
     "com.unity.inputsystem": "7.0.0",
@@ -92,6 +93,7 @@
     "com.sa.unity.tl",
     "com.sa.unity.layers",
     "com.bond.unity",
+    "com.iafahim.py",
     "com.humanoid.clips"
   ]
 }

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)" || exit 1
-LIBS="tl tl.unity tl.unity.ui sv grid-influence sa-motion com.sa.unity bond humanoid-clips needle-cs"
+LIBS="tl tl.unity tl.unity.ui sv grid-influence sa-motion com.sa.unity bond py humanoid-clips needle-cs"
 OUT="$ROOT/Logs/s"
 
 ok() { printf 'ok  %s\n' "$*"; }
@@ -381,11 +381,18 @@ open_editor() (
   ok "Unity launch requested (log: Logs/s/open.log)."
 )
 
+studio_sdk() {
+  "$1" --list-sdks 2>/dev/null | sed -n 's/^\(10\.0\.4[0-9]*\) .*/\1/p' | sort -t. -k3 -n | tail -1
+}
+
 dotnet_ready() {
-  [ -x "$HOME/.dotnet/dotnet" ] && export DOTNET_ROOT="$HOME/.dotnet" PATH="$HOME/.dotnet:$PATH"
   export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
   local sdk
-  sdk=$(dotnet --list-sdks 2>/dev/null | sed -n 's/^\(10\.0\.4[0-9]*\) .*/\1/p' | sort -t. -k3 -n | tail -1)
+  sdk=$(studio_sdk dotnet)
+  if [ -x "$HOME/.dotnet/dotnet" ] && { [ -z "$sdk" ] || [ "${sdk##*.}" -lt 404 ]; }; then
+    export DOTNET_ROOT="$HOME/.dotnet" PATH="$HOME/.dotnet:$PATH"
+    sdk=$(studio_sdk dotnet)
+  fi
   if [ -z "$sdk" ] || [ "${sdk##*.}" -lt 404 ]; then
     bad ".NET SDK 10.0.404 or a later 10.0.4xx is needed (needle-cs refuses the runtime older SDKs bring). Install it, then run ./s n again:"
     echo "      curl -fsSL https://dot.net/v1/dotnet-install.sh | bash -s -- --version 10.0.404"
@@ -464,7 +471,7 @@ net() {
   mkdir -p "$OUT"
   git -C "$ROOT" submodule update --init libs/needle-cs > /dev/null 2>&1
   git -C "$ROOT/libs/tl.unity" submodule update --init external/tl-kinds > /dev/null 2>&1
-  for lib in tl tl.unity tl.unity.ui sv grid-influence sa-motion bond needle-cs; do
+  for lib in tl tl.unity tl.unity.ui sv grid-influence sa-motion py bond needle-cs; do
     [ -n "$(git -C "$ROOT/libs/$lib" status --porcelain 2>/dev/null)" ] && bad "$lib has edits: they are tested too"
   done
   echo "Standalone .NET checks at the commits Studio pins (about 30 minutes)."
@@ -475,6 +482,7 @@ net() {
   net_step sv sv env "TL_ROOT=$ROOT/libs/tl" "TL_UNITY_ROOT=$ROOT/libs/tl.unity" bash eng/v3-verify.sh
   net_step grid-influence grid-influence sh -c 'dotnet build Gi.slnx -c Release -m:1 -warnaserror && dotnet test Gi.slnx -c Release --no-build'
   net_step sa-motion sa-motion bash eng/verify.sh --no-unity
+  net_step py py sh -c 'dotnet build py.slnx -c Release && dotnet test py.slnx -c Release --no-build && dotnet test tests/Py.Tests -c Release -p:PyNetStandard=true'
   if [ ! -f "$ROOT/libs/needle-cs/ref/golden/whistle/test/meta.json" ] || [ ! -f "$ROOT/libs/needle-cs/ref/golden/golden.json" ]; then
     echo "    needle-cs makes its reference answers once with Python (15-25 minutes)"
     net_step needle-cs-ref needle-cs needle_reference "$OUT/needle-venv"

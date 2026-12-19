@@ -138,6 +138,14 @@ namespace Studio.Showcase
 
         int LeaderTick(EntityManager entities)
         {
+            int count = playbacks.CalculateEntityCount();
+            if (count == 0) return 0;
+            if (count == 1)
+            {
+                var leader = playbacks.GetSingletonBuffer<Playback>(true);
+                return leader.Length > 0 ? leader[0].Tick : 0;
+            }
+
             using var playing = playbacks.ToEntityArray(Allocator.Temp);
             foreach (var entity in playing)
             {

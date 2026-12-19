@@ -13,6 +13,7 @@ What to build next and the rules for it: [BRIEF.md](BRIEF.md).
 | bond | https://github.com/IAFahim/bond.git | links between entities, sv and tl bridges | `src/`, `tests/` (no solution file) |
 | Gi (grid-influence) | https://github.com/IAFahim/grid-influence.git | influence grid, sensing, emission | `Gi.slnx` |
 | sa-motion | https://github.com/IAFahim/sa-motion.git | animation: motion, sampling, shape, balance | `SA.Motion.sln` |
+| py | https://github.com/IAFahim/py.git | physics: rigid bodies, queries, characters, vehicles, snapshots | `py.slnx` |
 | needle-cs | https://github.com/IAFahim/needle-cs.git | small tool-calling model, voice to tool call | `src/`, `tests/` (no solution file) |
 | sa-inbetween | https://github.com/IAFahim/sa-inbetween.git | clip generation tools and apps | `SA.Inbetween.sln` |
 
@@ -29,6 +30,7 @@ Use the .NET 10 SDK. Read each repo's `AGENTS.md` first: it holds that repo's fu
 | bond | `dotnet test tests/Bond.Tests -c Release`, `dotnet test tests/Bond.Integration.Tests -c Release` | none yet |
 | Gi | `dotnet build Gi.slnx -c Release -m:1`, `dotnet test Gi.slnx -c Release --no-build` | `dotnet run --project benchmarks -c Release --no-build -- --verify` |
 | sa-motion | `bash eng/dotnet_test.sh <tests csproj>` (runs net10.0 and netstandard2.1) | `eng/c15_measure.py`, `eng/stage_cost_probe.py` |
+| py | `dotnet build py.slnx -c Release`, `dotnet test py.slnx -c Release --no-build`, `dotnet test tests/Py.Tests -c Release -p:PyNetStandard=true`, goldens: `dotnet tools/Py.Golden/bin/Release/net10.0/Py.Golden.dll -w 4 -o /tmp/g` against `tests/Py.Tests/Golden` | `benchmarks/Py.Micro`, `Py.Bench`, `Py.Character.Bench`, `Py.Vehicles.Bench` (BenchmarkDotNet); `dotnet run -c Release --project tools/Py.Audit` must print 0 missing |
 | needle-cs | `tools/fetch.sh`, then `dotnet test tests/Needle.Tests -c Release` | `needle bench-e2e …`, compared with `tools/bench_ab.py` |
 
 ## Rules for speed work
