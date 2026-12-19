@@ -3,7 +3,6 @@ set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)" || exit 1
 LIBS="tl tl.unity tl.unity.ui sv grid-influence sa-motion com.sa.unity bond py humanoid-clips needle-cs"
 OUT="${STUDIO_LOG_DIR:-$ROOT/Logs/s}"
-case "$OUT" in /* | [A-Za-z]:/*) ;; *) OUT="$ROOT/$OUT" ;; esac
 
 ok() { printf 'ok  %s\n' "$*"; }
 bad() { printf '!   %s\n' "$*"; }
@@ -12,6 +11,18 @@ want_version() { sed -n 's/\r$//; s/^m_EditorVersion: //p' "$ROOT/ProjectSetting
 want_changeset() { sed -n 's/\r$//; s/^m_EditorVersionWithRevision: .*(\(.*\))/\1/p' "$ROOT/ProjectSettings/ProjectVersion.txt"; }
 
 windows() { [[ "$OSTYPE" = msys* || "$OSTYPE" = cygwin* ]]; }
+
+project_relative_path() {
+  if windows; then
+    (cd "$ROOT" && cygpath -au "$1")
+  elif [[ "$1" = /* ]]; then
+    printf '%s\n' "$1"
+  else
+    printf '%s/%s\n' "$ROOT" "$1"
+  fi
+}
+
+OUT=$(project_relative_path "$OUT") || exit 1
 
 editor_in() {
   local path=$1 exe
@@ -233,8 +244,8 @@ exit_batch() {
 }
 
 with_batch_editor() {
-  local exe status
-  unity_lock="${STUDIO_UNITY_LOCK:-$ROOT/Logs/s/unity.lock}"
+  local exe code
+  unity_lock=$(project_relative_path "${STUDIO_UNITY_LOCK:-$ROOT/Logs/s/unity.lock}") || return 1
   unity_pid=""
   exe=$(editor) || return 1
   take_unity_lock "$unity_lock" || return 1
@@ -242,6 +253,18 @@ with_batch_editor() {
   trap 'exit_batch 129' HUP
   trap 'exit_batch 130' INT
   trap 'exit_batch 143' TERM
+  run_batch_editor "$exe" "$@"
+  code=$?
+  trap '' HUP INT TERM
+  trap - EXIT
+  rmdir "$unity_lock" || code=1
+  trap - HUP INT TERM
+  return "$code"
+}
+
+run_batch_editor() {
+  local exe=$1 status
+  shift
   project_is_open
   status=$?
   if [ "$status" = 0 ]; then
@@ -368,8 +391,8 @@ test_batch() {
 }
 
 run_tests() {
-  local exe=$1 results=$2 failed=0 mode code xml log summary
-  local -a python=(python3) platforms=(EditMode PlayMode)
+  local exe=$1 results=$2 require_showcase=${3:-0} failed=0 mode code xml log summary
+  local -a python=(python3) platforms=(EditMode PlayMode) required=()
   case "${S_TEST_PLATFORM:-}" in
     "") ;;
     EditMode|PlayMode) platforms=("$S_TEST_PLATFORM") ;;
@@ -389,7 +412,13 @@ run_tests() {
     log="$results/$mode.log"
     batch "$exe" -runTests -testPlatform "$mode" ${S_TEST_FILTER:+-testFilter "$S_TEST_FILTER"} -testResults "$xml" -logFile "$log"
     code=$?
-    if summary=$("${python[@]}" "$ROOT/eng/unity-test-results.py" "$xml"); then
+    if [ "$mode" = PlayMode ] && [ "$require_showcase" = 1 ]; then
+      required=(
+        Studio.Showcase.Tests.StudioShowcaseTests.EveryLibraryRunsTogether
+        Studio.Showcase.Tests.StudioShowcaseTests.ThePanelDrawsTheLiveNumbers
+      )
+    fi
+    if summary=$("${python[@]}" "$ROOT/eng/unity-test-results.py" "$xml" "${required[@]}"); then
       if check_batch_log "$code" "$log" "$mode"; then
         ok "$mode: $summary ($xml)"
       else
@@ -409,15 +438,22 @@ ci() { with_batch_editor ci_batch; }
 ci_batch() {
   OUT=$(mktemp -d "$OUT/ci.XXXXXX") || return 1
   printf 'Unity gate logs: %s\n' "$OUT"
-  compile_batch "$1" && run_tests "$1" "$OUT"
+  compile_batch "$1" || return 1
+  if [ -n "${S_TEST_FILTER:-}${S_TEST_PLATFORM:-}" ]; then
+    run_tests "$1" "$OUT"
+  else
+    build_demos "$1" && run_tests "$1" "$OUT" 1
+  fi
 }
 
 demos() { with_batch_editor demos_batch; }
 
 demos_batch() {
+  check_license && refresh_samples && build_demos "$1"
+}
+
+build_demos() {
   local exe=$1 phase method code log
-  check_license || return 1
-  refresh_samples || return 1
   for phase in import build; do
     case "$phase" in
       import) method=ImportAllThenQuit ;;
@@ -428,21 +464,19 @@ demos_batch() {
     batch "$exe" -quit -executeMethod "Studio.Editor.StudioDemos.$method" -logFile "$log"
     code=$?
     if [ -f "$log" ]; then sed -n 's/^.*STUDIO_DEMO /    /p' "$log"; fi
-    if [ "$code" != 0 ] || [ ! -f "$log" ]; then
+    if ! check_batch_log "$code" "$log" "Demo $phase"; then
       if grep -qiE 'no valid unity editor license|no valid licen[cs]e|licen[cs]e is not active' "$log" 2>/dev/null; then
-        bad "Unity could not start without an active license."
         license_guidance
-      else
-        bad "Demo $phase failed (exit $code, log: Logs/s/demos-$phase.log)."
       fi
       return 1
     fi
+    ok "Demo $phase (log: $log)"
   done
-  ok "Demos are set up. Run ./s o and pick one in the Studio window."
 }
 
 open_editor() (
-  local exe pid lock="${STUDIO_UNITY_LOCK:-$ROOT/Logs/s/unity.lock}" status
+  local exe pid lock status
+  lock=$(project_relative_path "${STUDIO_UNITY_LOCK:-$ROOT/Logs/s/unity.lock}") || return 1
   project_is_open
   status=$?
   if [ "$status" = 0 ]; then

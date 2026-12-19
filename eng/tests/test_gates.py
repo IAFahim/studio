@@ -21,10 +21,22 @@ args = sys.argv[1:]
 def arg(name):
     return Path(args[args.index(name) + 1])
 
+phase = "tests" if "-runTests" in args else "compile"
+if "-executeMethod" in args:
+    phase = {
+        "ImportAllThenQuit": "import",
+        "BuildAllThenQuit": "build",
+        "OpenForPeople": "open",
+    }[args[args.index("-executeMethod") + 1].rsplit(".", 1)[-1]]
 with open(os.environ["UNITY_CALLS"], "a") as calls:
-    calls.write(("tests" if "-runTests" in args else "compile") + "\\n")
+    calls.write(phase + "\\n")
 log = arg("-logFile")
-if "-runTests" not in args:
+if phase in {"import", "build", "open"}:
+    log.write_text("STUDIO_DEMO " + phase + "\\n")
+    if phase == "open":
+        time.sleep(0.5)
+    sys.exit(1 if phase == os.environ.get("DEMO_FAIL") else 0)
+if phase == "compile":
     scenario = os.environ.get("COMPILE_SCENARIO", "pass")
     if scenario == "early":
         log.write_text("Unity started\\n")
@@ -56,6 +68,16 @@ if scenario == "all-skipped":
     cases = cases.replace('Passed', 'Skipped')
 if scenario == "inconsistent":
     cases = cases.replace('Passed', 'Failed')
+if arg("-testPlatform").name == "PlayMode" and scenario in ("pass", "showcase-skipped"):
+    namespace = "Studio.Showcase.Tests.StudioShowcaseTests"
+    live_numbers = "Skipped" if scenario == "showcase-skipped" else "Passed"
+    cases += f'<test-case fullname="{namespace}.EveryLibraryRunsTogether" result="Passed" />'
+    cases += f'<test-case fullname="{namespace}.ThePanelDrawsTheLiveNumbers" result="{live_numbers}" />'
+    counts = counts.replace('total="2"', 'total="4"')
+    if live_numbers == "Skipped":
+        counts = counts.replace('passed="1"', 'passed="2"').replace('skipped="1"', 'skipped="2"')
+    else:
+        counts = counts.replace('passed="1"', 'passed="3"')
 if scenario == "malformed":
     cases = "<test-case"
 arg("-testResults").write_text(f"<test-run {counts}>{cases}</test-run>\\n")
@@ -101,6 +123,8 @@ class GateTests(unittest.TestCase):
         self.project.mkdir()
         (self.project / "Packages").mkdir()
         (self.project / "Packages/manifest.json").write_text('{"dependencies": {}}\n')
+        (self.project / "ProjectSettings").mkdir()
+        (self.project / "ProjectSettings/ProjectVersion.txt").write_text("m_EditorVersion: 7000.0.0a22\n")
         for path in ("s", "eng/unity-test-results.py"):
             destination = self.project / path
             destination.parent.mkdir(parents=True, exist_ok=True)
@@ -160,11 +184,36 @@ class GateTests(unittest.TestCase):
         self.assertEqual(self.calls.read_text().splitlines(), ["compile"])
         result = self.studio("ci")
         self.assertEqual(result.returncode, 0, result.stdout)
-        self.assertEqual(self.calls.read_text().splitlines(), ["compile", "compile", "tests", "tests"])
+        self.assertEqual(self.calls.read_text().splitlines(), ["compile", "compile", "import", "build", "tests", "tests"])
         runs = list(self.logs.glob("ci.*"))
         self.assertEqual(len(runs), 2)
         self.assertEqual(sum((run / "compile.log").exists() for run in runs), 2)
         self.assertEqual(sum((run / "PlayMode.xml").exists() for run in runs), 1)
+
+    def test_full_ci_stops_when_a_demo_fails(self):
+        result = self.studio("ci", DEMO_FAIL="build")
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(self.calls.read_text().splitlines(), ["compile", "import", "build"])
+
+    def test_full_ci_requires_showcase_tests(self):
+        result = self.studio("ci", TEST_SCENARIO="showcase-skipped")
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("Required tests did not pass:", result.stdout)
+        self.assertIn("StudioShowcaseTests.ThePanelDrawsTheLiveNumbers", result.stdout)
+        result = self.studio("t", TEST_SCENARIO="showcase-skipped")
+        self.assertEqual(result.returncode, 0, result.stdout)
+
+    def test_go_releases_batch_lock_before_opening_editor(self):
+        self.prepare_llm()
+        self.executable("unity", "#!/usr/bin/env bash\nexit 1\n")
+        result = self.studio("g")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(self.calls.read_text().splitlines(), ["import", "build", "open"])
+        lock = Path(self.env["STUDIO_UNITY_LOCK"])
+        deadline = time.monotonic() + 3
+        while lock.exists() and time.monotonic() < deadline:
+            time.sleep(0.025)
+        self.assertFalse(lock.exists())
 
     def test_compile_preserves_outputs_through_a_linked_library(self):
         outside = self.root / "outside"
@@ -250,6 +299,29 @@ class GateTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0, result.stdout)
         self.assertIn(self.pin, result.stdout)
 
+    def test_meta_artifact_saves_root_and_library_files_and_excludes_ignored_outputs(self):
+        self.prepare_llm()
+        target = self.project / "Assets"
+        target.mkdir()
+        studio_meta = target / "Scene with space.unity.meta"
+        studio_meta.write_text("Studio GUID")
+        library_meta = self.project / "libs/example/Fixture.asset.meta"
+        library_meta.write_text("Library GUID")
+        (self.project / ".gitignore").write_text("/Assets/Generated*\n")
+        (target / "Generated.asset.meta").write_text("Ignored")
+        self.logs.mkdir()
+        result = self.run_command(
+            ["bash", str(ROOT / "eng/unity-meta.sh"), str(self.logs)], self.project,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout)
+        reported = self.logs / "meta"
+        self.assertEqual(
+            sorted(path.relative_to(reported).as_posix() for path in reported.rglob("*.meta")),
+            ["Assets/Scene with space.unity.meta", "libs/example/Fixture.asset.meta"],
+        )
+        self.assertEqual((reported / "Assets/Scene with space.unity.meta").read_text(), "Studio GUID")
+        self.assertEqual((reported / "libs/example/Fixture.asset.meta").read_text(), "Library GUID")
+
     def test_llm_validates_names_overrides_and_lock_before_docker(self):
         self.prepare_llm()
         for args in (
@@ -285,7 +357,7 @@ class GateTests(unittest.TestCase):
         self.assertEqual(sum(bool(list(run.glob("logs/ci.*/PlayMode.xml"))) for run in runs), 1)
         self.assertEqual(sum((run / "project").exists() for run in runs), 1)
         self.assertEqual(sum(self.override in run.joinpath("pins.txt").read_text() for run in runs), 1)
-        self.assertEqual(self.calls.read_text().splitlines(), ["compile", "compile", "tests", "tests"])
+        self.assertEqual(self.calls.read_text().splitlines(), ["compile", "compile", "import", "build", "tests", "tests"])
 
 
 if __name__ == "__main__":
