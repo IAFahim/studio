@@ -4,6 +4,20 @@ Everything still open across the libraries, in the order it should land. Anyone 
 
 Steps marked **Unity gate** need a machine with Unity 7000.0.0a22 and this studio checkout: `./s c` (compile, must show 0 warnings) and `./s t` (EditMode and PlayMode). `./s n` runs every library's plain .NET checks at the pinned commits.
 
+## State on 2026-12-19
+
+Studio pins every library at its own `main` (needle-cs: `master`), except:
+
+| Repo | Pin | Main | Note |
+|---|---|---|---|
+| bond | `a313a0a` | `10c53b4` | same tree: `10c53b4` is the merge commit of bond#42 |
+| humanoid-clips | `f725b97` | `c817102` | main adds a package gate and Package Manager links (#3, #4); it changes `package.json`, so it waits for the Unity gate |
+| py | `a87358b` | (py's own sessions pin it) | bond's `eng/siblings.lock` names py `78d36fa`, so `./s n` reports a bond lock mismatch until bond is re-verified against `a87358b` and re-pinned |
+
+Since bond `61db361` (Bond.Bind), `Sv.Bond` references `../py`, so bond's integration tests and `eng/phone` need `libs/py` checked out. The plain .NET integration last ran green in the cloud at the earlier pins (bond `2f9de6e`, before py joined): bond core 80 tests, integration 98 of 98, the together step 3 of 3, warm allocation 0 B, the Unity smoke line matched (SDK 10.0.116).
+
+Every item listed as open below on 2026-12-08 and 2026-12-09 is now closed: tl#705, tl#706, tl#707, tl.unity#76, tl.unity#77, sa-inbetween#6, and bond's sv, tl and sa-motion lock pins. The needle-cs timing tests run behind `LatencyGate` (needle-cs `d070ea6`). Still open: the old-main tl performance work (section 1) and grounded ragdoll recovery (section 2).
+
 ## State on 2026-12-08
 
 Landed on main today from the cloud performance rounds, each verified locally and in a combined studio Unity gate (0 warnings, every library test green):

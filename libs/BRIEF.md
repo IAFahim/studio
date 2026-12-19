@@ -16,7 +16,7 @@ A set of small, engine-portable C# libraries that together run a game's simulati
 | needle-cs | Small on-device model: tokenizer, inference, voice to tool call | vocabulary, weights, activations |
 | sa-inbetween | Clip generation tools and ONNX network glue | tensors, poses |
 
-Each core runs in plain .NET 10 and netstandard2.1 with no Unity. The Unity packages (tl.unity, com.sa.unity, the `unity/` folders) are thin adapters that add Burst, ECS and editor tools. Studio pins every library and runs them all in one Unity project and in one plain .NET integration run.
+Each core runs in plain .NET 10 and netstandard2.1 with no Unity. The Unity packages (tl.unity, com.sa.unity, the `unity/` folders) are thin adapters that add Burst, ECS and editor tools. Studio pins every library except sa-inbetween (the `sa` superproject pins that one) and runs them all in one Unity project and in one plain .NET integration run (`./s n`).
 
 "God tier" means three things, in this order:
 
@@ -114,7 +114,7 @@ The studio integration test that rewinds and replays 30 frames for 4,096 entitie
 ### 5.8 sa-inbetween
 
 - Zero-copy tensor marshalling between ONNX Runtime and poses, building on the last ZIP.
-- Pull request #5 (generation-checked clip handles and related fixes) is in review; do not duplicate it.
+- Pull request #5 (generation-checked clip handles and related fixes) merged on 2026-12-07 (`7493ddf`); build on it.
 
 ### 5.9 Cross-cutting
 
@@ -141,13 +141,10 @@ One x64 machine with AVX2 for now. Use `Vector128` and `Vector256` (AVX2) with s
 
 ## 8. Open items you can take now
 
-These are concrete and ready. Each names its base.
+These are concrete and ready.
 
-1. **tl pull request #704, three review findings** (base: tl `codex/council-fixes` at `1339e7c5`, tl.unity `codex/council-port` at `4649454`; details in the pull request comments):
-   - P1: a Unity live swap of timeline A while a slot plays B (reached from A through `Next`) leaves B's saved return point at an A tick past A's new length; rewinding B restores it unclamped and can read past A's pulse lookup. Clamp or invalidate return points into a swapped timeline, in both hosts.
-   - P2: a pulse that fires while its kind is disabled is dropped by .NET but held and applied after re-enable by Unity, and Unity's entry and provenance buffers keep growing while the kind stays disabled. Pick one rule, make both hosts follow it, and bound the buffers.
-   - P2: `KindTable.StorageBytesPerRow` and `KindStore.GetStats` ignore the 4-byte firing cell beside each inline entry.
-2. **tl performance ZIP patch, rebased.** The `tl.patch` from the last ZIP (library assembly, playback images) touches `KindTable.cs`, `LibraryAssembler.cs` and `PlaybackModel.cs`, which #704 changes. Rebase it onto #704's head (or on main after #704 merges).
+1. **tl pull request #704, three review findings: done.** #704 merged on 2026-12-07 with all three: a reload, publish or swap starts a fresh return-point history (the P1 swap through `Next`), a pulse whose kind is disabled at delivery is dropped on both hosts (tl#708), and the storage accounting counts the firing cell. Base tl work on tl `main`.
+2. **tl performance ZIP patch: port it.** The `tl.patch` from the last ZIP (library assembly, playback images) predates #704's storage. Port it onto tl `main` piece by piece (PLAN.md section 1); never replace `KindTable.cs` or `PlaybackModel.cs` wholesale.
 3. **Everything in section 5**, one patch at a time, highest first.
 
 ## 9. How we will take your work

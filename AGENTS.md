@@ -9,7 +9,7 @@ Hard rules that bite here:
 
 - Decide, do not ask (15). Own the issues (17), in the repo of the library they are about.
 - Libraries never reference each other (19). This project is a host: it may join them, they never learn about it.
-- One Unity process at a time (6): `mkdir /home/os/GitHub/_work/unity.lock` before Unity runs, `rmdir` after.
+- One Unity process at a time (6): `mkdir /home/os/GitHub/_work/unity.lock` before Unity runs, `rmdir` after. `./s` takes its own lock at `$STUDIO_UNITY_LOCK` (default `Logs/s/unity.lock`, one per checkout); on a machine shared with other checkouts, set it to the machine's lock.
 - Never hand-edit Unity-serialized files (8). Zero warnings from our code (22): `Assets/Studio` has none; the libraries' own warnings are listed below.
 - Unity 7000.0.0a22. 7000.0.0a23 exists; moving to it is its own step, done when no other session is running Unity, because every script on the machine picks the newest editor.
 
@@ -42,6 +42,7 @@ Who uses it:
 | bond | `libs/bond` | `com.bond.unity` | glue: commands, rules, and the playgrounds that join the others |
 | py | `libs/py` | `com.iafahim.py` | physics: deterministic rigid bodies, queries, characters and vehicles; references no other library (bond's `Sv.Bond` joins it to the rest) |
 | humanoid-clips | `libs/humanoid-clips` | `com.humanoid.clips` | animation assets: the characters and clips the SA demos play |
+| needle-cs | `libs/needle-cs` | none here | the small on-device model; its Unity demo is a separate project (`libs/needle-cs/unity/NeedleDemo`), and `./s n` runs its .NET tests |
 | studio | `Assets/Studio` | `Studio.Editor` (editor only), `Studio.Showcase`, `Studio.Showcase.Tests` | host: lists, imports and builds the demos; the showcase glue (the host may reference every library; libraries never reference each other) |
 
 `libs/tl.unity` has submodules of its own (`external/`); its Unity package does not need them, so `./s i` does not fetch them.
@@ -70,17 +71,11 @@ Who uses it:
 
 ## Known warnings (in the libraries, shown because `file:` installs show them)
 
-`./s c` compiles every assembly from scratch (it deletes `Library/Bee` first), so these counts are real. Each row has an issue in its library.
-
-| Library | Count | What | Issue |
-|---|---|---|---|
-| tl (Stats pack) | 1 | `TLGEN114` on `Health.Max`: wire it or remove it is an open owner decision. `#pragma warning disable` does not silence it in Unity. | tl#699 |
-
-Every other library, the imported samples and the studio's own code: 0.
+`./s c` compiles every assembly from scratch (it deletes `Library/Bee` first), so its count is real. None are known: the last one, tl's `TLGEN114` on `Health.Max` (tl#699), was fixed by tl#700 on 2026-12-06, and the studio Unity gates of 2026-12-08 and 2026-12-09 (PLAN.md) compiled with 0 warnings. A new warning gets a row here and an issue in its library.
 
 ## GPU-only tests
 
-Every EditMode and PlayMode test passes in `./s t` (2026-12-05: EditMode 719 of 777, PlayMode 270 of 279, 0 failed). Tests that need a GPU skip or are inconclusive there, because `./s t` runs with `-nographics`. To run them, use a batch run with graphics: `Unity -batchmode -force-vulkan -projectPath . -runTests -testPlatform PlayMode -testFilter <name>`, with no `-nographics`. Example: `ClipSwitcherTests.OnAGpuTheMannequinsSkinMovesWhileTheTimelinePlays`, which reads SA's skin matrices twice and passes on an RTX 3060.
+Every EditMode and PlayMode test passes in `./s t` (2026-12-09 gate `tlland2`: EditMode 956 of 1064, PlayMode 412 of 421, 0 failed). Tests that need a GPU skip or are inconclusive there, because `./s t` runs with `-nographics`. To run them, use a batch run with graphics: `Unity -batchmode -force-vulkan -projectPath . -runTests -testPlatform PlayMode -testFilter <name>`, with no `-nographics`. Example: `ClipSwitcherTests.OnAGpuTheMannequinsSkinMovesWhileTheTimelinePlays`, which reads SA's skin matrices twice and passes on an RTX 3060.
 
 ## Kinds: 65 here, Tl allows 64
 
