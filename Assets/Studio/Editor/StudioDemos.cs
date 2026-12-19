@@ -46,7 +46,7 @@ namespace Studio.Editor
         public static List<StudioDemo> All(StudioSettings settings)
         {
             var demos = new List<StudioDemo>();
-            var builderTypes = new HashSet<Type>(MenuItems().Where(item => !settings.MenuItemsNeverRun.Contains(item.Key)).Select(item => item.Value.DeclaringType));
+            var builderTypes = new HashSet<Type>(MenuItems().Where(item => RunsInSetUp(settings, item.Key)).Select(item => item.Value.DeclaringType));
             foreach (var package in LibraryPackages())
                 foreach (var sample in Sample.FindByPackage(package.name, null))
                 {
@@ -340,7 +340,7 @@ namespace Studio.Editor
                     result.Add("Kept the existing " + sample.displayName + " assets.");
                     const string control = "Tl/Samples/Build Control Demo";
                     if (sample.displayName == "Force demo" && imported.Count == 1 &&
-                        menuItems.ContainsKey(control) && !settings.MenuItemsNeverRun.Contains(control) &&
+                        menuItems.ContainsKey(control) && RunsInSetUp(settings, control) &&
                         MissingControlDemo(imported[0]))
                         yield return control;
                 }
@@ -356,8 +356,14 @@ namespace Studio.Editor
             }
 
             foreach (var item in menuItems)
-                if (typesInSamples.Contains(item.Value.DeclaringType) && !settings.MenuItemsNeverRun.Contains(item.Key))
+                if (typesInSamples.Contains(item.Value.DeclaringType) && RunsInSetUp(settings, item.Key))
                     yield return item.Key;
+        }
+
+        static bool RunsInSetUp(StudioSettings settings, string menu)
+        {
+            var name = menu.Substring(menu.LastIndexOf('/') + 1);
+            return name.StartsWith("Build ", StringComparison.Ordinal) && !settings.MenuItemsNeverRun.Contains(menu);
         }
 
         static bool MissingControlDemo(string folder)
