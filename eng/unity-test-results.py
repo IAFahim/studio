@@ -26,6 +26,9 @@ def describe_run(path, required):
         print(f"{summary}. Required tests did not pass: {', '.join(missing)}")
         return False
     print(summary)
+    failures = [case.get("fullname", "(unnamed)") for case in cases if case.get("result") == "Failed"]
+    for name in failures[:15]:
+        print(f"Failed test: {name}")
     accepted = {"Passed", "Skipped", "Skipped:Ignored", "Inconclusive"}
     return counts["passed"] > 0 and counts["failed"] == 0 and result.get("result") in accepted
 

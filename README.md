@@ -60,6 +60,13 @@ Click **Play** next to one.
 choose **Studio > Rebuild Showcase...** and save the scene when you want to keep the changes.
 Run custom builders listed in **Studio > Settings > More Builders** from their own menus in Unity.
 
+Before compiling, testing or building demos, `./s` checks that C# and assembly files in imported library samples match
+their package sources. It reports changed, missing and unmatched code and stops before Unity starts. The check leaves
+your files in place. To keep your changes, back up the sample outside `Assets` and compare the listed code with its
+package. Move custom files to a separate folder in Unity and keep obsolete package code outside `Assets`.
+Use **Studio > Demos > Reset Sample...** after backing up when you want to replace an entire imported sample.
+A fresh Studio checkout can run the gate against clean sample imports.
+
 ## The `s` command
 
 Type `./s` alone for a menu. One letter is enough, and small typos are fine.

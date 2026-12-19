@@ -92,12 +92,15 @@ namespace Studio.Editor
         {
             var result = new SetupReport();
             ImportAll(result);
+            Report("Completed import with " + result.Failures.Count + " failures.");
             EditorApplication.Exit(result.Failures.Count == 0 ? 0 : 1);
         }
 
         public static void BuildAllThenQuit()
         {
-            EditorApplication.Exit(BuildAll().Count == 0 ? 0 : 1);
+            var failures = BuildAll().Count;
+            Report("Completed build with " + failures + " failures.");
+            EditorApplication.Exit(failures == 0 ? 0 : 1);
         }
 
         static IEnumerable<string> ImportedFolders(Sample sample)

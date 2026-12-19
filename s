@@ -296,51 +296,84 @@ batch() {
 sample_list() {
   awk '
     function value(line) { sub(/^[^:]*:[[:space:]]*"/, "", line); sub(/".*$/, "", line); return line }
-    /"samples"[[:space:]]*:/ { inside = 1; next }
-    !inside && top == "" && /"displayName"[[:space:]]*:/ { top = value($0) }
-    inside && /"displayName"[[:space:]]*:/ { name = value($0) }
-    inside && /"path"[[:space:]]*:/ { path = value($0) }
-    inside && /}/ { if (name != "" && path != "") print top "\t" name "\t" path; name = ""; path = "" }
+    /^[[:space:]]*"samples"[[:space:]]*:/ { inside = ($0 !~ /\]/); next }
+    !inside && top == "" && /^[[:space:]]*"displayName"[[:space:]]*:/ { top = value($0) }
+    inside && /^[[:space:]]*"displayName"[[:space:]]*:/ { name = value($0) }
+    inside && /^[[:space:]]*"path"[[:space:]]*:/ { path = value($0) }
+    inside && /^[[:space:]]*}/ { if (name != "" && path != "") samples[++count] = name "\t" path; name = ""; path = "" }
     inside && /^[[:space:]]*\]/ { inside = 0 }
+    END { if (top != "") { print top; for (i = 1; i <= count; i++) print samples[i] } }
   ' "$1"
 }
 
-refresh_samples() {
-  local packages package top name path source copy resolved links file relative copied=0 removed=0 before names=""
+sample_code_files() {
+  find "$1" -type f \( -iname '*.cs' -o -iname '*.asmdef' -o -iname '*.asmref' \) -print0
+}
+
+check_sample_copy() (
+  set -o pipefail
+  local copy=$1 source=$2 resolved links file relative failed=0
+  resolved=$(cd "$copy" && pwd -P) || return 1
+  links=$(find "$copy" -type l -print -quit) || return 1
+  if [[ "$resolved" != "$copy" || "$resolved" != "$ROOT/Assets/Samples/"* || -n "$links" ]]; then
+    bad "Imported sample contains a linked path: ${copy#"$ROOT"/}"
+    return 1
+  fi
+  if [ -n "$source" ]; then
+    if [ ! -d "$source" ]; then
+      bad "Package sample directory is missing: ${source#"$ROOT"/}"
+      return 1
+    fi
+    sample_code_files "$source" | (
+      while IFS= read -r -d '' file; do
+        relative=${file#"$source"/}
+        if ! cmp -s "$file" "$copy/$relative"; then
+          bad "Missing or differing sample code: ${copy#"$ROOT"/}/$relative (package: ${file#"$ROOT"/})"
+          failed=1
+        fi
+      done
+      exit "$failed"
+    ) || failed=1
+  fi
+  sample_code_files "$copy" | (
+    while IFS= read -r -d '' file; do
+      relative=${file#"$copy"/}
+      if [ -n "$source" ] && [ -f "$source/$relative" ]; then continue; fi
+      bad "Sample code has no matching package file: ${file#"$ROOT"/}"
+      failed=1
+    done
+    exit "$failed"
+  ) || failed=1
+  exit "$failed"
+)
+
+check_sample_sources() {
+  local packages package records top name path source copy failed=0
   packages=$(sed -n 's/^ *"[^"]*": *"file:\.\.\/\(libs\/[^"]*\)".*/\1/p' "$ROOT/Packages/manifest.json") || return 1
   while IFS= read -r package; do
     [ -n "$package" ] || continue
     [ -f "$ROOT/$package/package.json" ] || continue
-    while IFS=$'\t' read -r top name path; do
-      source="$ROOT/$package/$path"
-      [ -d "$source" ] || continue
-      for copy in "$ROOT/Assets/Samples/$top"/*/"$name"; do
-        [ -d "$copy" ] || continue
-        resolved=$(cd "$copy" && pwd -P) || return 1
-        links=$(find "$resolved" -type l -print -quit) || return 1
-        if [[ "$resolved" != "$copy" || "$resolved" != "$ROOT/Assets/Samples/"* || -n "$links" ]]; then
-          bad "Imported sample contains a linked path: $copy"
-          return 1
+    records=$(sample_list "$ROOT/$package/package.json") || return 1
+    top=${records%%$'\n'*}
+    [ -n "$top" ] || continue
+    for copy in "$ROOT/Assets/Samples/$top"/*/*; do
+      [ -d "$copy" ] || continue
+      source=""
+      while IFS=$'\t' read -r name path; do
+        if [ -n "$path" ] && [ "$name" = "${copy##*/}" ]; then
+          source="$ROOT/$package/$path"
+          break
         fi
-        before=$((copied + removed))
-        while IFS= read -r -d '' file; do
-          relative=${file#"$source"/}
-          cmp -s "$file" "$copy/$relative" && continue
-          mkdir -p "$(dirname "$copy/$relative")" && cp "$file" "$copy/$relative" || return 1
-          copied=$((copied + 1))
-        done < <(find "$source" -type f -print0)
-        while IFS= read -r -d '' file; do
-          relative=${file#"$copy"/}
-          [ -e "$source/$relative" ] && continue
-          rm -f "$file" "$file.meta" || return 1
-          removed=$((removed + 1))
-        done < <(find "$copy" -type f \( -name '*.cs' -o -name '*.asmdef' -o -name '*.asmref' \) -print0)
-        [ $((copied + removed)) = "$before" ] || names="$names, $name"
-      done
-    done < <(sample_list "$ROOT/$package/package.json")
+      done <<< "${records#*$'\n'}"
+      check_sample_copy "$copy" "$source" || failed=1
+    done
   done <<< "$packages"
-  if [ $((copied + removed)) = 0 ]; then ok "imported samples match their packages"
-  else ok "imported samples refreshed from their packages: $copied files copied, $removed removed (${names#, })"; fi
+  if [ "$failed" = 0 ]; then
+    ok "imported sample code matches its packages"
+  else
+    bad "Preserve your edits and reconcile the listed files with the package, or back up the sample and use Studio > Demos > Reset Sample. See README.md."
+    return 1
+  fi
 }
 
 compile() { with_batch_editor compile_batch; }
@@ -352,6 +385,7 @@ check_batch_log() {
   warnings=$(grep -E '(libs|Assets)[/\\].*warning [A-Z]+[0-9]+' "$log" | sort -u)
   if [ "$code" != 0 ] || [ "$errors" != 0 ]; then
     bad "$phase: exit $code, $errors error lines (log: $log)"
+    grep -im 12 -E 'error (CS|BC)[0-9]+|scripts have compiler errors|aborting batchmode due to failure|no valid Unity Editor license' "$log"
     return 1
   fi
   if [ -n "$warnings" ]; then
@@ -367,7 +401,7 @@ compile_batch() {
     bad "Cannot clear compile outputs through a linked Library: $library"
     return 1
   fi
-  refresh_samples || return 1
+  check_sample_sources || return 1
   echo "Compiling every assembly from scratch (a few minutes)."
   rm -rf "$library/Bee" "$library/ScriptAssemblies" || return 1
   rm -f "$log" || return 1
@@ -385,7 +419,7 @@ tests() { with_batch_editor test_batch; }
 
 test_batch() {
   local results
-  refresh_samples || return 1
+  check_sample_sources || return 1
   results=$(mktemp -d "$OUT/tests.XXXXXX") || return 1
   run_tests "$1" "$results"
 }
@@ -412,7 +446,12 @@ run_tests() {
     log="$results/$mode.log"
     batch "$exe" -runTests -testPlatform "$mode" ${S_TEST_FILTER:+-testFilter "$S_TEST_FILTER"} -testResults "$xml" -logFile "$log"
     code=$?
-    if [ "$mode" = PlayMode ] && [ "$require_showcase" = 1 ]; then
+    if [ "$mode" = EditMode ] && [ "$require_showcase" = 1 ]; then
+      required=(
+        Studio.MotionMatching.Tests.StudioWalkProgramTests.SeveralWholeCyclesPreserveTheCurrentStepsElapsedTime
+        Studio.MotionMatching.Tests.StudioWalkProgramTests.ACorruptClockRecoversOnTheNextUpdate
+      )
+    elif [ "$mode" = PlayMode ] && [ "$require_showcase" = 1 ]; then
       required=(
         Studio.Showcase.Tests.StudioShowcaseTests.EveryLibraryRunsTogether
         Studio.Showcase.Tests.StudioShowcaseTests.ThePanelDrawsTheLiveNumbers
@@ -442,14 +481,14 @@ ci_batch() {
   if [ -n "${S_TEST_FILTER:-}${S_TEST_PLATFORM:-}" ]; then
     run_tests "$1" "$OUT"
   else
-    build_demos "$1" && run_tests "$1" "$OUT" 1
+    build_demos "$1" && check_sample_sources && run_tests "$1" "$OUT" 1
   fi
 }
 
 demos() { with_batch_editor demos_batch; }
 
 demos_batch() {
-  check_license && refresh_samples && build_demos "$1"
+  check_license && check_sample_sources && build_demos "$1"
 }
 
 build_demos() {
@@ -468,6 +507,10 @@ build_demos() {
       if grep -qiE 'no valid unity editor license|no valid licen[cs]e|licen[cs]e is not active' "$log" 2>/dev/null; then
         license_guidance
       fi
+      return 1
+    fi
+    if ! grep -Fq "STUDIO_DEMO Completed $phase with 0 failures." "$log"; then
+      bad "Demo $phase: Unity did not record completion (log: $log)"
       return 1
     fi
     ok "Demo $phase (log: $log)"

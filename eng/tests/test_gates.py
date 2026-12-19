@@ -32,7 +32,10 @@ with open(os.environ["UNITY_CALLS"], "a") as calls:
     calls.write(phase + "\\n")
 log = arg("-logFile")
 if phase in {"import", "build", "open"}:
-    log.write_text("STUDIO_DEMO " + phase + "\\n")
+    if phase == os.environ.get("DEMO_EARLY"):
+        log.write_text("Unity started")
+        sys.exit(0)
+    log.write_text("STUDIO_DEMO Completed " + phase + " with 0 failures.\\n")
     if phase == "open":
         time.sleep(0.5)
     sys.exit(1 if phase == os.environ.get("DEMO_FAIL") else 0)
@@ -68,7 +71,12 @@ if scenario == "all-skipped":
     cases = cases.replace('Passed', 'Skipped')
 if scenario == "inconsistent":
     cases = cases.replace('Passed', 'Failed')
-if arg("-testPlatform").name == "PlayMode" and scenario in ("pass", "showcase-skipped"):
+if arg("-testPlatform").name == "EditMode" and scenario in ("pass", "showcase-skipped"):
+    namespace = "Studio.MotionMatching.Tests.StudioWalkProgramTests"
+    cases += f'<test-case fullname="{namespace}.SeveralWholeCyclesPreserveTheCurrentStepsElapsedTime" result="Passed" />'
+    cases += f'<test-case fullname="{namespace}.ACorruptClockRecoversOnTheNextUpdate" result="Passed" />'
+    counts = counts.replace('total="2"', 'total="4"').replace('passed="1"', 'passed="3"')
+if arg("-testPlatform").name == "PlayMode" and scenario in ("pass", "showcase-skipped", "walk-missing"):
     namespace = "Studio.Showcase.Tests.StudioShowcaseTests"
     live_numbers = "Skipped" if scenario == "showcase-skipped" else "Passed"
     cases += f'<test-case fullname="{namespace}.EveryLibraryRunsTogether" result="Passed" />'
@@ -158,6 +166,70 @@ class GateTests(unittest.TestCase):
     def studio(self, command, **environment):
         return self.run_command(["bash", "./s", command], self.project, **environment)
 
+    def sample_folders(self):
+        package = self.project / "libs/example/com.example"
+        source = package / "Samples~/Demo"
+        imported = self.project / "Assets/Samples/Example Package/1.0.0/Demo"
+        source.mkdir(parents=True)
+        imported.mkdir(parents=True)
+        (self.project / "Packages/manifest.json").write_text(
+            '{\n  "dependencies": {\n    "com.example": "file:../libs/example/com.example"\n  }\n}\n'
+        )
+        (package / "package.json").write_text(
+            '{\n  "displayName": "Example Package",\n  "samples": [\n    {\n'
+            '      "displayName": "Demo",\n      "path": "Samples~/Demo"\n    }\n  ]\n}\n'
+        )
+        return source, imported
+
+    def test_sample_check_preserves_authored_data_when_package_code_matches(self):
+        source, imported = self.sample_folders()
+        for folder in (source, imported):
+            (folder / "Movement.cs").write_text("package code")
+        authored = {
+            "Walk.asset": "designer settings",
+            "Demo.unity": "designer's scene",
+            "Walk.asset.meta": "designer's metadata",
+        }
+        for file, text in authored.items():
+            (source / file).write_text("package version")
+            (imported / file).write_text(text)
+        result = self.studio("c")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertEqual({file: (imported / file).read_text() for file in authored}, authored)
+
+    def test_sample_code_conflicts_stop_before_unity_and_leave_local_files(self):
+        source, imported = self.sample_folders()
+        (source / "Movement.cs").write_text("current package code")
+        (source / "Added.asmref").write_text("new package assembly reference")
+        local = {
+            "Movement.cs": "previous package code or a local edit",
+            "Custom.cs": "designer's code",
+            "Custom.cs.meta": "designer's script metadata",
+            "Removed.asmdef": "previous package assembly",
+            "Removed.asmdef.meta": "previous package assembly metadata",
+            "Demo.unity": "authored scene",
+        }
+        for file, text in local.items():
+            (imported / file).write_text(text)
+        result = self.studio("ci")
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertFalse(self.calls.exists(), result.stdout)
+        for file in ("Movement.cs", "Added.asmref", "Custom.cs", "Removed.asmdef"):
+            self.assertIn(file, result.stdout)
+        self.assertIn("Reset Sample", result.stdout)
+        self.assertEqual({p.name: p.read_text() for p in imported.iterdir()}, local)
+
+    def test_code_in_an_old_sample_folder_is_reported_and_preserved(self):
+        _, imported = self.sample_folders()
+        retired = imported.rename(imported.with_name("Retired Sample"))
+        code = retired / "Retired.cs"
+        code.write_text("old package code")
+        result = self.studio("t")
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("Retired Sample/Retired.cs", result.stdout)
+        self.assertFalse(self.calls.exists(), result.stdout)
+        self.assertEqual(code.read_text(), "old package code")
+
     def test_compile_requires_a_completed_log_with_zero_warnings(self):
         for scenario in ("early", "warn"):
             with self.subTest(scenario=scenario):
@@ -176,7 +248,7 @@ class GateTests(unittest.TestCase):
                 self.assertNotEqual(result.returncode, 0, result.stdout)
         result = self.studio("t")
         self.assertEqual(result.returncode, 0, result.stdout)
-        self.assertIn("1 of 2 passed", result.stdout)
+        self.assertIn("3 of 4 passed", result.stdout)
 
     def test_ci_stops_at_failed_compile_and_keeps_each_run(self):
         result = self.studio("ci", COMPILE_SCENARIO="fail")
@@ -194,6 +266,19 @@ class GateTests(unittest.TestCase):
         result = self.studio("ci", DEMO_FAIL="build")
         self.assertNotEqual(result.returncode, 0, result.stdout)
         self.assertEqual(self.calls.read_text().splitlines(), ["compile", "import", "build"])
+
+    def test_ci_requires_both_demo_completion_markers(self):
+        for phase in ("import", "build"):
+            with self.subTest(phase=phase):
+                result = self.studio("ci", DEMO_EARLY=phase)
+                self.assertNotEqual(result.returncode, 0, result.stdout)
+                self.assertIn(f"Demo {phase}: Unity did not record completion", result.stdout)
+                self.assertNotIn("tests", self.calls.read_text().splitlines())
+
+    def test_full_ci_requires_motion_matching_tests(self):
+        result = self.studio("ci", TEST_SCENARIO="walk-missing")
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("StudioWalkProgramTests.ACorruptClockRecoversOnTheNextUpdate", result.stdout)
 
     def test_full_ci_requires_showcase_tests(self):
         result = self.studio("ci", TEST_SCENARIO="showcase-skipped")
