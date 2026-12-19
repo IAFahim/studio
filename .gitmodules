@@ -28,3 +28,6 @@
 [submodule "libs/needle-cs"]
 	path = libs/needle-cs
 	url = https://github.com/IAFahim/needle-cs.git
+[submodule "libs/py"]
+	path = libs/py
+	url = https://github.com/IAFahim/py.git

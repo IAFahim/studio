@@ -9,7 +9,7 @@ Hard rules that bite here:
 
 - Decide, do not ask (15). Own the issues (17), in the repo of the library they are about.
 - Libraries never reference each other (19). This project is a host: it may join them, they never learn about it.
-- One Unity process at a time (6): `mkdir /home/os/GitHub/_work/unity.lock` before Unity runs, `rmdir` after.
+- One Unity process at a time (6): `mkdir /home/os/GitHub/_work/unity.lock` before Unity runs, `rmdir` after. `./s` takes its own lock at `$STUDIO_UNITY_LOCK` (default `Logs/s/unity.lock`, one per checkout); on a machine shared with other checkouts, set it to the machine's lock.
 - Never hand-edit Unity-serialized files (8). Zero warnings from our code (22): `Assets/Studio` has none; the libraries' own warnings are listed below.
 - Unity 7000.0.0a22. 7000.0.0a23 exists; moving to it is its own step, done when no other session is running Unity, because every script on the machine picks the newest editor.
 
@@ -40,6 +40,9 @@ Who uses it:
 | sa-motion | `libs/sa-motion` | `com.sa.motion.unity`, `com.sa.unity.ik`, `com.sa.unity.reactions`, `com.sa.unity.tl`, `com.sa.unity.layers` | animation: IK, reactions, SA Timeline clips, and motion matching with eight animation layers (`com.sa.unity.layers`, whose `PostAnimBridgeSystem` also reads the Look At Weight, Reaction Drive, Event Marker, Motion Control and Motion Warp clips) |
 | com.sa.unity | `libs/com.sa.unity` | `com.sa.unity` | animation: skeletal playback and skinning |
 | bond | `libs/bond` | `com.bond.unity` | glue: commands, rules, and the playgrounds that join the others |
+| py | `libs/py` | `com.iafahim.py` | physics: deterministic rigid bodies, queries, characters and vehicles; references no other library (bond's `Sv.Bond` joins it to the rest) |
+| humanoid-clips | `libs/humanoid-clips` | `com.humanoid.clips` | animation assets: the characters and clips the SA demos play |
+| needle-cs | `libs/needle-cs` | none here | the small on-device model; its Unity demo is a separate project (`libs/needle-cs/unity/NeedleDemo`), and `./s n` runs its .NET tests |
 | studio | `Assets/Studio` | `Studio.Editor` (editor only), `Studio.Showcase`, `Studio.Showcase.Tests` | host: lists, imports and builds the demos; the showcase glue (the host may reference every library; libraries never reference each other) |
 
 `libs/tl.unity` has submodules of its own (`external/`); its Unity package does not need them, so `./s i` does not fetch them.
@@ -56,27 +59,23 @@ Who uses it:
 | Decision | Why |
 |---|---|
 | Submodules plus `file:` paths, not Git URLs or copies | edits are live across libraries; each library keeps its own history, issues and releases; the `sa` repo uses the same shape |
-| The repo is private | `bond` is private; making either public is the owner's call |
+| studio and bond are public | a fresh clone reads them without access; each library's visibility is the owner's call |
 | Generated demo content is not committed | sample copies drift from the libraries and rebuilt scenes churn; one command rebuilds them from the current code |
 | No `com.unity.ugui` | with it installed, UI Toolkit HUDs drew no text in a batch render while every test stayed green (field notes) |
 | Unity 7000.0.0a22 | every library was verified on it; a23 is a separate move |
-| Entities 7.0.0 and Burst 2.0.0 | sv's columns ask for them; libraries that declare Entities 6.7.0 compile and pass on them here |
+| Entities 7.0.0 and Burst 2.0.0 | sv (`com.sv.unity.v4` and the columns packages), bond and Unity Physics ask for them; libraries that declare Entities 6.7.0 compile and pass on them here |
+| `com.tl.unity` is in `testables`, against sv's `docs/UNITY.md` | sv's doc warns that com.tl.unity's test assemblies register kinds twice in a game that installs sv. Studio's job is to run every library's tests together, and `./s t` passes with it: com.tl.unity leaves its own test-fixture kinds out when the project passes tl's 64-kind cap, and skips the tests that need them (see Kinds below) |
+| sv's columns packages are installed though studio's scenes use `com.sv.unity.v4` | they bring the sv > Arena sample and their tests to `./s t`. Their editor hook (`ColumnsWeaveGuide`) sets tl.unity's **Chain…** button, live param values and export param source, so **Chain…** on a tl clip lists only packs on a `ColumnsWorldAuthoring` in the open scenes; in bond's playgrounds and the showcase it says "No sv pack in the open scenes" |
 | `./s g` installs Unity but never accepts its licence | the person installing reads and accepts Unity's terms; scripts and agents never answer for them |
 | The showcase only shows, it changes no library | glue lives in the host; a gap the showcase finds is fixed in the library that owns it |
 
 ## Known warnings (in the libraries, shown because `file:` installs show them)
 
-`./s c` compiles every assembly from scratch (it deletes `Library/Bee` first), so these counts are real. Each row has an issue in its library.
-
-| Library | Count | What | Issue |
-|---|---|---|---|
-| tl (Stats pack) | 1 | `TLGEN114` on `Health.Max`: wire it or remove it is an open owner decision. `#pragma warning disable` does not silence it in Unity. | tl#699 |
-
-Every other library, the imported samples and the studio's own code: 0.
+`./s c` compiles every assembly from scratch (it deletes `Library/Bee` first), so its count is real. None are known: the last one, tl's `TLGEN114` on `Health.Max` (tl#699), was fixed by tl#700 on 2026-12-06, and the studio Unity gates of 2026-12-08 and 2026-12-09 (PLAN.md) compiled with 0 warnings. A new warning gets a row here and an issue in its library.
 
 ## GPU-only tests
 
-Every EditMode and PlayMode test passes in `./s t` (2026-12-05: EditMode 719 of 777, PlayMode 270 of 279, 0 failed). Tests that need a GPU skip or are inconclusive there, because `./s t` runs with `-nographics`. To run them, use a batch run with graphics: `Unity -batchmode -force-vulkan -projectPath . -runTests -testPlatform PlayMode -testFilter <name>`, with no `-nographics`. Example: `ClipSwitcherTests.OnAGpuTheMannequinsSkinMovesWhileTheTimelinePlays`, which reads SA's skin matrices twice and passes on an RTX 3060.
+Every EditMode and PlayMode test passes in `./s t` (2026-12-09 gate `tlland2`: EditMode 956 of 1064, PlayMode 412 of 421, 0 failed). Tests that need a GPU skip or are inconclusive there, because `./s t` runs with `-nographics`. To run them, use a batch run with graphics: `Unity -batchmode -force-vulkan -projectPath . -runTests -testPlatform PlayMode -testFilter <name>`, with no `-nographics`. Example: `ClipSwitcherTests.OnAGpuTheMannequinsSkinMovesWhileTheTimelinePlays`, which reads SA's skin matrices twice and passes on an RTX 3060.
 
 ## Kinds: 65 here, Tl allows 64
 

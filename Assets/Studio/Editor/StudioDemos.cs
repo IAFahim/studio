@@ -337,7 +337,14 @@ namespace Studio.Editor
             {
                 var imported = ImportedFolders(sample).ToList();
                 if (imported.Any(folder => HasLocalAssets(sample, folder)))
+                {
                     result.Add("Kept the existing " + sample.displayName + " assets.");
+                    const string control = "Tl/Samples/Build Control Demo";
+                    if (sample.displayName == "Force demo" && imported.Count == 1 &&
+                        menuItems.ContainsKey(control) && !settings.MenuItemsNeverRun.Contains(control) &&
+                        MissingControlDemo(imported[0]))
+                        yield return control;
+                }
                 else
                     folders.AddRange(imported.Select(AssetFolder));
             }
@@ -352,6 +359,20 @@ namespace Studio.Editor
             foreach (var item in menuItems)
                 if (typesInSamples.Contains(item.Value.DeclaringType) && !settings.MenuItemsNeverRun.Contains(item.Key))
                     yield return item.Key;
+        }
+
+        static bool MissingControlDemo(string folder)
+        {
+            var builders = AssetDatabase.FindAssets("ForceDemoBuilder t:MonoScript")
+                .Select(AssetDatabase.GUIDToAssetPath)
+                .Where(path => Path.GetFileName(path) == "ForceDemoBuilder.cs").ToArray();
+            if (builders.Length != 1 || builders[0] != AssetFolder(folder).TrimEnd('/') + "/Editor/ForceDemoBuilder.cs")
+                return false;
+
+            string scenes = Path.Combine(folder, "Scenes");
+            return File.Exists(Path.Combine(scenes, "Force Demo.unity")) &&
+                !new[] { "Control Demo.unity", "Control Demo Objects.unity", "Control Demo Objects.mat",
+                    "Dash.playable", "Push Then Dash.playable" }.Any(name => File.Exists(Path.Combine(scenes, name)));
         }
 
         static bool HasLocalAssets(Sample sample, string folder)
