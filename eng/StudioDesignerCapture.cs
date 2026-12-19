@@ -5,10 +5,12 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using UnityEditor;
 using UnityEditor.SceneManagement;
-using UnityEditor.Timeline;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+#if STUDIO_CAPTURE_TIMELINE
+using UnityEditor.Timeline;
 using UnityEngine.Timeline;
+#endif
 using Debug = UnityEngine.Debug;
 using Object = UnityEngine.Object;
 
@@ -20,6 +22,8 @@ public sealed class StudioDesignerCapture
         public string name;
         public string source;
         public string subject;
+        public string inspectorObject = "";
+        public string inspectorComponent = "";
         public string status = "pending";
         public string detail = "";
 
@@ -30,7 +34,7 @@ public sealed class StudioDesignerCapture
             this.subject = subject;
         }
 
-        public bool GameView => source.EndsWith(".unity", StringComparison.Ordinal);
+        public bool GameView => string.IsNullOrEmpty(inspectorObject) && source.EndsWith(".unity", StringComparison.Ordinal);
     }
 
     [Serializable]
@@ -38,15 +42,29 @@ public sealed class StudioDesignerCapture
     {
         public string status = "running";
         public string editorVersion = Application.unityVersion;
+#if STUDIO_CAPTURE_TIMELINE
+        public string target = "studio";
+#else
+        public string target = "needle";
+#endif
         public Shot[] captures =
         {
+#if STUDIO_CAPTURE_TIMELINE
             new Shot("walk-program", "Assets/Motion Matching Demo/Walk Program.asset", "Walk Program Inspector"),
             new Shot("motion-scale", "Tl Unity Playback/Breathe.playable", "Scale"),
             new Shot("ui-progress", "Tl Unity UI/Basics.playable", "Progress fills"),
+            new Shot("gi-profile", "Gi Entities/CrowdProfile.asset", "Gi Crowd Profile Inspector"),
             new Shot("showcase", "Assets/Showcase/Studio Showcase.unity", "Studio Showcase in Play"),
             new Shot("bond-rules", "Assets/BondSvPlayground/BondSvPlayground.unity", "Sv Lego Playground in Play"),
             new Shot("py-bodies", "Assets/PyDemo/Py Demo.unity", "Py Demo in Play"),
             new Shot("humanoid-clip-switcher", "SA Timeline Clips/Clip Switcher.unity", "Clip Switcher in Play"),
+#else
+            new Shot("needle-controller", "Needle Inference/NeedlePlayground.unity", "Needle Playground Controller Inspector")
+            {
+                inspectorObject = "NeedleDemoRig",
+                inspectorComponent = "Needle.Samples.Playground.NeedlePlaygroundController"
+            },
+#endif
         };
     }
 
@@ -55,8 +73,10 @@ public sealed class StudioDesignerCapture
     int index;
     string path;
     Object selection;
+#if STUDIO_CAPTURE_TIMELINE
     TimelineAsset timeline;
     TimelineEditorWindow timelineWindow;
+#endif
     EditorWindow gameWindow;
     double prepareTime;
     double gameTime;
@@ -69,13 +89,21 @@ public sealed class StudioDesignerCapture
     {
         var output = Environment.GetEnvironmentVariable("STUDIO_CAPTURE_OUTPUT");
         if (string.IsNullOrEmpty(output) || string.IsNullOrEmpty(Environment.GetEnvironmentVariable("DISPLAY")) ||
-            Application.isBatchMode || !EditorSettings.enterPlayModeOptionsEnabled ||
+            Application.isBatchMode)
+        {
+            Debug.LogError("Run eng/capture-designer.py on the dedicated Xvfb display.");
+            EditorApplication.Exit(1);
+            return;
+        }
+#if STUDIO_CAPTURE_TIMELINE
+        if (!EditorSettings.enterPlayModeOptionsEnabled ||
             (EditorSettings.enterPlayModeOptions & EnterPlayModeOptions.DisableDomainReload) == 0)
         {
             Debug.LogError("Run eng/capture-designer.py with Studio's default Enter Play Mode settings.");
             EditorApplication.Exit(1);
             return;
         }
+#endif
         new StudioDesignerCapture(output).Start();
     }
 
@@ -150,8 +178,10 @@ public sealed class StudioDesignerCapture
         shot.source = path;
         if (shot.GameView)
         {
+#if STUDIO_CAPTURE_TIMELINE
             if (timelineWindow != null)
                 timelineWindow.Close();
+#endif
             EditorSceneManager.OpenScene(path);
             gameWindow = Window("UnityEditor.GameView");
             gameWindow.Focus();
@@ -160,9 +190,12 @@ public sealed class StudioDesignerCapture
             return;
         }
 
-        selection = AssetDatabase.LoadMainAssetAtPath(path);
+        selection = string.IsNullOrEmpty(shot.inspectorObject)
+            ? AssetDatabase.LoadMainAssetAtPath(path)
+            : OpenInspectorObject(path, shot);
         if (selection == null)
             throw new InvalidOperationException("Failed to load " + path);
+#if STUDIO_CAPTURE_TIMELINE
         timeline = selection as TimelineAsset;
         if (timeline != null)
         {
@@ -176,6 +209,9 @@ public sealed class StudioDesignerCapture
                 timelineWindow.position = new Rect(30, 600, 1100, 430);
             selection = clip.asset;
         }
+        else if (timelineWindow != null)
+            timelineWindow.Close();
+#endif
         Selection.activeObject = selection;
         var inspector = Window("UnityEditor.InspectorWindow");
         if (!inspector.docked)
@@ -184,12 +220,30 @@ public sealed class StudioDesignerCapture
         inspector.Repaint();
     }
 
+    static GameObject OpenInspectorObject(string scenePath, Shot shot)
+    {
+        var scene = EditorSceneManager.OpenScene(scenePath);
+        var target = scene.GetRootGameObjects()
+            .SelectMany(root => root.GetComponentsInChildren<Transform>(true))
+            .Select(transform => transform.gameObject)
+            .SingleOrDefault(item => item.name == shot.inspectorObject);
+        if (target == null || !target.GetComponents<MonoBehaviour>()
+            .Any(component => component != null && component.GetType().FullName == shot.inspectorComponent))
+            throw new InvalidOperationException($"Expected {shot.inspectorObject} with {shot.inspectorComponent} in {scenePath}.");
+        return target;
+    }
+
     bool Ready(Shot shot)
     {
         var now = EditorApplication.timeSinceStartup;
         if (!shot.GameView)
-            return now - prepareTime >= 1 && Selection.activeObject == selection &&
-                (timeline == null || TimelineEditor.inspectedAsset == timeline);
+        {
+#if STUDIO_CAPTURE_TIMELINE
+            if (timeline != null && TimelineEditor.inspectedAsset != timeline)
+                return false;
+#endif
+            return now - prepareTime >= 1 && Selection.activeObject == selection;
+        }
         if (!EditorApplication.isPlaying || SceneManager.GetActiveScene().path != path ||
             Camera.allCamerasCount == 0 || Time.timeSinceLevelLoad < 1.5f)
             return false;
@@ -212,7 +266,8 @@ public sealed class StudioDesignerCapture
             ? Directory.GetFiles(search, source.Substring(separator + 1), SearchOption.AllDirectories)
             : Array.Empty<string>();
         if (matches.Length != 1)
-            throw new InvalidOperationException("Expected one built asset at " + source + ". Run ./s d in the source checkout.");
+            throw new InvalidOperationException("Expected one imported sample asset at " + source +
+                ". Check that the source project has the sample and remove duplicate imported versions.");
         return matches[0];
     }
 

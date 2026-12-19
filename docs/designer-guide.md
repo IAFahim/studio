@@ -194,11 +194,12 @@ In a Studio checkout with initialized libraries and demos built by `./s d`, use 
 
 ```sh
 python3 eng/capture-designer.py /tmp/studio-shots --unity /path/to/Editor/Unity
+python3 eng/capture-designer.py --target needle /tmp/needle-shots --unity /path/to/Editor/Unity
 ```
 
 Use a new destination outside the checkout. The command copies the built scenes and local packages into a temporary project, adds its Editor helper there, opens a dedicated Xvfb display and cleans up the temporary project. It uses Studio's default Enter Play Mode settings and honors `STUDIO_UNITY_LOCK`. It uses the existing Unity license and package caches.
 
-`manifest.json` names the Walk Program Inspector, Motion and UI clip Inspectors, and the Showcase, Bond Lego, py and Clip Switcher Game views. Each completed row has a matching PNG. Use `editor.log` and `launcher.log` to diagnose a nonzero exit. A timed-out or missing capture is a failure. Review the frames before publishing. The capture rejects flat frames and the launcher checks the PNG size, structure and pixel rows, and a visual review confirms the Inspector fields or Game view are legible. Needle uses a separate project and model.
+`manifest.json` lists the Walk Program, Motion clip, UI clip and Gi Crowd Profile Inspectors and the Showcase, Bond Lego, py and Clip Switcher Game views. Each completed row has a matching PNG. Use `editor.log` and `launcher.log` to diagnose a nonzero exit. A timed-out or missing capture is a failure. Review the frames before publishing. The capture rejects flat frames and the launcher checks the PNG size, structure and pixel rows, and a visual review confirms the Inspector fields or Game view are legible. The second command opens an isolated NeedleDemo project and captures the controller on NeedleDemoRig in Edit mode. It excludes models and StreamingAssets, so this screenshot cannot verify inference or voice commands. A Linux queue branch whose final name starts with `capture-` runs both capture commands. The Studio view requires a successful demo build. Find the images in the `screenshots` and `needle` folders of that run's artifact.
 
 ## Source checks
 

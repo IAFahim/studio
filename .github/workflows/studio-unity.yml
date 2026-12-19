@@ -156,6 +156,11 @@ jobs:
           grep -q '^ok  Demo build ' "$STUDIO_LOG_DIR/gate.log"
           python3 eng/capture-designer.py "$STUDIO_LOG_DIR/screenshots"
 
+      - name: Capture the separate NeedleDemo controller inspector
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && runner.os == 'Linux' && startsWith(github.ref, 'refs/heads/unity-queue/linux/capture-') }}
+        working-directory: ${{ env.STUDIO_CHECKOUT }}
+        run: python3 eng/capture-designer.py --target needle "$STUDIO_LOG_DIR/needle"
+
       - name: Save generated Unity metadata
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
         working-directory: ${{ env.STUDIO_CHECKOUT }}

@@ -15,35 +15,52 @@ import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
 RESOLUTION = (1920, 1080)
+CAPTURE_NAMES = {
+    "studio": {"walk-program", "motion-scale", "ui-progress", "gi-profile", "showcase",
+               "bond-rules", "py-bodies", "humanoid-clip-switcher"},
+    "needle": {"needle-controller"},
+}
 
 
-def copy_project(source, scratch):
+def copy_project(source, scratch, target):
+    needle = target == "needle"
+
     def reject_links(directory, names):
-        for name in names:
+        ignored = {".git"}
+        if needle:
+            ignored.update(name for name in names if name.lower() in {"streamingassets", "streamingassets.meta"}
+                           or name.lower().endswith((".cact", ".cact.meta")))
+        for name in set(names) - ignored:
             path = Path(directory, name)
             if path.is_symlink():
                 raise ValueError(f"Cannot copy a symbolic link into the capture project: {path}")
-        return [".git"]
+        return ignored
 
-    def copy(relative):
-        location = source / relative
+    def copy(location, destination):
         if not location.is_dir() or location.resolve() != location:
             raise ValueError(f"Expected a local directory at {location}")
-        shutil.copytree(location, scratch / relative, ignore=reject_links)
+        shutil.copytree(location, destination, ignore=reject_links)
 
     for directory in ("Assets", "Packages", "ProjectSettings"):
-        copy(Path(directory))
+        copy(source / directory, scratch / directory)
     manifest = json.loads((source / "Packages/manifest.json").read_text())
-    for address in dict.fromkeys(manifest["dependencies"].values()):
-        if not address.startswith("file:"):
-            continue
-        package = Path(os.path.abspath(source / "Packages" / address.removeprefix("file:")))
-        if not package.is_relative_to(source / "libs") or not (package / "package.json").is_file():
-            raise ValueError(f"Initialize the Studio library package at {package}")
-        copy(package.relative_to(source))
+    local_packages = {name: address for name, address in manifest["dependencies"].items()
+                      if address.startswith("file:")}
+    if needle:
+        if local_packages != {"com.needle.inference": "file:../../com.needle.inference"}:
+            raise ValueError("NeedleDemo capture expects only its checked-in com.needle.inference file package.")
+        copy(source.parent / "com.needle.inference", scratch.parent / "com.needle.inference")
+    else:
+        for address in dict.fromkeys(local_packages.values()):
+            package = Path(os.path.abspath(source / "Packages" / address.removeprefix("file:")))
+            if not package.is_relative_to(source / "libs") or not (package / "package.json").is_file():
+                raise ValueError(f"Initialize the Studio library package at {package}")
+            copy(package, scratch / package.relative_to(source))
     helpers = scratch / "Assets/Editor"
     helpers.mkdir(exist_ok=True)
     with (helpers / "StudioDesignerCapture.cs").open("xb") as destination:
+        if not needle:
+            destination.write(b"#define STUDIO_CAPTURE_TIMELINE\n")
         destination.write((ROOT / "eng/StudioDesignerCapture.cs").read_bytes())
 
 
@@ -143,11 +160,11 @@ def check_png(image):
         raise ValueError(f"{image.name} has invalid PNG pixel rows")
 
 
-def check_captures(output, report):
+def check_captures(output, report, target):
     captures = report["captures"]
-    if report["status"] != "complete" or not captures:
-        raise ValueError("The Editor did not complete the capture plan")
-    expected = {"walk-program", "motion-scale", "ui-progress", "showcase", "bond-rules", "py-bodies", "humanoid-clip-switcher"}
+    expected = CAPTURE_NAMES[target]
+    if report["status"] != "complete" or report.get("target") != target or len(captures) != len(expected):
+        raise ValueError(f"The Editor did not complete the {target} capture plan with {len(expected)} views")
     names = set()
     for row in captures:
         name = row["name"]
@@ -160,9 +177,11 @@ def check_captures(output, report):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Capture Studio's built demos on a dedicated Linux Xvfb display.")
+    parser = argparse.ArgumentParser(description="Capture Studio or NeedleDemo on a dedicated Linux Xvfb display.")
     parser.add_argument("output", type=Path, help="new directory outside the source checkout")
-    parser.add_argument("--project", type=Path, default=ROOT, help="Studio checkout after ./s d")
+    parser.add_argument("--project", type=Path, default=ROOT, help="Studio checkout with initialized libraries")
+    parser.add_argument("--target", choices=CAPTURE_NAMES, default="studio",
+                        help="Studio demos after ./s d, or the separate model-free NeedleDemo Inspector")
     parser.add_argument("--unity", type=Path, help="absolute path to a licensed Unity executable")
     parser.add_argument("--timeout", type=int, default=900, help="maximum Unity runtime in seconds")
     args = parser.parse_args()
@@ -180,16 +199,17 @@ def main():
         for program in ("xvfb-run", "Xvfb", "xauth"):
             if not shutil.which(program):
                 raise RuntimeError(f"Missing executable: {program}")
-        version_file = source / "ProjectSettings/ProjectVersion.txt"
+        project = source / "libs/needle-cs/unity/NeedleDemo" if args.target == "needle" else source
+        version_file = project / "ProjectSettings/ProjectVersion.txt"
         version = version_file.read_text().splitlines()[0].split(": ", 1)[1]
         editor = args.unity or os.environ.get("UNITY")
         editor = Path(editor or Path.home() / f"Unity/Hub/Editor/{version}/Editor/Unity").resolve()
         if not editor.is_file() or not os.access(editor, os.X_OK):
             raise RuntimeError(f"Pass --unity with the path to Unity {version}. Tried {editor}")
         with unity_lock(source), tempfile.TemporaryDirectory(prefix="studio-capture-") as temp:
-            scratch = Path(temp, "Studio")
-            copy_project(source, scratch)
-            print(f"Capturing on Xvfb. Logs and images are in {output}", flush=True)
+            scratch = Path(temp, project.name)
+            copy_project(project, scratch, args.target)
+            print(f"Capturing {args.target} on Xvfb. Logs and images are in {output}", flush=True)
             exited = run_editor(editor, scratch, output, args.timeout)
         report = read_manifest(output)
         if exited:
@@ -200,7 +220,7 @@ def main():
             raise ValueError("Unity exited without writing the capture manifest")
         if report.get("editorVersion") != version:
             raise ValueError(f"Expected Unity {version} in the capture manifest")
-        check_captures(output, report)
+        check_captures(output, report, args.target)
     except (OSError, RuntimeError, ValueError, KeyError, IndexError, subprocess.SubprocessError, KeyboardInterrupt) as exc:
         error = f"{type(exc).__name__}: {exc}"
         try:
