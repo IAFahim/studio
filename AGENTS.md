@@ -20,6 +20,7 @@ One Unity project that holds every library of the stack, so they are built, test
 - **Libraries** are git submodules in `libs/`, each on a commit of its own `main`. `Packages/manifest.json` installs them with relative `file:` paths, so an edit in `libs/<repo>` is seen at once by every other library, demo and test here.
 - **Every library package is in `testables`.** `./s t` runs all their tests in one Editor: that is the proof the libraries work together.
 - **Demos** come from the libraries: their package samples and bond's playground builders. *Studio > Demos* lists them; *Set Up All Demos* (or `./s d`) imports and builds them.
+- **The py demo** shows py, which the showcase does not use. `Assets/Studio/Py` holds `StudioPyBody` (shape, mass, friction, bounce on a GameObject) and `StudioPyDemo`, which puts every `StudioPyBody` under it into one py `World`, steps it, writes poses back to the transforms, pushes the body a click's ray hits, and records each tick's digest and pushes so Rewind replays the run and counts ticks whose bits differ. *Studio > Build Py Demo* writes `Assets/PyDemo` (derived, not committed); `./s d` builds it before the showcase, and the Studio window lists it under py. `StudioPyDemoTests` (PlayMode) prove bodies settle, a ray pushes only moving bodies, and a rewind replays the same digests, also after a push during a replay.
 - **The showcase** is the one scene that runs every library together. `Assets/Studio/Showcase` holds its glue: `StudioShowcase` steps bond's sv Lego session and copies live numbers from tl, Gi, bond and sv into one `StudioShowcaseData` singleton, and a tl.unity.ui panel (`Studio Showcase.uxml`) shows it. *Studio > Build Showcase* writes the scene into `Assets/Showcase` (derived, not committed); `./s d` builds it last. `Studio.Showcase.Tests` (PlayMode) proves every library moves and the panel draws its numbers, with or without `-nographics`.
 
 Who uses it:
@@ -43,7 +44,7 @@ Who uses it:
 | py | `libs/py` | `com.iafahim.py` | physics: deterministic rigid bodies, queries, characters and vehicles; references no other library (bond's `Sv.Bond` joins it to the rest) |
 | humanoid-clips | `libs/humanoid-clips` | `com.humanoid.clips` | animation assets: the characters and clips the SA demos play |
 | needle-cs | `libs/needle-cs` | none here | the small on-device model; its Unity demo is a separate project (`libs/needle-cs/unity/NeedleDemo`), and `./s n` runs its .NET tests |
-| studio | `Assets/Studio` | `Studio.Editor` (editor only), `Studio.Showcase`, `Studio.Showcase.Tests` | host: lists, imports and builds the demos; the showcase glue (the host may reference every library; libraries never reference each other) |
+| studio | `Assets/Studio` | `Studio.Editor` (editor only), `Studio.Showcase`, `Studio.PyDemo`, `Studio.Showcase.Tests` | host: lists, imports and builds the demos; the showcase glue; the py demo (the host may reference every library; libraries never reference each other) |
 
 `libs/tl.unity` has submodules of its own (`external/`); its Unity package does not need them, so `./s i` does not fetch them.
 
