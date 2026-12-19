@@ -1,0 +1,34 @@
+name: Read Studio headless test classifications
+on:
+  push:
+    branches: [codex/studio-result-report-1]
+permissions:
+  actions: read
+jobs:
+  results:
+    if: github.repository == 'IAFahim/studio' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && !github.event.deleted
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Download the Linux Studio report
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download 50538322637 --repo IAFahim/studio --name studio-unity-Linux-50538322637-1 --dir results
+      - name: Read the NUnit classifications and the Unity test runner result
+        shell: python
+        run: |
+          import pathlib, xml.etree.ElementTree as ET
+          for phase in ("EditMode", "PlayMode"):
+              xml, = pathlib.Path("results").glob("ci.*/" + phase + ".xml")
+              root = ET.parse(xml).getroot()
+              print(phase, "result", root.get("result"), "total", root.get("total"))
+              for case in root.iter("test-case"):
+                  status = case.get("result")
+                  if status in {"Inconclusive", "Failed"}:
+                      reason = case.findtext("reason/message") or case.findtext("failure/message") or ""
+                      print("Test outcome", status, case.get("fullname"), " ".join(reason.split())[:230])
+                  elif "StudioWalkProgramTests." in case.get("fullname", ""):
+                      print("Walk", status, case.get("fullname"))
+              for line in xml.with_suffix(".log").read_text(errors="replace").splitlines():
+                  if line.startswith("Test run completed. Exiting with code") or line.startswith("Initialize engine version"):
+                      print("Editor", line[:180])
