@@ -110,7 +110,7 @@ made by its Python tools. The first `./s n` makes them
 | SA (`sa-motion`) | clip playback and blending, inertialization, the humanoid rig contract, balance and hit reactions | the Unity packages in `sa-motion/packages`: the bridge, ragdoll, IK, Timeline clips and layered motion matching |
 | SA (`com.sa.unity`) | nothing: it is the Unity runtime (skinning on the GPU, Unity.Mathematics) | all of it |
 | humanoid-clips | nothing: animation assets and their editor | all of it |
-| bond | the core, rule checks, the generator, and the glue to sv, tl, Gi, SA and Needle | the ECS systems, the HUD, the playgrounds |
+| bond | the core, rule checks, the generator, and the glue to sv, tl, Gi, SA, py and Needle | the ECS systems, the HUD, the playgrounds |
 | py | all of it: shapes, queries, rigid bodies, joints, characters and vehicles | `com.iafahim.py`: the Entities adapter |
 | needle-cs | the language model runtime and its tool calls | its Unity package and demo |
 

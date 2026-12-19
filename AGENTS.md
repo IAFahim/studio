@@ -44,7 +44,7 @@ Who uses it:
 | py | `libs/py` | `com.iafahim.py` | physics: deterministic rigid bodies, queries, characters and vehicles; references no other library (bond's `Sv.Bond` joins it to the rest) |
 | humanoid-clips | `libs/humanoid-clips` | `com.humanoid.clips` | animation assets: the characters and clips the SA demos play |
 | needle-cs | `libs/needle-cs` | none here | the small on-device model; its Unity demo is a separate project (`libs/needle-cs/unity/NeedleDemo`), and `./s n` runs its .NET tests |
-| studio | `Assets/Studio` | `Studio.Editor` (editor only), `Studio.Showcase`, `Studio.PyDemo`, `Studio.Showcase.Tests` | host: lists, imports and builds the demos; the showcase glue; the py demo (the host may reference every library; libraries never reference each other) |
+| studio | `Assets/Studio` | `Studio.Editor` (editor only), `Studio.Showcase`, `Studio.PyDemo`, `Studio.MotionMatching`, `Studio.MotionMatching.Editor` (editor only), `Studio.Showcase.Tests` (PlayMode), `Studio.MotionMatching.Tests` (EditMode) | host: lists, imports and builds the demos; the showcase glue; the py demo (the host may reference every library; libraries never reference each other) |
 
 `libs/tl.unity` has submodules of its own (`external/`); its Unity package does not need them, so `./s i` does not fetch them.
 
