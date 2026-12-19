@@ -1,0 +1,29 @@
+{
+    "name": "Studio.MotionMatching.Editor",
+    "rootNamespace": "Studio.MotionMatching.Editor",
+    "references": [
+        "Studio.MotionMatching",
+        "SA.Layers",
+        "SA.Layers.Editor",
+        "SA.Runtime",
+        "SA.Editor",
+        "SA.Motion.Unity",
+        "Unity.Entities",
+        "Unity.Entities.Hybrid",
+        "Unity.Scenes"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "SA.Motion.dll",
+        "SA.Animation.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

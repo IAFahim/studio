@@ -1,0 +1,32 @@
+{
+    "name": "Studio.MotionMatching.Tests",
+    "rootNamespace": "Studio.MotionMatching.Tests",
+    "references": [
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner",
+        "Studio.MotionMatching",
+        "SA.Layers",
+        "SA.Runtime",
+        "SA.Motion.Unity",
+        "Unity.Collections",
+        "Unity.Entities",
+        "Unity.Mathematics"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll",
+        "SA.Motion.dll",
+        "SA.Animation.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
