@@ -1,5 +1,9 @@
+using System;
 using NUnit.Framework;
+using SA.Animation;
 using SA.Layers;
+using SA.Motion.Numerics;
+using Studio.MotionMatching.Editor;
 using Unity.Core;
 using Unity.Entities;
 using Unity.Mathematics;
@@ -8,6 +12,49 @@ namespace Studio.MotionMatching.Tests
 {
     public sealed class StudioWalkProgramTests
     {
+        [TestCase(1)]
+        [TestCase(2)]
+        [TestCase(3)]
+        public void TheDemoDatabaseChoosesTheRequestedGaitFromAnIdlePose(int gait)
+        {
+            var speeds = new[] { 0f, 1.4f, 3.2f, 5.5f };
+            var frames = new MotionFeature32[speeds.Length];
+            var metadata = new MotionFrameMeta[speeds.Length];
+            for (var index = 0; index < speeds.Length; index++)
+            {
+                frames[index] = GaitFrame(speeds[index], index == 0 ? Float3.Zero : new Float3(1f, 1f, 1f));
+                metadata[index] = new MotionFrameMeta { ClipIndex = index };
+            }
+
+            var standardized = new MotionFeature32[frames.Length];
+            var nodes = new MotionBvhNode[MotionDatabaseCore.MaxBvhNodes(frames.Length, 2)];
+            MotionDatabaseCore.ComputeStats(frames, metadata, out var mean, out var invStd);
+            MotionDatabaseCore.StandardizeAll(frames, mean, invStd, standardized);
+            var nodeCount = MotionDatabaseCore.BuildBvh(standardized, metadata, nodes, 2);
+            var query = GaitFrame(speeds[gait], Float3.Zero);
+            var result = MotionDatabaseCore.SearchBvh(query, standardized, metadata, nodes.AsSpan(0, nodeCount), mean, invStd,
+                StudioMotionMatchingBuilder.WalkProgramWeights, currentClipIndex: 0);
+            Assert.That(result.Found, Is.EqualTo(1));
+            Assert.That(result.ClipIndex, Is.EqualTo(gait));
+        }
+
+        static MotionFeature32 GaitFrame(float speed, Float3 pose) => new MotionFeature32
+        {
+            PlanarVelocity = new Float2(0f, speed),
+            TrajPosNear = new Float2(0f, speed * 0.2f),
+            TrajPosMid = new Float2(0f, speed * 0.4f),
+            TrajPosFar = new Float2(0f, speed * 0.6f),
+            TrajDirNear = new Float2(0f, 1f),
+            TrajDirMid = new Float2(0f, 1f),
+            TrajDirFar = new Float2(0f, 1f),
+            LeftFootPos = pose,
+            LeftFootVel = pose,
+            RightFootPos = pose,
+            RightFootVel = pose,
+            HipVelocity = pose,
+            ChestDirection = pose,
+        };
+
         [Test]
         public void TheWalkProgramAsksForEachStepsSpeedInTurnThenStartsAgain()
         {

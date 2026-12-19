@@ -86,7 +86,9 @@ Use **Bond > Bond Studio** to check sentence rules in Edit mode. A developer add
 
 1. Choose **Studio > Build Motion Matching Demo**. Press **Play**. Over the first loop, the mannequin goes from idle to walk, jog and sprint, then slows back down. It animates in place.
 2. In Edit mode select `Assets/Motion Matching Demo/Walk Program.asset`. Expand **Steps** and change the second step's **Speed** from `1.4` to `0`, leaving **Seconds** at `3`. Play again. The opening idle now lasts about five seconds before the jog request. Restore `1.4` and replay to bring back the walk.
-3. `Motion Database.asset` contains the candidate clips. For the demo's in-place clips, **Use Fallback Velocity** and the forward Y value of **Fallback Planar Velocity** supply the speed used for matching. If the rig never changes gait, check that its **Layered Character Authoring** has the database and **Studio Walk Program Authoring** has the Walk Program asset.
+3. `Motion Database.asset` contains the candidate clips. For the demo's in-place clips, **Use Fallback Velocity** and the forward Y value of **Fallback Planar Velocity** supply the speed used for matching. The demo's **Weights** prioritize the requested gait. On an existing demo, choose **Studio > Restore Motion Matching Demo Weights...** to apply that tuning. If the rig still stays at idle, check the database on **Layered Character Authoring** and the Walk Program asset on **Studio Walk Program Authoring**.
+
+On a licensed graphics runner, build the demos with `./s d` and run the PlayMode fixture `Studio.Showcase.Tests.MotionMatchingPlaybackTests` with a graphics device. Its two tests check that all four requested gaits reach playback and that the GPU writes changing skin matrices to the layered mannequin's own palette. Require both tests to pass, then repeat with `-force-vulkan` when investigating Vulkan rendering.
 
 ### Try IK and reactions
 
@@ -154,7 +156,7 @@ These images come from the library checkouts. Each caption identifies the sample
 
 ### Capture fresh Studio screenshots on Linux
 
-In a Studio checkout with initialized libraries and demos built by `./s d`, use the pinned licensed Unity Editor, a Vulkan driver that works under Xvfb, Python 3.9 or later, `xvfb-run`, `Xvfb`, `xauth` and ImageMagick (`import` and `identify`).
+In a Studio checkout with initialized libraries and demos built by `./s d`, use the pinned licensed Unity Editor, a Vulkan driver that works under Xvfb, Python 3.9 or later, `xvfb-run`, `Xvfb`, `xauth` and `libX11.so.6`.
 
 ```sh
 python3 eng/capture-designer.py /tmp/studio-shots --unity /path/to/Editor/Unity
@@ -162,7 +164,7 @@ python3 eng/capture-designer.py /tmp/studio-shots --unity /path/to/Editor/Unity
 
 Use a new destination outside the checkout. The command copies the built scenes and local packages into a temporary project, adds its Editor helper there, opens a dedicated Xvfb display and cleans up the temporary project. It uses Studio's default Enter Play Mode settings and honors `STUDIO_UNITY_LOCK`. It uses the existing Unity license and package caches.
 
-`manifest.json` names the Walk Program Inspector, Motion and UI clip Inspectors, and the Showcase, Bond Lego, py and Clip Switcher Game views. Each completed row has a matching PNG. Use `editor.log` and `launcher.log` to diagnose a nonzero exit. A timed-out or missing capture is a failure. Review the frames before publishing. The launcher checks the PNG size and colour count, and a visual review confirms the Inspector fields or Game view are legible. Needle uses a separate project and model.
+`manifest.json` names the Walk Program Inspector, Motion and UI clip Inspectors, and the Showcase, Bond Lego, py and Clip Switcher Game views. Each completed row has a matching PNG. Use `editor.log` and `launcher.log` to diagnose a nonzero exit. A timed-out or missing capture is a failure. Review the frames before publishing. The capture rejects flat frames and the launcher checks the PNG size, structure and pixel rows, and a visual review confirms the Inspector fields or Game view are legible. Needle uses a separate project and model.
 
 ## Source checks
 

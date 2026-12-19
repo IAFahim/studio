@@ -1,7 +1,8 @@
 using System;
-using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEditor.Timeline;
@@ -223,18 +224,116 @@ public sealed class StudioDesignerCapture
 
     static void SaveImage(string path)
     {
-        var info = new ProcessStartInfo("import") { UseShellExecute = false };
-        info.ArgumentList.Add("-window");
-        info.ArgumentList.Add("root");
-        info.ArgumentList.Add(path);
-        using var grab = Process.Start(info) ?? throw new InvalidOperationException("ImageMagick did not start.");
-        if (!grab.WaitForExit(10000))
+        var displayName = Environment.GetEnvironmentVariable("DISPLAY");
+        var authority = Environment.GetEnvironmentVariable("STUDIO_CAPTURE_XAUTHORITY");
+        if (string.IsNullOrEmpty(displayName) || displayName[0] != ':' ||
+            !int.TryParse(displayName.AsSpan(1), NumberStyles.None, CultureInfo.InvariantCulture, out _) ||
+            string.IsNullOrEmpty(authority) || authority != Environment.GetEnvironmentVariable("XAUTHORITY") ||
+            !File.Exists(authority))
+            throw new InvalidOperationException("Capture requires the launcher-owned Xvfb display and authorization file.");
+        var size = Environment.GetEnvironmentVariable("STUDIO_CAPTURE_SIZE")?.Split('x');
+        if (size == null || size.Length != 2 ||
+            !int.TryParse(size[0], out var width) || width <= 0 ||
+            !int.TryParse(size[1], out var height) || height <= 0)
+            throw new InvalidOperationException("The launcher did not supply a capture size.");
+        var display = X11.XOpenDisplay(displayName);
+        if (display == IntPtr.Zero)
+            throw new InvalidOperationException($"Cannot open the dedicated Xvfb display {displayName}. Check launcher.log and Xauthority.");
+        Color32[] pixels;
+        try
         {
-            grab.Kill();
-            throw new TimeoutException("ImageMagick did not finish the Xvfb capture.");
+            var screen = X11.XDefaultScreen(display);
+            var displayWidth = X11.XDisplayWidth(display, screen);
+            var displayHeight = X11.XDisplayHeight(display, screen);
+            if (displayWidth != width || displayHeight != height)
+                throw new InvalidOperationException($"Xvfb is {displayWidth}x{displayHeight}, expected {width}x{height}.");
+            var image = X11.XGetImage(display, X11.XRootWindow(display, screen), 0, 0,
+                (uint)width, (uint)height, (UIntPtr)0x00ffffff, 2);
+            if (image == IntPtr.Zero)
+                throw new IOException($"XGetImage could not read the root window on Xvfb display {displayName}.");
+            try
+            {
+                pixels = ReadPixels(Marshal.PtrToStructure<X11.Image>(image), width, height);
+            }
+            finally
+            {
+                X11.XDestroyImage(image);
+            }
         }
-        if (grab.ExitCode != 0 || !File.Exists(path))
-            throw new IOException("ImageMagick failed to write " + path);
+        finally
+        {
+            X11.XCloseDisplay(display);
+        }
+        var texture = new Texture2D(width, height, TextureFormat.RGBA32, false);
+        try
+        {
+            texture.SetPixels32(pixels);
+            var png = texture.EncodeToPNG();
+            if (png == null || png.Length == 0)
+                throw new IOException("Unity could not encode the captured Xvfb pixels as PNG.");
+            File.WriteAllBytes(path, png);
+        }
+        finally
+        {
+            Object.DestroyImmediate(texture);
+        }
+    }
+
+    static Color32[] ReadPixels(X11.Image image, int width, int height)
+    {
+        if (image.Width != width || image.Height != height || image.XOffset != 0 || image.Format != 2 ||
+            image.Depth != 24 || image.BitsPerPixel != 32 || image.ByteOrder != 0 || image.Data == IntPtr.Zero ||
+            image.BytesPerLine < checked(width * 4) || image.RedMask != (UIntPtr)0xff0000 ||
+            image.GreenMask != (UIntPtr)0x00ff00 || image.BlueMask != (UIntPtr)0x0000ff)
+        {
+            throw new InvalidOperationException($"Xvfb returned an unsupported pixel layout (depth {image.Depth}, " +
+                $"{image.BitsPerPixel} bits/pixel, byte order {image.ByteOrder}). Use a 24-bit Xvfb screen.");
+        }
+        var raw = new byte[checked(image.BytesPerLine * height)];
+        Marshal.Copy(image.Data, raw, 0, raw.Length);
+        var pixels = new Color32[checked(width * height)];
+        var colours = new System.Collections.Generic.HashSet<int>();
+        for (var y = 0; y < height; y++)
+        {
+            var source = y * image.BytesPerLine;
+            var target = (height - 1 - y) * width;
+            for (var x = 0; x < width; x++, source += 4, target++)
+            {
+                var blue = raw[source];
+                var green = raw[source + 1];
+                var red = raw[source + 2];
+                pixels[target] = new Color32(red, green, blue, 255);
+                if (colours.Count < 16)
+                    colours.Add(red << 16 | green << 8 | blue);
+            }
+        }
+        if (colours.Count < 16)
+            throw new IOException($"Xvfb returned only {colours.Count} colours. Check that the Editor is visible on its virtual display.");
+        return pixels;
+    }
+
+    static class X11
+    {
+        const string Library = "libX11.so.6";
+
+        [StructLayout(LayoutKind.Sequential)]
+        internal struct Image
+        {
+            public int Width, Height, XOffset, Format;
+            public IntPtr Data;
+            public int ByteOrder, BitmapUnit, BitmapBitOrder, BitmapPad, Depth, BytesPerLine, BitsPerPixel;
+            public UIntPtr RedMask, GreenMask, BlueMask;
+        }
+
+        [DllImport(Library)] internal static extern IntPtr XOpenDisplay(string name);
+        [DllImport(Library)] internal static extern int XCloseDisplay(IntPtr display);
+        [DllImport(Library)] internal static extern int XDefaultScreen(IntPtr display);
+        [DllImport(Library)] internal static extern int XDisplayWidth(IntPtr display, int screen);
+        [DllImport(Library)] internal static extern int XDisplayHeight(IntPtr display, int screen);
+        [DllImport(Library)] internal static extern UIntPtr XRootWindow(IntPtr display, int screen);
+        [DllImport(Library)] internal static extern IntPtr XGetImage(IntPtr display, UIntPtr window, int x, int y,
+            uint width, uint height, UIntPtr planeMask, int format);
+        [DllImport(Library)] internal static extern int XDestroyImage(IntPtr image);
     }
 
     void WriteManifest() => File.WriteAllText(Path.Combine(output, "manifest.json"), JsonUtility.ToJson(manifest, true));

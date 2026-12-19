@@ -79,13 +79,14 @@ if arg("-testPlatform").name == "EditMode" and scenario in ("pass", "showcase-sk
 if arg("-testPlatform").name == "PlayMode" and scenario in ("pass", "showcase-skipped", "walk-missing"):
     namespace = "Studio.Showcase.Tests.StudioShowcaseTests"
     live_numbers = "Skipped" if scenario == "showcase-skipped" else "Passed"
+    cases += '<test-case fullname="Studio.Showcase.Tests.MotionMatchingPlaybackTests.TheMotionMatchingDemoPlaysEveryRequestedGait" result="Passed" />'
     cases += f'<test-case fullname="{namespace}.EveryLibraryRunsTogether" result="Passed" />'
     cases += f'<test-case fullname="{namespace}.ThePanelDrawsTheLiveNumbers" result="{live_numbers}" />'
-    counts = counts.replace('total="2"', 'total="4"')
+    counts = counts.replace('total="2"', 'total="5"')
     if live_numbers == "Skipped":
-        counts = counts.replace('passed="1"', 'passed="2"').replace('skipped="1"', 'skipped="2"')
+        counts = counts.replace('passed="1"', 'passed="3"').replace('skipped="1"', 'skipped="2"')
     else:
-        counts = counts.replace('passed="1"', 'passed="3"')
+        counts = counts.replace('passed="1"', 'passed="4"')
 if scenario == "malformed":
     cases = "<test-case"
 arg("-testResults").write_text(f"<test-run {counts}>{cases}</test-run>\\n")
@@ -256,7 +257,7 @@ class GateTests(unittest.TestCase):
         self.assertEqual(self.calls.read_text().splitlines(), ["compile"])
         result = self.studio("ci")
         self.assertEqual(result.returncode, 0, result.stdout)
-        self.assertEqual(self.calls.read_text().splitlines(), ["compile", "compile", "import", "build", "tests", "tests"])
+        self.assertEqual(self.calls.read_text().splitlines(), ["compile", "compile", "import", "build", "compile", "tests", "tests"])
         runs = list(self.logs.glob("ci.*"))
         self.assertEqual(len(runs), 2)
         self.assertEqual(sum((run / "compile.log").exists() for run in runs), 2)
@@ -442,7 +443,7 @@ class GateTests(unittest.TestCase):
         self.assertEqual(sum(bool(list(run.glob("logs/ci.*/PlayMode.xml"))) for run in runs), 1)
         self.assertEqual(sum((run / "project").exists() for run in runs), 1)
         self.assertEqual(sum(self.override in run.joinpath("pins.txt").read_text() for run in runs), 1)
-        self.assertEqual(self.calls.read_text().splitlines(), ["compile", "compile", "import", "build", "tests", "tests"])
+        self.assertEqual(self.calls.read_text().splitlines(), ["compile", "compile", "import", "build", "compile", "tests", "tests"])
 
 
 if __name__ == "__main__":

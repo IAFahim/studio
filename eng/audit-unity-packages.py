@@ -1,0 +1,202 @@
+import argparse
+import json
+import os
+import re
+from collections import defaultdict
+from dataclasses import dataclass
+from pathlib import Path
+
+GUID = re.compile(r"^guid:\s*([0-9a-f]+)\s*$", re.MULTILINE | re.IGNORECASE)
+NON_CODE = re.compile(r'//[^\n]*|/\*.*?\*/|@"(?:""|[^"])*"|"(?:\\.|[^"\\])*"', re.DOTALL)
+CLASS = re.compile(r"\bclass\s+(\w+)(?:\s*<[^{}:]*?>)?\s*:\s*([^{};]+)")
+MANAGED = {"SystemBase", "ComponentSystem", "JobComponentSystem", "IComponentData", "ICleanupComponentData", "ISharedComponentData"}
+
+
+@dataclass
+class Package:
+    path: Path
+    library: str
+    requires: set
+
+
+@dataclass
+class Assembly:
+    path: Path
+    package: str
+    data: dict
+
+    @property
+    def runtime(self):
+        return (
+            self.data.get("includePlatforms") != ["Editor"]
+            and "UNITY_INCLUDE_TESTS" not in self.data.get("defineConstraints", [])
+            and "TestAssemblies" not in self.data.get("optionalUnityReferences", [])
+        )
+
+
+def read_json(path):
+    try:
+        return json.loads(path.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError) as error:
+        raise ValueError(f"{path}: {error}") from error
+
+
+def project_packages(project):
+    manifest = read_json(project / "Packages/manifest.json")
+    packages = {}
+    missing = []
+    for name, reference in manifest["dependencies"].items():
+        if not reference.startswith("file:"):
+            continue
+        path = Path(os.path.abspath(project / "Packages" / reference[5:]))
+        if project / "libs" not in path.parents:
+            continue
+        if not (path / "package.json").is_file():
+            missing.append(f"{name}: package.json is missing at {path.relative_to(project)}")
+            continue
+        metadata = read_json(path / "package.json")
+        packages[name] = Package(path, path.relative_to(project / "libs").parts[0], set(metadata.get("dependencies", {})))
+    return packages, missing
+
+
+def package_closure(packages, name):
+    needed = {name}
+    pending = [name]
+    while pending:
+        package = packages.get(pending.pop())
+        new = package.requires - needed if package else set()
+        pending.extend(new)
+        needed.update(new)
+    return needed
+
+
+def guarded_packages(assembly, packages):
+    definitions = defaultdict(list)
+    for rule in assembly.data.get("versionDefines", []):
+        definitions[rule["define"]].append(package_closure(packages, rule["name"]))
+    guarded = set()
+    for clause in assembly.data.get("defineConstraints", []):
+        alternatives = [
+            providers
+            for symbol in clause.split("||")
+            for providers in definitions.get(symbol.strip(), [set()])
+        ]
+        guarded.update(set.intersection(*alternatives))
+    return guarded
+
+
+def package_files(path):
+    for current, directories, files in os.walk(path):
+        directories[:] = sorted(name for name in directories if not name.startswith(".") and not name.endswith("~"))
+        yield from (Path(current) / name for name in sorted(files))
+
+
+def index_assemblies(packages):
+    assemblies, references, owners = {}, {}, {}
+    sources, redirects = [], []
+    for package, metadata in packages.items():
+        for path in package_files(metadata.path):
+            suffix = path.suffix.lower()
+            if suffix == ".cs":
+                sources.append(path)
+            elif suffix == ".asmref":
+                redirects.append(path)
+            elif suffix == ".asmdef":
+                data = read_json(path)
+                name = data["name"]
+                if name in assemblies:
+                    raise ValueError(f"{path}: assembly {name} is also declared at {assemblies[name].path}")
+                assembly = Assembly(path, package, data)
+                assemblies[name] = assembly
+                references[name] = assembly
+                owners[path.parent] = assembly
+                meta = path.with_suffix(".asmdef.meta")
+                if meta.is_file():
+                    match = GUID.search(meta.read_text(encoding="utf-8-sig"))
+                    if match:
+                        references[f"guid:{match[1].lower()}"] = assembly
+    for path in redirects:
+        owners[path.parent] = lookup(references, read_json(path)["reference"])
+    return assemblies, references, owners, sources
+
+
+def lookup(references, name):
+    return references.get(name.lower() if name.lower().startswith("guid:") else name)
+
+
+def audit_edges(project, packages, assemblies, references):
+    guarded = {name: guarded_packages(assembly, packages) for name, assembly in assemblies.items()}
+    required = {name: package_closure(packages, name) for name in packages}
+    issues, counts, declared = [], defaultdict(int), set()
+    for name, assembly in assemblies.items():
+        provided = required[assembly.package] | guarded[name]
+        unavailable = defaultdict(list)
+        for reference in assembly.data.get("references", []):
+            target = lookup(references, reference)
+            if not target:
+                continue
+            needed = {target.package} | guarded[target.data["name"]]
+            gaps = needed - provided
+            roots = {package for package in gaps if not any(package in required.get(other, ()) for other in gaps - {package})}
+            for package in roots or gaps:
+                unavailable[package].append(target.data["name"])
+            if needed <= provided and target.package != assembly.package:
+                if needed <= required[assembly.package]:
+                    counts["declared"] += 1
+                    if packages[assembly.package].library != packages[target.package].library:
+                        declared.add((assembly.package, target.package))
+                else:
+                    counts["guarded"] += 1
+        for package, targets in sorted(unavailable.items()):
+            issues.append(f"{assembly.path.relative_to(project)}: {name} needs {package} through {', '.join(sorted(set(targets)))} without a dependency or matching version guard")
+    return issues, counts, declared
+
+
+def audit_managed(project, owners, sources):
+    issues = []
+    for path in sources:
+        owner = next((owners[parent] for parent in path.parents if parent in owners), None)
+        if not owner or not owner.runtime:
+            continue
+        text = path.read_text(encoding="utf-8-sig")
+        code = NON_CODE.sub(lambda match: "".join("\n" if char == "\n" else " " for char in match[0]), text)
+        for match in CLASS.finditer(code):
+            bases = re.split(r"\bwhere\b", match[2], maxsplit=1)[0]
+            matched = MANAGED.intersection(base.strip().rsplit(".", 1)[-1] for base in bases.split(","))
+            if matched:
+                line = code.count("\n", 0, match.start()) + 1
+                issues.append(f"{path.relative_to(project)}:{line}: {match[1]} declares managed ECS base {', '.join(sorted(matched))} in {owner.data['name']}")
+    return issues
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="Audit local Unity package references and managed runtime ECS declarations offline.",
+        epilog="The audit resolves manifest packages under libs, checks version defines for package presence, and inspects direct class bases in runtime assemblies.",
+    )
+    parser.add_argument("project", type=Path, nargs="?", default=Path(__file__).resolve().parents[1])
+    project = parser.parse_args().project.resolve()
+    try:
+        packages, missing = project_packages(project)
+        assemblies, references, owners, sources = index_assemblies(packages)
+        dependencies, counts, declared = audit_edges(project, packages, assemblies, references)
+        managed = audit_managed(project, owners, sources)
+    except (KeyError, OSError, ValueError) as error:
+        print(f"Audit incomplete: {error}")
+        return 2
+    for detail in missing:
+        print(f"Audit incomplete: {detail}")
+    for source, target in sorted(declared):
+        print(f"Declared integration: {source} -> {target}")
+    for finding in sorted(dependencies + managed):
+        print(finding)
+    print(f"{len(packages)} local packages, {len(assemblies)} assemblies, "
+          f"{counts['declared']} declared and {counts['guarded']} guarded cross-package references, "
+          f"{len(dependencies)} dependency and {len(managed)} managed ECS findings")
+    if missing:
+        return 2
+    return int(bool(dependencies or managed))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

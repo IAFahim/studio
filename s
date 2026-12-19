@@ -453,6 +453,7 @@ run_tests() {
       )
     elif [ "$mode" = PlayMode ] && [ "$require_showcase" = 1 ]; then
       required=(
+        Studio.Showcase.Tests.MotionMatchingPlaybackTests.TheMotionMatchingDemoPlaysEveryRequestedGait
         Studio.Showcase.Tests.StudioShowcaseTests.EveryLibraryRunsTogether
         Studio.Showcase.Tests.StudioShowcaseTests.ThePanelDrawsTheLiveNumbers
       )
@@ -481,7 +482,16 @@ ci_batch() {
   if [ -n "${S_TEST_FILTER:-}${S_TEST_PLATFORM:-}" ]; then
     run_tests "$1" "$OUT"
   else
-    build_demos "$1" && check_sample_sources && run_tests "$1" "$OUT" 1
+    build_demos "$1" && check_sample_sources || return 1
+    local log="$OUT/after-demos.log"
+    batch "$1" -quit -logFile "$log"
+    check_batch_log "$?" "$log" "After demo generation" || return 1
+    if ! grep -Fq 'Exiting batchmode successfully now!' "$log"; then
+      bad "Unity did not finish compiling generated demo scripts (log: $log)"
+      return 1
+    fi
+    ok "generated demo scripts compiled"
+    run_tests "$1" "$OUT" 1
   fi
 }
 

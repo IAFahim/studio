@@ -5,6 +5,7 @@
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner",
         "Studio.MotionMatching",
+        "Studio.MotionMatching.Editor",
         "SA.Layers",
         "SA.Runtime",
         "SA.Motion.Unity",

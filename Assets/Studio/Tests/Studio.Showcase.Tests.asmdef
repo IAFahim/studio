@@ -5,19 +5,23 @@
     "UnityEngine.TestRunner",
     "UnityEditor.TestRunner",
     "Studio.Showcase",
+    "Studio.MotionMatching",
     "Studio.PyDemo",
     "Bond.Unity.InfluencePlayground",
     "Tl.Unity.UI",
     "Unity.Entities",
     "Unity.Collections",
-    "SA.Runtime"
+    "SA.Runtime",
+    "SA.Layers"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],
   "allowUnsafeCode": false,
   "overrideReferences": true,
   "precompiledReferences": [
-    "nunit.framework.dll"
+    "nunit.framework.dll",
+    "SA.Animation.dll",
+    "SA.Motion.dll"
   ],
   "autoReferenced": false,
   "defineConstraints": [
