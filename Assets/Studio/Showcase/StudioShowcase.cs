@@ -15,7 +15,8 @@ namespace Studio.Showcase
     {
         [Tooltip("The Lego world that bond runs on sv: its units, verbs and pack rules. Bond > Build Sv Lego Playground makes it.")]
         public BondSvLegoWorldSettings SvWorld;
-        [HideInInspector] public int PackRule = 1;
+        [Tooltip("The rule of the Lego pack that the showcase arms at Start, by its name in the pack. The default boosts Power when health runs low and shield is zero.")]
+        public string PackRuleName = "low_hp_shield";
         [Tooltip("Seconds between the commands sent to sv. It hits the first unit until its health is low, then heals it back to full.")]
         [Min(0.1f)] public float SecondsBetweenCommands = 0.6f;
         [Tooltip("Hits stop and heals start when health falls to this share of the maximum.")]
@@ -24,6 +25,7 @@ namespace Studio.Showcase
         [Range(10, 120)] public int StepsPerSecond = 60;
 
         public BondSvLegoSession Session { get; private set; }
+        public int PackRule { get; private set; } = -1;
         public StudioShowcaseData Shown => shown;
 
         StudioShowcaseData shown;
@@ -69,18 +71,18 @@ namespace Studio.Showcase
 
         void ArmPowerRule()
         {
-            PackRule = Array.IndexOf(BondGeneratedRules.Names, "low_hp_shield");
+            PackRule = Array.IndexOf(BondGeneratedRules.Names, PackRuleName);
             if (PackRule < 0)
             {
                 shown.PowerRuleFailed = true;
-                Debug.LogError("Studio Showcase could not find the low-health power rule in the Lego pack.", this);
+                Debug.LogError("Studio Showcase could not find the pack rule ‘" + PackRuleName + "’ in the Lego pack. Pick one of its rules in Pack Rule.", this);
                 return;
             }
 
             var result = Session.ArmPackRule(PackRule, out var hashMatches);
             shown.PowerRuleFailed = result.Verdict != Bond.Verdict.Accepted || !hashMatches;
             if (shown.PowerRuleFailed)
-                Debug.LogError("Studio Showcase could not arm the low-health power rule. " +
+                Debug.LogError("Studio Showcase could not arm the pack rule ‘" + PackRuleName + "’. " +
                     (hashMatches ? result.Reason.ToString() : "The rule does not match the Lego pack."), this);
         }
 

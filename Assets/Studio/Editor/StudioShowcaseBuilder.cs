@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using Bond.Lego;
 using Bond.Unity.SvLego;
 using Gi.Entities.Authoring;
 using Studio.Showcase;
@@ -244,12 +245,29 @@ namespace Studio.Editor
         public override void OnInspectorGUI()
         {
             serializedObject.Update();
-            DrawPropertiesExcluding(serializedObject, nameof(StudioShowcase.PackRule), nameof(StudioShowcase.StepsPerSecond));
+            DrawPropertiesExcluding(serializedObject, nameof(StudioShowcase.PackRuleName), nameof(StudioShowcase.StepsPerSecond));
             EditorGUILayout.PropertyField(serializedObject.FindProperty(nameof(StudioShowcase.StepsPerSecond)),
                 new GUIContent("Stat simulation steps per second", "Controls the health and power demo update rate."));
-            EditorGUILayout.LabelField("Pack Rule", EditorStyles.boldLabel);
-            EditorGUILayout.LabelField("Boost power when health runs low and shield is zero", EditorStyles.wordWrappedLabel);
+            DrawPackRule(serializedObject.FindProperty(nameof(StudioShowcase.PackRuleName)));
             serializedObject.ApplyModifiedProperties();
+        }
+
+        static void DrawPackRule(SerializedProperty ruleName)
+        {
+            var rules = BondGeneratedRules.Names;
+            var picked = Array.IndexOf(rules, ruleName.stringValue);
+            using (new EditorGUI.MixedValueScope(ruleName.hasMultipleDifferentValues))
+            {
+                var choice = EditorGUILayout.Popup(new GUIContent("Pack Rule", "The Lego pack rule the showcase arms at Start."), picked, Array.ConvertAll(rules, rule => new GUIContent(rule)));
+                if (choice != picked && choice >= 0)
+                    ruleName.stringValue = rules[choice];
+            }
+            if (ruleName.hasMultipleDifferentValues)
+                return;
+            if (picked < 0)
+                EditorGUILayout.HelpBox("‘" + ruleName.stringValue + "’ is not a rule of the Lego pack, so the showcase arms no rule. Pick one above.", MessageType.Warning);
+            else
+                EditorGUILayout.LabelField(BondGeneratedRules.Words[picked], EditorStyles.wordWrappedLabel);
         }
     }
 }
