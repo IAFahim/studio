@@ -20,8 +20,8 @@ MonoBehaviour:
   MenuItemsNeverRun:
   - Tl Hello/Export Library (HelloTl.tlib)
   - Tools/SA/Build Reactions Demo
-  - Tools/SA/Build Reactions Demo (UAL)
   MoreBuilders:
   - Bond/Build Playground Scene
   - Bond/Build Sv Lego Playground
   - Bond/Build Influence Playground
+  version: 1
