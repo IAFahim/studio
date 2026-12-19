@@ -64,7 +64,7 @@ Type `./s` alone for a menu. One letter is enough, and small typos are fine.
 | `u` | move every library to its latest `main` |
 | `c` | compile everything and count errors and warnings |
 | `t` | run every library's tests together |
-| `n` | run standalone checks for libraries with .NET targets (needs .NET SDK 10.0.404 or newer and Python 3, about 35 minutes, longer on the first run) |
+| `n` | run standalone checks for libraries with .NET targets (needs .NET SDK 10.0.404 or a later 10.0.4xx, and Python 3, about 35 minutes, longer on the first run) |
 | `q` | quit the menu |
 
 ## What is inside
@@ -86,7 +86,7 @@ in `libs/<library>` is used at once by every demo and test here.
 
 ## Outside Unity
 
-Most of the stack is plain C#: it builds and runs with the .NET 10 SDK (10.0.404 or newer), with no Unity installed.
+Most of the stack is plain C#: it builds and runs with the .NET 10 SDK (10.0.404 or a later 10.0.4xx: tl and sa-motion pin the 10.0.4xx band in `global.json`, and `./s n` looks for no other), with no Unity installed.
 `./s n` runs standalone checks for libraries with .NET targets at the commits this project pins, then the tests where
 the libraries run together. For Unity packages and scenes, use `./s t`. Needle checks its answers against reference files
 made by its Python tools. The first `./s n` makes them
