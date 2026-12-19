@@ -4,6 +4,7 @@
   "references": [
     "Studio.Showcase",
     "Studio.MotionMatching.Editor",
+    "Studio.PyDemo",
     "Bond.Unity.SvLego",
     "Gi.Entities.Authoring",
     "Tl.Unity.UI",

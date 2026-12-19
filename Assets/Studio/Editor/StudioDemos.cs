@@ -236,6 +236,19 @@ namespace Studio.Editor
                     result.Add("Could not build Motion Matching Demo. " + error.Message, true);
                 }
 
+            if (StudioPyDemoBuilder.IsBuilt)
+                result.Add("Kept the existing Py Demo.");
+            else
+                try
+                {
+                    StudioPyDemoBuilder.BuildMissing();
+                    result.Add("Built Py Demo.");
+                }
+                catch (Exception error)
+                {
+                    result.Add("Could not build Py Demo. " + error.Message, true);
+                }
+
             if (StudioShowcaseBuilder.IsBuilt)
                 result.Add("Kept the existing Studio Showcase.");
             else
@@ -419,7 +432,7 @@ namespace Studio.Editor
                 var readme = Readme(Path.GetFullPath(folder));
                 yield return new StudioDemo
                 {
-                    Library = MoreDemosLibrary,
+                    Library = folder == StudioPyDemoBuilder.Folder ? "py" : MoreDemosLibrary,
                     Title = ObjectNames.NicifyVariableName(Path.GetFileName(folder)),
                     Description = readme == null ? "" : FirstParagraph(readme),
                     Imported = true,
