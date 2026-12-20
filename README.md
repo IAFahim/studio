@@ -67,7 +67,17 @@ package. Move custom files to a separate folder in Unity and keep obsolete packa
 Use **Studio > Demos > Reset Sample...** after backing up when you want to replace an entire imported sample.
 A fresh Studio checkout can run the gate against clean sample imports.
 
-## Check package independence
+## Share an offline designer guide
+
+After `./s i`, run `python3 eng/guide/build-guide.py` on a machine with Python 3.10+ and
+MD4C's `md2html` on the path. Share the resulting `Logs/studio-designer-guide.html`.
+It embeds the setup, recipes, reviewed Studio frames and library examples. Select **View full size**
+to check values in a screenshot. Only links to external sources need a connection.
+Use `--output path/to/guide.html` to choose another destination.
+
+## Verification and package independence
+
+See [verification results and remaining limits](docs/verification.md) for the Windows and Linux runs, graphics coverage and managed ECS systems.
 
 After `./s i`, run `python3 eng/audit-unity-packages.py` from the Studio root. The report lists
 cross-library assembly references. When an assembly uses a package version symbol in a C# conditional,
