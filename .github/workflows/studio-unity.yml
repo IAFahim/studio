@@ -156,42 +156,24 @@ jobs:
           fi
           "${interpreter[@]}" eng/audit-unity-packages.py --check-reviewed eng/unity-package-review.txt | tee "$STUDIO_LOG_DIR/packages.log"
 
-      - name: Compile, build demos, run EditMode and run PlayMode
+      - name: Compile, build demos and run both Unity test suites
         working-directory: ${{ env.STUDIO_CHECKOUT }}
         run: |
-          case "$GITHUB_REF" in
-            refs/heads/unity-queue/linux/graphics-*)
-              xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24 -nolisten tcp" ./s graphics ;;
-            refs/heads/unity-queue/windows/graphics-*) ./s graphics ;;
-            *) ./s ci ;;
-          esac | tee "$STUDIO_LOG_DIR/gate.log"
+          set -eo pipefail
+          ./s ci | tee "$STUDIO_LOG_DIR/gate.log"
 
-      - name: Render demo cameras in a graphics-enabled batch Editor
-        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && (startsWith(github.ref, 'refs/heads/unity-queue/linux/render-') || startsWith(github.ref, 'refs/heads/unity-queue/windows/render-')) }}
+      - name: Exercise each card and time two scrolling passes
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
         working-directory: ${{ env.STUDIO_CHECKOUT }}
         run: |
           grep -q '^ok  Demo build ' "$STUDIO_LOG_DIR/gate.log"
-          interpreter=(python3)
-          if [ "$RUNNER_OS" = Windows ]; then
-            if command -v python >/dev/null 2>&1; then interpreter=(python)
-            elif command -v py >/dev/null 2>&1; then interpreter=(py -3)
-            fi
-            STUDIO_UNITY_LOCK=$(cygpath -am "$STUDIO_UNITY_LOCK")
-            export STUDIO_UNITY_LOCK
-          fi
-          "${interpreter[@]}" eng/capture-designer.py --target scenes "$STUDIO_LOG_DIR/scenes"
+          STUDIO_RENDER_PILOT=1 xvfb-run -a --server-args="-screen 0 1920x1080x24 -nolisten tcp" ./s p
 
-      - name: Capture the designer views on a graphics runner
-        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && runner.os == 'Linux' && startsWith(github.ref, 'refs/heads/unity-queue/linux/capture-') }}
+      - name: Collect Editor window captures and timings
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
         working-directory: ${{ env.STUDIO_CHECKOUT }}
         run: |
-          grep -q '^ok  Demo build ' "$STUDIO_LOG_DIR/gate.log"
-          python3 eng/capture-designer.py "$STUDIO_LOG_DIR/screenshots"
-
-      - name: Capture the separate NeedleDemo controller inspector
-        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && runner.os == 'Linux' && startsWith(github.ref, 'refs/heads/unity-queue/linux/capture-') }}
-        working-directory: ${{ env.STUDIO_CHECKOUT }}
-        run: python3 eng/capture-designer.py --target needle "$STUDIO_LOG_DIR/needle"
+          if [ -d Logs/pilot ]; then cp -r Logs/pilot "$STUDIO_LOG_DIR/"; fi
 
       - name: Save generated Unity metadata
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}

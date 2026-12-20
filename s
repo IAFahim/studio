@@ -285,7 +285,7 @@ batch() {
   if [ "${1:-}" = --graphics ]; then
     shift
     if windows; then device=(-force-d3d11)
-    elif [ "$(uname -s)" = Linux ]; then device=(-force-vulkan)
+    elif [ "$(uname -s)" = Linux ]; then device=(-force-glcore -job-worker-count 1)
     else device=()
     fi
   fi
@@ -560,6 +560,10 @@ demos() { with_batch_editor demos_batch; }
 previews() { with_batch_editor previews_batch; }
 
 previews_batch() {
+  if [ "${STUDIO_RENDER_PILOT:-0}" = 1 ]; then
+    batch "$1" --graphics -executeMethod Studio.Editor.StudioPilotCapture.Run -logFile "$OUT/pilot-editor.log"
+    return $?
+  fi
   local log="$OUT/previews.log"
   check_license || return 1
   echo "Playing every demo scene and recording its preview (a few minutes)."
