@@ -4,6 +4,19 @@ Use the [designer guide](designer-guide.md) for things to try in Play mode. Use 
 
 The project pins Unity 7000.0.0a22, Entities 7.0.0 and Burst 2.0.0. NeedleDemo is a separate Unity project. The Studio Git tree records the exact submodule commits. Run `./s pins` before comparing a checkout with a CI artifact.
 
+## Integrated result on the final library pins
+
+[Studio b29e0fb](https://github.com/IAFahim/studio/commit/b29e0fbec927cc29627e0e16c100fd779e6e83b6) compiled cleanly on both PCs. Both built the demos and ran the same 1,725 EditMode and PlayMode tests. The 300-frame Bond replay produced the same digest on both PCs. The PlayMode logs had no warnings about creating type handles during updates.
+
+| Run | Headless EditMode and PlayMode | Graphics EditMode and PlayMode | Result after matching each full case name within its mode |
+|---|---|---|---|
+| [Windows, RTX 3060](https://github.com/IAFahim/studio/actions/runs/50600476107) | 1,133 and 459 passed | 68 and 9 passed | 1,668 passed, 57 skipped, zero failed. The job passed. |
+| [Linux, Mesa llvmpipe](https://github.com/IAFahim/studio/actions/runs/50600478017) | 1,133 and 459 passed | 7 and 9 passed, 61 skipped | 1,607 passed, 118 skipped, zero failed. The graphics job failed because required compute cases skipped. |
+
+One parameterized SA case ran in both phases and counts once. All 61 SA cases skipped on Linux passed on Windows. The Linux Editor requested Vulkan, reported `Vulkan detection: 0` and created an OpenGL Core device. The SA tests reject this path because compute readback can return stale data. Linux Vulkan coverage remains unverified. See [runner selection](multi-pc.md#unity-gate-in-github-actions).
+
+Both machines skipped 57 cases. Of these, 38 need additional test-only Timeline kinds. The others include optional assets, recording utilities and explicit performance tests. Four entries have no explanation in the XML. Run the dedicated Timeline project to exercise its test-only kinds.
+
 ## Evidence from the integration runs
 
 Each row identifies the configuration it covers. Different runs have different package revisions, filters and graphics devices. The counts overlap.
@@ -58,8 +71,11 @@ An isolated Walk Program comparison ran the old and bounded clock loops in alter
 | [Pinned headless run](https://github.com/IAFahim/studio/actions/runs/50590419968) | 178.9 ns/entity | 169.0 ns/entity |
 | [Skin and recorder run](https://github.com/IAFahim/studio/actions/runs/50591069274) | 172.7 ns/entity | 171.8 ns/entity |
 | [Cached Timeline handles](https://github.com/IAFahim/studio/actions/runs/50594862450) | 151.0 ns/entity | 147.5 ns/entity |
+| [All library pins](https://github.com/IAFahim/studio/actions/runs/50600476107) | 151.7 ns/entity | 145.9 ns/entity |
 
-The 100k simulation step took 14.75 to 21.01 ms by itself across these runs. These shared-runner measurements include different library changes. They cannot isolate the effect of one change or predict game FPS.
+The 100k simulation step took 14.59 to 21.01 ms by itself across these runs. These shared-runner measurements include different library changes. They cannot isolate the effect of one change or predict game FPS.
+
+The [Linux run with the same pins](https://github.com/IAFahim/studio/actions/runs/50600478017) measured 144.7 and 146.2 ns per entity at 10,000 and 100,000 dancers. Both PCs ran 200 steps with Burst, 11 workers and zero warm managed bytes on the calling thread.
 
 ## What the library checks cover
 
