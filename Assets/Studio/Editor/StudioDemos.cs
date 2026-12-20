@@ -218,6 +218,15 @@ namespace Studio.Editor
             foreach (var menu in builders)
                 RunBuilder(menuItems, menu, menu, result);
 
+            try
+            {
+                StudioCrowdMesh.Prepare(All(settings));
+            }
+            catch (Exception error)
+            {
+                result.Add("Could not prepare the Showcase crowd. " + error.Message, true);
+            }
+
             foreach (var menu in settings.MoreBuilders.Distinct())
             {
                 var title = menu.Substring(menu.LastIndexOf('/') + 1);

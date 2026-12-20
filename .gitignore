@@ -18,3 +18,18 @@
 !/Assets/InputSystem_Actions.inputactions.meta
 
 /ProjectSettings/EditorBuildSettings.asset
+
+!/Assets/Phone.meta
+!/Assets/Phone/
+/Assets/Phone/*
+!/Assets/Phone/*.cs
+!/Assets/Phone/*.cs.meta
+!/Assets/Phone/*.asmdef
+!/Assets/Phone/*.asmdef.meta
+!/Assets/Phone/Editor.meta
+!/Assets/Phone/Editor/
+/Assets/Phone/Editor/*
+!/Assets/Phone/Editor/*.cs
+!/Assets/Phone/Editor/*.cs.meta
+!/Assets/Phone/Editor/*.asmdef
+!/Assets/Phone/Editor/*.asmdef.meta

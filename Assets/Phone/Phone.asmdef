@@ -1,0 +1,5 @@
+{
+  "name": "Phone",
+  "references": ["Unity.RenderPipelines.Universal.Runtime", "Unity.Entities", "Bond.Unity.SvLego"],
+  "autoReferenced": true
+}

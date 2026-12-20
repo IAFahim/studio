@@ -1,0 +1,5 @@
+{
+  "name": "Phone.Timeline",
+  "references": ["Phone", "Tl.Demo.Crowd", "Tl.Core", "Unity.Entities", "Unity.Burst"],
+  "autoReferenced": false
+}
