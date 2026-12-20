@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using SA;
+using SA.Animation;
 using SA.Editor;
 using SA.Layers;
 using SA.Layers.Editor;
@@ -102,6 +103,7 @@ namespace Studio.MotionMatching.Editor
             if (existing != null)
                 return existing;
             var database = ScriptableObject.CreateInstance<MotionDatabaseAsset>();
+            database.Weights = FirstWeightsForSeparateLoops();
             foreach (var (clipName, metresPerSecond) in FirstDatabase)
                 database.Clips.Add(new MotionDatabaseAsset.ClipEntry
                 {
@@ -112,6 +114,15 @@ namespace Studio.MotionMatching.Editor
                 });
             AssetDatabase.CreateAsset(database, DatabasePath);
             return database;
+        }
+
+        static MotionDatabaseWeights FirstWeightsForSeparateLoops()
+        {
+            var weights = MotionDatabaseWeights.Default;
+            weights.TrajectoryPosition = 3f;
+            weights.FootPosition = 0.5f;
+            weights.FootVelocity = 0.5f;
+            return weights;
         }
 
         static StudioWalkProgram LoadOrMakeWalkProgram()
@@ -168,7 +179,7 @@ namespace Studio.MotionMatching.Editor
                 "What to change:",
                 "",
                 "- `Walk Program.asset`: the speeds asked for, in metres per second, and how many seconds each lasts.",
-                "- `Motion Database.asset`: the clips motion matching picks from. Each clip's Fallback Planar Velocity is its speed (y is forward, metres per second).",
+                "- `Motion Database.asset`: the clips motion matching picks from. Each clip's Fallback Planar Velocity is its speed (y is forward, metres per second). Its Weights start trajectory-led (trajectory position 3, foot position 0.5, foot velocity 0.5): these clips are separate loops with no transitions between them, so with the default weights the clip that is playing keeps winning on pose.",
                 "- `Motion Matching Character.prefab`: Layered Character Authoring (query interval, foot lock, motion warp, timeline drivers) and Rig Authoring.",
                 "",
                 "The SA Timeline clips Motion Control, Event Marker and Motion Warp act on a character with Layered Character Authoring, like this one. Look At Weight needs IK Authoring with a head target, and Reaction Drive a Ragdoll Authoring.",
