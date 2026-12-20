@@ -83,6 +83,12 @@ The sample exposes templates, cards, values and rules as JSON and sends the test
 
 Gi gives the sensor a value or direction. A follower, guard or AI decision needs a consumer such as the one in the Crowd sample or the Bond influence playground. [Gi authoring and tools](https://github.com/IAFahim/grid-influence/tree/main/unity/com.gi.entities)
 
+### Let guards see and hear the player
+
+1. Import **Stealth** from **Gi Entities** in Package Manager. Open `Stealth.unity`, press **Play** and click the Game view. Use WASD or the arrow keys to walk. Hold Shift to make more noise. In **Gi > Field Window**, compare **Noise** to **Sight** while you move.
+2. Stop Play and open **StealthSubScene**. Pick a guard. Note **Hearing** (the sample starts at `26`) and set **Sweep Rate** from `40` to `0`. Save the SubScene and replay. With the player out of sight and no sound alert, this guard holds a fixed direction. Run nearby to get its attention. Lower **Hearing** and compare the distance at which it turns toward the sound.
+3. On **Player**, keep the noise source and check that the moving sensor reads **Sight**. When the player is detected, guards turn toward the player even if they heard a noise elsewhere. Return the guard to **Sweep Rate** `40` and restore its original **Hearing**.
+
 ## bond · Give one button a temporary buff
 
 1. Choose **Bond > Build Sv Lego Playground** and press **Play**. Pick **beast** in the Units list. Note its Power. If the HUD is paused, click **Run**.
@@ -175,7 +181,13 @@ For your own Humanoid rig, use a valid Humanoid Avatar and assign the clip throu
 2. Choose **Tools > Needle > Open Playground Scene**. In Edit mode select **NeedleDemoRig** and turn off **Auto Demo** on **Needle Playground Controller** so your command is the first one. Enter Play and wait for the squad controls to become available. Use the preset `move to 10, 8`, or type it and press **Send**. When Needle accepts the order, inspect the call in the HUD and watch the squad approach the waypoint.
 3. Stop Play, set **Move Speed** from `7.5` to `0` and repeat the same order. An accepted move still sets the waypoint and the squad stays in place. Restore `7.5` and reenable **Auto Demo** to reset the settings. **Reset Arena** resets squad position, formation and other arena state during Play. If input stays disabled, check the Game view and Console for a missing-model message and confirm **Model File** matches the staged file.
 
-To connect existing scene actions in the Inspector, import **Designer Agent**, assign its **Model**, **Tool Set** and **Agent** assets, and use **Add Missing Tool Bindings** on **Needle Agent**. A developer supplies a new game action if you have no listener for it. The Playground exposes **Min Confidence**, and the Designer Agent exposes **Refuse Below**, for evaluating which calls reach those actions. [Needle Designer Agent sample](https://github.com/IAFahim/needle-cs/tree/master/unity/com.needle.inference/Samples~/DesignerAgent)
+To connect existing scene actions in the Inspector, import **Designer Agent**, assign its **Model**, **Tool Set** and **Agent** assets, and use **Add Missing Tool and Argument Bindings** on **Needle Agent**. This keeps existing listeners. Use **Edit > Undo** to revert the added bindings. A developer supplies a new game action if you have no listener for it. The Playground exposes **Min Confidence**, and the Designer Agent exposes **Refuse Below**, for evaluating which calls reach those actions. [Needle Designer Agent sample](https://github.com/IAFahim/needle-cs/tree/master/unity/com.needle.inference/Samples~/DesignerAgent)
+
+The [Windows Unity run](https://github.com/IAFahim/studio/actions/runs/50587885780) sent the same typed order twice with the pinned model. These camera views omit the on-screen controls. The manifest records the speed and squad position for each image.
+
+![At speed zero the squad stays near the middle of the arena at X 0, Z −2 after accepting the order.](images/needle-hold.png)
+
+![At speed 7.5 the squad reaches the upper right of the arena at X 9.994, Z 7.994.](images/needle-move.png)
 
 ## Combined gameplay · Scatter a crowd with a button
 
@@ -261,6 +273,8 @@ python3 eng/capture-designer.py --target needle /tmp/needle-shots --unity /path/
 ```
 
 Each Linux command opens a dedicated Xvfb display.
+
+To reproduce the **Needle** movement comparison, first run `bash tools/fetch.sh` in `libs/needle-cs`. Return to the Studio root. On Windows run `py -3 eng/capture-designer.py --target needle-order "$env:TEMP/needle-order"`. On Linux run `python3 eng/capture-designer.py --target needle-order /tmp/needle-order`. Choose a fresh output path for each run. The launcher checks the model against `tools/ref.lock` and stages only the typed model in an isolated demo. Compare the positions in `manifest.json` with `needle-hold.png` and `needle-move.png`. This check does not exercise the microphone or the optional voice models.
 
 The **scenes** command uses a graphics-enabled batch Editor. It runs Showcase, Motion Matching, Bond Lego, Py Demo and Clip Switcher in Play mode. It waits for scene streaming, reads the Game camera and combines the live UI Toolkit panel when available. Check the actual graphics API and renderer in `manifest.json` along with the camera, UI status and elapsed game time. Unity can fall back from Vulkan to software OpenGL. Use those frames for visual review only. A queue branch starting with `unity-queue/linux/render-` or `unity-queue/windows/render-` requests this capture in the `scenes` artifact folder.
 
