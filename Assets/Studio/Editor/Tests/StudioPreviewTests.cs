@@ -1,0 +1,172 @@
+using System;
+using System.Collections;
+using System.IO;
+using System.Linq;
+using System.Net.Http;
+using System.Threading;
+using System.Threading.Tasks;
+using NUnit.Framework;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.TestTools;
+using UnityEngine.UIElements;
+
+namespace Studio.Editor.Tests
+{
+    public sealed class StudioPreviewTests
+    {
+        const string Url = "https://github.com/example/library/releases/download/media/menu-v1.jpg";
+        static byte[] Still()
+        {
+            var image = new Texture2D(2, 2, TextureFormat.RGB24, false);
+            try
+            {
+                image.Apply();
+                return image.EncodeToPNG();
+            }
+            finally { UnityEngine.Object.DestroyImmediate(image); }
+        }
+
+        string folder;
+
+        [SetUp]
+        public void CreateFolder() => folder = Directory.CreateDirectory("Library/Studio/Test-" + Guid.NewGuid().ToString("N")).FullName;
+
+        [TearDown]
+        public void RemoveFolder() => Directory.Delete(folder, true);
+
+        [Test]
+        public void AbsentOrBrokenManifestKeepsPlaceholder()
+        {
+            Assert.That(StudioManifest.Load(folder), Is.Null);
+            File.WriteAllText(Path.Combine(folder, "studio-demos.json"), "{");
+            Assert.That(StudioManifest.Load(folder), Is.Null);
+            var preview = new StudioPreview(null);
+            Assert.That(preview.Sheet, Is.Null);
+            Assert.That(preview.Q<Label>("studio-placeholder").text, Is.EqualTo("No preview"));
+            LogAssert.NoUnexpectedReceived();
+        }
+
+        [Test]
+        public void SameSampleMatchesBySceneAndFirstVideoPlaysBeforeOtherItems()
+        {
+            File.WriteAllText(Path.Combine(folder, "studio-demos.json"),
+                @"{""demos"":[{""sample"":""Force"",""scene"":""A""},{""sample"":""Force"",""scene"":""B"",
+                  ""media"":[{""kind"":""image""},{""kind"":""video"",""seconds"":6,""captions"":[
+                    {""start"":0,""end"":3,""text"":""Before""},{""start"":3,""end"":6,""text"":""After""}]},{""kind"":""video""}]}]}");
+            var manifest = StudioManifest.Load(folder);
+            var card = manifest.Match("Force", "Assets/Samples/B.unity");
+            Assert.That(manifest.Match("Other", "B"), Is.Null);
+            Assert.That(card.Playlist(), Is.EqualTo(new[] { card.media[1], card.media[0], card.media[2] }));
+            Assert.That(card.media[1].Duration, Is.EqualTo(6));
+            Assert.That(card.media[1].CaptionAt(2.9f), Is.EqualTo("Before"));
+            Assert.That(card.media[1].CaptionAt(3), Is.EqualTo("After"));
+            Assert.That(card.media[1].CaptionAt(6), Is.Empty);
+        }
+
+        [UnityTest]
+        public IEnumerator FailedUrlKeepsThePlaceholderWithoutRepeatingRequests()
+        {
+            var attempts = 0;
+            var cache = new StudioMediaCache(folder, (_, _) =>
+            {
+                Interlocked.Increment(ref attempts);
+                throw new HttpRequestException("Offline");
+            });
+            var card = new StudioCard { media = new[] { new StudioMedia { kind = "video", url = Url } } };
+            var preview = new StudioPreview(card, cache);
+            var deadline = EditorApplication.timeSinceStartup + 10;
+            while (Volatile.Read(ref attempts) == 0 && EditorApplication.timeSinceStartup < deadline)
+            {
+                preview.UpdatePreview(true);
+                yield return null;
+            }
+            var settle = EditorApplication.timeSinceStartup + 0.35;
+            while (EditorApplication.timeSinceStartup < settle)
+            {
+                preview.UpdatePreview(true);
+                yield return null;
+            }
+            Assert.That(attempts, Is.EqualTo(1));
+            Assert.That(preview.Sheet, Is.Null);
+            Assert.That(preview.Q<Label>("studio-placeholder").style.display.value, Is.EqualTo(DisplayStyle.Flex));
+            preview.UpdatePreview(false);
+            deadline = EditorApplication.timeSinceStartup + 10;
+            while (Volatile.Read(ref attempts) < 2 && EditorApplication.timeSinceStartup < deadline)
+            {
+                preview.UpdatePreview(true);
+                yield return null;
+            }
+            Assert.That(attempts, Is.EqualTo(2), "Reopening the card retries a failed download.");
+            preview.UpdatePreview(false);
+            LogAssert.NoUnexpectedReceived();
+        }
+
+        [UnityTest]
+        public IEnumerator OffscreenPreviewWaitsAndReleasesItsDecodedTexture()
+        {
+            var data = Still();
+            var attempts = 0;
+            var cache = new StudioMediaCache(folder, (_, _) =>
+            {
+                Interlocked.Increment(ref attempts);
+                return Task.FromResult(data);
+            });
+            var card = new StudioCard { media = new[] { new StudioMedia { kind = "image", url = Url } } };
+            var preview = new StudioPreview(card, cache);
+            preview.UpdatePreview(false);
+            Assert.That(attempts, Is.Zero);
+            try
+            {
+                var deadline = EditorApplication.timeSinceStartup + 10;
+                while (preview.Sheet == null && EditorApplication.timeSinceStartup < deadline)
+                {
+                    preview.UpdatePreview(true);
+                    yield return null;
+                }
+                Assert.That(attempts, Is.EqualTo(1));
+                Assert.That(preview.Sheet, Is.Not.Null);
+                Assert.That(preview.Q<Label>("studio-placeholder").style.display.value, Is.EqualTo(DisplayStyle.None));
+                var decoded = preview.Sheet;
+                preview.UpdatePreview(false);
+                Assert.That(preview.Sheet, Is.Null);
+                Assert.That(decoded == null, Is.True, "Leaving the viewport should destroy the decoded texture.");
+            }
+            finally { preview.UpdatePreview(false); }
+            LogAssert.NoUnexpectedReceived();
+        }
+
+        [Test]
+        public async Task OversizedOrTruncatedDownloadsDoNotEnterTheCache()
+        {
+            var data = Still();
+            data[16] = 1;
+            var cache = new StudioMediaCache(folder, (_, _) => Task.FromResult(data));
+            Assert.That(await cache.Read(Url, CancellationToken.None), Is.Null);
+            data = data.Take(24).ToArray();
+            Assert.That(await cache.Read(Url, CancellationToken.None), Is.Null);
+            Assert.That(Directory.GetFiles(folder), Is.Empty);
+        }
+
+        [Test]
+        public async Task CacheServesASecondRequestOfflineAndRejectsNonReleaseUrls()
+        {
+            var data = Still();
+            var attempts = 0;
+            var cache = new StudioMediaCache(folder, (_, _) =>
+            {
+                attempts++;
+                return Task.FromResult(data);
+            });
+            var token = CancellationToken.None;
+            Assert.That(await cache.Read(null, token), Is.Null);
+            Assert.That(await cache.Read("file:///example.png", token), Is.Null);
+            Assert.That(await cache.Read("https://github.com/example/library/blob/main/test.jpg", token), Is.Null);
+            Assert.That(await cache.Read(Url, token), Is.EqualTo(data));
+            Assert.That(attempts, Is.EqualTo(1));
+            var offline = new StudioMediaCache(folder, (_, _) => throw new HttpRequestException());
+            Assert.That(await offline.Read(Url, token), Is.EqualTo(data));
+            Assert.That(await offline.Read(Url + "2", token), Is.Null);
+        }
+    }
+}

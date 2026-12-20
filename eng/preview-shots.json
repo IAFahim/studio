@@ -1,24 +1,28 @@
 {
   "Shots": [
     {"Preview": "tl.unity - Hello", "Width": 900, "Start": 0, "Seconds": 2.5, "Background": "#1e3048", "Zoom": 1.38, "ShiftX": 0},
-    {"Preview": "tl.unity - Control Demo", "Width": 1100, "Start": 0, "Seconds": 1.6, "Background": "#1e3048", "Zoom": 1.48, "ShiftX": 0},
+    {"Preview": "tl.unity - Control Demo", "Width": 1280, "Start": 0, "Seconds": 2.15, "Background": "#1e3048", "Zoom": 1.48, "CropX": 0.14, "CropY": 0.17, "CropWidth": 0.68},
     {"Preview": "tl.unity - Force Demo", "Width": 1100, "Start": 0, "Seconds": 2.65, "Background": "#1e3048", "Zoom": 1.17, "ShiftX": 0.16},
     {"Preview": "tl.unity - Inventory Demo", "Width": 816, "Start": 0, "Seconds": 9, "Background": "#1e3048", "Zoom": 1.26, "ShiftX": 0.215},
     {"Preview": "tl.unity - Stats Demo", "Width": 804, "Start": 0, "Seconds": 10, "Background": "#1e3048", "Zoom": 1.28, "ShiftX": 0.22},
-    {"Preview": "tl.unity - Many At Once", "Width": 1600, "Start": 0, "Seconds": 3.25, "CropX": 0.22, "CropY": 0.15, "CropWidth": 0.56, "Background": "#1e3048"},
+    {"Preview": "tl.unity - Many At Once", "Width": 1600, "Start": 0.1, "Seconds": 2.25, "CropX": 0.2675, "CropY": 0.267, "CropWidth": 0.465, "Background": "#1e3048"},
     {"Preview": "grid-influence - Read", "Field": "Read", "Start": 0, "Seconds": 8, "CropX": 0.1, "CropY": 0.1, "CropWidth": 0.8},
     {"Preview": "grid-influence - Territory", "Field": "Territory", "Start": 0, "Seconds": 8, "Width": 800},
-    {"Preview": "grid-influence - Stealth", "Field": "Stealth", "Start": 0, "Seconds": 5, "Width": 800, "Steps": [
+    {"Preview": "grid-influence - Crowd", "Start": 1, "Seconds": 5, "CropX": 0.12, "CropY": 0.025, "CropWidth": 0.45},
+    {"Preview": "grid-influence - Stealth", "Field": "Stealth", "Start": 0, "Seconds": 6, "Width": 1280, "CropX": 0.352, "CropY": 0.22, "CropWidth": 0.38, "Steps": [
       {"At": -0.1, "Keys": "D"},
-      {"At": 1.3, "Keys": "W LeftShift"},
-      {"At": 3, "Keys": "A"}
+      {"At": 1.3, "Keys": "D W LeftShift"},
+      {"At": 2.4, "Keys": "W LeftShift"},
+      {"At": 3.6},
+      {"At": 4.4, "Keys": "S"},
+      {"At": 5.75}
     ]},
     {"Preview": "py - Py Demo", "Start": 0, "Seconds": 3},
-    {"Preview": "py - Playground", "Start": 0, "Seconds": 5, "CropX": 0.19, "CropY": 0.19, "CropWidth": 0.62, "Width": 1800, "Steps": [
-      {"At": 0, "Keys": "UpArrow W"},
-      {"At": 1.5, "Keys": "UpArrow W Space"},
-      {"At": 1.7, "Keys": "UpArrow W"},
-      {"At": 3, "Keys": "W"}
+    {"Preview": "py - Playground", "Start": 0.8, "Seconds": 3.95, "CropX": 0.225, "CropY": 0.274, "CropWidth": 0.58, "Width": 1800, "Steps": [
+      {"At": -0.8, "Keys": "UpArrow W"},
+      {"At": 0.7, "Keys": "UpArrow W Space"},
+      {"At": 0.9, "Keys": "UpArrow W"},
+      {"At": 2.2, "Keys": "W"}
     ]},
     {"Preview": "more demos - BondPlayground", "Steps": [
       {"At": 0.38, "Pointer": true, "X": 0.047, "Y": 0.105},
@@ -34,54 +38,58 @@
       {"At": 3, "Pointer": true, "X": 0.115, "Y": 0.105, "Press": true},
       {"At": 3.14, "Pointer": true, "X": 0.115, "Y": 0.105}
     ]},
-    {"Preview": "more demos - BondSvPlayground", "Steps": [
-      {"At": 0.28, "Pointer": true, "X": 0.093, "Y": 0.18},
-      {"At": 0.4, "Pointer": true, "X": 0.093, "Y": 0.18, "Press": true},
-      {"At": 0.54, "Pointer": true, "X": 0.093, "Y": 0.18},
-      {"At": 0.78, "Pointer": true, "X": 0.047, "Y": 0.573},
-      {"At": 0.9, "Pointer": true, "X": 0.047, "Y": 0.573, "Press": true},
-      {"At": 1.04, "Pointer": true, "X": 0.047, "Y": 0.573},
-      {"At": 1.53, "Pointer": true, "X": 0.047, "Y": 0.642},
-      {"At": 1.65, "Pointer": true, "X": 0.047, "Y": 0.642, "Press": true},
-      {"At": 1.79, "Pointer": true, "X": 0.047, "Y": 0.642},
-      {"At": 2.13, "Pointer": true, "X": 0.083, "Y": 0.24},
-      {"At": 2.25, "Pointer": true, "X": 0.083, "Y": 0.24, "Press": true},
-      {"At": 2.39, "Pointer": true, "X": 0.083, "Y": 0.24},
-      {"At": 2.73, "Pointer": true, "X": 0.047, "Y": 0.573},
-      {"At": 2.85, "Pointer": true, "X": 0.047, "Y": 0.573, "Press": true},
-      {"At": 2.99, "Pointer": true, "X": 0.047, "Y": 0.573},
-      {"At": 3.28, "Pointer": true, "X": 0.047, "Y": 0.642},
-      {"At": 3.4, "Pointer": true, "X": 0.047, "Y": 0.642, "Press": true},
-      {"At": 3.54, "Pointer": true, "X": 0.047, "Y": 0.642}
+    {"Preview": "more demos - BondSvPlayground", "Seconds": 5, "CropX": 0.006, "CropY": 0.037, "CropWidth": 0.70, "Steps": [
+      {"At": 0.3, "Pointer": true, "X": 0.093, "Y": 0.18, "Press": true},
+      {"At": 0.48, "Pointer": true, "X": 0.093, "Y": 0.18},
+      {"At": 1.08, "Pointer": true, "X": 0.045, "Y": 0.573},
+      {"At": 1.2, "Pointer": true, "X": 0.045, "Y": 0.573, "Press": true},
+      {"At": 1.38, "Pointer": true, "X": 0.045, "Y": 0.573},
+      {"At": 2.08, "Pointer": true, "X": 0.045, "Y": 0.573, "Press": true},
+      {"At": 2.26, "Pointer": true, "X": 0.045, "Y": 0.573},
+      {"At": 3.18, "Pointer": true, "X": 0.1, "Y": 0.573},
+      {"At": 3.3, "Pointer": true, "X": 0.1, "Y": 0.573, "Press": true},
+      {"At": 3.48, "Pointer": true, "X": 0.1, "Y": 0.573}
     ]},
-    {"Preview": "more demos - Bond Timeline Unit", "Steps": [
-      {"At": 0.28, "Pointer": true, "X": 0.093, "Y": 0.18},
-      {"At": 0.4, "Pointer": true, "X": 0.093, "Y": 0.18, "Press": true},
+    {"Preview": "more demos - Bond Timeline Unit", "Seconds": 4.5, "CropX": 0.006, "CropY": 0.025, "CropWidth": 0.73, "Steps": [
+      {"At": 0.24, "Pointer": true, "X": 0.093, "Y": 0.18},
+      {"At": 0.36, "Pointer": true, "X": 0.093, "Y": 0.18, "Press": true},
       {"At": 0.54, "Pointer": true, "X": 0.093, "Y": 0.18},
-      {"At": 0.78, "Pointer": true, "X": 0.047, "Y": 0.573},
-      {"At": 0.9, "Pointer": true, "X": 0.047, "Y": 0.573, "Press": true},
-      {"At": 1.04, "Pointer": true, "X": 0.047, "Y": 0.573},
-      {"At": 1.53, "Pointer": true, "X": 0.047, "Y": 0.642},
-      {"At": 1.65, "Pointer": true, "X": 0.047, "Y": 0.642, "Press": true},
-      {"At": 1.79, "Pointer": true, "X": 0.047, "Y": 0.642},
-      {"At": 2.13, "Pointer": true, "X": 0.083, "Y": 0.24},
-      {"At": 2.25, "Pointer": true, "X": 0.083, "Y": 0.24, "Press": true},
-      {"At": 2.39, "Pointer": true, "X": 0.083, "Y": 0.24},
-      {"At": 2.73, "Pointer": true, "X": 0.047, "Y": 0.573},
-      {"At": 2.85, "Pointer": true, "X": 0.047, "Y": 0.573, "Press": true},
-      {"At": 2.99, "Pointer": true, "X": 0.047, "Y": 0.573},
-      {"At": 3.28, "Pointer": true, "X": 0.047, "Y": 0.642},
-      {"At": 3.4, "Pointer": true, "X": 0.047, "Y": 0.642, "Press": true},
-      {"At": 3.54, "Pointer": true, "X": 0.047, "Y": 0.642}
+      {"At": 1.03, "Pointer": true, "X": 0.045, "Y": 0.682},
+      {"At": 1.15, "Pointer": true, "X": 0.045, "Y": 0.682, "Press": true},
+      {"At": 1.33, "Pointer": true, "X": 0.045, "Y": 0.682}
     ]},
-    {"Preview": "more demos - ReactionsDemoUAL", "Seconds": 5, "Steps": [
+    {"Preview": "com.sa.unity - Showcase", "Start": 1.5, "Seconds": 6, "Zoom": 1.65, "ShiftY": 0.23},
+    {"Preview": "sa-motion - ReactionsDemoUAL", "Seconds": 5, "Steps": [
       {"At": 0.25, "Keys": "Digit2"},
       {"At": 0.4},
       {"At": 2.1, "Keys": "Digit4"},
       {"At": 2.3}
     ]},
     {"Preview": "more demos - Motion Matching Demo", "Start": 2, "Seconds": 7, "CropX": 0.223, "CropY": 0.223, "CropWidth": 0.555},
-    {"Preview": "sa-motion - Clip Switcher", "Seconds": 9},
+    {"Preview": "sa-motion - Clip Switcher", "Start": 0.6, "Seconds": 8.4, "Zoom": 1.42, "ShiftX": 0.13, "ShiftY": 0.11, "Steps": [
+      {"At": 0, "Pointer": true, "X": 0.104, "Y": 0.581},
+      {"At": 0.2, "Pointer": true, "X": 0.104, "Y": 0.581, "Press": true},
+      {"At": 0.36, "Pointer": true, "X": 0.104, "Y": 0.581},
+      {"At": 0.61, "Pointer": true, "X": 0.158, "Y": 0.154},
+      {"At": 0.73, "Pointer": true, "X": 0.158, "Y": 0.154, "Press": true},
+      {"At": 1.02, "Pointer": true, "X": 0.136, "Y": 0.154, "Press": true},
+      {"At": 1.16, "Pointer": true, "X": 0.136, "Y": 0.154},
+      {"At": 1.58, "Pointer": true, "X": 0.104, "Y": 0.291},
+      {"At": 1.73, "Pointer": true, "X": 0.104, "Y": 0.291, "Press": true},
+      {"At": 1.89, "Pointer": true, "X": 0.104, "Y": 0.291},
+      {"At": 3.08, "Pointer": true, "X": 0.104, "Y": 0.581},
+      {"At": 3.21, "Pointer": true, "X": 0.104, "Y": 0.581, "Press": true},
+      {"At": 3.37, "Pointer": true, "X": 0.104, "Y": 0.581},
+      {"At": 4.02, "Pointer": true, "X": 0.143, "Y": 0.154},
+      {"At": 4.17, "Pointer": true, "X": 0.143, "Y": 0.154, "Press": true},
+      {"At": 4.61, "Pointer": true, "X": 0.206, "Y": 0.154, "Press": true},
+      {"At": 4.77, "Pointer": true, "X": 0.206, "Y": 0.154},
+      {"At": 5.37, "Pointer": true, "X": 0.104, "Y": 0.291},
+      {"At": 5.52, "Pointer": true, "X": 0.104, "Y": 0.291, "Press": true},
+      {"At": 5.68, "Pointer": true, "X": 0.104, "Y": 0.291}
+    ]},
+    {"Preview": "sv - Hello sv", "Start": 0, "Seconds": 6.8},
+    {"Preview": "sv - Arena", "Start": 0, "Seconds": 4.75},
     {"Preview": "tl.unity.ui - Basics", "CropWidth": 0.37, "Steps": [
       {"At": 0.2, "Pointer": true, "X": 0.06, "Y": 0.07},
       {"At": 0.5, "Pointer": true, "X": 0.06, "Y": 0.07, "Press": true},
@@ -91,10 +99,12 @@
       {"At": 2.3, "Pointer": true, "X": 0.06, "Y": 0.2}
     ]},
     {"Preview": "tl.unity.ui - Hud", "CropWidth": 0.46, "Seconds": 6},
-    {"Preview": "tl.unity.ui - Inventory", "CropWidth": 0.72, "Seconds": 7, "Steps": [
-      {"At": 0, "Pointer": true, "X": 0.11, "Y": 0.087},
-      {"At": 0.45, "Pointer": true, "X": 0.11, "Y": 0.087, "Press": true},
-      {"At": 1.72, "Pointer": true, "X": 0.27, "Y": 0.088},
+    {"Preview": "tl.unity.ui - Inventory", "Width": 1600, "CropWidth": 0.59, "Seconds": 7, "Steps": [
+      {"At": 0, "Pointer": true, "X": 0.107, "Y": 0.119},
+      {"At": 1.22, "Pointer": true, "X": 0.107, "Y": 0.074},
+      {"At": 1.35, "Pointer": true, "X": 0.107, "Y": 0.074, "Press": true},
+      {"At": 2.05, "Pointer": true, "X": 0.285, "Y": 0.075, "Press": true},
+      {"At": 2.2, "Pointer": true, "X": 0.285, "Y": 0.075},
       {"At": 2.98, "Pointer": true, "X": 0.45, "Y": 0.09},
       {"At": 3.1, "Pointer": true, "X": 0.45, "Y": 0.09, "Press": true},
       {"At": 3.24, "Pointer": true, "X": 0.45, "Y": 0.09},
@@ -110,16 +120,17 @@
       {"At": 2, "Pointer": true, "X": 0.54, "Y": 0.89, "Press": true},
       {"At": 2.8, "Pointer": true, "X": 0.6, "Y": 0.48}
     ]},
-    {"Preview": "tl.unity.ui - Menu", "CropX": 0.285, "CropY": 0.285, "CropWidth": 0.43, "Steps": [
-      {"At": 0.43, "Pointer": true, "X": 0.5, "Y": 0.54},
-      {"At": 0.55, "Pointer": true, "X": 0.5, "Y": 0.54, "Press": true},
-      {"At": 0.69, "Pointer": true, "X": 0.5, "Y": 0.54},
-      {"At": 2.13, "Pointer": true, "X": 0.515, "Y": 0.49},
-      {"At": 2.25, "Pointer": true, "X": 0.515, "Y": 0.49, "Press": true},
-      {"At": 2.39, "Pointer": true, "X": 0.515, "Y": 0.49},
-      {"At": 3.2, "Pointer": true, "X": 0.49, "Y": 0.59},
-      {"At": 3.32, "Pointer": true, "X": 0.49, "Y": 0.59, "Press": true},
-      {"At": 3.46, "Pointer": true, "X": 0.49, "Y": 0.59}
+    {"Preview": "tl.unity.ui - Menu", "Start": 1.45, "Seconds": 4.7, "CropX": 0.365, "CropY": 0.365, "CropWidth": 0.27, "Steps": [
+      {"At": 0.43, "Pointer": true, "X": 0.438, "Y": 0.54},
+      {"At": 0.55, "Pointer": true, "X": 0.438, "Y": 0.54, "Press": true},
+      {"At": 0.69, "Pointer": true, "X": 0.438, "Y": 0.54},
+      {"At": 1.35, "Pointer": true, "X": 0.571, "Y": 0.464},
+      {"At": 1.5, "Pointer": true, "X": 0.571, "Y": 0.464, "Press": true},
+      {"At": 1.72, "Pointer": true, "X": 0.51, "Y": 0.464, "Press": true},
+      {"At": 1.9, "Pointer": true, "X": 0.51, "Y": 0.464},
+      {"At": 3.05, "Pointer": true, "X": 0.438, "Y": 0.573},
+      {"At": 3.2, "Pointer": true, "X": 0.438, "Y": 0.573, "Press": true},
+      {"At": 3.38, "Pointer": true, "X": 0.438, "Y": 0.573}
     ]},
     {"Preview": "tl.unity - Events Demo", "Background": "#1e3048", "Zoom": 1.1, "ShiftX": 0.12, "Width": 1180},
     {"Preview": "tl.unity - Motion Demo", "Background": "#1e3048", "Zoom": 1.13, "ShiftX": 0.09, "Width": 1280},
