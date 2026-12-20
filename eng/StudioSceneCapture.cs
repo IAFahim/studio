@@ -75,6 +75,13 @@ public sealed class StudioSceneCapture
     Color previousPanelColor;
     bool previousPanelClear;
     int readyFrame;
+    int cameraFrames;
+
+    void CountRender(ScriptableRenderContext context, Camera camera)
+    {
+        if (camera == captureCamera)
+            cameraFrames++;
+    }
 
     StudioSceneCapture(string output) => this.output = output;
 
@@ -194,6 +201,8 @@ public sealed class StudioSceneCapture
                 Clear(cameraTarget);
                 camera.targetTexture = cameraTarget;
                 PreparePanel(scene, shot);
+                cameraFrames = 0;
+                RenderPipelineManager.endCameraRendering += CountRender;
                 readyFrame = Time.frameCount;
                 stage = Stage.Render;
                 return;
@@ -355,7 +364,14 @@ public sealed class StudioSceneCapture
         Texture2D ui = null;
         try
         {
-            captureCamera.Render();
+            Debug.Log("GI_FRAMES " + shot.name + " " + cameraFrames);
+            if (shot.name.StartsWith("gi-"))
+            {
+                if (cameraFrames == 0)
+                    throw new InvalidOperationException("No live SRP camera frames reached endCameraRendering.");
+            }
+            else
+                captureCamera.Render();
             image = Read(cameraTarget, TextureFormat.RGB24);
             var pixels = image.GetPixels32();
             var colours = new HashSet<Color32>();
@@ -442,6 +458,7 @@ public sealed class StudioSceneCapture
 
     void Advance()
     {
+        RenderPipelineManager.endCameraRendering -= CountRender;
         if (captureCamera != null)
         {
             captureCamera.targetTexture = previousCameraTarget;
