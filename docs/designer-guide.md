@@ -21,7 +21,7 @@ Play the defaults first, make the suggested change in Edit mode and play again. 
 
 For more mechanics, [push a prop](#push-your-own-prop-with-a-force-clip), [connect a live HUD](#show-live-stats-or-bag-values-on-a-hud), or [spawn unit templates](#spawn-sv-unit-templates-from-a-subscene). Check each recipe’s package requirements first.
 
-The [Studio graphics run](https://github.com/IAFahim/studio/actions/runs/50581254726) captured the Events, Crowd and Force frames in Unity 7000.0.0a22 using software OpenGL. All six selected graphics tests passed. The full run also exposed two unrelated physics test failures.
+The [Studio graphics run](https://github.com/IAFahim/studio/actions/runs/50581254726) captured the Events, Crowd and Force frames in Unity 7000.0.0a22 using software OpenGL. All six selected graphics tests passed. Two physics tests in that run were fixed and passed in the [Windows integration run](https://github.com/IAFahim/studio/actions/runs/50583211580).
 
 [Existing library images](#existing-library-images) show examples of the Timeline Inspector, fields and character playback.
 
@@ -128,6 +128,14 @@ A developer supplies new sources for hits or movement intent. On a layered chara
 3. Stop Play, set **Advanced (optional) > Time Scale** to `0.5`, and replay. The gait runs at half speed. Set it to `0` and replay to hold the pose. Restore `1` to reset. If the character is absent, verify the SubScene is loaded and look at the character setup report for skin, Avatar and clip discovery.
 
 For game-controlled blends or decisions, use an existing Timeline or Layers driver, or have a developer supply ECS playback commands. [SA character setup and playback](https://github.com/IAFahim/com.sa.unity#setup)
+
+### Change the size of the crowd and remove a gesture
+
+1. In **Studio > Demos**, open **Showcase and Crowd** under **com.sa.unity**. To build it separately after importing that sample, choose **Tools > SA > Build Showcase and Crowd**. Press **Play**. One CPU character stands in front of a grid of 100 GPU characters. Watch one 24-second walk and run cycle.
+2. Stop Play. Open **Showcase Characters** in the Hierarchy. On **Crowd**, change **Count** from `100` to `25` and **Spacing** from `1.5` to `2`. Save the SubScene and play again. Look for fewer characters and wider gaps. Restore both settings to reset.
+3. Stop Play. Select `Showcase Character.prefab` and clear **Gesture** on **Showcase Actor Authoring**. Play again and compare seconds 8 through 14 of the hero’s cycle. The upper-body gesture drops out while locomotion continues. Restore `Idle_Talking_Loop` to bring it back. An empty **Gesture Mask** uses the rig’s upper body mask.
+
+[SA Showcase and Crowd authoring](https://github.com/IAFahim/com.sa.unity/tree/42df348bfdaddc1f994b4c20ced302679595b052/Samples~/Showcase)
 
 ## humanoid-clips · Swap a retargeted animation
 

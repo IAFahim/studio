@@ -114,6 +114,15 @@ if arg("-testPlatform").name == "PlayMode" and scenario in ("pass", "showcase-sk
     if scenario != "retreat-missing":
         cases += '<test-case fullname="Bond.Unity.Sv.Tl.Tests.PlayMode.BondTimelineUnitPlayModeTests.ARulePlaysTheDesignersTimelineInTheRealSceneAndRewindPutsItBack" result="Passed" />'
         counts = counts.replace('total="5"', 'total="6"').replace('passed="4"', 'passed="5"').replace('passed="3"', 'passed="4"')
+if os.environ.get("GRAPHICS"):
+    if "-nographics" in args:
+        cases = cases.replace('<test-case result="Skipped" />', '<test-case result="Skipped" fullname="Studio.Gpu.Frame(7)" classname="Studio.Gpu" methodname="Frame"><reason><message>no graphics device (-nographics)</message></reason></test-case>')
+    else:
+        assert "-force-vulkan" in args or "-force-d3d11" in args or sys.platform == "darwin"
+        assert args[args.index("-testFilter")+1] == "Studio.Gpu.Frame"
+        name = "Studio.Gpu.Frame(7)" if os.environ["GRAPHICS"] == "pass" else "Studio.Gpu.Frame(8)"
+        counts = 'result="Passed" total="1" passed="1" skipped="0" failed="0" inconclusive="0"'
+        cases = f'<test-case fullname="{name}" result="Passed" />'
 if scenario == "malformed":
     cases = "<test-case"
 arg("-testResults").write_text(f"<test-run {counts}>{cases}</test-run>\\n")
@@ -364,6 +373,24 @@ class GateTests(unittest.TestCase):
         self.assertIn("StudioShowcaseTests.ThePanelDrawsTheLiveNumbers", result.stdout)
         result = self.studio("t", TEST_SCENARIO="showcase-skipped")
         self.assertEqual(result.returncode, 0, result.stdout)
+
+    def test_graphics_pass_requires_the_original_parameterized_cases(self):
+        result = self.studio("graphics", GRAPHICS="pass")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("Graphics EditMode: 1 of 1 passed", result.stdout)
+        self.assertIn("Graphics PlayMode: 1 of 1 passed", result.stdout)
+        self.assertEqual(self.calls.read_text().splitlines().count("tests"), 4)
+        result = self.studio("graphics", GRAPHICS="different")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Required tests did not pass: Studio.Gpu.Frame(7)", result.stdout)
+
+    def test_graphics_gate_rejects_partial_or_unidentified_results(self):
+        result = self.studio("graphics", S_TEST_PLATFORM="PlayMode")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(self.calls.exists())
+        result = self.studio("graphics")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("no tests reported skipping for lack of graphics", result.stdout)
 
     def test_go_releases_batch_lock_before_opening_editor(self):
         self.prepare_llm()

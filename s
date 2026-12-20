@@ -281,11 +281,18 @@ run_batch_editor() {
 
 batch() {
   local exe=$1 code; shift
-  local -a cmd=("$exe")
+  local -a cmd=("$exe") device=(-nographics)
+  if [ "${1:-}" = --graphics ]; then
+    shift
+    if windows; then device=(-force-d3d11)
+    elif [ "$(uname -s)" = Linux ]; then device=(-force-vulkan)
+    else device=()
+    fi
+  fi
   if [ -n "${STUDIO_UNITY_TIMEOUT:-}" ]; then
     cmd=(timeout --kill-after=30s "$STUDIO_UNITY_TIMEOUT" "$exe")
   fi
-  "${cmd[@]}" -batchmode -nographics -projectPath "$ROOT" "$@" &
+  "${cmd[@]}" -batchmode "${device[@]}" -projectPath "$ROOT" "$@" &
   unity_pid=$!
   wait "$unity_pid"
   code=$?
@@ -491,10 +498,48 @@ run_tests() {
       failed=1
     fi
   done
+  if [ "$failed" = 0 ] && [ "$require_showcase" = 1 ] && [ "${graphics_pass:-0}" = 1 ]; then
+    local filter previous
+    mkdir "$results/graphics" || return 1
+    for mode in EditMode PlayMode; do
+      previous="$results/$mode.xml"
+      xml="$results/graphics/$mode.xml"
+      log="$results/graphics/$mode.log"
+      if ! filter=$("${python[@]}" "$ROOT/eng/unity-test-results.py" --graphics-filter "$previous"); then
+        bad "Graphics $mode: $filter"
+        return 1
+      fi
+      filter=${filter%$'\r'}
+      batch "$exe" --graphics -runTests -testPlatform "$mode" -testFilter "$filter" -testResults "$xml" -logFile "$log"
+      code=$?
+      if summary=$("${python[@]}" "$ROOT/eng/unity-test-results.py" --verify-graphics "$previous" "$xml"); then
+        if check_batch_log "$code" "$log" "Graphics $mode"; then
+          ok "Graphics $mode: $summary ($xml)"
+        else
+          failed=1
+        fi
+      else
+        bad "Graphics $mode: $summary (exit $code, log: $log, results: $xml)"
+        failed=1
+      fi
+    done
+  fi
   return $failed
 }
 
-ci() { with_batch_editor ci_batch; }
+ci() {
+  local graphics_pass=0
+  with_batch_editor ci_batch
+}
+
+graphics() {
+  local graphics_pass=1
+  if [ -n "${S_TEST_FILTER:-}${S_TEST_PLATFORM:-}" ]; then
+    bad "The graphics gate requires both full test reports. Clear S_TEST_FILTER and S_TEST_PLATFORM."
+    return 1
+  fi
+  with_batch_editor ci_batch
+}
 
 ci_batch() {
   OUT=$(mktemp -d "$OUT/ci.XXXXXX") || return 1
@@ -708,6 +753,7 @@ studio: every library in one Unity project
   c  compile  compile everything, count errors and warnings
   t  test     run every library's tests together
       ci      compile and test under one Unity lock
+      graphics  run ci, then require every graphics skip to pass with a graphics device
       pins    verify libraries match the committed pins
   n  net      run standalone checks for libraries with .NET targets
   q  Quit
@@ -733,6 +779,7 @@ run() {
     c|co|com|compile|comile|compiel|complie) compile ;;
     t|te|tes|test|tests|tset|tets) tests ;;
     ci) ci ;;
+    graphics) graphics ;;
     pins) pins ;;
     n|ne|net|dotnet|nte|.net) net ;;
     q|quit) return 0 ;;

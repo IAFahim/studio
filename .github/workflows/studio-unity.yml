@@ -158,7 +158,13 @@ jobs:
 
       - name: Compile, build demos, run EditMode and run PlayMode
         working-directory: ${{ env.STUDIO_CHECKOUT }}
-        run: ./s ci | tee "$STUDIO_LOG_DIR/gate.log"
+        run: |
+          case "$GITHUB_REF" in
+            refs/heads/unity-queue/linux/graphics-*)
+              xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24 -nolisten tcp" ./s graphics ;;
+            refs/heads/unity-queue/windows/graphics-*) ./s graphics ;;
+            *) ./s ci ;;
+          esac | tee "$STUDIO_LOG_DIR/gate.log"
 
       - name: Render demo cameras in a graphics-enabled batch Editor
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && (startsWith(github.ref, 'refs/heads/unity-queue/linux/render-') || startsWith(github.ref, 'refs/heads/unity-queue/windows/render-')) }}

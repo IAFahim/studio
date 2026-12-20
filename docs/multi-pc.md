@@ -48,6 +48,8 @@ Push the reviewed Studio SHA as the tip of a branch in `IAFahim/studio`. Put any
 git push origin STUDIO_SHA:refs/heads/unity-queue/linux/TASK
 ```
 
+Use `unity-queue/windows/graphics-TASK` or `unity-queue/linux/graphics-TASK` to run `./s graphics` on a licensed machine with graphics support. The Linux job starts Xvfb. The first pass runs the full headless gate under one Unity lock. The next pass selects methods that reported a skipped test for lack of a graphics device or compute shaders and runs them with graphics enabled. It checks each original case by full name, including parameter values. It fails if either phase has no identifiable graphics skips, a case goes missing or one still skips. Compare the original reports with `graphics/EditMode.xml` and `graphics/PlayMode.xml` under the same run directory. Read the Editor logs for the actual device and graphics API before publishing performance figures.
+
 Use `unity-queue/windows/render-TASK` or `unity-queue/linux/render-TASK` for camera renders from a graphics-enabled batch Editor. Use `unity-queue/linux/capture-TASK` for interactive Studio and NeedleDemo views after the installer has completed Editor setup for the runner account. Both modes run on a graphics runner with the [capture dependencies](designer-guide.md#capture-fresh-studio-screenshots) to collect the screenshots and capture manifest in the same artifact after the demos build. Screenshots are collected even when a later test fails. Either a test failure or a missing capture fails the job.
 
 Alternatively, dispatch the workflow from `main` against a reviewed branch tip.

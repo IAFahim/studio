@@ -108,6 +108,7 @@ Type `./s` alone for a menu. One letter is enough, and small typos are fine.
 | `c` | compile everything and count errors and warnings |
 | `t` | run every library's Unity tests together with Python 3 validating the results |
 | `pins` | check that the library checkouts are clean and match Studio's recorded commits |
+| `graphics` | run the full Unity gate, then rerun the tests that skipped for lack of graphics and require every one to pass |
 | `ci` | compile, build demos and run EditMode and PlayMode, requiring the Showcase and its panel to pass. See [running CI on a licensed PC](docs/multi-pc.md#unity-gate-in-github-actions) |
 | `n` | run standalone checks for libraries with .NET targets (needs .NET SDK 10.0.404 or a later 10.0.4xx, and Python 3, about 35 minutes, longer on the first run) |
 | `q` | quit the menu |
