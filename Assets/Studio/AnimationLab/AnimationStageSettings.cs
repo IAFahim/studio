@@ -12,8 +12,10 @@ namespace Studio.AnimationLab
         public StageView StartingView = StageView.CloseUp;
         [Tooltip("Maximum independently evaluated skeletons in the shared pose mode.")]
         [Range(8, 256)] public int SharedPoses = 64;
-        [Tooltip("Upper limit for independently evaluated GPU or Burst rigs in the comparison modes.")]
+        [Tooltip("Independent rig limit on phones and when increasing the crowd size with a live engine selected.")]
         [Range(100, 5000)] public int IndependentLimit = 1000;
+        [Tooltip("On a desktop, select CPU or GPU after choosing a size to exceed the mobile limit. The available graphics buffers can lower this cap.")]
+        [Range(100, 60000)] public int DesktopIndependentLimit = 60000;
         [Tooltip("Cache this many samples per second for each animation loop, up to 120 intervals per clip. The GPU blends adjacent frames.")]
         [Range(12, 60)] public int LoopSamplesPerSecond = 24;
         [Min(0.5f)] public float Spacing = 1.55f;

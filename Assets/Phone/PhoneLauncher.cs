@@ -68,6 +68,8 @@ namespace Phone
                 launch.View = (StageView)Mathf.Clamp(intent.Call<int>("getIntExtra", "view", launch.Count > 0 ? 0 : 2), 0, 2);
                 launch.Individual = intent.Call<bool>("getBooleanExtra", "individual", false);
                 launch.Burst = intent.Call<bool>("getBooleanExtra", "burst", false);
+                launch.Compare = intent.Call<bool>("getBooleanExtra", "compare", false);
+                launch.MoveStep = intent.Call<bool>("getBooleanExtra", "movestep", false);
                 launch.Cached = intent.Call<bool>("getBooleanExtra", "cached", false);
                 launch.Geometry = intent.Call<bool>("getBooleanExtra", "geometry", false);
                 launch.HighDetail = intent.Call<bool>("getBooleanExtra", "detail", false);
@@ -113,11 +115,19 @@ namespace Phone
         IEnumerator Tour(bool capture)
         {
             touring = true;
+            bool guided = false;
             foreach (var next in new[] { Animation, Clips, Matching, Reactions, Animation, Showcase })
             {
                 if (next <= 0) continue;
                 yield return Open(next, capture, false);
-                if (!capture)
+                if (!capture && !guided && scene == Animation && FindAnyObjectByType<AnimationStage>() is { } stage)
+                {
+                    guided = true;
+                    stage.PlayGuide();
+                    while (touring && stage && stage.Guiding) yield return null;
+                    if (!stage || !stage.GuideCompleted) touring = false;
+                }
+                else if (!capture)
                 {
                     var until = Time.realtimeSinceStartup + 7f;
                     while (touring && Time.realtimeSinceStartup < until) yield return null;
@@ -319,12 +329,16 @@ namespace Phone
                 _ => 16f / 9f
             };
             float fit = Mathf.Max(1f, width / aspect);
-            if (view.orthographic) view.orthographicSize = originalSize * fit;
+            if (view.orthographic)
+            {
+                float size = demo is "Crowd" or "Influence Playground" ? Mathf.Max(originalSize, 69f) : originalSize;
+                view.orthographicSize = size * fit;
+            }
             else
             {
                 float fov = originalFov * (demo switch
                 {
-                    "Playground" => 0.62f,
+                    "Playground" => 0.70f,
                     "Many At Once" => 0.76f,
                     _ => 1f
                 });

@@ -1,4 +1,5 @@
 #pragma kernel Deform
+#pragma kernel DeformLocal LOCAL_PALETTE
 #pragma kernel Animate
 #pragma target 4.5
 
@@ -16,6 +17,19 @@ StructuredBuffer<uint> _Address;
 RWStructuredBuffer<uint2> _Surface;
 float3 _Key;
 uint _Stride;
+#if defined(LOCAL_PALETTE)
+groupshared Affine sharedBones[128];
+uint _BoneCount;
+#endif
+
+Affine Bone(uint index)
+{
+#if defined(LOCAL_PALETTE)
+    return sharedBones[index];
+#else
+    return _Palette[index];
+#endif
+}
 
 void Contribute(Affine m, SourceVertex v, float weight, inout float3 position, inout float3 normal)
 {
@@ -23,29 +37,47 @@ void Contribute(Affine m, SourceVertex v, float weight, inout float3 position, i
     normal += TransformVector(m, asfloat(v.normalWeights.xyz)) * weight;
 }
 
-[numthreads(64,1,1)]
-void Deform(uint3 id : SV_DispatchThreadID)
+void SkinVertex(uint index, uint row, uint start)
 {
-    if (id.x >= _Stride) return;
-    uint start = _Address[id.y];
-    SourceVertex v = _Source[id.x];
+    SourceVertex v = _Source[index];
     uint4 shift = uint4(0, 8, 16, 24);
     uint4 bones = start + ((v.positionBones.w >> shift) & 255u);
     float4 w = (v.normalWeights.w >> shift) & 255u;
     w /= max(1.0, dot(w, float4(1, 1, 1, 1)));
     float3 position = 0;
     float3 normal = 0;
-    Contribute(_Palette[bones.x], v, w.x, position, normal);
-    if (w.y > 0) Contribute(_Palette[bones.y], v, w.y, position, normal);
-    if (w.z > 0) Contribute(_Palette[bones.z], v, w.z, position, normal);
-    if (w.w > 0) Contribute(_Palette[bones.w], v, w.w, position, normal);
+    Contribute(Bone(bones.x), v, w.x, position, normal);
+    if (w.y > 0) Contribute(Bone(bones.y), v, w.y, position, normal);
+    if (w.z > 0) Contribute(Bone(bones.z), v, w.z, position, normal);
+    if (w.w > 0) Contribute(Bone(bones.w), v, w.w, position, normal);
     normal *= rsqrt(max(dot(normal, normal), 1e-8));
     float diffuse = saturate(dot(_Key, normal) * .72 + .28);
     float rim = 1 - abs(normal.z);
     float light = .24 + diffuse * .87 + rim * rim * .32;
     uint4 halfs = f32tof16(float4(position, light));
-    _Surface[id.y * _Stride + id.x] = halfs.xz | (halfs.yw << 16);
+    _Surface[row * _Stride + index] = halfs.xz | (halfs.yw << 16);
 }
+
+#if defined(LOCAL_PALETTE)
+[numthreads(64,1,1)]
+void DeformLocal(uint3 group : SV_GroupID, uint lane : SV_GroupIndex)
+{
+    uint start = _Address[group.y];
+    for (uint bone = lane; bone < _BoneCount; bone += 64)
+        sharedBones[bone] = _Palette[start + bone];
+    GroupMemoryBarrierWithGroupSync();
+    uint first = group.x * 512;
+    uint end = min(_Stride, first + 512);
+    for (uint index = first + lane; index < end; index += 64)
+        SkinVertex(index, group.y, 0);
+}
+#else
+[numthreads(64,1,1)]
+void Deform(uint3 id : SV_DispatchThreadID)
+{
+    if (id.x < _Stride) SkinVertex(id.x, id.y, _Address[id.y]);
+}
+#endif
 
 StructuredBuffer<float4> _Actors;
 RWStructuredBuffer<float4> _Animated;

@@ -75,10 +75,22 @@ namespace Studio.AnimationLab
             gait.RegisterValueChangedCallback(change => stage.SetGait(change.newValue));
             legs.RegisterValueChangedCallback(change => stage.SetProportions(change.newValue, arm.value));
             arm.RegisterValueChangedCallback(change => stage.SetProportions(legs.value, change.newValue));
+            root.RegisterCallback<PointerDownEvent>(InterruptGuide, TrickleDown.TrickleDown);
             root.RegisterCallback<PointerDownEvent>(StartDrag);
             root.RegisterCallback<PointerMoveEvent>(Drag);
             root.RegisterCallback<PointerUpEvent>(EndDrag);
             root.RegisterCallback<PointerCaptureOutEvent>(Release);
+        }
+
+        public void Guide(bool active)
+        {
+            buttons["guide"].text = active ? "Stop" : "Tour";
+            On("guide", active);
+        }
+
+        void InterruptGuide(PointerDownEvent e)
+        {
+            if (stage.Guiding && !buttons["guide"].worldBound.Contains(e.position)) stage.StopGuide();
         }
 
         void StartDrag(PointerDownEvent e)
@@ -163,8 +175,10 @@ namespace Studio.AnimationLab
             On("street", view == StageView.CloseUp);
             On("independent", stage.PlaybackMode == CrowdPlayback.Individual);
             On("burst", stage.PlaybackMode == CrowdPlayback.Burst);
-            buttons["burst"].SetEnabled(count <= stage.Settings.IndependentLimit);
-            buttons["independent"].SetEnabled(count <= stage.Settings.IndependentLimit);
+            On("auto", stage.Comparing);
+            buttons["auto"].SetEnabled(stage.CanCompare && !stage.Paused);
+            buttons["burst"].SetEnabled(stage.CanCompare);
+            buttons["independent"].SetEnabled(stage.CanCompare);
             On("shared", !independent && !cached);
             On("cached", cached);
             On("detail", stage.HighDetail);
@@ -191,13 +205,17 @@ namespace Studio.AnimationLab
             deck.Q<Label>("vertices").text = $"{SystemInfo.graphicsDeviceType}   ·   {crowd.DrawVertices:N0} vertices";
             string animation = stage.Cached ? $"{crowd.CachedFrames:N0} frames" : $"{crowd.LivePoses:N0} poses";
             rendering.text = $"{animation}  ·  {crowd.Visible - crowd.Distant:N0} in 3D  ·  {crowd.Distant:N0} cards";
-            note.text = stage.Cached
+            note.text = stage.Comparing
+                ? stage.PlaybackMode == CrowdPlayback.Individual ? "Testing GPU playback… CPU runs next." : "Testing CPU playback… Keeping the faster engine."
+                : stage.CpuFps > 0 ? $"GPU {stage.GpuFps:0.0} fps   ·   CPU {stage.CpuFps:0.0} fps. Using {(stage.PlaybackMode == CrowdPlayback.Burst ? "CPU" : "GPU")}."
+                : stage.Cached
                 ? "Each actor runs a cached loop at its own speed. The GPU blends adjacent frames."
                 : crowd.Distant > 0
                 ? $"Below {stage.Settings.AtlasHeight} px, live cards replace meshes. Only 3D actors cast shadows."
                 : stage.PlaybackMode == CrowdPlayback.Burst ? "Burst samples every visible skeleton on the CPU. The GPU skins the meshes."
                 : stage.Independent ? "The GPU samples and skins each visible skeleton independently."
-                : $"Nearby actors share poses. Up to {stage.Settings.IndependentLimit:N0} can run individually.";
+                : stage.CanCompare ? "Nearby actors share poses. Auto tests CPU and GPU with individual rigs."
+                : $"Sharing live poses. Choose up to {crowd.IndependentLimit:N0} actors to compare CPU and GPU.";
             Debug.Log($"SA CROWD {stage.View} actors={stage.Count} visible={crowd.Visible} poses={crowd.LivePoses} cards={crowd.Distant} skinned={crowd.SkinnedVertices} vertices={crowd.DrawVertices} shadows={crowd.Shadows} cached={crowd.CachedFrames} engine={stage.PlaybackMode}");
         }
 
@@ -263,6 +281,7 @@ namespace Studio.AnimationLab
         public void Dispose()
         {
             if (panel != null) panel.scale = original;
+            root.UnregisterCallback<PointerDownEvent>(InterruptGuide, TrickleDown.TrickleDown);
             root.UnregisterCallback<PointerDownEvent>(StartDrag);
             root.UnregisterCallback<PointerMoveEvent>(Drag);
             root.UnregisterCallback<PointerUpEvent>(EndDrag);

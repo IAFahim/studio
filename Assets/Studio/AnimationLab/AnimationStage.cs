@@ -18,6 +18,8 @@ namespace Studio.AnimationLab
         public StageView View;
         public int Count;
         public bool Individual;
+        public bool Compare;
+        public bool MoveStep;
         public bool Burst;
         public bool Cached;
         public bool Geometry;
@@ -47,12 +49,16 @@ namespace Studio.AnimationLab
         readonly List<Entity> modelMeshes = new List<Entity>();
         CrowdCast cast;
         StageControls panel;
+        StageGuide guide;
         Rect previousSpace;
         bool dirty;
         float elapsed;
         float waiting;
         int frames;
         int warming;
+        int samples;
+        int sampledFrames;
+        float sampledTime;
         float targetTime;
         float stepPhase;
         bool movingStep;
@@ -77,17 +83,24 @@ namespace Studio.AnimationLab
         public StageView View { get; private set; }
         public int Count { get; private set; }
         public CrowdPlayback PlaybackMode { get; private set; }
+        public bool CanCompare => Crowd != null && Count > 0 && Count <= Crowd.IndependentLimit;
+        public bool Comparing { get; private set; }
+        public float CpuFps { get; private set; }
+        public float GpuFps { get; private set; }
         public bool Independent => PlaybackMode is CrowdPlayback.Individual or CrowdPlayback.Burst;
         public bool Cached => PlaybackMode == CrowdPlayback.Cached;
         public bool Geometry { get; private set; }
         public bool HighDetail { get; private set; }
         public bool Paused { get; private set; }
         public bool Ready => Motion != null;
+        public bool Guiding => guide != null && guide.Running;
+        public bool GuideCompleted => guide != null && guide.Completed;
         public float Rate => Paused ? 0 : slow ? .25f : 1f;
 
         void Start()
         {
             panel = new StageControls(this);
+            guide = new StageGuide(this, panel);
             world = World.DefaultGameObjectInjectionWorld;
             if (world == null || !world.IsCreated)
             {
@@ -149,14 +162,16 @@ namespace Studio.AnimationLab
             Show(launch.Page);
             if (launch.Count > 0) SetCount(launch.Count);
             View = launch.View;
-            PlaybackMode = launch.Burst && Count <= Settings.IndependentLimit ? CrowdPlayback.Burst :
-                launch.Individual && Count <= Settings.IndependentLimit ? CrowdPlayback.Individual :
+            PlaybackMode = launch.Burst && CanCompare ? CrowdPlayback.Burst :
+                launch.Individual && CanCompare ? CrowdPlayback.Individual :
                 launch.Cached ? CrowdPlayback.Cached : CrowdPlayback.Shared;
             Geometry = launch.Geometry;
             HighDetail = launch.HighDetail && Crowd != null && Crowd.HasHigherDetail(Count);
             shadow = !launch.NoShadows;
             dancing = launch.Dance;
             feet = launch.InspectStep;
+            movingStep = launch.MoveStep && Page == StagePage.Targets && Targets.StepHeight > .01f;
+            if (launch.Compare && Page == StagePage.Crowd && CanCompare) StartComparison();
             if (launch.Posed)
             {
                 if (Page == StagePage.Shape) SetProportions(1, -1);
@@ -188,6 +203,7 @@ namespace Studio.AnimationLab
 
         void ResetPage()
         {
+            ClearComparison();
             Paused = slow = dancing = side = feet = false;
             tracking = reach = look = plant = shadow = true;
             Motion.Reset();
@@ -214,9 +230,10 @@ namespace Studio.AnimationLab
         public void SetCount(int count)
         {
             if (Array.IndexOf(Settings.Sizes, count) < 0) return;
+            ClearComparison();
             Count = count;
             View = StageView.Overview;
-            if (Count > Settings.IndependentLimit && Independent) PlaybackMode = CrowdPlayback.Shared;
+            if (Independent && (Count > Settings.IndependentLimit || !CanCompare)) PlaybackMode = CrowdPlayback.Shared;
             if (Crowd == null || !Crowd.HasHigherDetail(Count)) HighDetail = false;
             dirty = true;
             Refresh();
@@ -280,9 +297,74 @@ namespace Studio.AnimationLab
             panel.On("track", false);
         }
 
+        void ClearComparison()
+        {
+            if (Comparing || CpuFps > 0) dirty = true;
+            Comparing = false;
+            CpuFps = GpuFps = 0;
+            samples = sampledFrames = 0;
+            sampledTime = 0;
+        }
+
+        void StartComparison()
+        {
+            ClearComparison();
+            PlaybackMode = CrowdPlayback.Individual;
+            Comparing = dirty = true;
+        }
+
+        void SampleEngine()
+        {
+            if (samples++ == 0) return;
+            sampledFrames += frames;
+            sampledTime += elapsed;
+            if (samples < 4) return;
+            float fps = sampledFrames / sampledTime;
+            if (PlaybackMode == CrowdPlayback.Individual)
+            {
+                GpuFps = fps;
+                PlaybackMode = CrowdPlayback.Burst;
+                samples = sampledFrames = 0;
+                sampledTime = 0;
+            }
+            else
+            {
+                CpuFps = fps;
+                Comparing = false;
+                PlaybackMode = CpuFps > GpuFps ? CrowdPlayback.Burst : CrowdPlayback.Individual;
+                Debug.Log($"SA comparison {SystemInfo.graphicsDeviceType} rigs={Crowd.LivePoses} vertices={Crowd.DrawVertices} GPU={GpuFps:F2} CPU={CpuFps:F2} using={PlaybackMode}");
+            }
+            dirty = true;
+            Refresh();
+        }
+
+        void OnApplicationPause(bool paused)
+        {
+            if (!paused || !Comparing) return;
+            StartComparison();
+            Refresh();
+        }
+
+        public void PlayGuide(float seconds = 16) => guide?.Start(seconds);
+
+        public void StopGuide() => guide?.Stop();
+
         public void Choose(string control)
         {
             if (!Ready) return;
+            if (control == "guide")
+            {
+                if (Guiding) StopGuide();
+                else PlayGuide();
+                return;
+            }
+            StopGuide();
+            Perform(control);
+        }
+
+        internal void Perform(string control)
+        {
+            if (Page == StagePage.Crowd && (Comparing || CpuFps > 0)) ClearComparison();
             switch (control)
             {
                 case "crowd": Show(StagePage.Crowd); return;
@@ -295,9 +377,12 @@ namespace Studio.AnimationLab
                 case "overview": View = StageView.Overview; dirty = true; break;
                 case "close": View = StageView.FrontRow; dirty = true; break;
                 case "street": View = StageView.CloseUp; dirty = true; break;
+                case "auto":
+                    if (Page == StagePage.Crowd && CanCompare && !Paused) StartComparison();
+                    break;
                 case "independent":
                 case "burst":
-                    if (Count > Settings.IndependentLimit) return;
+                    if (!CanCompare) return;
                     PlaybackMode = control == "burst" ? CrowdPlayback.Burst : CrowdPlayback.Individual;
                     dirty = true;
                     break;
@@ -386,6 +471,12 @@ namespace Studio.AnimationLab
         void LateUpdate()
         {
             if (panel == null || !panel.Measure(out var space) || !Ready || !world.IsCreated) return;
+            if (panel.Resized && (Comparing || CpuFps > 0))
+            {
+                if (Comparing) StartComparison();
+                else ClearComparison();
+                Refresh();
+            }
             if (dirty || panel.Resized || previousSpace != space)
             {
                 dirty = false;
@@ -409,6 +500,7 @@ namespace Studio.AnimationLab
             frames++;
             if (elapsed < .75f) return;
             panel.Fps(frames / elapsed);
+            if (Comparing && Crowd.Ready && Crowd.LivePoses > 0) SampleEngine();
             elapsed = 0;
             frames = 0;
             if (Page == StagePage.Targets && manager.HasBuffer<LegIKFoot>(Hero))

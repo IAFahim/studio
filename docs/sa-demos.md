@@ -1,20 +1,51 @@
-# SA in Studio
+# Animation Studio
 
-Run **Studio > Demos > Set Up All Demos** in a checkout with the submodules initialized. The three packages that publish samples provide three scenes. Studio builds the fourth. Installation alone does not put every feature in the demo list.
+Choose **Studio > Demos > Set Up All Demos**. Under **com.sa.unity**, press **Play** on **Showcase and Crowd**. On Android open **SA ›** and choose **Animation Studio**. **Tour** walks through all four pages in about 16 seconds. Tap a control to take over. **Pause**, **Slow** and **Reset** apply to the current page.
 
-| Demo | What to look for | How it works |
+The card keeps the published recording of the original sample. Choose **Open sample** to inspect that version, including its editable crowd spawner. The interactive stage uses a separate scene, a Cast SubScene, and settings in `Assets/Samples/Studio Animation`.
+
+## Things to try
+
+| Page | Try it | What to watch |
 | --- | --- | --- |
-| Showcase and Crowd | Watch the foreground character turn its head while a wave moves through 100 characters. | The hero uses CPU bones. The surrounding GPU rigs use a smaller mesh, the same skeleton and two material slots. The clips blend locomotion and a masked gesture. |
-| Clip Switcher | Select an individual clip, then choose **Play timeline** to resume the sequence. | `com.sa.unity.tl` connects animation playback to the timeline. |
-| Reactions | Compare the character responding to hits with the character blending between gaits. | Reactions creates a physics box from the visible floor when play starts. The inertial rig enables foot IK. The ragdoll has its own physical response. |
-| Motion Matching | Watch the bars under **Left foot** and **Right foot** while the walk program cycles between standing, walking, jogging and sprinting. | Each bar shows the current anchor weight. The layered character uses CPU bones for two-bone IK. Foot locking holds a planted foot through the contact interval. |
+| Crowd | Choose **1k**, **Fit all**, then **Auto**. Try **Detail +** and repeat. | Each live actor has its own phase. The comparison keeps the faster engine and displays both frame rates. Look at the visible count, the number of live poses, geometry and the graphics API before comparing runs. |
+| Motion | Drag between Walk and Jog, then toggle **Talk** and **Mirror**. Trigger **Punch**, **Cast** and **Hit**. | Four gaits blend at the weights on screen. The upper-body mask leaves the gait running. Compare transitions with and without inertia, then try Dance. |
+| IK | Drag outside the controls. Toggle **Look** and **Reach** separately. Choose **Inspect**, then **Move step**. | Look-at and two-bone IK follow the same target. The right foot follows a physical support while the other stays on the floor. Drag the height slider to hold a level. Toggle **Plant feet** to see the uncorrected pose. |
+| Shape | Lengthen both legs, shorten the right arm, switch to **Side view** and compare walking and jogging. | Shape applies live bone proportions. Pause and drag the sliders to inspect the same pose. **Restore neutral** centres both sliders. |
 
-**Existing Motion Matching scenes** keep their generated prefab when setup runs again. Choose **Studio > Enable Motion Matching Foot Lock** to update this demo's rig, turn on foot locking and add indicators to its camera. The command saves the prefab and the scene. The Walk Program and Motion Database assets retain their settings. For the supplied mannequin, the command raises the default speed threshold for detecting contact from 0.35 to 0.55 m/s. The slowest left-foot sample in the Walk clip was about 0.40 m/s. Custom contact thresholds are kept. Expect both bars when standing, alternating bars when walking, and gaps during faster gaits.
+## What a crowd number means
 
-## Where the features come from
+The count excludes the foreground mannequin. **Fit all** frames the formation. **Front row** and **Close up** cull actors outside the camera frustum. The counters show how much work remains after culling. Vertex counts cover the submitted crowd geometry for one pass. Shadows add work.
 
-- [com.sa.unity](https://github.com/IAFahim/com.sa.unity) provides playback, authoring, skinning and the Shape code. [Humanoid Clips](https://github.com/IAFahim/humanoid-clips) supplies the mannequin and motion packs.
-- [sa-motion](https://github.com/IAFahim/sa-motion) supplies the motion bridge, IK, Layers, Reactions and Timeline packages. The bridge, IK and Layers do not declare independent samples in the pinned packages. They are used through the scenes above.
-- [SA Shape Workshop](https://github.com/IAFahim/sa-demo) is a separate Unity project with proportion sliders. Studio has no equivalent controls. [sa-inbetween](https://github.com/IAFahim/sa-inbetween) generates motion between poses offline and has its own clip workflow. It is outside the Studio manifest. [Animation Showcase](https://github.com/IAFahim/sa-animation-showcase) publishes recorded comparisons and parity reports.
+| Engine | What runs for the crowd |
+| --- | --- |
+| GPU | SA evaluates each visible rig's animation and hierarchy on the GPU. |
+| CPU | Burst samples the clips and composes every visible rig on the CPU. Skinning and drawing still use the GPU. |
+| Auto | With playback running, compares GPU then CPU at the same layout and mesh detail. After warmup, each engine gets three windows of at least 0.75 seconds. It chooses the higher average FPS for this view. Changing the workload clears the result. |
+| Shared | Up to 64 live rigs by default. Spatial phase offsets distribute their poses across the formation. Each mesh level reuses the deformed vertices for its active poses. |
+| Cached | Burst samples five loops once. Each actor has its own clock, speed and phase. The GPU interpolates neighbouring samples of a single loop per actor. Dance switches all actors to that loop. The crowd evaluates zero live skeletons in this mode. |
 
-SA's look-at targets, reach constraints, timeline-driven warping and pose recovery need their own authored targets or tracks for a clear demonstration. The current four scenes do not exercise every combination. For performance comparisons record the device, graphics API, camera, resolution, character count, mesh complexity and shadows, then compare the same workload after startup. A pose-only measurement and a rendered crowd answer different questions.
+Automatic detail uses projected height. Below 32 pixels by default, shared and cached playback can draw animated cards from an atlas. **3D only** keeps meshes at a distance. **Detail +** selects a higher level within the configured budget. With the stock model and an eight-million-vertex budget, Fit all uses 29,876 vertices each at 100, 3,307 at 1,000, and 1,404 at 5,000. It is disabled when the available budget cannot improve the lowest level. Only the 3D characters cast shadows.
+
+The mobile independent limit defaults to 1,000. Choosing a larger size while an independent engine is running returns to Shared. On desktop, select the size first, then explicitly choose a live engine. The desktop limit defaults to 60,000. The graphics buffer limit and a conservative estimate of memory use can lower it. Large tests can consume hundreds of megabytes and run slowly. A card, a mesh with shared animation and a separately evaluated rig have different costs.
+
+The stage needs compute shaders, instancing, the SA runtime, and supported stage shaders for the crowd. It checks its compute kernels before use. The optional tiled deformation kernel shares bone matrices within a workgroup on supported hardware. The direct-read path handles smaller meshes and serves as a fallback. The stage reports which graphics API Unity selected.
+
+## The other animation scenes
+
+| Scene | Try it |
+| --- | --- |
+| Clip Switcher | Choose a clip, pause and scrub **Position**. Change the blend time. Press **Play timeline** to return to the authored sequence. |
+| Motion Matching Demo | Select a gait and watch the matched frame and contact weights. Try **Lock**, **Warp left**, **Centre** and **Warp right**. **Auto** resumes the Walk Program. |
+| Reactions Demo | Compare the inertial and active ragdoll characters. Trigger a shove, frontal hit, head hit or knockdown. Toggle automatic hits and leave the scene during recovery. |
+
+Existing Motion Matching scenes retain their generated prefab. Choose **Studio > Enable Motion Matching Foot Lock** to update this demo's rig, foot locking and controls. The command saves the prefab and scene. It preserves the Walk Program, Motion Database and custom thresholds. For the supplied mannequin it raises the stock contact threshold from 0.35 to 0.55 m/s. The slowest sampled left foot on the walking clip was about 0.40 m/s. Expect both feet locked at rest, alternating contacts while walking, and gaps at speed.
+
+## Authoring and coverage
+
+- **Studio > Build Animation Studio** generates the stage when missing. In `Stage.asset`, tune spacing, sizes, detail thresholds, geometry budget, transitions, pose sharing, cache rate and camera. The cast references the supplied clips, upper-body mask and rig. Keep those references consistent when authoring replacements. `Studio Target Settings.asset` controls the gaze target, pole, step dimensions and travel time. The collider is baked into the SubScene.
+- [SA](https://github.com/IAFahim/com.sa.unity) supplies playback, skinning, blending, mirroring and Shape. Both playback and Shape use the same Humanoid Avatar calibration. Keep authored definitions. If a definition was baked for a different rig, regenerate it for the current target and rebake the SubScene.
+- [SA Motion](https://github.com/IAFahim/sa-motion) supplies the bridge, IK, Timeline, Layers, contact solver and Reactions. [Humanoid Clips](https://github.com/IAFahim/humanoid-clips) supplies the models and clips. Several packages work together in one scene. A package does not need a separate card for every API.
+- [Shape Workshop](https://github.com/IAFahim/sa-demo) is a separate project. Studio exposes two live proportion channels. [SA Inbetween](https://github.com/IAFahim/sa-inbetween) is an offline authoring tool with separate model requirements. [Animation Showcase](https://github.com/IAFahim/sa-animation-showcase) hosts recorded comparisons. This player does not ship those tools, model weights or every possible authored track.
+
+For reproducible Android runs, see [Android playtest](android-playtest.md). Record the graphics API, device, orientation, resolution, visible count, mode, pose count, vertices and shadow setting. Compare sustained frames after warmup with capture off.

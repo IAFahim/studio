@@ -28,9 +28,41 @@ The first command restarts just the test app once per demo, follows its process 
 
 Append scene indices to check a subset. Use `--offline` to recheck saved evidence. The `--reverse` option requests a second portrait and the opposite landscape orientation. The second portrait replaces the first. Logs include the graphics API, compute support, camera viewport and short frame-rate samples. Capturing a frame stalls rendering. Measure sustained performance without capture mode and discard the first sample.
 
-## Crowd performance
+## Animation Studio on the phone
 
-Studio demo setup and the Android builder generate a separate prefab for the background characters in the SA Showcase. The original foreground hero keeps its mesh. For this fixed camera, the builder generates four lower levels of detail, picks the smallest one and copies only its referenced vertices and skin weights. This bounds work in the main and shadow passes on every platform. The mesh is for background use. Keep the original for close views. The default sample retains its 100 characters, bones, clips and shadows. The builder only assigns the variant to the stock spawner. Custom prefab assignments are left alone. To compare the full-detail mesh, assign the original Showcase Character prefab to Crowd in the Showcase Characters SubScene before running the demo. The generated files live beside the imported sample and stay out of version control.
+Open **SA ›** on Studio Showcase or one of the four animation scenes. **Play tour** opens Animation Studio, Clip Switcher,
+Motion Matching and Reactions, revisits Animation Studio and returns to Studio Showcase. The shorter **Tour** inside Animation
+Studio runs all four pages. Touch a control to take over. The separate Speak project has its own player.
+
+The current stock setup uses scene 19 for Animation Studio, 20 for Clip Switcher, 26 for Motion Matching, 28 for Reactions,
+29 for Studio Showcase, 30 for Hello sv and 31 for Arena. Use the indices from the actual build log if the catalog changes.
+
+To measure CPU and GPU on the same live workload, run the following. `SA comparison` in the app log records both readings,
+the number of visible independent rigs and the submitted vertices. `PHONE Showcase fps` counts three-second windows.
+Let the app settle before taking readings. Screen capture and rotation disturb frame timing.
+
+```sh
+adb shell am start -S -W -n com.iafahim.studiophone/com.unity3d.player.UnityPlayerGameActivity --ei scene 19 --ei actors 1000 --ez compare true
+```
+
+| Extra | Effect |
+| --- | --- |
+| `--ei actors 1000` | Fit all. Stock sizes are 100, 1000, 5000, 10000 and 60000. |
+| `--ei view 0` | Fit all. Use 1 for Front row and 2 for Close up. |
+| `--ez individual true` or `--ez burst true` | Independent live GPU or CPU animation within the mobile limit. |
+| `--ez cached true` | Independently timed loops from cached clip frames. Omit playback flags for shared live rigs. |
+| `--ez geometry true` | Use meshes for distant actors. |
+| `--ez detail true` | Request higher mesh detail within the vertex budget. |
+| `--ez noshadows true` or `--ez dance true` | Disable shadows or switch to the dance loop. |
+| `--ei page 1` | Motion. Use 2 for IK or 3 for Shape. Add `--ez posed true` to exercise Motion or Shape. |
+| `--ei page 2 --ez feet true --ez movestep true` | Inspect the planted foot on a moving collider. |
+| `--ez tour true --ez capture true` | Check the scene transitions in one app process, taking portrait and landscape frames in each scene. The second visit to scene 19 replaces its first files. |
+
+For mesh detail, engine selection and what each counter measures, see [Animation Studio](sa-demos.md).
+
+## Original sample performance
+
+Studio setup and the Android builder also prepare the original sample available through **Open sample**. Its background characters use a separate prefab. The original foreground hero keeps its mesh. For this fixed camera, the builder generates four lower levels of detail, picks the smallest one and copies only its referenced vertices and skin weights. This bounds work in the main and shadow passes on every platform. The mesh is for background use. Keep the original for close views. The default sample retains its 100 characters, bones, clips and shadows. The builder only assigns the variant to the stock spawner. Custom prefab assignments are left alone. To compare the full-detail mesh, assign the original Showcase Character prefab to Crowd in the Showcase Characters SubScene before running the demo. The generated files live beside the imported sample and stay out of version control.
 
 Timeline Crowd is a different workload. The phone player starts on the demo's 1k setting. Its 1k, 10k and 100k controls remain available. To start on the original workload, append `--ei dancers 10000` to the launch command.
 

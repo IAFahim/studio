@@ -41,7 +41,12 @@ on the panel is live.
 | sv | a unit is hit until its health runs low, then healed back. A pack rule boosts its Power when health runs low and shield is zero |
 | tl.unity.ui | the panel on the left, which shows all of these numbers |
 
-For skeletal animation, choose **Studio > Demos > sa-motion > Clip Switcher**. For IK and hit reactions, choose
+For [Animation Studio](docs/sa-demos.md), choose **Studio > Demos > com.sa.unity > Showcase and Crowd > Play**.
+Press **Tour** to compare the crowd, motion layers, a moving foot support and live proportions. **Open sample**
+keeps the original scene available. On Android, choose **SA ›** to switch between the animation demos.
+For the [Android player](docs/android-playtest.md), use the scene indices printed in its build log.
+
+For timeline playback, choose **Studio > Demos > sa-motion > Clip Switcher**. For IK and hit reactions, choose
 **Studio > Demos > sa-motion > Reactions Demo** to see a ragdoll character that takes scripted hits, beside one that looks
 at and reaches for moving targets.
 
@@ -65,6 +70,10 @@ For the Gi samples, `Field` marks live simulation data on the recording. Read sh
 **Reset Sample...** on an imported sample to replace it with the package version. To regenerate the Showcase,
 choose **Studio > Rebuild Showcase...** and save the scene when you want to keep the changes.
 Run custom builders listed in **Studio > Settings > More Builders** from their own menus in Unity.
+
+When upgrading an older checkout, **Studio > Set Up All Demos** can refresh known, unmodified copies of the
+Clip Switcher and Reactions control scripts. It preserves edited copies. Run it in the Editor before the CLI
+checks if those scripts came from an older package.
 
 Before compiling, testing or building demos, `./s` checks that C# and assembly files in imported library samples match
 their package sources. It reports changed, missing and unmatched code and stops before Unity starts. The check leaves
@@ -226,6 +235,6 @@ its capacity for reuse.
   ask the owner for access, then run `gh auth login && gh auth setup-git`.
 - **The Studio window says no demo is set up.** Click **Set Up All Demos** in it, or run `./s d`.
 - **A demo has no Play button.** It is set up by hand; click **Read how it works** next to it.
-- **To see skeletal animation**, choose **Studio > Demos > sa-motion > Clip Switcher > Play**. Clip Switcher
+- **To see skeletal animation**, play **Showcase and Crowd** or **sa-motion > Clip Switcher**. Clip Switcher
   and the Reactions Demo use the bundled Humanoid Clips characters. The Kyle version of the Reactions demo
   (**Tools > SA > Build Reactions Demo**) needs Robot Kyle, a separate asset, so Set Up All Demos skips it.

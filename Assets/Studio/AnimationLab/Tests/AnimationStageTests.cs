@@ -91,6 +91,30 @@ namespace Studio.AnimationLab.Tests
         }
 
         [UnityTest]
+        public IEnumerator TourVisitsAllPagesAndYieldsToManualControls()
+        {
+            var root = stage.Controls.rootVisualElement;
+            stage.PlayGuide(3.5f);
+            Assert.That(root.Q<Button>("guide").text, Is.EqualTo("Stop"));
+            int visited = 0;
+            float deadline = Time.realtimeSinceStartup + 12;
+            while (stage.Guiding && Time.realtimeSinceStartup < deadline)
+            {
+                visited |= 1 << (int)stage.Page;
+                yield return null;
+            }
+            Assert.AreEqual(15, visited);
+            Assert.AreEqual(StagePage.Crowd, stage.Page);
+            Assert.IsFalse(stage.Guiding);
+            stage.Choose("guide");
+            yield return null;
+            stage.Choose("targets");
+            Assert.IsFalse(stage.Guiding);
+            Assert.AreEqual(StagePage.Targets, stage.Page);
+            Assert.AreEqual("Tour", root.Q<Button>("guide").text);
+        }
+
+        [UnityTest]
         public IEnumerator TheArmFollowsTheTargetAndTheRightFootFindsTheStep()
         {
             stage.Choose("targets");
@@ -230,6 +254,106 @@ namespace Studio.AnimationLab.Tests
             Assert.AreEqual(100, stage.Crowd.LivePoses);
         }
 
+        sealed class RenderTarget : System.IDisposable
+        {
+            readonly Camera camera;
+            readonly RenderTexture previous;
+            readonly RenderTexture target;
+
+            public RenderTarget(Camera camera)
+            {
+                this.camera = camera;
+                previous = camera.targetTexture;
+                target = RenderTexture.GetTemporary(1280, 720, 24, RenderTextureFormat.ARGB32);
+                camera.targetTexture = target;
+            }
+
+            public void Save(string path)
+            {
+                var active = RenderTexture.active;
+                var image = new Texture2D(target.width, target.height, TextureFormat.RGB24, false);
+                try
+                {
+                    RenderTexture.active = target;
+                    image.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0);
+                    Directory.CreateDirectory("Logs");
+                    File.WriteAllBytes(path, image.EncodeToPNG());
+                    int lit = image.GetPixels32().Count(pixel => pixel.g > 100 || pixel.b > 120);
+                    Assert.Greater(lit, target.width * target.height / 200, "The crowd fills a visible part of the frame.");
+                }
+                finally
+                {
+                    RenderTexture.active = active;
+                    Object.Destroy(image);
+                }
+            }
+
+            public void Dispose()
+            {
+                camera.targetTexture = previous;
+                RenderTexture.ReleaseTemporary(target);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator AutoComparesBothLiveEnginesAndSelectingAnotherWorkloadCancelsTheTest()
+        {
+            if (stage.Crowd == null) Assert.Ignore("A live engine comparison needs a GPU.");
+            using var target = new RenderTarget(stage.Camera);
+            stage.SetCount(100);
+            stage.Choose("auto");
+            yield return null;
+            Assert.IsTrue(stage.Comparing);
+            Assert.AreEqual(CrowdPlayback.Individual, stage.PlaybackMode);
+            float deadline = Time.realtimeSinceStartup + 20;
+            while (stage.Comparing && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            Assert.IsFalse(stage.Comparing);
+            Assert.Greater(stage.CpuFps, 0);
+            Assert.Greater(stage.GpuFps, 0);
+            Assert.AreEqual(stage.CpuFps > stage.GpuFps ? CrowdPlayback.Burst : CrowdPlayback.Individual, stage.PlaybackMode);
+            yield return null;
+            Assert.AreEqual(100, stage.Crowd.LivePoses);
+            stage.Choose("auto");
+            stage.Choose("cached");
+            Assert.IsFalse(stage.Comparing);
+            Assert.AreEqual(0, stage.CpuFps);
+            Assert.AreEqual(0, stage.GpuFps);
+            Assert.IsTrue(stage.Cached);
+        }
+
+        [UnityTest, Explicit("Allocates large GPU buffers for 60,000 independent rigs.")]
+        public IEnumerator DesktopFormationUsesIndependentRigsAndDrawsEveryModel()
+        {
+            if (stage.Crowd == null || stage.Crowd.IndependentLimit < 60000) Assert.Ignore("Requires graphics memory for the full formation.");
+            using var target = new RenderTarget(stage.Camera);
+            stage.SetCount(60000);
+            stage.Choose("independent");
+            for (int i = 0; i < 6; i++)
+                yield return null;
+            var crowd = stage.Crowd;
+            Assert.AreEqual(60000, crowd.Visible);
+            Assert.AreEqual(60000, crowd.LivePoses);
+            Assert.AreEqual(0, crowd.Distant);
+            Assert.AreEqual(crowd.DrawVertices, crowd.SkinnedVertices);
+            Assert.IsTrue(crowd.Ready);
+            float started = Time.realtimeSinceStartup;
+            var before = Palette();
+            int first = crowd.Frame;
+            for (int i = 0; i < 30; i++)
+                yield return null;
+            var after = Palette();
+            float fps = 30 / (Time.realtimeSinceStartup - started);
+            Debug.Log($"SA live formation {SystemInfo.graphicsDeviceName} 1280x720 rigs={crowd.LivePoses} vertices={crowd.DrawVertices} frames={crowd.Frame - first} fps={fps:F2}");
+            target.Save("Logs/sa-independent-60k.png");
+            Assert.AreEqual(30, crowd.Frame - first);
+            Assert.Greater(after.Zip(before, (a, b) => (a.GetColumn(3) - b.GetColumn(3)).magnitude).Max(), .01f);
+            stage.Choose("shared");
+            yield return null;
+            yield return null;
+            Assert.AreEqual(stage.Settings.SharedPoses, crowd.LivePoses);
+        }
+
         [UnityTest]
         public IEnumerator LoopFramesPlayAndPauseWithoutRuntimeSkeletons()
         {
@@ -340,6 +464,63 @@ namespace Studio.AnimationLab.Tests
                 Assert.That(Mathf.Repeat(b[i].w - a[i].w, 20), Is.InRange(3.39f, 4.61f));
                 Assert.That(dance[i].w, Is.GreaterThanOrEqualTo(84f).And.LessThan(104f));
             }
+        }
+
+        struct PackedVertex
+        {
+            public uint4 Point;
+            public uint4 Normal;
+        }
+
+        [UnityTest]
+        public IEnumerator SharedBoneMatricesMatchDirectReadsAcrossThreeVertexTilesAndTwoPalettes()
+        {
+            if (stage.Crowd == null) Assert.Ignore("A graphics device is required.");
+            var shader = stage.Settings.Deform;
+            int direct = shader.FindKernel("Deform");
+            int local = shader.FindKernel("DeformLocal");
+            if (!shader.IsSupported(local)) Assert.Ignore("The local palette is optional on this device.");
+            stage.Choose("motion");
+            yield return null;
+            const int count = 1031;
+            const int bones = 65;
+            var vertices = new PackedVertex[count];
+            for (int i = 0; i < count; i++)
+            {
+                vertices[i].Point = new uint4(math.asuint(new float3(i * .001f, 1, -1)), 0x40020100u);
+                vertices[i].Normal = new uint4(math.asuint(new float3(0, 1, 0)), i % 2 == 0 ? 0x4020108fu : 0xffu);
+            }
+            var palette = new Matrix4x4[2 * bones + 1];
+            for (int i = 0; i < palette.Length; i++)
+                palette[i] = Matrix4x4.Translate(Vector3.right * (i * .02f));
+            using var points = new GraphicsBuffer(GraphicsBuffer.Target.Structured, count, 32);
+            using var offsets = new GraphicsBuffer(GraphicsBuffer.Target.Structured, 2, 4);
+            using var matrices = new GraphicsBuffer(GraphicsBuffer.Target.Structured, palette.Length, 64);
+            points.SetData(vertices);
+            offsets.SetData(new uint[] { 1, bones + 1 });
+            matrices.SetData(palette);
+            uint2[] Run(int kernel, int width)
+            {
+                using var output = new GraphicsBuffer(GraphicsBuffer.Target.Structured, count * 2, 8);
+                using var commands = new CommandBuffer();
+                commands.SetComputeBufferParam(shader, kernel, "_Palette", matrices);
+                commands.SetComputeBufferParam(shader, kernel, "_Address", offsets);
+                commands.SetComputeBufferParam(shader, kernel, "_Source", points);
+                commands.SetComputeBufferParam(shader, kernel, "_Surface", output);
+                commands.SetComputeIntParam(shader, "_Stride", count);
+                commands.SetComputeIntParam(shader, "_BoneCount", bones);
+                commands.SetComputeVectorParam(shader, "_Key", Vector3.up);
+                commands.DispatchCompute(shader, kernel, (count + width - 1) / width, 2, 1);
+                Graphics.ExecuteCommandBuffer(commands);
+                var result = new uint2[output.count];
+                output.GetData(result);
+                return result;
+            }
+            var expected = Run(direct, 64);
+            var actual = Run(local, 512);
+            Assert.AreNotEqual(expected[0], expected[count]);
+            Assert.AreNotEqual(expected[0], expected[count - 1]);
+            CollectionAssert.AreEqual(expected, actual);
         }
 
         Matrix4x4[] Palette()

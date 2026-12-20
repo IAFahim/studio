@@ -13,6 +13,12 @@ namespace Studio.AnimationLab.Editor
 {
     public static partial class AnimationStageBuilder
     {
+        public static void PlayPreview(float seconds)
+        {
+            var stage = UnityEngine.Object.FindAnyObjectByType<AnimationStage>();
+            if (stage) stage.PlayGuide(seconds);
+        }
+
         [MenuItem("Studio/Build Animation Studio")]
         public static void Build()
         {

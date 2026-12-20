@@ -26,12 +26,15 @@ namespace Studio.Editor
         public string Folder;
         public List<string> Scenes = new List<string>();
         public string Readme;
+        public string SampleScene;
+        public string PreviousScene;
     }
 
     public static class StudioDemos
     {
         const string BuildAfterReloadKey = "Studio.BuildDemosAfterReload";
         const string MoreDemosLibrary = "more demos";
+        const string PreviousReactions = "Assets/ReactionsDemo/ReactionsDemoUAL.unity";
 
         internal static bool BuildPending => SessionState.GetBool(BuildAfterReloadKey, false);
 
@@ -66,6 +69,7 @@ namespace Studio.Editor
                         Library = LibraryOf(package),
                         Package = package.name,
                         Title = sample.displayName,
+                        SampleScene = stage ? folder + "/Showcase.unity" : null,
                         Description = stage ? "Animate a crowd, blend and layer motion, drag a target, plant feet on a step and reshape a moving character." : sample.description,
                         Imported = folder != null,
                         HasBuilder = folder != null && HasBuilderIn(folder, builderTypes),
@@ -75,7 +79,19 @@ namespace Studio.Editor
                     });
                 }
 
-            demos.AddRange(DemosOutsideSamples());
+            var reactions = demos.FirstOrDefault(demo => demo.Package == "com.sa.unity.reactions"
+                && demo.Title == "Reactions Demo" && demo.Imported);
+            foreach (var demo in DemosOutsideSamples())
+            {
+                if (reactions != null && demo.Scenes.Remove(PreviousReactions))
+                {
+                    if (reactions.Scenes.Count == 0) reactions.Scenes.Add(PreviousReactions);
+                    else if (reactions.Scenes.Any(path => path.EndsWith("/ReactionsDemoUAL.unity", StringComparison.Ordinal)))
+                        reactions.PreviousScene = PreviousReactions;
+                    else demo.Scenes.Add(PreviousReactions);
+                }
+                if (demo.Scenes.Count > 0) demos.Add(demo);
+            }
             return demos;
         }
 
@@ -513,6 +529,7 @@ namespace Studio.Editor
             {
                 if (folder == "Assets/Samples" || folder == "Assets/Studio" || folder == StudioShowcaseBuilder.Folder) continue;
                 var scenes = DemoScenes(new[] { folder });
+                scenes.Remove("Assets/Phone/Launcher.unity");
                 if (scenes.Count == 0) continue;
                 var readme = Readme(Path.GetFullPath(folder));
                 yield return new StudioDemo

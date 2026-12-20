@@ -157,6 +157,7 @@ namespace Studio.AnimationLab
         readonly Batch distant;
         readonly ComputeShader deform;
         readonly int kernel;
+        readonly int localKernel = -1;
         readonly int animate;
         ClipFrames cache;
         double clock;
@@ -169,6 +170,7 @@ namespace Studio.AnimationLab
         uint version;
         int frame;
 
+        public int IndependentLimit { get; }
         public int Visible { get; private set; }
         public int Distant => distant.Actors.Count;
         public int LivePoses => cast.Count;
@@ -186,6 +188,13 @@ namespace Studio.AnimationLab
             this.cast = cast;
             this.settings = settings;
             this.camera = camera;
+            int cap = Application.isMobilePlatform || Application.platform == RuntimePlatform.WebGLPlayer
+                ? settings.IndependentLimit : settings.DesktopIndependentLimit;
+            long stride = 64L * Math.Max(1, cast.MatrixCount);
+            long maxActors = SystemInfo.maxGraphicsBufferSize / stride;
+            long memory = SystemInfo.graphicsMemorySize * 1024L * 1024L;
+            long budget = memory > 0 ? memory / 4 / (stride * 3 + 4096) : settings.IndependentLimit;
+            IndependentLimit = (int)Math.Max(0, Math.Min(cap, Math.Min(budget, maxActors - 1)));
             geometry = new Batch[settings.Geometry.Length + 1];
             geometry[0] = new Batch(settings.FullGeometry ? settings.FullGeometry : settings.Geometry[0], settings.Crowd);
             for (int i = 0; i < settings.Geometry.Length; i++)
@@ -193,6 +202,11 @@ namespace Studio.AnimationLab
             distant = new Batch(settings.Quad, settings.Impostors);
             deform = settings.Deform;
             kernel = deform.FindKernel("Deform");
+            if (cast.SkinBones <= 128 && deform.HasKernel("DeformLocal"))
+            {
+                int local = deform.FindKernel("DeformLocal");
+                if (deform.IsSupported(local)) localKernel = local;
+            }
             animate = deform.FindKernel("Animate");
             commands = new CommandBuffer { name = "SA stage poses" };
             RenderPipelineManager.beginCameraRendering += Prepare;
@@ -221,7 +235,7 @@ namespace Studio.AnimationLab
         {
             bool independent = mode is CrowdPlayback.Burst or CrowdPlayback.Individual;
             bool cached = mode == CrowdPlayback.Cached;
-            if (count < 0 || independent && count > settings.IndependentLimit)
+            if (count < 0 || independent && count > IndependentLimit)
                 throw new ArgumentOutOfRangeException(nameof(count));
             prepared = false;
             cache = null;
@@ -235,7 +249,7 @@ namespace Studio.AnimationLab
             var pitch = camera.transform.eulerAngles.x * Mathf.Deg2Rad;
             var scale = settings.ActorHeight * camera.pixelHeight * 0.5f / Mathf.Tan(camera.fieldOfView * Mathf.Deg2Rad * 0.5f);
             var matrix = camera.projectionMatrix * camera.worldToCameraMatrix;
-            var poses = Mathf.Min(count, independent ? settings.IndependentLimit : settings.SharedPoses);
+            var poses = independent ? count : Mathf.Min(count, settings.SharedPoses);
             var extent = new Vector3(1, settings.ActorHeight * .6f, 1);
             var planes = GeometryUtility.CalculateFrustumPlanes(matrix);
             for (int i = 0; i < count; i++)
@@ -353,17 +367,21 @@ namespace Studio.AnimationLab
 
         void Skin(GraphicsBuffer palette, GraphicsBuffer addresses)
         {
-            commands.SetComputeBufferParam(deform, kernel, "_Palette", palette);
+            commands.SetComputeIntParam(deform, "_BoneCount", cast.SkinBones);
             commands.SetComputeVectorParam(deform, "_Key", settings.KeyLight.normalized);
             foreach (var batch in geometry)
             {
                 if (batch.PoseCount == 0 || cache != null && batch.HasFrames) continue;
-                commands.SetComputeBufferParam(deform, kernel, "_Address", addresses ?? batch.Addresses);
                 int vertices = batch.Geometry.vertexCount;
+                bool local = localKernel >= 0 && vertices >= 512;
+                int deformKernel = local ? localKernel : kernel;
+                int width = local ? 512 : 64;
                 commands.SetComputeIntParam(deform, "_Stride", vertices);
-                commands.SetComputeBufferParam(deform, kernel, "_Source", batch.Source);
-                commands.SetComputeBufferParam(deform, kernel, "_Surface", batch.Surface);
-                commands.DispatchCompute(deform, kernel, (vertices + 63) / 64, batch.PoseCount, 1);
+                commands.SetComputeBufferParam(deform, deformKernel, "_Palette", palette);
+                commands.SetComputeBufferParam(deform, deformKernel, "_Address", addresses ?? batch.Addresses);
+                commands.SetComputeBufferParam(deform, deformKernel, "_Source", batch.Source);
+                commands.SetComputeBufferParam(deform, deformKernel, "_Surface", batch.Surface);
+                commands.DispatchCompute(deform, deformKernel, (vertices + width - 1) / width, batch.PoseCount, 1);
                 batch.HasFrames = cache != null;
             }
         }
@@ -393,7 +411,8 @@ namespace Studio.AnimationLab
         {
             var draw = new RenderParams(batch.Material)
             {
-                camera = camera, worldBounds = bounds, shadowCastingMode = shadows
+                camera = Application.isEditor || camera.targetTexture != null ? null : camera,
+                worldBounds = bounds, shadowCastingMode = shadows
             };
             Graphics.RenderMeshPrimitives(draw, batch.Geometry, 0, batch.Actors.Count);
         }

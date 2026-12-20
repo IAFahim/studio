@@ -24,6 +24,8 @@ namespace Studio.AnimationLab
 
         public int Count => members.IsCreated ? members.Length : 0;
         public Entity Group => group;
+        public int MatrixCount { get; }
+        public int SkinBones { get; }
         public CrowdSequence Sequence
         {
             get => entities.GetComponentData<CrowdSequence>(group);
@@ -56,7 +58,10 @@ namespace Studio.AnimationLab
             source = entities.CreateEntity(typeof(Prefab), typeof(Rig), typeof(Skin), typeof(LocalToWorld),
                 typeof(SkinBinding), typeof(TimeScale), typeof(CrowdPose), typeof(ClipState), typeof(ClipAsset), typeof(MaskAsset));
             RigControl.EnableGpuSkinning(entities, source);
-            entities.SetComponentData(source, entities.GetComponentData<Rig>(hero));
+            var rig = entities.GetComponentData<Rig>(hero);
+            SkinBones = heroSkin.Value.Value.Bones.Length;
+            MatrixCount = math.max(rig.Value.Value.Bones.Length, SkinBones);
+            entities.SetComponentData(source, rig);
             entities.SetComponentData(source, new LocalToWorld { Value = float4x4.identity });
             entities.SetComponentData(source, new Skin { Rig = source, Value = heroSkin.Value });
             entities.GetBuffer<ClipAsset>(source).CopyFrom(castClips);

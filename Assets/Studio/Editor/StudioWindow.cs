@@ -168,7 +168,17 @@ namespace Studio.Editor
         VisualElement Card(StudioDemo demo, string scene, StudioCard entry, bool multiple)
         {
             var title = multiple ? Path.GetFileNameWithoutExtension(scene ?? entry?.scene) : demo.Title;
+            if (demo.SampleScene != null)
+                entry = new StudioCard
+                {
+                    media = entry?.media,
+                    shows = "Animation Studio pairs a live mannequin with a crowd of up to 60,000.",
+                    changes = "Compare CPU, GPU, shared poses and cached clips. The counters distinguish 3D models, cards and live poses.",
+                    tryIt = "In IK, drag the target. Select Inspect and Move step, then toggle Plant feet to compare contact."
+                };
             var card = Header(string.IsNullOrWhiteSpace(title) ? demo.Title : title, entry, demo.Description);
+            if (demo.SampleScene != null && entry.media != null)
+                AddLine(card, "Preview", "The recording shows the original sample. Play opens Animation Studio.");
 
             if (!demo.Imported)
             {
@@ -185,6 +195,10 @@ namespace Studio.Editor
             {
                 buttons.Add(EditModeButton("Open", () => OpenScene(scene, false)));
                 buttons.Add(EditModeButton("Play", () => OpenScene(scene, true)));
+                if (demo.SampleScene != null)
+                    buttons.Add(EditModeButton("Open sample", () => OpenScene(demo.SampleScene, false)));
+                if (demo.PreviousScene != null && Path.GetFileName(scene) == Path.GetFileName(demo.PreviousScene))
+                    buttons.Add(EditModeButton("Open older scene", () => OpenScene(demo.PreviousScene, false)));
             }
 
             if (demo.Scenes.Count == 0)

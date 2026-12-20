@@ -24,6 +24,7 @@
                 </ui:VisualElement>
                 <ui:Label name="vertices" text="PLAYBACK" class="caption"/>
                 <ui:VisualElement class="row">
+                    <ui:Button name="auto" text="Auto"/>
                     <ui:Button name="independent" text="GPU"/>
                     <ui:Button name="burst" text="CPU"/>
                     <ui:Button name="shared" text="Shared"/>
@@ -98,7 +99,8 @@
             </ui:VisualElement>
             <ui:VisualElement class="row transport">
                 <ui:Button name="pause" text="Pause" class="major"/>
-                <ui:Button name="slow" text="Slow motion"/>
+                <ui:Button name="slow" text="Slow"/>
+                <ui:Button name="guide" text="Tour"/>
                 <ui:Button name="reset" text="Reset"/>
             </ui:VisualElement>
         </ui:VisualElement>
