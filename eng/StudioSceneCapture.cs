@@ -45,6 +45,7 @@ public sealed class StudioSceneCapture
         public string method = "game-camera-render";
         public string editorVersion = Application.unityVersion;
         public string graphicsDevice = SystemInfo.graphicsDeviceType.ToString();
+        public string renderer = SystemInfo.graphicsDeviceName;
         public int width = Width;
         public int height = Height;
         public Shot[] captures =
@@ -83,8 +84,8 @@ public sealed class StudioSceneCapture
         try
         {
             var output = Environment.GetEnvironmentVariable("STUDIO_CAPTURE_OUTPUT");
-            if (!Application.isBatchMode || SystemInfo.graphicsDeviceType != GraphicsDeviceType.Vulkan || string.IsNullOrEmpty(output))
-                throw new InvalidOperationException("Run on the licensed scratch project with -batchmode -force-vulkan and STUDIO_CAPTURE_OUTPUT.");
+            if (!Application.isBatchMode || SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null || string.IsNullOrEmpty(output))
+                throw new InvalidOperationException("Run on the licensed scratch project with -batchmode, a graphics device and STUDIO_CAPTURE_OUTPUT.");
             if (!EditorSettings.enterPlayModeOptionsEnabled ||
                 (EditorSettings.enterPlayModeOptions & EnterPlayModeOptions.DisableDomainReload) == 0)
                 throw new InvalidOperationException("Scene capture requires Studio's default Enter Play Mode settings.");

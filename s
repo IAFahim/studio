@@ -476,6 +476,7 @@ run_tests() {
         Studio.Showcase.Tests.MotionMatchingPlaybackTests.TheMotionMatchingDemoPlaysEveryRequestedGait
         Studio.Showcase.Tests.StudioShowcaseTests.EveryLibraryRunsTogether
         Studio.Showcase.Tests.StudioShowcaseTests.ThePanelDrawsTheLiveNumbers
+        Bond.Unity.Sv.Tl.Tests.PlayMode.BondTimelineUnitPlayModeTests.ARulePlaysTheDesignersTimelineInTheRealSceneAndRewindPutsItBack
       )
     fi
     if summary=$("${python[@]}" "$ROOT/eng/unity-test-results.py" "$xml" "${required[@]}"); then

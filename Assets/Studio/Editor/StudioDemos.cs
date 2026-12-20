@@ -300,6 +300,16 @@ namespace Studio.Editor
                     return new[] { "Assets/BondPlayground/BondPlayground.unity", "Assets/BondPlayground/BondShowcaseTimeline.playable" };
                 case StudioShowcaseBuilder.SvBuildMenu:
                     return new[] { "Assets/BondSvPlayground/BondSvPlayground.unity", "Assets/BondSvPlaygroundWords/BondSvPlaygroundWords.unity" };
+                case StudioSettings.TimelineUnitBuilder:
+                    return new[]
+                    {
+                        "Assets/BondTimelineUnit/Bond Timeline Unit.unity",
+                        "Assets/BondTimelineUnit/Bond Timeline Unit Objects.unity",
+                        "Assets/BondTimelineUnit/Bond Timeline Unit World.asset",
+                        "Assets/BondTimelineUnit/Retreat.playable",
+                        "Assets/BondTimelineUnit/Return.playable",
+                        "Assets/BondTimelineUnit/Beast.mat",
+                    };
                 case StudioShowcaseBuilder.InfluenceBuildMenu:
                     return new[]
                     {

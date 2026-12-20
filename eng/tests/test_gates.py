@@ -95,12 +95,12 @@ if scenario == "all-skipped":
     cases = cases.replace('Passed', 'Skipped')
 if scenario == "inconsistent":
     cases = cases.replace('Passed', 'Failed')
-if arg("-testPlatform").name == "EditMode" and scenario in ("pass", "showcase-skipped"):
+if arg("-testPlatform").name == "EditMode" and scenario in ("pass", "showcase-skipped", "retreat-missing"):
     namespace = "Studio.MotionMatching.Tests.StudioWalkProgramTests"
     cases += f'<test-case fullname="{namespace}.SeveralWholeCyclesPreserveTheCurrentStepsElapsedTime" result="Passed" />'
     cases += f'<test-case fullname="{namespace}.ACorruptClockRecoversOnTheNextUpdate" result="Passed" />'
     counts = counts.replace('total="2"', 'total="4"').replace('passed="1"', 'passed="3"')
-if arg("-testPlatform").name == "PlayMode" and scenario in ("pass", "showcase-skipped", "walk-missing"):
+if arg("-testPlatform").name == "PlayMode" and scenario in ("pass", "showcase-skipped", "walk-missing", "retreat-missing"):
     namespace = "Studio.Showcase.Tests.StudioShowcaseTests"
     live_numbers = "Skipped" if scenario == "showcase-skipped" else "Passed"
     cases += '<test-case fullname="Studio.Showcase.Tests.MotionMatchingPlaybackTests.TheMotionMatchingDemoPlaysEveryRequestedGait" result="Passed" />'
@@ -111,6 +111,9 @@ if arg("-testPlatform").name == "PlayMode" and scenario in ("pass", "showcase-sk
         counts = counts.replace('passed="1"', 'passed="3"').replace('skipped="1"', 'skipped="2"')
     else:
         counts = counts.replace('passed="1"', 'passed="4"')
+    if scenario != "retreat-missing":
+        cases += '<test-case fullname="Bond.Unity.Sv.Tl.Tests.PlayMode.BondTimelineUnitPlayModeTests.ARulePlaysTheDesignersTimelineInTheRealSceneAndRewindPutsItBack" result="Passed" />'
+        counts = counts.replace('total="5"', 'total="6"').replace('passed="4"', 'passed="5"').replace('passed="3"', 'passed="4"')
 if scenario == "malformed":
     cases = "<test-case"
 arg("-testResults").write_text(f"<test-run {counts}>{cases}</test-run>\\n")
@@ -348,6 +351,11 @@ class GateTests(unittest.TestCase):
         result = self.studio("ci", TEST_SCENARIO="walk-missing")
         self.assertNotEqual(result.returncode, 0, result.stdout)
         self.assertIn("StudioWalkProgramTests.ACorruptClockRecoversOnTheNextUpdate", result.stdout)
+
+    def test_full_ci_requires_the_bond_retreat_scene(self):
+        result = self.studio("ci", TEST_SCENARIO="retreat-missing")
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("BondTimelineUnitPlayModeTests.ARulePlaysTheDesignersTimeline", result.stdout)
 
     def test_full_ci_requires_showcase_tests(self):
         result = self.studio("ci", TEST_SCENARIO="showcase-skipped")
