@@ -521,7 +521,7 @@ demos_batch() {
   local sample="$ROOT/Assets/Samples/Gi Entities/0.2.0/Stealth"
   mkdir -p "$OUT/gi" || return 1
   cp "$sample"/StealthProfile.asset "$sample"/StealthSubScene.unity "$OUT/gi/" || return 1
-  S_TEST_PLATFORM=EditMode S_TEST_FILTER='Gi.Entities.Samples.Stealth.Tests' run_tests "$1" "$OUT"
+  S_TEST_PLATFORM=PlayMode S_TEST_FILTER='Gi.Entities.Tests.GiFieldGlDrawTests' run_tests "$1" "$OUT"
 }
 
 build_demos() {
