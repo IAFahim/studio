@@ -19,14 +19,28 @@ def adb(*args):
     return subprocess.check_output([ADB, *args], timeout=40)
 
 
+class StartupPaused(RuntimeError):
+    pass
+
+
 def play(index, log, reverse):
     last = "LandscapeRight" if reverse else "LandscapeLeft"
-    reply = adb("shell", "am", "start", "-S", "-W", "-n", ACTIVITY,
+    adb("shell", "am", "force-stop", PACKAGE)
+    time.sleep(2)
+    reply = adb("shell", "am", "start", "-W", "-n", ACTIVITY,
                 "--ei", "scene", str(index), "--ez", "capture", "true", "--ez", "reverse", str(reverse).lower())
     if b"Error" in reply:
         raise RuntimeError(reply.decode(errors="replace"))
-    pid = int(adb("shell", "pidof", PACKAGE))
-    deadline = time.monotonic() + 60
+    for attempt in range(4):
+        try:
+            pid = int(adb("shell", "pidof", PACKAGE))
+            break
+        except subprocess.CalledProcessError:
+            if attempt == 3:
+                raise
+            time.sleep(.5)
+    started = time.monotonic()
+    deadline = started + 60
     with log.open("wb") as output:
         with subprocess.Popen([ADB, "logcat", f"--pid={pid}", "-s", "Unity", "AndroidRuntime", "libc"],
                               stdout=output) as reader:
@@ -38,10 +52,17 @@ def play(index, log, reverse):
                         return
                     if reader.poll() is not None:
                         raise RuntimeError("Lost the app log")
+                    if time.monotonic() - started > 10 and startup_paused(lines):
+                        raise StartupPaused("Studio stopped before loading the first scene")
                 raise RuntimeError("Timed out waiting for the landscape capture")
             finally:
                 if reader.poll() is None:
                     reader.terminate()
+
+
+def startup_paused(lines):
+    return ("PHONE scenes " not in lines and "APP_CMD_LOW_MEMORY(" in lines
+            and lines.rfind("APP_CMD_STOP(") > lines.rfind("APP_CMD_RESUME("))
 
 
 def check_frame(path, portrait):
@@ -63,7 +84,13 @@ def check_frame(path, portrait):
 def check_demo(index, scene, args):
     log = args.logs / f"android-{index}.log"
     if not args.offline:
-        play(index, log, args.reverse)
+        try:
+            play(index, log, args.reverse)
+        except StartupPaused as error:
+            saved = log.with_suffix(f".paused-{time.time_ns()}.log")
+            log.rename(saved)
+            print(f"RETRY {index} {error}. Saved {saved.name}", flush=True)
+            play(index, log, args.reverse)
     lines = log.read_text(errors="replace")
     error = next((line for line in lines.splitlines() if ERROR.search(line)), None)
     if error:
