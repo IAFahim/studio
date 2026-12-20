@@ -72,6 +72,20 @@ class PhoneRunnerTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "1570x720"):
             self.replay(["Portrait", "LandscapeLeft"], ["720x1570", "1280x720"], reverse=False)
 
+    def test_panel_bounds_ignore_the_bottom_watermark_and_account_for_the_border(self):
+        with patch.object(runner.subprocess, "check_output", return_value="450x440+561+141") as magick:
+            runner.check_timeline_panel("phone-Basics.png", "1570x720")
+            self.assertIn("100%x95%+0+0", magick.call_args.args[0])
+        with patch.object(runner.subprocess, "check_output", return_value="540x600+91+486"):
+            runner.check_timeline_panel("phone-Hud-portrait.png", "720x1570")
+
+    def test_panel_must_be_visible_and_centred_after_a_flip(self):
+        for size, bounds in [("1570x720", "449x440+41+46"), ("720x1570", "541x601+53+53"),
+                             ("720x1570", "12x30+354+768"), ("1570x720", "0x0+0+0")]:
+            with self.subTest(bounds=bounds), patch.object(runner.subprocess, "check_output", return_value=bounds):
+                with self.assertRaises(ValueError):
+                    runner.check_timeline_panel("phone-Hud.png", size)
+
     def test_transparent_right_side_rejects_a_full_width_png(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "phone-Stage.png"

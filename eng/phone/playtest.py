@@ -81,6 +81,23 @@ def check_frame(path, portrait):
     return f"{width}x{height}"
 
 
+def check_timeline_panel(path, size):
+    width, height = map(int, size.split("x"))
+    bounds = subprocess.check_output([
+        "magick", str(path), "-gravity", "NorthWest", "-crop", "100%x95%+0+0", "+repage",
+        "-alpha", "off", "-colorspace", "Gray", "-threshold", "24%", "-bordercolor", "black",
+        "-border", "1", "-format", "%@", "info:"
+    ], text=True)
+    match = re.fullmatch(r"(\d+)x(\d+)\+(\d+)\+(\d+)", bounds)
+    if not match:
+        raise ValueError(f"No panel bounds in {path}")
+    w, h, x, y = map(int, match.groups())
+    if min(w, h) < min(width, height) * .3:
+        raise ValueError(f"Panel too small in {path}: {bounds}")
+    if abs(x - 1 + w / 2 - width / 2) > width * .12 or abs(y - 1 + h / 2 - height / 2) > height * .12:
+        raise ValueError(f"Off-centre panel in {path}: {bounds}")
+
+
 def field_scenes(build):
     report = re.search(r"^PHONE_FIELDS ([0-9 ]+)$", build, re.MULTILINE)
     return {int(key) for key in report.group(1).split()} if report else set()
@@ -131,6 +148,8 @@ def check_demo(index, scene, args):
         size = check_frame(photo, orientation == "Portrait")
         if size != expected[orientation]:
             raise ValueError(f"Size of {name} was {size}, expected {expected[orientation]} from the capture log")
+        if Path(scene).stem in {"Basics", "Hud"}:
+            check_timeline_panel(photo, size)
         sizes.append(size)
     print("PASS", index, Path(scene).stem, *sizes, flush=True)
 

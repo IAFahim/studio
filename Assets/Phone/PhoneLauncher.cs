@@ -36,6 +36,7 @@ namespace Phone
         float originalFov;
         Vector2Int resolution;
         PanelSettings showcasePanel;
+        PanelRenderer timelinePanel;
         string demo;
         VisualElement bondRoot;
         PanelSettings bondPanel;
@@ -143,6 +144,7 @@ namespace Phone
             loading = true;
             scene = next;
             navigation?.Show(0);
+            ReleaseTimelinePanel();
             if (Fill != null) Fill.enabled = scene == Matching || scene == Clips || scene == Reactions;
             view = null;
             bondPanel = null;
@@ -162,17 +164,9 @@ namespace Phone
                 while (playground.isActiveAndEnabled && playground.IsWaitingForTheScene) yield return null;
                 ShareUnitMaterial(playground);
             }
+            if (demo is "Basics" or "Hud") BindTimelinePanel();
             foreach (var document in FindObjectsByType<UIDocument>(FindObjectsInactive.Exclude))
             {
-                if (demo is "Basics" or "Hud")
-                {
-                    var content = document.rootVisualElement?.Q(demo == "Basics" ? "screen" : "hud");
-                    if (content == null) continue;
-                    content.style.alignSelf = Align.Center;
-                    content.style.flexGrow = 0;
-                    document.rootVisualElement.style.justifyContent = Justify.Center;
-                    break;
-                }
                 var root = document.rootVisualElement?.Q(className: "bond-root");
                 if (root == null) continue;
                 bondPanel = document.panelSettings;
@@ -222,6 +216,36 @@ namespace Phone
             }
             Screen.orientation = ScreenOrientation.AutoRotation;
             loading = false;
+        }
+
+        void ReleaseTimelinePanel()
+        {
+            if (timelinePanel != null)
+                timelinePanel.UnregisterUIReloadCallback(CenterTimelinePanel);
+            timelinePanel = null;
+        }
+
+        void OnDisable() => ReleaseTimelinePanel();
+
+        void BindTimelinePanel()
+        {
+            foreach (var panel in FindObjectsByType<PanelRenderer>(FindObjectsInactive.Exclude))
+            {
+                if (panel.gameObject.scene != SceneManager.GetActiveScene()) continue;
+                timelinePanel = panel;
+                panel.RegisterUIReloadCallback(CenterTimelinePanel);
+                return;
+            }
+        }
+
+        void CenterTimelinePanel(PanelRenderer panel, VisualElement root, int version)
+        {
+            var content = root?.Q(demo == "Basics" ? "screen" : "hud");
+            if (content?.parent == null) return;
+            content.style.alignSelf = Align.Center;
+            content.style.flexGrow = 0;
+            content.parent.style.justifyContent = Justify.Center;
+            content.parent.style.flexGrow = 1;
         }
 
         static void ShareUnitMaterial(BondSvLegoPlayground playground)

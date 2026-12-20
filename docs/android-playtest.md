@@ -30,6 +30,8 @@ The first command restarts just the test app for each demo, follows its process 
 
 Append scene indices to check a subset. Use `--offline` to recheck saved evidence. The `--reverse` option requests a second portrait and the opposite landscape orientation. The second portrait replaces the first. Logs include the graphics API, compute support, camera viewport and short frame-rate samples. Capturing a frame stalls rendering. Measure sustained performance without capture mode and discard the first sample.
 
+Basics and HUD use Unity 7’s `PanelRenderer`. The launcher centres each panel when its visual tree loads. The verifier checks the bright content against the dark background in both orientations, excluding the bottom 5% for the development watermark. The content must span at least 30% of the short screen edge in both dimensions, with its centre within 12% of each screen dimension from the midpoint.
+
 ## Grid Influence on the phone
 
 **Crowd**, **Territory**, **Stealth** and **Read** show the field at cell resolution. This applies while the sample is open. The previous drawing setting is restored when the camera leaves the scene. Other scenes keep their own drawing budget.
