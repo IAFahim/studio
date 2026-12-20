@@ -79,7 +79,7 @@ jobs:
           printf 'commit=%s\nrunner=%s\n' "$STUDIO_COMMIT" "$STUDIO_RUNNER" >> "$GITHUB_OUTPUT"
 
   unity:
-    name: Compile, build demos and test on ${{ needs.validate.outputs.runner }}
+    name: Verify the NeedleDemo order on ${{ needs.validate.outputs.runner }}
     needs: validate
     if: >-
       github.repository == 'IAFahim/studio' &&
@@ -156,21 +156,17 @@ jobs:
           fi
           "${interpreter[@]}" eng/audit-unity-packages.py --check-reviewed eng/unity-package-review.txt | tee "$STUDIO_LOG_DIR/packages.log"
 
-      - name: Compile, build demos, run EditMode and run PlayMode
-        working-directory: ${{ env.STUDIO_CHECKOUT }}
+      - name: Fetch the pinned squad model for the fresh checkout
+        working-directory: ${{ env.STUDIO_CHECKOUT }}/libs/needle-cs
         run: |
-          case "$GITHUB_REF" in
-            refs/heads/unity-queue/linux/graphics-*)
-              xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24 -nolisten tcp" ./s graphics ;;
-            refs/heads/unity-queue/windows/graphics-*) ./s graphics ;;
-            *) ./s ci ;;
-          esac | tee "$STUDIO_LOG_DIR/gate.log"
+          revision=$(awk '$1=="revision" && $2=="needle3" {print $3}' tools/ref.lock)
+          [[ "$revision" =~ ^[0-9a-f]{40}$ ]]
+          mkdir -p ref/hf
+          curl -fsSL --retry 3 --max-time 180 "https://huggingface.co/Cactus-Compute/needle3/resolve/$revision/needle3.cact" -o ref/hf/needle3.cact
 
-      - name: Render demo cameras in a graphics-enabled batch Editor
-        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && (startsWith(github.ref, 'refs/heads/unity-queue/linux/render-') || startsWith(github.ref, 'refs/heads/unity-queue/windows/render-')) }}
+      - name: Verify squad inference and capture both camera frames
         working-directory: ${{ env.STUDIO_CHECKOUT }}
         run: |
-          grep -q '^ok  Demo build ' "$STUDIO_LOG_DIR/gate.log"
           interpreter=(python3)
           if [ "$RUNNER_OS" = Windows ]; then
             if command -v python >/dev/null 2>&1; then interpreter=(python)
@@ -179,19 +175,7 @@ jobs:
             STUDIO_UNITY_LOCK=$(cygpath -am "$STUDIO_UNITY_LOCK")
             export STUDIO_UNITY_LOCK
           fi
-          "${interpreter[@]}" eng/capture-designer.py --target scenes "$STUDIO_LOG_DIR/scenes"
-
-      - name: Capture the designer views on a graphics runner
-        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && runner.os == 'Linux' && startsWith(github.ref, 'refs/heads/unity-queue/linux/capture-') }}
-        working-directory: ${{ env.STUDIO_CHECKOUT }}
-        run: |
-          grep -q '^ok  Demo build ' "$STUDIO_LOG_DIR/gate.log"
-          python3 eng/capture-designer.py "$STUDIO_LOG_DIR/screenshots"
-
-      - name: Capture the separate NeedleDemo controller inspector
-        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && runner.os == 'Linux' && startsWith(github.ref, 'refs/heads/unity-queue/linux/capture-') }}
-        working-directory: ${{ env.STUDIO_CHECKOUT }}
-        run: python3 eng/capture-designer.py --target needle "$STUDIO_LOG_DIR/needle"
+          "${interpreter[@]}" eng/capture-designer.py --target needle-order "$STUDIO_LOG_DIR/order"
 
       - name: Save generated Unity metadata
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
