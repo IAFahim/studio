@@ -34,6 +34,7 @@ namespace Studio.Editor
         public string Background;
         public float Zoom = 1f;
         public float ShiftX;
+        public float ShiftY;
         public int Width = 1280;
         public float Start = 1f;
         public float Seconds = 4f;
@@ -64,7 +65,6 @@ namespace Studio.Editor
         const int GameFramesPerSecond = 60;
         const double SceneTimeout = 180;
         const int LeastMovingPixels = 60;
-        const string ScreenshotFolder = "Logs/previews";
 
         struct Target
         {
@@ -117,7 +117,6 @@ namespace Studio.Editor
             }
 
             Directory.CreateDirectory(StudioPreview.Folder);
-            Directory.CreateDirectory(ScreenshotFolder);
             var recorder = new StudioPreviewRecorder(chosen);
             EditorApplication.delayCall += () => EditorApplication.update += recorder.Tick;
         }
@@ -180,6 +179,7 @@ namespace Studio.Editor
         {
             if (loading == null)
             {
+                Time.captureFramerate = GameFramesPerSecond;
                 loading = EditorSceneManager.LoadSceneAsyncInPlayMode(target.Scene, new LoadSceneParameters(LoadSceneMode.Single));
                 return;
             }
@@ -188,7 +188,6 @@ namespace Studio.Editor
             if (startTime < 0f)
             {
                 if (Camera.main == null || !SubScenesLoaded()) return;
-                Time.captureFramerate = GameFramesPerSecond;
                 game = new RenderTexture(shot.Width, shot.Width * StudioPreview.FrameHeight / StudioPreview.FrameWidth, 24, RenderTextureFormat.ARGB32);
                 if (!game.Create()) throw new InvalidOperationException("Cannot create a preview render texture. Run with graphics enabled.");
                 sheet = new Texture2D(StudioPreview.FrameWidth * StudioPreview.Columns, StudioPreview.FrameHeight * StudioPreview.Rows, TextureFormat.RGB24, false);
@@ -203,18 +202,24 @@ namespace Studio.Editor
                 field = string.IsNullOrEmpty(shot.Field) ? null : new StudioPreviewField(shot.Field);
                 if (shot.Steps.Count > 0) ConnectInput();
                 startTime = Time.time + shot.Start;
+                DrawFrame(-1);
                 return;
             }
 
             var time = Time.time - startTime;
             if (keyboard != null) SendInput(time);
+            if (time < 0f)
+            {
+                if (time >= -0.12f) DrawFrame(-1);
+                return;
+            }
             if (time < nextFrame * shot.Seconds / StudioPreview.Frames) return;
             DrawFrame(nextFrame++);
             if (nextFrame < StudioPreview.Frames) return;
             if (mostMoving < LeastMovingPixels) throw new InvalidOperationException("Nothing moved in the preview. Change its shot in " + StudioPreviewShots.AssetPath + ".");
             sheet.Apply(false);
             File.WriteAllBytes(target.Preview, sheet.EncodeToJPG(80));
-            File.WriteAllBytes(Path.Combine(ScreenshotFolder, shot.Preview + ".png"), screenshotBytes);
+            File.WriteAllBytes(Path.Combine(StudioPreview.Folder, shot.Preview + ".png"), screenshotBytes);
             Debug.Log("STUDIO_PREVIEW Recorded " + target.Preview + " (" + mostMoving + " pixels moved)");
             Close();
         }
@@ -291,7 +296,7 @@ namespace Studio.Editor
             var active = RenderTexture.active;
             var camera = Camera.main;
             var previous = camera.targetTexture;
-            var reframe = shot.Zoom != 1f || shot.ShiftX != 0f;
+            var reframe = shot.Zoom != 1f || shot.ShiftX != 0f || shot.ShiftY != 0f;
             try
             {
                 camera.targetTexture = game;
@@ -300,11 +305,19 @@ namespace Studio.Editor
                     var projection = camera.projectionMatrix;
                     projection.m00 *= shot.Zoom;
                     projection.m11 *= shot.Zoom;
-                    if (camera.orthographic) projection.m03 += shot.ShiftX * 2f;
-                    else projection.m02 -= shot.ShiftX * 2f;
+                    if (camera.orthographic)
+                    {
+                        projection.m03 += shot.ShiftX * 2f;
+                        projection.m13 += shot.ShiftY * 2f;
+                    }
+                    else
+                    {
+                        projection.m02 -= shot.ShiftX * 2f;
+                        projection.m12 -= shot.ShiftY * 2f;
+                    }
                     camera.projectionMatrix = projection;
                 }
-                field?.Capture(camera, (float)frame / StudioPreview.Frames);
+                if (frame >= 0) field?.Capture(camera, (float)frame / StudioPreview.Frames);
                 camera.Render();
                 if (SystemInfo.graphicsUVStartsAtTop)
                 {
@@ -327,6 +340,7 @@ namespace Studio.Editor
                 if (reframe) camera.ResetProjectionMatrix();
                 RenderTexture.active = active;
             }
+            if (frame < 0) return;
             if (frame == StudioPreview.Frames / 2) SaveScreenshot(game);
             var pixels = Read(game, StudioPreview.FrameWidth, StudioPreview.FrameHeight);
             var column = frame % StudioPreview.Columns;
@@ -440,17 +454,6 @@ namespace Studio.Editor
         void Finish()
         {
             EditorApplication.update -= Tick;
-            AssetDatabase.Refresh();
-            foreach (var path in Directory.GetFiles(StudioPreview.Folder, "*.jpg").Select(file => file.Replace('\\', '/')))
-            {
-                var importer = (TextureImporter)AssetImporter.GetAtPath(path);
-                if (importer.npotScale == TextureImporterNPOTScale.None && !importer.mipmapEnabled) continue;
-                importer.npotScale = TextureImporterNPOTScale.None;
-                importer.mipmapEnabled = false;
-                importer.wrapMode = TextureWrapMode.Clamp;
-                importer.SaveAndReimport();
-            }
-
             Debug.Log("STUDIO_PREVIEW Finished with " + failures.Count + " failures." + string.Concat(failures.Select(failure => "\n" + failure)));
             EditorApplication.Exit(failures.Count == 0 ? 0 : 1);
         }

@@ -1,19 +1,26 @@
 using System;
+using System.IO;
+using System.Linq;
+using System.Runtime.CompilerServices;
+using System.Threading;
+using System.Threading.Tasks;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.UIElements;
+
+[assembly: InternalsVisibleTo("Studio.Editor.Tests")]
 
 namespace Studio.Editor
 {
     public sealed class StudioPreview : VisualElement
     {
-        public const string Folder = "Assets/Studio/Editor/Previews";
+        public const string Folder = "Logs/previews";
+        public const int MaxWidth = 640;
         public const int FrameWidth = 400;
         public const int FrameHeight = 224;
         public const int Columns = 5;
         public const int Rows = 8;
         public const int Frames = Columns * Rows;
-        public const int FramesPerSecond = 10;
         const string AnimateKey = "Studio.AnimatePreviews";
 
         public static bool Animate
@@ -22,66 +29,175 @@ namespace Studio.Editor
             set => EditorPrefs.SetBool(AnimateKey, value);
         }
 
-        readonly string path;
-        readonly Image image = new Image { scaleMode = ScaleMode.StretchToFill };
-        int shown = -1;
+        readonly StudioMediaCache cache;
+        readonly StudioMedia[] items;
+        readonly VisualElement strip = new VisualElement();
+        readonly Image image = new Image { scaleMode = ScaleMode.ScaleToFit };
+        readonly Label placeholder = new Label("No preview") { name = "studio-placeholder" };
+        readonly Label caption = new Label { name = "studio-caption", enableRichText = false };
+        CancellationTokenSource request;
+        Task<byte[]> pending;
+        Texture2D sheet;
+        int selected, shown = -1;
+        double elapsed, last;
+        bool failed;
 
-        StudioPreview(string path)
+        public StudioPreview(StudioCard card, StudioMediaCache cache = null)
         {
-            this.path = path;
+            this.cache = cache ?? StudioMediaCache.Shared;
+            items = card?.Playlist().ToArray() ?? Array.Empty<StudioMedia>();
             name = "studio-preview";
-            style.width = FrameWidth;
-            style.maxWidth = Length.Percent(100);
-            style.aspectRatio = new Ratio((float)FrameWidth / FrameHeight);
-            style.flexShrink = 0f;
-            style.marginTop = 2f;
-            style.marginBottom = 4f;
-            style.backgroundColor = new Color(0f, 0f, 0f, 0.25f);
-            image.style.flexGrow = 1f;
-            Add(image);
-            schedule.Execute(ShowCurrentFrame).Every(1000 / FramesPerSecond);
+            style.width = Length.Percent(100);
+            style.maxWidth = MaxWidth;
+            style.flexShrink = 0;
+            style.marginTop = 4;
+            style.marginBottom = 6;
+            var screen = new VisualElement();
+            screen.style.aspectRatio = new Ratio((float)FrameWidth / FrameHeight);
+            screen.style.backgroundColor = new Color(0.06f, 0.08f, 0.11f);
+            image.style.flexGrow = 1;
+            image.style.minHeight = 0;
+            screen.Add(image);
+            foreach (var label in new[] { placeholder, caption })
+            {
+                label.style.position = Position.Absolute;
+                label.style.left = label.style.right = 0;
+                label.style.bottom = 0;
+                label.style.unityTextAlign = TextAnchor.MiddleCenter;
+                label.style.color = Color.white;
+                screen.Add(label);
+            }
+            placeholder.style.top = 0;
+            caption.style.backgroundColor = new Color(0.02f, 0.04f, 0.07f, 0.88f);
+            caption.style.paddingTop = caption.style.paddingBottom = 5;
+            caption.style.fontSize = 13;
+            caption.style.whiteSpace = WhiteSpace.Normal;
+            caption.style.display = DisplayStyle.None;
+            Add(screen);
+            if (items.Length > 1)
+            {
+                strip.style.marginTop = 3;
+                strip.style.flexDirection = FlexDirection.Row;
+                strip.style.flexWrap = Wrap.Wrap;
+                for (var i = 0; i < items.Length; i++)
+                {
+                    var index = i;
+                    var item = items[i];
+                    var button = new Button(() => Select(index))
+                    {
+                        text = string.IsNullOrWhiteSpace(item.title) ? (item.IsVideo ? "Loop " : "Image ") + (index + 1) : item.title,
+                        enableRichText = false
+                    };
+                    button.style.minWidth = 64;
+                    button.SetEnabled(i != 0);
+                    strip.Add(button);
+                }
+                Add(strip);
+            }
+            if (items.Length == 0) return;
+            RegisterCallback<DetachFromPanelEvent>(_ => Release());
+            schedule.Execute(Tick).Every(100);
         }
 
-        public Texture Sheet => image.image;
+        public Texture Sheet => sheet;
         public int ShownFrame => shown;
 
         public static string PathOf(string library, string scene) =>
-            Folder + "/" + library + " - " + System.IO.Path.GetFileNameWithoutExtension(scene) + ".jpg";
-
-        public static StudioPreview For(string library, string scene)
-        {
-            var path = PathOf(library, scene);
-            return AssetDatabase.AssetPathExists(path) ? new StudioPreview(path) : null;
-        }
+            Folder + "/" + library + " - " + Path.GetFileNameWithoutExtension(scene) + ".jpg";
 
         public static Rect FrameRect(int frame) =>
             new Rect((float)(frame % Columns) / Columns, 1f - (frame / Columns + 1f) / Rows, 1f / Columns, 1f / Rows);
 
-        void ShowCurrentFrame()
+        void Select(int index)
         {
-            if (!OnScreen())
+            Release();
+            strip[selected].SetEnabled(true);
+            selected = index;
+            strip[selected].SetEnabled(false);
+            failed = false;
+        }
+
+        void Release()
+        {
+            request?.Cancel();
+            request?.Dispose();
+            request = null;
+            pending = null;
+            image.image = null;
+            if (sheet != null) UnityEngine.Object.DestroyImmediate(sheet);
+            sheet = null;
+            shown = -1;
+            placeholder.style.display = DisplayStyle.Flex;
+            caption.style.display = DisplayStyle.None;
+        }
+
+        void Tick()
+        {
+            var page = GetFirstAncestorOfType<ScrollView>();
+            UpdatePreview(worldBound.height > 0 && (page == null || page.contentViewport.worldBound.Overlaps(worldBound)));
+        }
+
+        internal void UpdatePreview(bool visible)
+        {
+            if (items.Length == 0) return;
+            if (!visible)
             {
-                if (image.image != null) image.image = null;
+                failed = false;
+                if (sheet != null || pending != null) Release();
                 return;
             }
-            if (image.image == null)
+            if (failed) return;
+            var item = items[selected];
+            if (sheet == null)
             {
-                image.image = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
-                shown = -1;
-                if (image.image == null) return;
+                if (pending == null)
+                {
+                    request = new CancellationTokenSource();
+                    pending = cache.Read(item.url, request.Token);
+                }
+                if (!pending.IsCompleted) return;
+                var data = pending.Status == TaskStatus.RanToCompletion ? pending.Result : null;
+                if (pending.IsFaulted) _ = pending.Exception;
+                pending = null;
+                if (data == null || !Decode(data, item.IsVideo))
+                {
+                    if (data != null) cache.Forget(item.url);
+                    failed = true;
+                    Release();
+                    return;
+                }
+                caption.style.top = item.captionAtTop ? 0 : new StyleLength(StyleKeyword.Auto);
+                caption.style.bottom = item.captionAtTop ? new StyleLength(StyleKeyword.Auto) : 0;
+                image.image = sheet;
+                placeholder.style.display = DisplayStyle.None;
+                last = EditorApplication.timeSinceStartup;
+                elapsed = 0;
             }
 
-            var moving = Animate && !EditorApplication.isPlayingOrWillChangePlaymode;
-            var frame = moving ? (int)(EditorApplication.timeSinceStartup * FramesPerSecond % Frames) : Math.Max(shown, 0);
+            if (!item.IsVideo)
+            {
+                image.uv = new Rect(0, 0, 1, 1);
+                return;
+            }
+            var now = EditorApplication.timeSinceStartup;
+            if (Animate && !EditorApplication.isPlayingOrWillChangePlaymode)
+                elapsed = (elapsed + now - last) % item.Duration;
+            last = now;
+            var frame = (int)(elapsed * Frames / item.Duration);
             if (frame == shown) return;
             shown = frame;
             image.uv = FrameRect(frame);
+            var line = item.CaptionAt((float)elapsed);
+            caption.text = line;
+            caption.style.display = line.Length == 0 ? DisplayStyle.None : DisplayStyle.Flex;
         }
 
-        bool OnScreen()
+        bool Decode(byte[] data, bool video)
         {
-            var page = GetFirstAncestorOfType<ScrollView>();
-            return page == null || page.contentViewport.worldBound.Overlaps(worldBound);
+            sheet = new Texture2D(2, 2, TextureFormat.RGB24, false) { hideFlags = HideFlags.HideAndDontSave };
+            if (!ImageConversion.LoadImage(sheet, data, true)) return false;
+            sheet.wrapMode = TextureWrapMode.Clamp;
+            return !video || (sheet.width == Columns * FrameWidth && sheet.height == Rows * FrameHeight);
         }
     }
 }

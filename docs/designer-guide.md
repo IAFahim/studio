@@ -76,12 +76,16 @@ Edit layout in UI Builder and sequence existing targets in Timeline. A developer
 
 ## sv · Change what a shield absorbs
 
-1. In Package Manager select **sv Unity Adapter v4 > Samples > Hello sv > Import**. In an empty scene, create an empty GameObject and add **Hello Sv**. Press **Play** and open the Console. The knight finishes frame 1 at Health `85`, Shield `0`. The hero finishes it at Health `25`.
+1. Choose **Studio > Demos > sv > Hello sv** and press **Play**. Watch the two health bars after the same hits. The knight spends its 15 shield and keeps 85 health. The hero drops to 25 and the heal brings it back to 75.
 2. Stop Play and open **Window > sv > Pack Authoring**. Set **Pack folder** to the imported sample's `Pack` folder and click **Load**. In `templates.sv.json`, change the knight's `"Shield":15` to `"Shield":30`. Click **Validate**, then **Save**.
-3. Set the namespace to `Hello.Sv` and the output folder to the sample's `Generated` folder. Click **Regenerate** and allow Unity to compile. Press **Play**. The knight now finishes frame 1 at Health `100`, Shield `0`. The hero's health stays at `25`.
-4. Try Shield `0` using **Validate**, **Save** and **Regenerate** again. The knight finishes frame 1 at Health `70`, Shield `0`. Restore Shield `15` and regenerate to reset. If Play still prints `85` after an edit, verify the output folder and check the Console for generation or compilation errors.
+3. Set the namespace to `Hello.Sv` and the output folder to the sample's `Generated` folder. Click **Regenerate** and allow Unity to compile. Press **Play**. After the first hits the knight now has Health `100`, Shield `0`. The hero's health stays at `25`.
+4. Try Shield `0` using **Validate**, **Save** and **Regenerate** again. After the first hits the knight has Health `70`, Shield `0`. Restore Shield `15` and regenerate to reset. If Play still shows `85` after an edit, verify the output folder and check the Console for generation or compilation errors.
 
 The sample exposes templates, cards, values and rules as JSON and sends the test hits. A developer wires your game's damage and healing sources to sv and reads the resulting state. [Hello sv sample and pack files](https://github.com/IAFahim/sv/tree/main/packages/com.sv.unity.v4/Samples~/Hello)
+
+### Pace a duel in Arena
+
+Choose **Studio > Demos > sv > Arena** and press **Play**. Watch the dummy lose five health per hit and fall on hit twenty. **Replay** resets the round. Stop Play and expand **Arena Fighters** in the Hierarchy. Select **Fire Caster**, double **Hit Interval** and save the SubScene. Play again. The dummy survives longer between hits and still falls on hit twenty. Restore the original interval after the comparison.
 
 ## grid-influence · Make a scent field
 
@@ -204,6 +208,8 @@ For your own Humanoid rig, use a valid Humanoid Avatar and assign the clip throu
 1. Open `libs/needle-cs/unity/NeedleDemo` as a separate project in Unity Hub. For the model and optional voice files, run `bash tools/fetch.sh` from `libs/needle-cs`. In the NeedleDemo Editor choose **Tools > Needle > Set Up Demo Files** and select `libs/needle-cs/ref`. The typed demo needs `needle3.cact` in the project's `Assets/StreamingAssets`.
 2. Choose **Tools > Needle > Open Playground Scene**. In Edit mode select **NeedleDemoRig** and turn off **Auto Demo** on **Needle Playground Controller** so your command is the first one. Enter Play and wait for the squad controls to become available. Use the preset `move to 10, 8`, or type it and press **Send**. When Needle accepts the order, inspect the call in the HUD and watch the squad approach the waypoint.
 3. Stop Play, set **Move Speed** from `7.5` to `0` and repeat the same order. An accepted move still sets the waypoint and the squad stays in place. Restore `7.5` and reenable **Auto Demo** to reset the settings. **Reset Arena** resets squad position, formation and other arena state during Play. If input stays disabled, check the Game view and Console for a missing-model message and confirm **Model File** matches the staged file.
+
+For a spoken line, use the same NeedleDemo project after fetching the voice files. In Package Manager import **Needle Inference > Samples > Speak**, then choose **Tools > Needle > Open Speak Scene**. Select the downloaded `ref` folder if prompted. Press **Play**, type a sentence, choose a voice and press **Speak**. Queue the same line with another voice to hear the difference. **Stop** clears pending lines. The preview in Studio is silent.
 
 To connect existing scene actions in the Inspector, import **Designer Agent**, assign its **Model**, **Tool Set** and **Agent** assets, and use **Add Missing Tool and Argument Bindings** on **Needle Agent**. This keeps existing listeners. Use **Edit > Undo** to revert the added bindings. A developer supplies a new game action if you have no listener for it. The Playground exposes **Min Confidence**, and the Designer Agent exposes **Refuse Below**, for evaluating which calls reach those actions. [Needle Designer Agent sample](https://github.com/IAFahim/needle-cs/tree/master/unity/com.needle.inference/Samples~/DesignerAgent)
 

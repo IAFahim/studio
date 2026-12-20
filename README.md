@@ -42,7 +42,7 @@ on the panel is live.
 | tl.unity.ui | the panel on the left, which shows all of these numbers |
 
 For skeletal animation, choose **Studio > Demos > sa-motion > Clip Switcher**. For IK and hit reactions, choose
-**Studio > Demos > more demos > Reactions Demo**: a ragdoll character that takes scripted hits, beside one that looks
+**Studio > Demos > sa-motion > Reactions Demo** to see a ragdoll character that takes scripted hits, beside one that looks
 at and reaches for moving targets.
 
 For physics, choose **Studio > Build Py Demo** (or **Studio > Demos > py > Py Demo**) and press **Play**. py steps a
@@ -52,11 +52,11 @@ the same bits. Every object with a **Py Body** component under the **Py Demo** o
 by its scale, and a Mass of 0 makes it static, so you can duplicate, move and retune bodies with no code.
 
 Each library also has demos of its own. Choose **Studio > Demos**: the Studio window lists them, grouped by library.
-Watch the silent four-second loop above **Open** and **Play** to choose a demo or browse [all 29 screenshots](docs/previews/README.md). Turn off **Play previews** to pause the loops. Only visible cards load frames, and playback pauses while a demo runs.
+Watch the silent loop just under the title. The captions point out the important moment. **Shows**, **Changes** and **Try it** tell you what to look for and what to change. The buttons below the loop switch between takes and stills. Turn off **Play previews** to pause. The window fetches media for visible cards, keeps downloaded files in `Library/Studio/Previews` and releases textures as you scroll away. Playback pauses while a demo runs. A missing or offline preview shows **No preview**. You can still open the scene. Use **Refresh** to retry.
 
-To refresh previews, close this checkout’s Editor, build the demos with `./s d` and run `./s p` with graphics enabled. `STUDIO_PREVIEW_ONLY=Cards,Hello ./s p` selects matching names. Adjust timing, crops and input in `eng/preview-shots.json`. Coordinates are fractions from the top left of the full frame. Inspect the JPG sheets under `Assets/Studio/Editor/Previews` and the corresponding PNGs under `Logs/previews`. The recorder checks for movement before drawing the pointer and keeps the previous sheet when a capture fails.
+To refresh previews, close this checkout’s Editor, build the demos with `./s d` and run `./s p` with graphics enabled. `STUDIO_PREVIEW_ONLY=Cards,Hello ./s p` selects matching names. Adjust timing, crops and input in `eng/preview-shots.json`. Coordinates are fractions from the top left of the full frame. Inspect the JPG sheets and corresponding PNGs in `Logs/previews`. The recorder checks for movement before drawing the pointer. Check the log for each successful take before [publishing new media](docs/previews/README.md).
 
-Each shot samples 40 frames beginning at `Start` over `Seconds` of game time. `Zoom` sets camera magnification and `ShiftX` moves the subject across the frame. `Background` replaces the sky for contrast. `CropX`, `CropY` and `CropWidth` select a rectangle at the original aspect ratio. `Steps` specify keys or a pointer position and button state at a time in seconds. These changes last only for that capture.
+Each shot samples 40 frames beginning at `Start` over `Seconds` of game time. `Zoom` sets camera magnification and `ShiftX` and `ShiftY` move the subject horizontally and vertically. `Background` replaces the sky for contrast. `CropX`, `CropY` and `CropWidth` select a rectangle at the original aspect ratio. `Steps` specify keys or a pointer position and button state at a time in seconds. These changes last only for that capture.
 
 For the Gi samples, `Field` marks live simulation data on the recording. Read shows the moving motes, Stealth tracks the player, and Territory colors banners by strength while taking one emitter offline at a time. The scene assets stay unchanged.
 
