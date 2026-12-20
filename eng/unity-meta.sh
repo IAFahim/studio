@@ -29,3 +29,8 @@ for project in "${projects[@]}"; do
     printf '%s\n' "$path" >> "$out/new-meta.txt"
   done < "$files"
 done
+
+settings="Assets/Studio/Studio Settings.asset"
+if [[ -f "$settings" && ! -L "$settings" ]] && ! git diff --quiet HEAD -- "$settings"; then
+  cp "$settings" "$out/Studio Settings.asset"
+fi
