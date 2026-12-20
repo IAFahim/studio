@@ -560,12 +560,18 @@ demos() { with_batch_editor demos_batch; }
 previews() { with_batch_editor previews_batch; }
 
 previews_batch() {
+  if [ "${STUDIO_AUDIT_DEMOS:-0}" = 1 ]; then
+    local native="$OUT"
+    if windows; then native=$(cygpath -am "$OUT"); fi
+    STUDIO_LOG_DIR="$native" batch "$1" --graphics -executeMethod Studio.Editor.StudioDemoAudit.Run -logFile "$OUT/audit-editor.log"
+    return $?
+  fi
   local log="$OUT/previews.log"
   check_license || return 1
   echo "Playing every demo scene and recording its preview (a few minutes)."
   batch "$1" --graphics -executeMethod Studio.Editor.StudioPreviewRecorder.RecordAllThenQuit -logFile "$log"
   check_batch_log $? "$log" "Preview recording" || { grep -m 20 'STUDIO_PREVIEW Could not' "$log"; return 1; }
-  ok "previews are in Assets/Studio/Editor/Previews, screenshots in Logs/previews (log: $log)"
+  ok "preview sheets and screenshots are in Logs/previews (log: $log)"
 }
 
 demos_batch() {
