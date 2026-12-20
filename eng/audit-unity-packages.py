@@ -124,7 +124,7 @@ def lookup(references, name):
     return references.get(name.lower() if name.lower().startswith("guid:") else name)
 
 
-def audit_edges(project, packages, assemblies, references):
+def audit_edges(project, packages, assemblies, references, conditions):
     guarded = {name: guarded_packages(assembly, packages) for name, assembly in assemblies.items()}
     required = {name: package_closure(packages, name) for name in packages}
     issues, counts, declared = [], defaultdict(int), set()
@@ -148,25 +148,40 @@ def audit_edges(project, packages, assemblies, references):
                 else:
                     counts["guarded"] += 1
         for package, targets in sorted(unavailable.items()):
-            issues.append(f"{assembly.path.relative_to(project)}: {name} needs {package} through {', '.join(sorted(set(targets)))} without a dependency or matching version guard")
+            path = assembly.path.relative_to(project)
+            via = ", ".join(sorted(set(targets)))
+            candidates = {rule["define"] for rule in assembly.data.get("versionDefines", [])
+                          if rule["name"] == package}
+            symbols = sorted(candidates.intersection(conditions[name]))
+            if symbols:
+                counts["conditional"] += 1
+                issues.append(f"{path}: review {name} with and without {package}. "
+                              f"Source uses {', '.join(symbols)} for conditional compilation. Check all uses of {via}.")
+            else:
+                issues.append(f"{path}: {name} needs {package} through {via} without a declared dependency or assembly constraint")
     return issues, counts, declared
 
 
-def audit_managed(project, owners, sources):
+def audit_sources(project, owners, sources):
     issues = []
+    conditions = defaultdict(set)
     for path in sources:
         owner = next((owners[parent] for parent in path.parents if parent in owners), None)
-        if not owner or not owner.runtime:
+        if not owner:
             continue
         text = path.read_text(encoding="utf-8-sig")
         code = NON_CODE.sub(lambda match: "".join("\n" if char == "\n" else " " for char in match[0]), text)
+        for expression in re.findall(r"^\s*#\s*(?:if|elif)\s+([^\n]+)", code, re.MULTILINE):
+            conditions[owner.data["name"]].update(re.findall(r"\b[A-Za-z_]\w*\b", expression))
+        if not owner.runtime:
+            continue
         for match in CLASS.finditer(code):
             bases = re.split(r"\bwhere\b", match[2], maxsplit=1)[0]
             matched = MANAGED.intersection(base.strip().rsplit(".", 1)[-1] for base in bases.split(","))
             if matched:
                 line = code.count("\n", 0, match.start()) + 1
                 issues.append(f"{path.relative_to(project)}:{line}: {match[1]} declares managed ECS base {', '.join(sorted(matched))} in {owner.data['name']}")
-    return issues
+    return issues, conditions
 
 
 def main():
@@ -179,8 +194,8 @@ def main():
     try:
         packages, missing = project_packages(project)
         assemblies, references, owners, sources = index_assemblies(packages)
-        dependencies, counts, declared = audit_edges(project, packages, assemblies, references)
-        managed = audit_managed(project, owners, sources)
+        managed, conditions = audit_sources(project, owners, sources)
+        dependencies, counts, declared = audit_edges(project, packages, assemblies, references, conditions)
     except (KeyError, OSError, ValueError) as error:
         print(f"Audit incomplete: {error}")
         return 2
@@ -192,7 +207,8 @@ def main():
         print(finding)
     print(f"{len(packages)} local packages, {len(assemblies)} assemblies, "
           f"{counts['declared']} declared and {counts['guarded']} guarded cross-package references, "
-          f"{len(dependencies)} dependency and {len(managed)} managed ECS findings")
+          f"{counts['conditional']} conditional source reviews, "
+          f"{len(dependencies) - counts['conditional']} dependency and {len(managed)} managed ECS findings")
     if missing:
         return 2
     return int(bool(dependencies or managed))

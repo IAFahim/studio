@@ -1,9 +1,15 @@
+import ctypes
 import importlib.util
 import json
+import os
 from pathlib import Path
+import signal
+import struct
+import subprocess
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
+import zlib
 
 
 script = Path(__file__).resolve().parents[1] / "capture-designer.py"
@@ -79,3 +85,72 @@ class CaptureTargetsTests(unittest.TestCase):
             check_png.assert_called_once_with(Path("/capture/needle-controller.png"))
             with self.assertRaisesRegex(ValueError, "studio capture plan"):
                 capture.check_captures(Path("/capture"), report, "studio")
+
+
+class XvfbLaunchTests(unittest.TestCase):
+    def test_launch_discards_the_inherited_graphics_session(self):
+        inherited = {"DISPLAY": ":0", "XAUTHORITY": "/desktop/Xauthority", "WAYLAND_DISPLAY": "wayland-0",
+                     "WAYLAND_SOCKET": "10", "XDG_SESSION_TYPE": "wayland", "XDG_RUNTIME_DIR": "/run/user/1000"}
+        with patch.dict(os.environ, inherited):
+            env = capture.capture_environment(Path("/capture"), Path("/private/Xauthority"))
+        self.assertEqual("x11", env["XDG_SESSION_TYPE"])
+        self.assertEqual("x11", env["GDK_BACKEND"])
+        self.assertEqual("/run/user/1000", env["XDG_RUNTIME_DIR"])
+        self.assertEqual("/private/Xauthority", env["STUDIO_CAPTURE_XAUTHORITY"])
+        self.assertTrue(set(env).isdisjoint({"DISPLAY", "XAUTHORITY", "WAYLAND_DISPLAY", "WAYLAND_SOCKET"}))
+
+    def test_timeout_collects_diagnostics_before_killing_the_display(self):
+        with tempfile.TemporaryDirectory() as folder:
+            private = Path(folder, "private")
+            private.mkdir()
+            output = Path(folder, "capture")
+            output.mkdir()
+            process = Mock(pid=42)
+            process.wait.side_effect = [subprocess.TimeoutExpired("unity", 1), -9]
+            events = []
+
+            def diagnose(*args):
+                self.assertEqual(args[:3], (output, private / "capture-display", private / "Xauthority"))
+                events.append("inspect")
+
+            with patch.object(capture.subprocess, "Popen", return_value=process) as launch, \
+                 patch.object(capture, "diagnose_failure", side_effect=diagnose), \
+                 patch.object(capture.os, "killpg", side_effect=lambda *args: events.append(args)):
+                with self.assertRaisesRegex(TimeoutError, "after 1 seconds on Xvfb"):
+                    capture.run_editor(Path("/Unity"), private / "project", output, 1)
+
+            self.assertEqual(["inspect", (42, signal.SIGKILL)], events)
+            command = launch.call_args.args[0]
+            self.assertIn("launch_on_xvfb", command)
+            self.assertIn(str(output / "xvfb.log"), command)
+            self.assertTrue(launch.call_args.kwargs["start_new_session"])
+
+    def test_diagnostics_uses_only_the_recorded_private_display(self):
+        with tempfile.TemporaryDirectory() as folder:
+            output = Path(folder)
+            display = output / "capture-display"
+            authority = output / "Xauthority"
+            authority.touch()
+            display.write_text("example.org:90")
+            with patch.object(capture.subprocess, "run") as inspect:
+                capture.diagnose_failure(output, display, authority, "Unity failed")
+                inspect.assert_not_called()
+                (output / "xvfb-diagnostics.log").unlink()
+                display.write_text(":90")
+                inspect.return_value = Mock(returncode=0)
+                capture.diagnose_failure(output, display, authority, "Unity failed")
+                self.assertEqual(":90", inspect.call_args.kwargs["env"]["DISPLAY"])
+                self.assertEqual(str(authority), inspect.call_args.kwargs["env"]["XAUTHORITY"])
+                self.assertEqual(8, inspect.call_args.kwargs["timeout"])
+
+    def test_x11_diagnostic_png_preserves_channel_order_and_stride(self):
+        raw = ctypes.create_string_buffer(bytes.fromhex("0000ffff 00ff00ff 00000000 ff0000ff ffffffff 00000000"))
+        image = capture.XImage(width=2, height=2, format=2, data=ctypes.addressof(raw), depth=24,
+                               bytes_per_line=12, bits_per_pixel=32, red=0xff0000, green=0xff00, blue=0xff)
+        with tempfile.TemporaryDirectory() as folder, patch.object(capture, "RESOLUTION", (2, 2)):
+            output = Path(folder, "xvfb-failure.png")
+            capture.write_x11_png(image, output)
+            capture.check_png(output)
+            png = output.read_bytes()
+            size = struct.unpack_from(">I", png, 33)[0]
+            self.assertEqual(bytes.fromhex("00 ff0000 00ff00 00 0000ff ffffff"), zlib.decompress(png[41:41 + size]))

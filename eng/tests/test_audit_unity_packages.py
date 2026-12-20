@@ -76,6 +76,21 @@ class UnityPackageAuditTests(unittest.TestCase):
         self.assertNotIn("needs utility", result.stdout)
         self.assertIn("2 dependency and 0 managed ECS findings", result.stdout)
 
+    def test_package_symbol_requires_source_review_and_comments_do_not_count(self):
+        host = self.package("host", "host")
+        self.assembly(host, "Host")
+        bridge = self.package("bridge", "bridge")
+        self.assembly(bridge, "Optional", references=["Host"], includePlatforms=["Editor"],
+                      versionDefines=[{"name": "host", "define": "HAS_HOST"}])
+        source = bridge / "Bridge.cs"
+        source.write_text("// #if HAS_HOST\n#if HAS_HOST_OTHER\n#endif\n")
+        self.assertIn("Optional needs host", self.audit().stdout)
+        source.write_text("#if HAS_HOST && DEBUG\nusing Host;\n#endif\n")
+        result = self.audit()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("review Optional with and without host", result.stdout)
+        self.assertIn("1 conditional source reviews, 0 dependency", result.stdout)
+
     def test_managed_runtime_declarations_exclude_editor_and_generic_constraints(self):
         library = self.package("library", "library")
         self.assembly(library, "Runtime")

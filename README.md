@@ -70,7 +70,9 @@ A fresh Studio checkout can run the gate against clean sample imports.
 ## Check package independence
 
 After `./s i`, run `python3 eng/audit-unity-packages.py` from the Studio root. The report lists
-cross-library assembly references, including optional bridges that can compile without their providers.
+cross-library assembly references. When an assembly uses a package version symbol in a C# conditional,
+the audit asks for a build with and without that provider. The presence of a conditional alone cannot
+prove that every reference is guarded.
 It also flags runtime classes that directly inherit managed ECS types. Each finding includes a path.
 A graphics or editor bridge may need a managed Unity API, so check how the class is used before changing it.
 
