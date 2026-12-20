@@ -2,7 +2,9 @@
 
 Set up all demos in Studio first. Install Android Build Support with the SDK, NDK and OpenJDK for the project’s Unity Editor. In a dedicated checkout, run the Editor in batch mode with `-buildTarget Android -executeMethod Phone.Editor.PhoneBuild.Android -quit`. On a shared machine use its Unity lock. The generated scene stays out of version control.
 
-On a memory-limited Linux machine, set `BEE_BUILD_THREADS=2` for the Editor process. On the test machine, `-job-worker-count 2` alone left 32 Bee workers active. The environment setting reduced that count to two in the new `Library/Bee/backend*.traceevents` files. The Burst compiler and Android linker can still run together. The successful build peaked at 10.0 GiB in its own memory group with swap disabled. Leave room for the desktop and other applications.
+On a memory-limited Linux machine, export `BEE_BUILD_THREADS=1` before launching the Editor. This runs Bee tasks one at a time. On the test machine, `-job-worker-count 2` alone left 32 Bee workers active. Two Bee workers allowed Burst compilation and native linking to overlap. Check the new `Library/Bee/backend*.traceevents` files for worker IDs. The single-worker ARM64 build showed only `tid` 1 for worker events and `tid` 0 for the driver.
+
+Bee controls scheduling. The tools it starts can still use multiple threads. For the measured Linux build we also set `DOTNET_PROCESSOR_COUNT=2`, limited Gradle to two workers and disabled parallel Gradle projects. The build group peaked at 10.25 GiB with swap disabled. Allow extra memory for a cold build, the desktop and other applications.
 
 The build writes `Builds/studio.apk` and prints one `PHONE_SCENE` line per scene. The ARM64 development player uses the Checked variant because the Gi samples draw fields under `UNITY_ENABLE_CHECKS`. The builder restores the previous app ID, backend, architectures and managed code variant. The Studio playtest activity can display over the lock screen. Use this build only for development.
 
