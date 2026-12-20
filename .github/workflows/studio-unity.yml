@@ -150,11 +150,19 @@ jobs:
         run: ./s ci | tee "$STUDIO_LOG_DIR/gate.log"
 
       - name: Render demo cameras in a graphics-enabled batch Editor
-        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && runner.os == 'Linux' && startsWith(github.ref, 'refs/heads/unity-queue/linux/render-') }}
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && (startsWith(github.ref, 'refs/heads/unity-queue/linux/render-') || startsWith(github.ref, 'refs/heads/unity-queue/windows/render-')) }}
         working-directory: ${{ env.STUDIO_CHECKOUT }}
         run: |
           grep -q '^ok  Demo build ' "$STUDIO_LOG_DIR/gate.log"
-          python3 eng/capture-designer.py --target scenes "$STUDIO_LOG_DIR/scenes"
+          interpreter=(python3)
+          if [ "$RUNNER_OS" = Windows ]; then
+            if command -v python >/dev/null 2>&1; then interpreter=(python)
+            elif command -v py >/dev/null 2>&1; then interpreter=(py -3)
+            fi
+            STUDIO_UNITY_LOCK=$(cygpath -am "$STUDIO_UNITY_LOCK")
+            export STUDIO_UNITY_LOCK
+          fi
+          "${interpreter[@]}" eng/capture-designer.py --target scenes "$STUDIO_LOG_DIR/scenes"
 
       - name: Capture the designer views on a graphics runner
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && runner.os == 'Linux' && startsWith(github.ref, 'refs/heads/unity-queue/linux/capture-') }}

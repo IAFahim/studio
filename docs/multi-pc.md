@@ -48,7 +48,7 @@ Push the reviewed Studio SHA as the tip of a branch in `IAFahim/studio`. Put any
 git push origin STUDIO_SHA:refs/heads/unity-queue/linux/TASK
 ```
 
-Use `unity-queue/linux/render-TASK` for camera renders from a graphics-enabled batch Editor. Use `unity-queue/linux/capture-TASK` for interactive Studio and NeedleDemo views after the installer has completed Editor setup for the runner account. Both modes run on a graphics runner with the [capture dependencies](designer-guide.md#capture-fresh-studio-screenshots-on-linux) to collect the screenshots and capture manifest in the same artifact after the demos build. Screenshots are collected even when a later test fails. Either a test failure or a missing capture fails the job.
+Use `unity-queue/windows/render-TASK` or `unity-queue/linux/render-TASK` for camera renders from a graphics-enabled batch Editor. Use `unity-queue/linux/capture-TASK` for interactive Studio and NeedleDemo views after the installer has completed Editor setup for the runner account. Both modes run on a graphics runner with the [capture dependencies](designer-guide.md#capture-fresh-studio-screenshots) to collect the screenshots and capture manifest in the same artifact after the demos build. Screenshots are collected even when a later test fails. Either a test failure or a missing capture fails the job.
 
 Alternatively, dispatch the workflow from `main` against a reviewed branch tip.
 

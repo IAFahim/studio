@@ -120,6 +120,27 @@ class XvfbLaunchTests(unittest.TestCase):
                 self.assertNotIn("-quit", command)
                 self.assertIn("StudioSceneCapture.Run", command)
 
+    def test_windows_scene_capture_runs_only_the_batch_editor(self):
+        with tempfile.TemporaryDirectory() as folder:
+            output = Path(folder)
+            editor = Path("C:/Program Files/Unity/Editor/Unity.exe")
+            scratch = output / "temporary project"
+            with patch.object(capture.sys, "platform", "win32"), patch.object(capture.subprocess, "run") as launch:
+                launch.return_value.returncode = 7
+                self.assertEqual(capture.run_editor(editor, scratch, output, 900, "scenes"), 7)
+                with self.assertRaisesRegex(ValueError, "batch camera"):
+                    capture.run_editor(editor, scratch, output, 900, "needle")
+                launch.assert_called_once()
+                command = launch.call_args.args[0]
+                self.assertEqual(command[0], str(editor))
+                self.assertIn("-batchmode", command)
+                self.assertIn("-force-d3d11", command)
+                self.assertIn("StudioSceneCapture.Run", command)
+                self.assertEqual(command[command.index("-projectPath") + 1], str(scratch))
+                self.assertNotIn("-nographics", command)
+                self.assertEqual(launch.call_args.kwargs["timeout"], 900)
+                self.assertEqual(launch.call_args.kwargs["env"]["STUDIO_CAPTURE_OUTPUT"], str(output))
+
     def test_timeout_collects_diagnostics_before_killing_the_display(self):
         with tempfile.TemporaryDirectory() as folder:
             private = Path(folder, "private")

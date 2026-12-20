@@ -243,6 +243,14 @@ def inspect_xvfb(name, authority, output):
 
 
 def run_editor(editor, scratch, output, seconds, target="studio"):
+    if sys.platform == "win32":
+        if target != "scenes":
+            raise ValueError("Windows supports batch camera renders only")
+        command = [str(editor), "-batchmode", "-force-d3d11", "-projectPath", str(scratch),
+                   "-executeMethod", "StudioSceneCapture.Run", "-logFile", str(output / "editor.log")]
+        with (output / "launcher.log").open("wb") as log:
+            return subprocess.run(command, timeout=seconds, env=dict(os.environ, STUDIO_CAPTURE_OUTPUT=str(output)),
+                                  stdout=log, stderr=subprocess.STDOUT).returncode
     size = f"{RESOLUTION[0]}x{RESOLUTION[1]}"
     display = f"-screen 0 {size}x24 -nolisten tcp"
     authority = scratch.parent / "Xauthority"
@@ -347,7 +355,7 @@ def check_captures(output, report, target):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Capture Studio or NeedleDemo on a dedicated Linux Xvfb display.")
+    parser = argparse.ArgumentParser(description="Capture Studio cameras on Windows or Linux, or Editor windows on a dedicated Linux Xvfb display.")
     parser.add_argument("output", type=Path, help="new directory outside the source checkout")
     parser.add_argument("--project", type=Path, default=ROOT, help="Studio checkout with initialized libraries")
     parser.add_argument("--target", choices=CAPTURE_NAMES, default="studio",
@@ -357,8 +365,10 @@ def main():
     args = parser.parse_args()
     source = args.project.resolve()
     output = args.output.resolve()
-    if sys.platform != "linux" or output.is_relative_to(source) or args.timeout < 1:
-        parser.error("Use Linux, a new output directory outside the checkout, and a positive timeout.")
+    if sys.platform != "linux" and not (sys.platform == "win32" and args.target == "scenes"):
+        parser.error("Use Linux for Editor windows or Windows or Linux for --target scenes.")
+    if output.is_relative_to(source) or args.timeout < 1:
+        parser.error("Use a new output directory outside the checkout and a positive timeout.")
     try:
         output.mkdir(parents=True)
     except OSError as exc:
@@ -366,26 +376,30 @@ def main():
     error = None
     report = {"status": "failed", "captures": []}
     try:
-        for program in ("xvfb-run", "Xvfb", "xauth"):
+        for program in (("xvfb-run", "Xvfb", "xauth") if sys.platform == "linux" else ()):
             if not shutil.which(program):
                 raise RuntimeError(f"Missing executable: {program}")
         project = source / "libs/needle-cs/unity/NeedleDemo" if args.target == "needle" else source
         version_file = project / "ProjectSettings/ProjectVersion.txt"
         version = version_file.read_text().splitlines()[0].split(": ", 1)[1]
         editor = args.unity or os.environ.get("UNITY")
+        if not editor and sys.platform == "win32":
+            editor = Path(os.environ["ProgramFiles"]) / f"Unity/Hub/Editor/{version}/Editor/Unity.exe"
         editor = Path(editor or Path.home() / f"Unity/Hub/Editor/{version}/Editor/Unity").resolve()
+        if editor.is_dir():
+            editor /= "Editor/Unity.exe" if sys.platform == "win32" else "Editor/Unity"
         if not editor.is_file() or not os.access(editor, os.X_OK):
             raise RuntimeError(f"Pass --unity with the path to Unity {version}. Tried {editor}")
         with unity_lock(source), tempfile.TemporaryDirectory(prefix="studio-capture-") as temp:
             scratch = Path(temp, project.name)
             copy_project(project, scratch, args.target)
-            print(f"Capturing {args.target} on Xvfb. Logs and images are in {output}", flush=True)
+            print(f"Capturing {args.target} on {sys.platform}. Logs and images are in {output}", flush=True)
             exited = run_editor(editor, scratch, output, args.timeout, args.target)
         report = read_manifest(output)
         if exited:
             failed = next((row for row in report["captures"] if row["status"] == "failed"), None)
             detail = f". {failed['name']}: {failed['detail']}" if failed else ""
-            raise RuntimeError(f"Unity or Xvfb exited with status {exited}{detail}")
+            raise RuntimeError(f"Capture process exited with status {exited}{detail}")
         if "editorVersion" not in report:
             raise ValueError("Unity exited without writing the capture manifest")
         if report.get("editorVersion") != version:
@@ -400,7 +414,7 @@ def main():
         report.update(status="failed", reason=error)
     (output / "manifest.json").write_text(json.dumps(report, indent=2) + "\n")
     if error:
-        print(f"{error}. See {output / 'manifest.json'} and the launcher, Editor and Xvfb logs in that directory.", file=sys.stderr)
+        print(f"{error}. See {output / 'manifest.json'} and the capture logs in that directory.", file=sys.stderr)
         return 1
     print(f"Captured {len(report['captures'])} images. See {output / 'manifest.json'}.")
     return 0

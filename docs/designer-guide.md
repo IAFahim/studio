@@ -226,9 +226,17 @@ These images come from the library checkouts. Each caption identifies the sample
 | **SA skeletal playback** | Three recorded ECS frames show one Quaternius walk cycle on five body shapes. | [Local](../libs/com.sa.unity/Documentation~/body-shape-walk.png) · [GitHub](https://github.com/IAFahim/com.sa.unity/blob/3e1434eeb6b50129be38765e1e7873364a3fe485/Documentation~/body-shape-walk.png) |
 | **Humanoid Clips** | Two frames show the same female mannequin playing two clips in Clip Switcher. | [Local](../libs/humanoid-clips/docs/clip-switcher-gpu.png) · [GitHub](https://github.com/IAFahim/humanoid-clips/blob/f725b973780310160a4543e8eac26c29a43ae3cd/docs/clip-switcher-gpu.png) |
 
-### Capture fresh Studio screenshots on Linux
+### Capture fresh Studio screenshots
 
-In a Studio checkout with initialized libraries and demos built by `./s d`, use the pinned licensed Unity Editor, a graphics driver that works under Xvfb, Python 3.9 or later, `xvfb-run`, `Xvfb`, `xauth` and `libX11.so.6`.
+Build the demos with `./s d` on a licensed installation of the pinned Editor. Use Python 3.9 or later and a new output directory outside the checkout. The capture script copies the scenes and local packages into a temporary project, adds an Editor helper and cleans up the project afterward. It uses the default Studio Enter Play Mode settings, honors `STUDIO_UNITY_LOCK` and uses the existing Unity license and package caches.
+
+On **Windows**, run the following in PowerShell with a Direct3D 11 graphics device. The script finds the pinned Editor under Program Files by default. Use `--unity` for a custom path.
+
+```powershell
+py -3 eng/capture-designer.py --target scenes "$env:TEMP/studio-scenes"
+```
+
+On **Linux**, use a graphics driver that works under Xvfb, `xvfb-run`, `Xvfb`, `xauth` and `libX11.so.6`.
 
 ```sh
 python3 eng/capture-designer.py --target scenes /tmp/studio-scenes --unity /path/to/Editor/Unity
@@ -236,9 +244,9 @@ python3 eng/capture-designer.py /tmp/studio-shots --unity /path/to/Editor/Unity
 python3 eng/capture-designer.py --target needle /tmp/needle-shots --unity /path/to/Editor/Unity
 ```
 
-Use a new destination outside the checkout. The command copies the built scenes and local packages into a temporary project, adds its Editor helper there, opens a dedicated Xvfb display and cleans up the temporary project. It uses Studio's default Enter Play Mode settings and honors `STUDIO_UNITY_LOCK`. It uses the existing Unity license and package caches.
+Each Linux command opens a dedicated Xvfb display.
 
-The **scenes** command uses a graphics-enabled batch Editor. It runs Showcase, Motion Matching, Bond Lego, Py Demo and Clip Switcher in Play mode. It waits for scene streaming, reads the Game camera and combines the live UI Toolkit panel when available. Check the actual graphics API and renderer in `manifest.json` along with the camera, UI status and elapsed game time. Unity can fall back from Vulkan to software OpenGL. Use those frames for visual review only. A Linux queue branch starting with `unity-queue/linux/render-` requests this capture in the `scenes` artifact folder.
+The **scenes** command uses a graphics-enabled batch Editor. It runs Showcase, Motion Matching, Bond Lego, Py Demo and Clip Switcher in Play mode. It waits for scene streaming, reads the Game camera and combines the live UI Toolkit panel when available. Check the actual graphics API and renderer in `manifest.json` along with the camera, UI status and elapsed game time. Unity can fall back from Vulkan to software OpenGL. Use those frames for visual review only. A queue branch starting with `unity-queue/linux/render-` or `unity-queue/windows/render-` requests this capture in the `scenes` artifact folder.
 
 The two interactive commands require a runner account that has completed Editor setup, including review of the Editor Software Terms. The installer can check with `unity terms status`. If Unity opens a consent dialog, leave it to the person installing the Editor.
 
