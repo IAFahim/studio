@@ -46,10 +46,10 @@ namespace Studio.MotionMatching.Editor
         {
             get
             {
-                const float locomotionWeight = 64f;
                 var weights = MotionWeights.Default;
-                weights.TrajectoryPosition *= locomotionWeight;
-                weights.PlanarVelocity *= locomotionWeight;
+                weights.TrajectoryPosition = 3f;
+                weights.FootPosition = 0.5f;
+                weights.FootVelocity = 0.5f;
                 return weights;
             }
         }
@@ -205,7 +205,7 @@ namespace Studio.MotionMatching.Editor
                 "What to change:",
                 "",
                 "- `Walk Program.asset`: the speeds asked for, in metres per second, and how many seconds each lasts.",
-                "- `Motion Database.asset`: the clips motion matching picks from. Each clip's Fallback Planar Velocity is its speed (y is forward, metres per second). The demo weights give the requested speed priority when selecting a gait.",
+                "- `Motion Database.asset`: the clips motion matching picks from. Each clip's Fallback Planar Velocity is its speed (y is forward, metres per second). Trajectory position starts at 3 and foot position and velocity at 0.5 so separate loops can switch gaits without matching the previous pose.",
                 "- `Motion Matching Character.prefab`: Layered Character Authoring (query interval, foot lock, motion warp, timeline drivers) and Rig Authoring.",
                 "",
                 "The SA Timeline clips Motion Control, Event Marker and Motion Warp act on a character with Layered Character Authoring, like this one. Look At Weight needs IK Authoring with a head target, and Reaction Drive a Ragdoll Authoring.",
