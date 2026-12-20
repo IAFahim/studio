@@ -50,11 +50,11 @@ public sealed class StudioSceneCapture
         public int height = Height;
         public Shot[] captures =
         {
-            new Shot("showcase", "Assets/Showcase/Studio Showcase.unity"),
-            new Shot("motion-matching", "Assets/Motion Matching Demo/Motion Matching Demo.unity"),
+            new Shot("humanoid-clip-switcher", "Clip Switcher.unity"),
             new Shot("bond-rules", "Assets/BondSvPlayground/BondSvPlayground.unity"),
+            new Shot("motion-matching", "Assets/Motion Matching Demo/Motion Matching Demo.unity"),
             new Shot("py-bodies", "Assets/PyDemo/Py Demo.unity"),
-            new Shot("humanoid-clip-switcher", "Clip Switcher.unity")
+            new Shot("showcase", "Assets/Showcase/Studio Showcase.unity")
         };
     }
 
@@ -200,7 +200,7 @@ public sealed class StudioSceneCapture
                 return;
             }
             waitingFor = "the warmed render targets";
-            if (Time.frameCount - readyFrame < 5)
+            if (Time.frameCount - readyFrame < 25)
                 return;
             if (camera != captureCamera)
                 throw new InvalidOperationException("The scene's Main Camera changed while preparing the capture.");
