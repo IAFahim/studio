@@ -1,0 +1,40 @@
+name: Upload reviewed preview assets
+on:
+  push:
+    branches: [codex/31-release-batchb]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    if: github.repository == 'IAFahim/studio' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && !github.event.deleted
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      GH_REPO: IAFahim/studio
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Fetch and verify the reviewed media
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api /repos/IAFahim/studio/actions/artifacts/17364102209/zip > source.zip
+          echo "60ac34fdf8cda81b3c8326f7fbcf70b5da7736e1d9ff178596612ef02d11e3de  source.zip" | sha256sum -c -
+          unzip -p source.zip 'previews/more demos - Bond Timeline Unit.jpg' > bond-timeline-unit-v2.jpg
+          echo "0622a6290ccec3e92b8ead3ba4b9f370e6242a27cc6c6e5d2b0ffc556f6dbe52  bond-timeline-unit-v2.jpg" | sha256sum -c -
+          unzip -p source.zip 'previews/more demos - Bond Timeline Unit.png' > bond-timeline-unit-v2.png
+          echo "40224b97ee7b4f5e4e87d383b4c3930631f0abcf89cf00833054dd9cc4e22cf2  bond-timeline-unit-v2.png" | sha256sum -c -
+          unzip -p source.zip 'previews/more demos - BondSvPlayground.jpg' > bondsvplayground-v2.jpg
+          echo "fbf81eb21bc02ce56426770a89a857c6ac52c7ec815251599a3943c90cffba7f  bondsvplayground-v2.jpg" | sha256sum -c -
+          unzip -p source.zip 'previews/more demos - BondSvPlayground.png' > bondsvplayground-v2.png
+          echo "bddda5207979667651be086a87a1a1be1c9cb47b170442dd8350d9a505548348  bondsvplayground-v2.png" | sha256sum -c -
+      - name: Add only new release assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! gh release view media --json isPrerelease >/dev/null 2>&1; then
+            gh release create media --target 66f8f60632026e287a854d032b29ba409cb9df9b --prerelease --latest=false --title "Studio demo media" --notes "Silent previews and stills for the Studio demo browser. This pre-release contains media only."
+          fi
+          test "$(gh release view media --json isPrerelease --jq .isPrerelease)" = true
+          gh release upload media bond-timeline-unit-v2.jpg bond-timeline-unit-v2.png bondsvplayground-v2.jpg bondsvplayground-v2.png
+          gh release view media --json assets --jq '.assets[] | [.name, .size, .digest] | @tsv'
