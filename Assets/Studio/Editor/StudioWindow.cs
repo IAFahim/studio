@@ -86,8 +86,10 @@ namespace Studio.Editor
                 page.Add(new HelpBox("Stop Play mode to open another demo.", HelpBoxMessageType.Info));
             AddSetupResult(page);
 
+            var manifests = StudioManifest.Installed();
+            var host = StudioManifest.Load(".");
             page.Add(Heading("Showcase", 15));
-            page.Add(ShowcaseCard());
+            page.Add(ShowcaseCard(host));
 
             var demos = StudioDemos.All(StudioSettings.LoadOrCreate());
             if (demos.All(demo => !demo.Imported))
@@ -97,7 +99,22 @@ namespace Studio.Editor
             {
                 page.Add(Heading(library.Key, 15));
                 foreach (var demo in library)
-                    page.Add(Card(demo));
+                {
+                    var manifest = host;
+                    if (demo.Package != null) manifests.TryGetValue(demo.Package, out manifest);
+                    if (demo.Scenes.Count > 0)
+                    {
+                        foreach (var scene in demo.Scenes)
+                            page.Add(Card(demo, scene, manifest?.Match(demo.Title, scene), demo.Scenes.Count > 1));
+                    }
+                    else
+                    {
+                        var entries = manifest?.Find(demo.Title).ToList() ?? new List<StudioCard>();
+                        if (entries.Count == 0) entries.Add(null);
+                        foreach (var entry in entries)
+                            page.Add(Card(demo, null, entry, entries.Count > 1));
+                    }
+                }
             }
 
             page.Add(Heading("Needle", 15));
@@ -120,18 +137,10 @@ namespace Studio.Editor
             }
         }
 
-        VisualElement ShowcaseCard()
+        VisualElement ShowcaseCard(StudioManifest host)
         {
-            var card = new VisualElement();
-            card.style.marginBottom = 10f;
-            card.style.paddingLeft = 6f;
-            card.style.borderLeftWidth = 3f;
+            var card = Header("Studio Showcase", host?.Match("Studio Showcase", StudioShowcaseBuilder.ScenePath), "");
             card.style.borderLeftColor = new Color(0.95f, 0.64f, 0.23f);
-            var title = new Label("Studio Showcase");
-            title.style.unityFontStyleAndWeight = FontStyle.Bold;
-            card.Add(title);
-            card.Add(Paragraph("Timelines, influence, crowds, and stats. The live panel follows the Leader, its influence field and crowd, and a Lego unit's health and power."));
-            AddPreview(card, "studio", StudioShowcaseBuilder.ScenePath);
             var row = Row();
             if (StudioShowcaseBuilder.IsBuilt)
             {
@@ -151,18 +160,10 @@ namespace Studio.Editor
             return card;
         }
 
-        VisualElement Card(StudioDemo demo)
+        VisualElement Card(StudioDemo demo, string scene, StudioCard entry, bool multiple)
         {
-            var card = new VisualElement();
-            card.style.marginBottom = 10f;
-            card.style.paddingLeft = 6f;
-            card.style.borderLeftWidth = 2f;
-            card.style.borderLeftColor = new Color(0.35f, 0.55f, 0.85f);
-
-            var title = new Label(demo.Title);
-            title.style.unityFontStyleAndWeight = FontStyle.Bold;
-            card.Add(title);
-            if (!string.IsNullOrEmpty(demo.Description)) card.Add(Paragraph(demo.Description));
+            var title = multiple ? Path.GetFileNameWithoutExtension(scene ?? entry?.scene) : demo.Title;
+            var card = Header(string.IsNullOrWhiteSpace(title) ? demo.Title : title, entry, demo.Description);
 
             if (!demo.Imported)
             {
@@ -173,9 +174,8 @@ namespace Studio.Editor
                 return card;
             }
 
-            foreach (var scene in demo.Scenes)
+            if (scene != null)
             {
-                AddPreview(card, demo.Library, scene);
                 var row = Row();
                 row.Add(new Label(Path.GetFileNameWithoutExtension(scene)) { style = { minWidth = 200f } });
                 row.Add(EditModeButton("Open", () => OpenScene(scene, false)));
@@ -194,10 +194,45 @@ namespace Studio.Editor
             return card;
         }
 
-        static void AddPreview(VisualElement card, string library, string scene)
+        static VisualElement Header(string title, StudioCard entry, string description)
         {
-            var preview = StudioPreview.For(library, scene);
-            if (preview != null) card.Add(preview);
+            var card = new VisualElement { name = "studio-card" };
+            card.style.marginBottom = 14;
+            card.style.paddingLeft = 10;
+            card.style.borderLeftWidth = 3;
+            card.style.borderLeftColor = new Color(0.35f, 0.64f, 0.9f);
+            var label = Heading(title, 14);
+            label.name = "studio-title";
+            label.style.marginTop = 0;
+            card.Add(label);
+            card.Add(new StudioPreview(entry));
+            if (entry == null)
+            {
+                if (!string.IsNullOrWhiteSpace(description)) card.Add(Paragraph(description));
+                return card;
+            }
+            AddLine(card, "Shows", entry.shows);
+            AddLine(card, "Changes", entry.changes);
+            AddLine(card, "Try it", entry.tryIt);
+            return card;
+        }
+
+        static void AddLine(VisualElement card, string heading, string text)
+        {
+            if (string.IsNullOrWhiteSpace(text)) return;
+            var row = Row();
+            row.style.alignItems = Align.FlexStart;
+            var key = new Label(heading);
+            key.style.width = 68;
+            key.style.flexShrink = 0;
+            key.style.unityFontStyleAndWeight = FontStyle.Bold;
+            var value = Paragraph(text);
+            value.enableRichText = false;
+            value.style.flexShrink = 1;
+            value.style.minWidth = 0;
+            row.Add(key);
+            row.Add(value);
+            card.Add(row);
         }
 
         static Button EditModeButton(string title, System.Action action)

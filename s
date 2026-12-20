@@ -285,7 +285,7 @@ batch() {
   if [ "${1:-}" = --graphics ]; then
     shift
     if windows; then device=(-force-d3d11)
-    elif [ "$(uname -s)" = Linux ]; then device=(-force-vulkan)
+    elif [ "$(uname -s)" = Linux ]; then device=(-force-glcore -job-worker-count 1)
     else device=()
     fi
   fi
@@ -565,7 +565,7 @@ previews_batch() {
   echo "Playing every demo scene and recording its preview (a few minutes)."
   batch "$1" --graphics -executeMethod Studio.Editor.StudioPreviewRecorder.RecordAllThenQuit -logFile "$log"
   check_batch_log $? "$log" "Preview recording" || { grep -m 20 'STUDIO_PREVIEW Could not' "$log"; return 1; }
-  ok "previews are in Assets/Studio/Editor/Previews, screenshots in Logs/previews (log: $log)"
+  ok "preview sheets and screenshots are in Logs/previews (log: $log)"
 }
 
 demos_batch() {

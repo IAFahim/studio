@@ -64,7 +64,6 @@ namespace Studio.Editor
         const int GameFramesPerSecond = 60;
         const double SceneTimeout = 180;
         const int LeastMovingPixels = 60;
-        const string ScreenshotFolder = "Logs/previews";
 
         struct Target
         {
@@ -117,7 +116,6 @@ namespace Studio.Editor
             }
 
             Directory.CreateDirectory(StudioPreview.Folder);
-            Directory.CreateDirectory(ScreenshotFolder);
             var recorder = new StudioPreviewRecorder(chosen);
             EditorApplication.delayCall += () => EditorApplication.update += recorder.Tick;
         }
@@ -214,7 +212,7 @@ namespace Studio.Editor
             if (mostMoving < LeastMovingPixels) throw new InvalidOperationException("Nothing moved in the preview. Change its shot in " + StudioPreviewShots.AssetPath + ".");
             sheet.Apply(false);
             File.WriteAllBytes(target.Preview, sheet.EncodeToJPG(80));
-            File.WriteAllBytes(Path.Combine(ScreenshotFolder, shot.Preview + ".png"), screenshotBytes);
+            File.WriteAllBytes(Path.Combine(StudioPreview.Folder, shot.Preview + ".png"), screenshotBytes);
             Debug.Log("STUDIO_PREVIEW Recorded " + target.Preview + " (" + mostMoving + " pixels moved)");
             Close();
         }
@@ -440,17 +438,6 @@ namespace Studio.Editor
         void Finish()
         {
             EditorApplication.update -= Tick;
-            AssetDatabase.Refresh();
-            foreach (var path in Directory.GetFiles(StudioPreview.Folder, "*.jpg").Select(file => file.Replace('\\', '/')))
-            {
-                var importer = (TextureImporter)AssetImporter.GetAtPath(path);
-                if (importer.npotScale == TextureImporterNPOTScale.None && !importer.mipmapEnabled) continue;
-                importer.npotScale = TextureImporterNPOTScale.None;
-                importer.mipmapEnabled = false;
-                importer.wrapMode = TextureWrapMode.Clamp;
-                importer.SaveAndReimport();
-            }
-
             Debug.Log("STUDIO_PREVIEW Finished with " + failures.Count + " failures." + string.Concat(failures.Select(failure => "\n" + failure)));
             EditorApplication.Exit(failures.Count == 0 ? 0 : 1);
         }
