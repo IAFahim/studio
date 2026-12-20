@@ -471,7 +471,7 @@ run_tests() {
   for mode in "${platforms[@]}"; do
     xml="$results/$mode.xml"
     log="$results/$mode.log"
-    batch "$exe" -runTests -testPlatform "$mode" ${S_TEST_FILTER:+-testFilter "$S_TEST_FILTER"} -testResults "$xml" -logFile "$log"
+    batch "$exe" --graphics -runTests -testPlatform "$mode" ${S_TEST_FILTER:+-testFilter "$S_TEST_FILTER"} -testResults "$xml" -logFile "$log"
     code=$?
     if [ "$mode" = EditMode ] && [ "$require_showcase" = 1 ]; then
       required=(
@@ -486,6 +486,7 @@ run_tests() {
         Bond.Unity.Sv.Tl.Tests.PlayMode.BondTimelineUnitPlayModeTests.ARulePlaysTheDesignersTimelineInTheRealSceneAndRewindPutsItBack
       )
     fi
+    required=(Tl.Unity.Record.Tests.TlFrameRecorderTests.RecordsByteIdenticalPicturesAcrossTwoRunsWithGraphics)
     if summary=$("${python[@]}" "$ROOT/eng/unity-test-results.py" "$xml" "${required[@]}"); then
       if check_batch_log "$code" "$log" "$mode"; then
         ok "$mode: $summary ($xml)"
