@@ -450,7 +450,8 @@ namespace Studio.Editor
         {
             var libs = Path.GetFullPath("libs") + Path.DirectorySeparatorChar;
             var path = Path.GetFullPath(package.resolvedPath);
-            if (!path.StartsWith(libs, StringComparison.Ordinal)) return null;
+            if (!path.StartsWith(libs, StringComparison.Ordinal))
+                return File.Exists(Path.Combine(path, "studio-demos.json")) ? package.name : null;
             return path.Substring(libs.Length).Split(Path.DirectorySeparatorChar)[0];
         }
 
