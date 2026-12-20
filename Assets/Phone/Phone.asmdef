@@ -1,0 +1,5 @@
+{
+  "name": "Phone",
+  "references": ["Unity.RenderPipelines.Universal.Runtime"],
+  "autoReferenced": true
+}
