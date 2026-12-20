@@ -7,6 +7,7 @@ using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.UIElements;
 
 namespace Phone.Editor
 {
@@ -15,17 +16,55 @@ namespace Phone.Editor
         internal const string App = "com.iafahim.studiophone";
         internal const string Launcher = "Assets/Phone/Launcher.unity";
 
+        static PanelSettings MenuSettings()
+        {
+            const string path = "Assets/Samples/Studio Animation/Phone menu.asset";
+            var settings = AssetDatabase.LoadAssetAtPath<PanelSettings>(path);
+            if (settings) return settings;
+            settings = ScriptableObject.CreateInstance<PanelSettings>();
+            settings.scaleMode = PanelScaleMode.ConstantPixelSize;
+            settings.sortingOrder = 500;
+            settings.themeStyleSheet = AssetDatabase.LoadAssetAtPath<ThemeStyleSheet>("Assets/Studio/AnimationLab/Stage.tss");
+            AssetDatabase.CreateAsset(settings, path);
+            AssetDatabase.SaveAssets();
+            return settings;
+        }
+
         public static void Android()
         {
             var demos = StudioDemos.All(StudioSettings.LoadOrCreate());
             StudioCrowdMesh.Prepare(demos);
             demos = StudioDemos.All(StudioSettings.LoadOrCreate());
-            var paths = demos.SelectMany(demo => demo.Scenes);
+            var all = demos.SelectMany(demo => demo.Scenes).Distinct().ToArray();
+            const string legacy = "Assets/ReactionsDemo/ReactionsDemoUAL.unity";
+            var current = all.Any(path => path.StartsWith("Assets/Samples/", StringComparison.Ordinal)
+                && path.EndsWith("/ReactionsDemoUAL.unity", StringComparison.Ordinal));
+            var paths = all.Where(path => !current || path != legacy)
+                .OrderBy(path => path.EndsWith("/ReactionsDemoUAL.unity", StringComparison.Ordinal));
             var scenes = new[] { Launcher }.Concat(paths).Append(StudioShowcaseBuilder.ScenePath).Distinct().ToArray();
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var launcher = new GameObject("Studio Phone").AddComponent<PhoneLauncher>();
             launcher.Showcase = Array.IndexOf(scenes, StudioShowcaseBuilder.ScenePath);
             launcher.Animation = Array.FindIndex(scenes, path => path.EndsWith("/Studio Animation/Showcase.unity", StringComparison.Ordinal));
+            if (launcher.Animation > 0)
+            {
+                launcher.Clips = Array.FindIndex(scenes, path => path.EndsWith("/Clip Switcher.unity", StringComparison.Ordinal));
+                launcher.Matching = Array.FindIndex(scenes, path => path.EndsWith("/Motion Matching Demo.unity", StringComparison.Ordinal));
+                launcher.Reactions = Array.FindIndex(scenes, path => path.EndsWith("/ReactionsDemoUAL.unity", StringComparison.Ordinal));
+                var key = new GameObject("Character fill");
+                key.transform.SetParent(launcher.transform, false);
+                key.transform.rotation = Quaternion.Euler(34, 203, 0);
+                launcher.Fill = key.AddComponent<Light>();
+                launcher.Fill.type = LightType.Directional;
+                launcher.Fill.color = new Color(.9f, .96f, 1f);
+                launcher.Fill.intensity = .95f;
+                launcher.Fill.shadows = LightShadows.None;
+                launcher.Fill.enabled = false;
+                launcher.Menu = launcher.gameObject.AddComponent<UIDocument>();
+                launcher.Menu.panelSettings = MenuSettings();
+                launcher.Menu.visualTreeAsset = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>("Assets/Phone/PhoneMenu.uxml");
+                if (!launcher.Menu.visualTreeAsset) throw new BuildFailedException("Missing the animation navigation layout.");
+            }
             launcher.SquareFields = demos.Where(demo => demo.Library == "grid-influence").SelectMany(demo => demo.Scenes)
                 .Select(path => Array.IndexOf(scenes, path)).ToArray();
             launcher.FullHeight = scenes.Select((path, index) => (path, index))

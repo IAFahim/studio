@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Security.Cryptography;
+using System.Text;
 using Studio.AnimationLab.Editor;
 using Studio.MotionMatching.Editor;
 using UnityEditor;
@@ -142,12 +144,48 @@ namespace Studio.Editor
             var imported = 0;
             foreach (var sample in EligibleSamples(StudioSettings.LoadOrCreate()))
             {
-                if (sample.isImported || ImportedFolders(sample).Any()) continue;
+                if (sample.isImported || ImportedFolders(sample).Any())
+                {
+                    if (RefreshAnimationControls(sample, result)) imported++;
+                    continue;
+                }
                 if (ImportSample(sample, Sample.ImportOptions.HideImportWindow, result)) imported++;
             }
 
             AssetDatabase.Refresh();
             return imported;
+        }
+
+        static bool RefreshAnimationControls(Sample sample, SetupReport result)
+        {
+            var file = sample.displayName switch
+            {
+                "Reactions Demo" => "ReactionsDemo.cs",
+                "Clip Switcher" => "Scripts/ClipSwitcherPanel.cs",
+                _ => null
+            };
+            if (file == null) return false;
+            var source = Path.Combine(sample.resolvedPath, file);
+            var folder = ImportedFolders(sample).FirstOrDefault();
+            if (folder == null || !File.Exists(source)) return false;
+            var imported = Path.Combine(folder, file);
+            if (!File.Exists(imported)) return false;
+            var existing = File.ReadAllText(imported).Replace("\r\n", "\n");
+            var updated = File.ReadAllText(source).Replace("\r\n", "\n");
+            if (existing == updated) return false;
+            using var digest = SHA256.Create();
+            string hash = BitConverter.ToString(digest.ComputeHash(Encoding.UTF8.GetBytes(existing))).Replace("-", "").ToLowerInvariant();
+            var original = file == "ReactionsDemo.cs"
+                ? hash is "135f42a4ecc8874e0bdfdc0b0f4c1d91ac5224bb9a8efb7b7f2d571d885eac35" or "25989044309f6016301e4dbc12e57eb6942783c59a5ea848fd73cf11a3f7e54d"
+                : hash == "cab7a23d4e5125ad1663fca484106dc65f11564f2045e2144095b13027398e3e";
+            if (!original)
+            {
+                result.Add("Kept local edits in " + sample.displayName + ". Compare " + file + " with the package for the latest controls.");
+                return false;
+            }
+            File.Copy(source, imported, true);
+            result.Add("Updated the unmodified " + sample.displayName + " controls. Kept the scene and settings.");
+            return true;
         }
 
         public static bool Import(string package, string title)

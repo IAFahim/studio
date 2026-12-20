@@ -20,6 +20,14 @@ namespace Phone
     {
         [HideInInspector] public int Showcase;
         [HideInInspector] public int Animation;
+        [HideInInspector] public int Clips;
+        [HideInInspector] public int Matching;
+        [HideInInspector] public int Reactions;
+        [HideInInspector] public UIDocument Menu;
+        [HideInInspector] public Light Fill;
+        PhoneAnimationMenu navigation;
+        bool loading;
+        bool touring;
         [HideInInspector] public int[] SquareFields;
         [HideInInspector] public int[] FullHeight;
         Camera view;
@@ -42,6 +50,7 @@ namespace Phone
             Application.targetFrameRate = 60;
             bool capture = false;
             bool reverse = false;
+            bool tour = false;
             var limits = new PhoneCrowdLimits { Dancers = 1000 };
             var launch = new StageLaunch { View = StageView.CloseUp };
             scene = Showcase;
@@ -53,6 +62,7 @@ namespace Phone
                 scene = intent.Call<int>("getIntExtra", "scene", Showcase);
                 capture = intent.Call<bool>("getBooleanExtra", "capture", false);
                 reverse = intent.Call<bool>("getBooleanExtra", "reverse", false);
+                tour = intent.Call<bool>("getBooleanExtra", "tour", false);
                 launch.Count = intent.Call<int>("getIntExtra", "actors", 0);
                 launch.Page = (StagePage)Mathf.Clamp(intent.Call<int>("getIntExtra", "page", 0), 0, 3);
                 launch.View = (StageView)Mathf.Clamp(intent.Call<int>("getIntExtra", "view", launch.Count > 0 ? 0 : 2), 0, 2);
@@ -68,7 +78,6 @@ namespace Phone
             if (scene < 1 || scene >= SceneManager.sceneCountInBuildSettings) scene = Showcase;
             if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset pipeline)
                 pipeline.renderScale = 1f;
-            Debug.Log($"PHONE scenes {SceneManager.sceneCountInBuildSettings} opening {scene} {SceneUtility.GetScenePathByBuildIndex(scene)}");
             Debug.Log($"PHONE graphics {SystemInfo.graphicsDeviceType} compute {SystemInfo.supportsComputeShaders} shader level {SystemInfo.graphicsShaderLevel}");
             var world = World.DefaultGameObjectInjectionWorld;
             if (world != null && world.IsCreated)
@@ -78,6 +87,58 @@ namespace Phone
                 entities.SetComponentData(config, limits);
                 if (scene == Animation) entities.CreateSingleton(launch);
             }
+            if (Menu != null)
+                navigation = new PhoneAnimationMenu(this, Navigate, PlayTour);
+            if (tour && navigation != null)
+                yield return Tour(capture);
+            else
+                yield return Open(scene, capture, reverse);
+        }
+
+        void Navigate(int next)
+        {
+            if (loading) return;
+            touring = false;
+            if (next != scene) StartCoroutine(Open(next, false, false));
+        }
+
+        void PlayTour()
+        {
+            if (!loading && !touring) StartCoroutine(Tour(false));
+        }
+
+        IEnumerator Tour(bool capture)
+        {
+            touring = true;
+            foreach (var next in new[] { Animation, Clips, Matching, Reactions, Animation, Showcase })
+            {
+                if (next <= 0) continue;
+                yield return Open(next, capture, false);
+                if (!capture)
+                {
+                    var until = Time.realtimeSinceStartup + 7f;
+                    while (touring && Time.realtimeSinceStartup < until) yield return null;
+                }
+                if (!touring) yield break;
+            }
+            touring = false;
+            Debug.Log("PHONE completed animation tour");
+        }
+
+        IEnumerator Open(int next, bool capture, bool reverse)
+        {
+            loading = true;
+            scene = next;
+            navigation?.Show(0);
+            if (Fill != null) Fill.enabled = scene == Matching || scene == Clips || scene == Reactions;
+            view = null;
+            bondPanel = null;
+            bondRoot = null;
+            showcasePanel = null;
+            resolution = default;
+            frames = 0;
+            worst = 0;
+            Debug.Log($"PHONE scenes {SceneManager.sceneCountInBuildSettings} opening {scene} {SceneUtility.GetScenePathByBuildIndex(scene)}");
             yield return SceneManager.LoadSceneAsync(scene);
             yield return null;
             demo = SceneManager.GetActiveScene().name;
@@ -125,6 +186,8 @@ namespace Phone
             }
 
             windowStart = Time.realtimeSinceStartup;
+            navigation?.Show(scene);
+            loading = capture;
             if (!capture) yield break;
             yield return Capture(ScreenOrientation.Portrait);
             yield return Capture(ScreenOrientation.LandscapeLeft);
@@ -134,6 +197,7 @@ namespace Phone
                 yield return Capture(ScreenOrientation.LandscapeRight);
             }
             Screen.orientation = ScreenOrientation.AutoRotation;
+            loading = false;
         }
 
         static void ShareUnitMaterial(BondSvLegoPlayground playground)
@@ -184,6 +248,7 @@ namespace Phone
 
         void LateUpdate()
         {
+            navigation?.Resize();
             if (view == null) return;
             var size = new Vector2Int(Screen.width, Screen.height);
             if (size != resolution && size.x > 0 && size.y > 0)
@@ -207,7 +272,7 @@ namespace Phone
 
         void Frame(float aspect)
         {
-            if (scene == Animation) return;
+            if (scene == Animation || scene == Clips) return;
             if (scene == Showcase)
             {
                 bool stacked = aspect < 1f;

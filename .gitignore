@@ -26,6 +26,10 @@
 !/Assets/Phone/*.cs.meta
 !/Assets/Phone/*.asmdef
 !/Assets/Phone/*.asmdef.meta
+!/Assets/Phone/PhoneMenu.uxml
+!/Assets/Phone/PhoneMenu.uxml.meta
+!/Assets/Phone/PhoneMenu.uss
+!/Assets/Phone/PhoneMenu.uss.meta
 !/Assets/Phone/Editor.meta
 !/Assets/Phone/Editor/
 /Assets/Phone/Editor/*

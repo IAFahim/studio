@@ -17,9 +17,9 @@ namespace Studio.AnimationLab
         [Tooltip("Ground width, thickness and depth in metres. The top is at world Y = 0.")]
         public Vector3 GroundSize = new Vector3(4f, 0.10f, 4f);
         [Tooltip("Step centre in world X and Z, in metres.")]
-        public Vector2 StepCenterXZ = new Vector2(0.17f, 0.03f);
+        public Vector2 StepCenterXZ = new Vector2(0.25f, -0.15f);
         [Tooltip("Step width and depth in metres.")]
-        public Vector2 StepFootprint = new Vector2(0.30f, 0.48f);
+        public Vector2 StepFootprint = new Vector2(0.42f, 0.52f);
         [Range(0.01f, 0.10f)]
         [Tooltip("Height of the step above the ground in metres.")]
         public float StepHeight = 0.08f;

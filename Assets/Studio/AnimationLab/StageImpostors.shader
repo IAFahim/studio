@@ -2,11 +2,13 @@ Shader "Studio/SA Distant Actors"
 {
     SubShader
     {
-        Tags { "RenderPipeline" = "UniversalPipeline" "RenderType" = "TransparentCutout" "Queue" = "AlphaTest" }
+        Tags { "RenderPipeline" = "UniversalPipeline" "RenderType" = "Transparent" "Queue" = "Transparent" }
         Pass
         {
             Tags { "LightMode" = "UniversalForward" }
             Cull Off
+            ZWrite Off
+            Blend One OneMinusSrcAlpha
             HLSLPROGRAM
             #pragma target 4.5
             #pragma vertex Place
@@ -23,8 +25,9 @@ Shader "Studio/SA Distant Actors"
             struct Pixel
             {
                 float4 position : SV_POSITION;
-                float2 uv : TEXCOORD0;
+                float4 uv : TEXCOORD0;
                 half3 color : TEXCOORD1;
+                float mip : TEXCOORD2;
             };
 
             Pixel Place(float2 uv : TEXCOORD0, uint id : SV_InstanceID)
@@ -35,7 +38,9 @@ Shader "Studio/SA Distant Actors"
                 float3 center = data.xyz + float3(0, _View.w, 0);
                 Pixel o;
                 o.position = TransformWorldToHClip(center + float3(-offset.x, offset.y * _View.xy));
-                o.uv = (tile + uv) * _Sheet.zw;
+                float pixels = _ScreenParams.y * UNITY_MATRIX_P._m11 * .5 / (_View.z * max(.001, o.position.w));
+                o.mip = clamp(log2(64.0 / max(1, pixels)) - .35, 0.0, 4.0);
+                o.uv = float4(uv, tile);
                 float tint = frac(dot(data.xz, float2(.147, .238)));
                 o.color = lerp(_NearTint.rgb, _FarTint.rgb, tint);
                 return o;
@@ -43,9 +48,10 @@ Shader "Studio/SA Distant Actors"
 
             half4 Show(Pixel i) : SV_Target
             {
-                half4 pose = SAMPLE_TEXTURE2D(_Poses, sampler_Poses, i.uv);
-                clip(pose.a - .34);
-                return half4((i.color * pose.r + _Trim.rgb * pose.g) / max(.34, pose.a), 1);
+                float inset = exp2(ceil(i.mip)) / 128.0;
+                float2 uv = (i.uv.zw + clamp(i.uv.xy, inset, 1 - inset)) * _Sheet.zw;
+                half4 pose = SAMPLE_TEXTURE2D_LOD(_Poses, sampler_Poses, uv, i.mip);
+                return half4(i.color * pose.r + _Trim.rgb * pose.g, pose.a);
             }
             ENDHLSL
         }

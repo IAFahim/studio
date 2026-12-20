@@ -102,7 +102,7 @@ namespace Studio.AnimationLab.Tests
             Assert.That(math.distance(manager.GetComponentData<LocalToWorld>(arm.End).Position, arm.Position), Is.LessThan(.1f));
             var feet = manager.GetBuffer<LegIKFoot>(stage.Hero, true);
             Assert.AreEqual(2, feet.Length);
-            Debug.Log($"SA step left={feet[0].State.Planted} y={feet[0].State.Anchor.Y} right={feet[1].State.Planted} y={feet[1].State.Anchor.Y}");
+            Debug.Log($"SA step left={feet[0].State.Planted} y={feet[0].State.Anchor.Y} right={feet[1].State.Planted} x={feet[1].State.Anchor.X} y={feet[1].State.Anchor.Y} z={feet[1].State.Anchor.Z}");
             Assert.AreNotEqual(Entity.Null, feet[0].Support);
             Assert.AreNotEqual(Entity.Null, feet[1].Support);
             Assert.AreNotEqual(feet[0].Support, feet[1].Support);

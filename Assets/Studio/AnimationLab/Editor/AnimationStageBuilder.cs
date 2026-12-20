@@ -37,6 +37,8 @@ namespace Studio.AnimationLab.Editor
             {
                 var hero = Character("Stage hero");
                 var settings = LoadSettings(hero);
+                LimitClips(hero, settings.Idle, settings.Walk, settings.Run, settings.Sprint, settings.Gesture,
+                    settings.Dance, settings.Punch, settings.Spell, settings.Flinch);
                 hero.Autoplay = settings.Idle;
                 hero.Inertialize = true;
                 hero.gameObject.AddComponent<StageActorAuthoring>().Settings = settings;
@@ -44,6 +46,7 @@ namespace Studio.AnimationLab.Editor
                 ColorRig(hero, settings);
 
                 var model = Character("Shape model");
+                LimitClips(model, settings.Idle, settings.Walk, settings.Run);
                 var stage = model.gameObject.AddComponent<StageActorAuthoring>();
                 stage.Settings = settings;
                 stage.Proportions = true;
@@ -72,6 +75,14 @@ namespace Studio.AnimationLab.Editor
             rig.InPlace = true;
             rig.Engine = Engine.Cpu;
             return rig;
+        }
+
+        static void LimitClips(RigAuthoring rig, params AnimationClip[] clips)
+        {
+            rig.DiscoverClips = false;
+            rig.AnimationLibraries.Clear();
+            rig.Clips.Clear();
+            rig.Clips.AddRange(clips);
         }
 
         static T Require<T>(string path) where T : Object =>

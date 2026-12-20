@@ -47,6 +47,7 @@ namespace Studio.AnimationLab
         float elapsed;
         float waiting;
         int frames;
+        int warming;
         float targetTime;
         bool tracking;
         bool look;
@@ -123,6 +124,7 @@ namespace Studio.AnimationLab
             }
 
             Motion = new HeroMotion(manager, Hero, Settings);
+            Debug.Log($"SA stage {SystemInfo.graphicsDeviceType} hero bones={manager.GetComponentData<Rig>(Hero).Value.Value.Bones.Length} clips={manager.GetBuffer<ClipAsset>(Hero, true).Length} GPU lanes={SystemInfo.maxComputeWorkGroupSizeX}");
             if (source.Value.IsCreated && SystemInfo.supportsComputeShaders && SystemInfo.supportsInstancing
                 && Settings.Crowd.shader.isSupported && Settings.Impostors.shader.isSupported)
             {
@@ -131,6 +133,7 @@ namespace Studio.AnimationLab
             }
             using var launches = manager.CreateEntityQuery(ComponentType.ReadOnly<StageLaunch>());
             var launch = launches.IsEmptyIgnoreFilter ? new StageLaunch { View = Settings.StartingView } : launches.GetSingleton<StageLaunch>();
+            if (!launches.IsEmptyIgnoreFilter) manager.DestroyEntity(launches.GetSingletonEntity());
             panel.Message(null);
             Show(launch.Page);
             if (launch.Count > 0) SetCount(launch.Count);
@@ -299,7 +302,6 @@ namespace Studio.AnimationLab
             else panel.Shape(clip, side);
             Sun.shadows = shadow ? LightShadows.Hard : LightShadows.None;
             StudioShape.SetSpeed(manager, Model, Page == StagePage.Shape ? Rate : 0);
-
         }
 
         void Update()
@@ -330,6 +332,8 @@ namespace Studio.AnimationLab
             if (dirty || panel.Resized || previousSpace != space)
             {
                 dirty = false;
+                frames = warming = 0;
+                elapsed = 0;
                 previousSpace = space;
                 StageCamera.Frame(Camera, Settings, space, Page, View, Count, feet, side);
                 if (Page == StagePage.Crowd)
@@ -339,6 +343,11 @@ namespace Studio.AnimationLab
                 }
             }
             if (Page == StagePage.Crowd) Crowd?.Draw();
+            if (warming < 3)
+            {
+                warming++;
+                return;
+            }
             elapsed += Time.unscaledDeltaTime;
             frames++;
             if (elapsed < .75f) return;

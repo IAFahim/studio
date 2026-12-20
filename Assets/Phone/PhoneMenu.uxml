@@ -1,0 +1,15 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:Style src="PhoneMenu.uss"/>
+    <ui:VisualElement name="phone-nav" picking-mode="Ignore">
+        <ui:Button name="open" text="SA ›"/>
+        <ui:VisualElement name="chooser" class="closed">
+            <ui:Label text="SA DEMOS"/>
+            <ui:Button name="studio" text="Animation Studio"/>
+            <ui:Button name="timeline" text="Clip Switcher"/>
+            <ui:Button name="matching" text="Motion Matching"/>
+            <ui:Button name="reactions" text="Reactions"/>
+            <ui:Button name="home" text="Studio Showcase"/>
+            <ui:Button name="tour" text="Play tour"/>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

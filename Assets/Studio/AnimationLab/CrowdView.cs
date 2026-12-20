@@ -34,45 +34,98 @@ namespace Studio.AnimationLab
         {
             public readonly Mesh Geometry;
             public readonly List<Vector4> Actors = new List<Vector4>();
-            public readonly MaterialPropertyBlock Properties = new MaterialPropertyBlock();
+            public readonly Material Material;
             public GraphicsBuffer Source;
             public GraphicsBuffer Surface;
+            public GraphicsBuffer Addresses;
+            public int PoseCount { get; private set; }
             GraphicsBuffer positions;
+            int[] remap = Array.Empty<int>();
+            int[] poses = Array.Empty<int>();
+            uint[] bases = Array.Empty<uint>();
 
-            public Batch(Mesh geometry) => Geometry = geometry;
-
-            public void Upload(int poseCount, AnimationStageSettings settings, bool skin)
+            public Batch(Mesh geometry, Material template)
             {
-                if (Actors.Count == 0) return;
-                Resize(ref positions, Actors.Count, 16);
-                positions.SetData(Actors);
-                Properties.SetBuffer("_Placement", positions);
-                Properties.SetColor("_NearTint", settings.Near.linear);
-                Properties.SetColor("_FarTint", settings.Far.linear);
-                Properties.SetColor("_Trim", settings.Accent.linear);
-                if (!skin) return;
-                if (Source == null)
+                Geometry = geometry;
+                Material = new Material(template) { enableInstancing = true };
+            }
+
+            public void Clear()
+            {
+                Actors.Clear();
+                PoseCount = 0;
+            }
+
+            public void Upload(int count, AnimationStageSettings settings, bool skin, bool atlas = false)
+            {
+                if (Actors.Count == 0 && !atlas) return;
+                if (skin)
                 {
-                    var points = Geometry.vertices;
-                    var normals = Geometry.normals;
-                    var weights = Geometry.boneWeights;
-                    using var data = new NativeArray<Vertex>(points.Length, Allocator.Temp);
-                    var write = data.AsSpan();
-                    for (int i = 0; i < points.Length; i++)
-                        write[i] = new Vertex(points[i], normals[i], weights[i]);
-                    Source = new GraphicsBuffer(GraphicsBuffer.Target.Structured, points.Length, 32);
-                    Source.SetData(data);
+                    if (remap.Length < count)
+                    {
+                        remap = new int[count];
+                        poses = new int[count];
+                        bases = new uint[count];
+                    }
+                    if (atlas)
+                    {
+                        PoseCount = count;
+                        for (int i = 0; i < count; i++) poses[i] = i;
+                    }
+                    else
+                    {
+                        Array.Fill(remap, -1, 0, count);
+                        for (int i = 0; i < Actors.Count; i++)
+                        {
+                            var actor = Actors[i];
+                            int source = (int)actor.w;
+                            if (remap[source] == -1)
+                            {
+                                poses[PoseCount] = source;
+                                remap[source] = PoseCount++;
+                            }
+                            actor.w = remap[source];
+                            Actors[i] = actor;
+                        }
+                    }
+                    if (Source == null)
+                    {
+                        var points = Geometry.vertices;
+                        var normals = Geometry.normals;
+                        var weights = Geometry.boneWeights;
+                        using var data = new NativeArray<Vertex>(points.Length, Allocator.Temp);
+                        var write = data.AsSpan();
+                        for (int i = 0; i < points.Length; i++)
+                            write[i] = new Vertex(points[i], normals[i], weights[i]);
+                        Source = new GraphicsBuffer(GraphicsBuffer.Target.Structured, points.Length, 32);
+                        Source.SetData(data);
+                    }
+                    Resize(ref Addresses, PoseCount, 4);
+                    Resize(ref Surface, PoseCount * Geometry.vertexCount, 8);
+                    Material.SetBuffer("_Surface", Surface);
+                    Material.SetInt("_Stride", Geometry.vertexCount);
                 }
-                Resize(ref Surface, poseCount * Geometry.vertexCount, 8);
-                Properties.SetBuffer("_Surface", Surface);
-                Properties.SetInt("_Stride", Geometry.vertexCount);
+                Resize(ref positions, Mathf.Max(1, Actors.Count), 16);
+                if (Actors.Count > 0) positions.SetData(Actors);
+                Material.SetBuffer("_Placement", positions);
+                Material.SetColor("_NearTint", settings.Near);
+                Material.SetColor("_FarTint", settings.Far);
+                Material.SetColor("_Trim", settings.Accent);
+            }
+
+            public void UpdateAddresses(NativeArray<uint> palette)
+            {
+                for (int i = 0; i < PoseCount; i++) bases[i] = palette[poses[i]];
+                Addresses.SetData(bases, 0, 0, PoseCount);
             }
 
             public void Dispose()
             {
                 Source?.Dispose();
                 Surface?.Dispose();
+                Addresses?.Dispose();
                 positions?.Dispose();
+                UnityEngine.Object.Destroy(Material);
             }
         }
 
@@ -85,7 +138,6 @@ namespace Studio.AnimationLab
         readonly ComputeShader deform;
         readonly int kernel;
         readonly CommandBuffer commands;
-        GraphicsBuffer addresses;
         RenderTexture atlas;
         Bounds bounds;
         Vector4 sheet;
@@ -111,8 +163,8 @@ namespace Studio.AnimationLab
             this.camera = camera;
             geometry = new Batch[settings.Geometry.Length];
             for (int i = 0; i < geometry.Length; i++)
-                geometry[i] = new Batch(settings.Geometry[i]);
-            distant = new Batch(settings.Quad);
+                geometry[i] = new Batch(settings.Geometry[i], settings.Crowd);
+            distant = new Batch(settings.Quad, settings.Impostors);
             deform = settings.Deform;
             kernel = deform.FindKernel("Deform");
             commands = new CommandBuffer { name = "SA stage poses" };
@@ -136,8 +188,8 @@ namespace Studio.AnimationLab
             Visible = 0;
             DrawVertices = 0;
             SkinnedVertices = 0;
-            foreach (var batch in geometry) batch.Actors.Clear();
-            distant.Actors.Clear();
+            foreach (var batch in geometry) batch.Clear();
+            distant.Clear();
             var columns = Columns(count, camera.aspect);
             var pitch = camera.transform.eulerAngles.x * Mathf.Deg2Rad;
             var scale = settings.ActorHeight * camera.pixelHeight * 0.5f / Mathf.Tan(camera.fieldOfView * Mathf.Deg2Rad * 0.5f);
@@ -167,7 +219,6 @@ namespace Studio.AnimationLab
             if (Visible == 0) poses = 0;
             cast.Resize(poses);
             if (poses == 0) return;
-            Resize(ref addresses, poses, 4);
             if (Distant > 0)
             {
                 int side = Mathf.CeilToInt(Mathf.Sqrt(poses));
@@ -179,14 +230,16 @@ namespace Studio.AnimationLab
                     ReleaseAtlas();
                     atlas = new RenderTexture(resolution, resolution, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear)
                     {
-                        name = "SA live crowd poses", filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp
+                        name = "SA live crowd poses", filterMode = FilterMode.Trilinear, wrapMode = TextureWrapMode.Clamp,
+                        useMipMap = true, autoGenerateMips = false
                     };
                     atlas.Create();
                 }
+                distant.Actors.Reverse();
                 distant.Upload(poses, settings, false);
-                distant.Properties.SetTexture("_Poses", atlas);
-                distant.Properties.SetVector("_Sheet", sheet);
-                distant.Properties.SetVector("_View", view);
+                distant.Material.SetTexture("_Poses", atlas);
+                distant.Material.SetVector("_Sheet", sheet);
+                distant.Material.SetVector("_View", view);
                 DrawVertices += Distant * distant.Geometry.vertexCount;
             }
             for (int i = 0; i < geometry.Length; i++)
@@ -195,16 +248,14 @@ namespace Studio.AnimationLab
                 bool paintSheet = Distant > 0 && i == geometry.Length - 2;
                 if (batch.Actors.Count == 0 && !paintSheet) continue;
                 int actual = batch.Actors.Count;
-                if (actual == 0) batch.Actors.Add(Vector4.zero);
-                batch.Upload(poses, settings, true);
-                if (actual == 0) batch.Actors.Clear();
+                batch.Upload(poses, settings, true, paintSheet);
                 if (paintSheet)
                 {
-                    batch.Properties.SetVector("_Sheet", sheet);
-                    batch.Properties.SetVector("_View", view);
+                    batch.Material.SetVector("_Sheet", sheet);
+                    batch.Material.SetVector("_View", view);
                 }
                 DrawVertices += actual * batch.Geometry.vertexCount;
-                SkinnedVertices += poses * batch.Geometry.vertexCount;
+                SkinnedVertices += batch.PoseCount * batch.Geometry.vertexCount;
             }
         }
 
@@ -225,30 +276,32 @@ namespace Studio.AnimationLab
             var layout = world.EntityManager.GetComponentData<CrowdLayout>(cast.Group);
             if (version != layout.Version || !prepared)
             {
-                addresses.SetData(bases);
+                foreach (var batch in geometry)
+                    if (batch.PoseCount > 0) batch.UpdateAddresses(bases);
                 version = layout.Version;
             }
             commands.Clear();
-            commands.SetComputeBufferParam(deform, kernel, "_Address", addresses);
             commands.SetComputeBufferParam(deform, kernel, "_Palette", palette);
             commands.SetComputeVectorParam(deform, "_Key", settings.KeyLight.normalized);
             for (int i = 0; i < geometry.Length; i++)
             {
                 var batch = geometry[i];
-                if (batch.Actors.Count == 0 && !(Distant > 0 && i == geometry.Length - 2)) continue;
+                if (batch.PoseCount == 0) continue;
+                commands.SetComputeBufferParam(deform, kernel, "_Address", batch.Addresses);
                 int vertices = batch.Geometry.vertexCount;
                 commands.SetComputeIntParam(deform, "_Stride", vertices);
                 commands.SetComputeBufferParam(deform, kernel, "_Source", batch.Source);
                 commands.SetComputeBufferParam(deform, kernel, "_Surface", batch.Surface);
-                commands.DispatchCompute(deform, kernel, (vertices + 63) / 64, cast.Count, 1);
+                commands.DispatchCompute(deform, kernel, (vertices + 63) / 64, batch.PoseCount, 1);
             }
             if (Distant > 0)
             {
                 var batch = geometry[geometry.Length - 2];
                 commands.SetRenderTarget(atlas);
                 commands.ClearRenderTarget(true, true, Color.clear);
-                commands.DrawMeshInstancedProcedural(batch.Geometry, 0, settings.Crowd, 2, cast.Count, batch.Properties);
+                commands.DrawMeshInstancedProcedural(batch.Geometry, 0, batch.Material, 2, cast.Count);
                 commands.SetRenderTarget(BuiltinRenderTextureType.CameraTarget);
+                commands.GenerateMips(atlas);
             }
             Graphics.ExecuteCommandBuffer(commands);
             prepared = true;
@@ -260,15 +313,15 @@ namespace Studio.AnimationLab
             if (!prepared || cast.Count == 0) return;
             foreach (var batch in geometry)
                 if (batch.Actors.Count != 0)
-                    Draw(batch, settings.Crowd, Shadows ? ShadowCastingMode.On : ShadowCastingMode.Off);
-            if (Distant > 0) Draw(distant, settings.Impostors, ShadowCastingMode.Off);
+                    Draw(batch, Shadows ? ShadowCastingMode.On : ShadowCastingMode.Off);
+            if (Distant > 0) Draw(distant, ShadowCastingMode.Off);
         }
 
-        void Draw(Batch batch, Material material, ShadowCastingMode shadows)
+        void Draw(Batch batch, ShadowCastingMode shadows)
         {
-            var draw = new RenderParams(material)
+            var draw = new RenderParams(batch.Material)
             {
-                camera = camera, worldBounds = bounds, matProps = batch.Properties, shadowCastingMode = shadows
+                camera = camera, worldBounds = bounds, shadowCastingMode = shadows
             };
             Graphics.RenderMeshPrimitives(draw, batch.Geometry, 0, batch.Actors.Count);
         }
@@ -285,7 +338,6 @@ namespace Studio.AnimationLab
         {
             RenderPipelineManager.beginCameraRendering -= Prepare;
             commands.Dispose();
-            addresses?.Dispose();
             foreach (var batch in geometry) batch.Dispose();
             distant.Dispose();
             ReleaseAtlas();

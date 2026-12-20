@@ -24,6 +24,8 @@ namespace Studio.MotionMatching
     {
         public int StepIndex;
         public float SecondsIntoStep;
+        public bool Manual;
+        public float Speed;
     }
 
     [BurstCompile]
@@ -47,6 +49,11 @@ namespace Studio.MotionMatching
 
             void Execute(ref StudioWalkClock clock, ref MotionBlackboard board, in DynamicBuffer<StudioWalkStep> steps)
             {
+                if (clock.Manual)
+                {
+                    Ask(ref board, clock.Speed);
+                    return;
+                }
                 var stepCount = steps.Length;
                 if (stepCount == 0)
                     return;
@@ -80,7 +87,12 @@ namespace Studio.MotionMatching
                     ? storedSeconds
                     : math.asfloat(math.asuint(stepSeconds) - 1u);
 
-                var askedSpeed = StudioWalkStep.FiniteNonNegativeOrZero(step.SpeedMetresPerSecond);
+                Ask(ref board, step.SpeedMetresPerSecond);
+            }
+
+            static void Ask(ref MotionBlackboard board, float speed)
+            {
+                var askedSpeed = StudioWalkStep.FiniteNonNegativeOrZero(speed);
                 board.MoveInput = askedSpeed > 0f ? new float2(0f, 1f) : float2.zero;
                 board.DesiredSpeed = askedSpeed;
                 board.DesiredFacingRadians = 0f;
