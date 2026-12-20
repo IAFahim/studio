@@ -1,0 +1,96 @@
+name: Upload reviewed preview assets
+on:
+  push:
+    branches: [codex/31-release-finished]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    if: github.repository == 'IAFahim/studio' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && !github.event.deleted
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      GH_REPO: IAFahim/studio
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Fetch and verify the reviewed media
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api /repos/IAFahim/studio/actions/artifacts/17367369457/zip > source.zip
+          echo "458bc30914640dd4c62082fbbb9e76530500f3c09ce82de347a57332bdab032c  source.zip" | sha256sum -c -
+          unzip -p source.zip 'pilot/20261220-132006-64aca810/studio-showcase.png' > card-studio-showcase.png
+          echo "90c8138b63155ac672cf10b7725bdf6cdabb0db9bac456de274e577000a0f3c4  card-studio-showcase.png" | sha256sum -c -
+          unzip -p source.zip 'pilot/20261220-132006-64aca810/hello-tl.png' > card-hello.png
+          echo "372c5dcc91be41ed370b40576513667471a2484a16f1eddf1c3f5073af0ec85d  card-hello.png" | sha256sum -c -
+          unzip -p source.zip 'pilot/20261220-132006-64aca810/many-at-once.png' > card-many-at-once.png
+          echo "d6639a925092c44440cf11fd23dc10bd8c3418ac15ca3ae3f83141727d45be5d  card-many-at-once.png" | sha256sum -c -
+          unzip -p source.zip 'pilot/20261220-132006-64aca810/control-demo.png' > card-control-demo.png
+          echo "66b5000fa7e08a66974210bc159f1437d62de1ef31c2adb85911908494ba44bb  card-control-demo.png" | sha256sum -c -
+          unzip -p source.zip 'pilot/20261220-132006-64aca810/force-demo.png' > card-force-demo.png
+          echo "b6e76f0969d294d0a5c310e885ef7028675672729ee734908d5fff2bbdfbd03e  card-force-demo.png" | sha256sum -c -
+          unzip -p source.zip 'pilot/20261220-132006-64aca810/events-demo.png' > card-events-demo.png
+          echo "1d85fbf2bc668b331b2f32c0527fd568c23ca2b1b545f60087ed7ef59d7aeb03  card-events-demo.png" | sha256sum -c -
+          unzip -p source.zip 'pilot/20261220-132006-64aca810/crowd-demo.png' > card-crowd-demo.png
+          echo "bfec217318472a09bf491bca8ec4153092e9486dab94634cf28f02c3588d3c9d  card-crowd-demo.png" | sha256sum -c -
+          unzip -p source.zip 'pilot/20261220-132006-64aca810/motion-demo.png' > card-motion-demo.png
+          echo "72bb3f258a0fef3c1b9530373c69edc5e33b32684e29403aa023308a7ad27941  card-motion-demo.png" | sha256sum -c -
+          unzip -p source.zip 'pilot/20261220-132006-64aca810/stats-demo.png' > card-stats-demo.png
+          echo "c0837651e3486937cb0e434128432674bd46a45e8b1d9460e5228c74568ffa1b  card-stats-demo.png" | sha256sum -c -
+          unzip -p source.zip 'pilot/20261220-132006-64aca810/inventory-demo.png' > card-inventory-demo.png
+          echo "f3c019208db8e8f7d30aa51cb2471ea73675f27159aa3482b92a3d4bb568ad8f  card-inventory-demo.png" | sha256sum -c -
+          unzip -p source.zip 'pilot/20261220-132006-64aca810/basics.png' > card-basics.png
+          echo "fe4cb9014b041b4f97919add50b254b3c874684b2ba828b9107e40661198109c  card-basics.png" | sha256sum -c -
+          unzip -p source.zip 'pilot/20261220-132006-64aca810/hud.png' > card-hud.png
+          echo "fc7fa065074c6977e20bc89c618c653574ad8a72b1a73998de2348f7428b32cc  card-hud.png" | sha256sum -c -
+          unzip -p source.zip 'pilot/20261220-132006-64aca810/inventory.png' > card-inventory.png
+          echo "a90130307ba21fd886d29ba721c8152b2bc01d2df09ad6f2cbc12a057aa27fea  card-inventory.png" | sha256sum -c -
+          unzip -p source.zip 'pilot/20261220-132006-64aca810/cards.png' > card-cards.png
+          echo "c9930fe293b620531de4f3235f1dbc56fd7c3262447b3cc94dce174577e65922  card-cards.png" | sha256sum -c -
+          unzip -p source.zip 'pilot/20261220-132006-64aca810/menu.png' > card-menu.png
+          echo "be0f7a6e01055e42a0d5f67fc74026bac586169a62af822f0d602b90361fce65  card-menu.png" | sha256sum -c -
+          unzip -p source.zip 'pilot/20261220-132006-64aca810/hello-sv.png' > card-hello-sv.png
+          echo "fdda3bf8b6f5c61c9494f4c8d770b279275efef0179e1891771ac745e846efab  card-hello-sv.png" | sha256sum -c -
+          unzip -p source.zip 'pilot/20261220-132006-64aca810/arena.png' > card-arena.png
+          echo "f40517c3108d024d2ecbbc4a76f9cf34e7c5dfe7439ea541f2648366b38ef9d8  card-arena.png" | sha256sum -c -
+          unzip -p source.zip 'pilot/20261220-132006-64aca810/crowd.png' > card-crowd.png
+          echo "4efc135b9e627dcd495614cf878ee4240911f31b72df760e585682e8fe70f10a  card-crowd.png" | sha256sum -c -
+          unzip -p source.zip 'pilot/20261220-132006-64aca810/territory.png' > card-territory.png
+          echo "592da068fa20b8bf16e098acaeabb6417c632c3b8a3699775beb2a89ae28e153  card-territory.png" | sha256sum -c -
+          unzip -p source.zip 'pilot/20261220-132006-64aca810/stealth.png' > card-stealth.png
+          echo "0be381a562526341717ca3ac7ce1ff72eada97b749d8c36c4494202a5e0faf63  card-stealth.png" | sha256sum -c -
+          unzip -p source.zip 'pilot/20261220-132006-64aca810/read.png' > card-read.png
+          echo "e8e89522ca952f1803eb71e2f4f5c2fa60c74b025dd0bea0f81ab11ce8a011fb  card-read.png" | sha256sum -c -
+          unzip -p source.zip 'pilot/20261220-132006-64aca810/showcase-and-crowd.png' > card-showcase.png
+          echo "0ee1ab0325ab0e3d1fbc4b0b7255fdad2d2f4b7b6d44db6963d0312e2fc6c6d8  card-showcase.png" | sha256sum -c -
+          unzip -p source.zip 'pilot/20261220-132006-64aca810/reactions-demo.png' > card-reactionsdemoual.png
+          echo "b331408218ff11f17fa136ed1db44f7f5f338711cfcd48f293ea6ebf8d0c6cd3  card-reactionsdemoual.png" | sha256sum -c -
+          unzip -p source.zip 'pilot/20261220-132006-64aca810/clip-switcher.png' > card-clip-switcher.png
+          echo "b7618b1ff00c059ae1e41e483476155a4a0cb6796321d7ff397dca8e04230595  card-clip-switcher.png" | sha256sum -c -
+          unzip -p source.zip 'pilot/20261220-132006-64aca810/playground.png' > card-playground.png
+          echo "62d42e9ba514cc154eb86978f589891d8e2779a0b953ce1fcb313df0f4b6fe7a  card-playground.png" | sha256sum -c -
+          unzip -p source.zip 'pilot/20261220-132006-64aca810/py-demo.png' > card-py-demo.png
+          echo "c22c91755f2f1d6ed21ea55e19d045ce1c929659dc97e93206377fa83d985bf6  card-py-demo.png" | sha256sum -c -
+          unzip -p source.zip 'pilot/20261220-132006-64aca810/bond-influence-playground.png' > card-influence-playground.png
+          echo "5cbe516f96b49e6d76814a2e411a959f5e6c8bbe0d8b5dd2acfd9a57f07380e3  card-influence-playground.png" | sha256sum -c -
+          unzip -p source.zip 'pilot/20261220-132006-64aca810/bond-playground.png' > card-bondplayground.png
+          echo "16b81698d7dc4ef48823a7f90291b0c5bb4746c0c3f8c60cd485b6be78b64f24  card-bondplayground.png" | sha256sum -c -
+          unzip -p source.zip 'pilot/20261220-132006-64aca810/bond-sv-playground.png' > card-bondsvplayground.png
+          echo "8a98cbd7824df9561a5de5f4d856432abee1f34d8959bfe06c183dd67ce61790  card-bondsvplayground.png" | sha256sum -c -
+          unzip -p source.zip 'pilot/20261220-132006-64aca810/bond-timeline-unit.png' > card-bond-timeline-unit.png
+          echo "8379c2d00927f6846fccc39c97aae894237dedd2e4d467d827da36f63a157c54  card-bond-timeline-unit.png" | sha256sum -c -
+          unzip -p source.zip 'pilot/20261220-132006-64aca810/motion-matching-demo.png' > card-motion-matching-demo.png
+          echo "24452ea93dde0c0b85bd98142edc54649cb7f9ad90afde8424daf0baac336aae  card-motion-matching-demo.png" | sha256sum -c -
+          unzip -p source.zip 'pilot/20261220-132006-64aca810/speak.png' > card-speak.png
+          echo "894971b4a62be5e0e190a7fd7b1dc84a6d28c73b7332c6498f4237380df6e70e  card-speak.png" | sha256sum -c -
+      - name: Add only new release assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! gh release view media --json isPrerelease >/dev/null 2>&1; then
+            gh release create media --target 66f8f60632026e287a854d032b29ba409cb9df9b --prerelease --latest=false --title "Studio demo media" --notes "Silent previews and stills for the Studio demo browser. This pre-release contains media only."
+          fi
+          test "$(gh release view media --json isPrerelease --jq .isPrerelease)" = true
+          gh release upload media card-studio-showcase.png card-hello.png card-many-at-once.png card-control-demo.png card-force-demo.png card-events-demo.png card-crowd-demo.png card-motion-demo.png card-stats-demo.png card-inventory-demo.png card-basics.png card-hud.png card-inventory.png card-cards.png card-menu.png card-hello-sv.png card-arena.png card-crowd.png card-territory.png card-stealth.png card-read.png card-showcase.png card-reactionsdemoual.png card-clip-switcher.png card-playground.png card-py-demo.png card-influence-playground.png card-bondplayground.png card-bondsvplayground.png card-bond-timeline-unit.png card-motion-matching-demo.png card-speak.png
+          gh release view media --json assets --jq '.assets[] | [.name, .size, .digest] | @tsv'
