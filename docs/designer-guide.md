@@ -25,11 +25,15 @@ For more mechanics, [push a prop](#push-your-own-prop-with-a-force-clip), [conne
 
 Open **Studio Showcase** and press **Play**. The orange Leader follows the timeline. The blue followers turn toward its influence field. Look at the **tl** tick first, then **Gi** reads and **Bond** followers. When **sv** Health drops, watch the bar and Power values together. This scene runs automatically. Use the recipes below to change each part.
 
-![Studio Showcase at tick 152. The panel shows 600 followers, 40 Health and 10 Power while the crowd moves.](images/showcase.png)
+The coloured tiles show the field that steers the crowd. Choose **Gi > Toggle Game View Field Draw** to hide them and watch the characters. Toggle again to restore the field. This setting carries over to other scenes in the same Editor session.
+
+![Studio Showcase with field drawing enabled at tick 146. Six hundred followers move across the orange field with their direction markers visible.](images/showcase-field.png)
+
+![Studio Showcase with the field hidden at tick 152. The panel shows 600 followers, 40 Health and 10 Power while the crowd moves.](images/showcase.png)
 
 The [Studio graphics run](https://github.com/IAFahim/studio/actions/runs/50581254726) captured the Events, Crowd and Force frames in Unity 7000.0.0a22 using software OpenGL. All six selected graphics tests passed. Two physics tests in that run were fixed and passed in the [Windows integration run](https://github.com/IAFahim/studio/actions/runs/50583211580).
 
-The Motion Matching and Py Demo camera views came from the [Linux](https://github.com/IAFahim/studio/actions/runs/50583970621) and [Windows](https://github.com/IAFahim/studio/actions/runs/50584766911) runs. The [SA Crowd camera](https://github.com/IAFahim/studio/actions/runs/50585898889) waited for all 101 rigs to load. The [Linux panel capture](https://github.com/IAFahim/studio/actions/runs/50590368413) shows the Showcase, Bond and Clip Switcher labels. These frames show the game cameras and available UI Toolkit panels. See [verification](verification.md) for the scope of each check.
+The Motion Matching and Py Demo camera views came from the [Linux](https://github.com/IAFahim/studio/actions/runs/50583970621) and [Windows](https://github.com/IAFahim/studio/actions/runs/50584766911) runs. The [SA Crowd camera](https://github.com/IAFahim/studio/actions/runs/50585898889) waited for all 101 rigs to load. The [field overlay capture](https://github.com/IAFahim/studio/actions/runs/50595279540) shows the current default in Showcase. The [earlier Linux panel capture](https://github.com/IAFahim/studio/actions/runs/50590368413) shows the unobstructed crowd, Bond and Clip Switcher labels. These frames show the game cameras and available UI Toolkit panels. See [verification](verification.md) for the scope of each check.
 
 [Existing library images](#existing-library-images) show examples of the Timeline Inspector, fields and character playback.
 
@@ -39,7 +43,7 @@ The Motion Matching and Py Demo camera views came from the [Linux](https://githu
 2. Stop Play. Open the **Motion Demo Objects** SubScene, select **Sphere**, and open **Window > Sequencing > Timeline**. Its Playable Director opens `Breathe.playable`. Select the clip on the **Scale** track and change **To** from `(1.5, 1.5, 1.5)` to `(2, 2, 2)`. Play again. The sphere reaches a larger peak at the same point in its loop.
 3. Stop and set **To** to `(1, 1, 1)`, the same as **From**. Play again. The sphere keeps a constant size and its colour still cycles. Restore `(1.5, 1.5, 1.5)` to reset. The sample builder regenerates its timelines and materials.
 
-The Motion pack supplies **Move**, **Step**, **Scale**, **Spin** and **Tint**. Its Unity adapter applies those clips to the entity's transform and URP colour. Check Tint in the Game view during Play. A developer supplies a new clip kind and its consumer when a mechanic needs to write a new kind of gameplay value. [Motion demo at the Studio pin](https://github.com/IAFahim/tl.unity/tree/450ea0cfdb3284493f381133946dc3e1353d370a/com.tl.unity/Samples~/MotionDemo)
+The Motion pack supplies **Move**, **Step**, **Scale**, **Spin** and **Tint**. Its Unity adapter applies those clips to the entity's transform and URP colour. Check Tint in the Game view during Play. A developer supplies a new clip kind and its consumer when a mechanic needs to write a new kind of gameplay value. [Motion demo at the Studio pin](https://github.com/IAFahim/tl.unity/tree/bbdb916bab9b82435344b4c6aaa08b420ca254d8/com.tl.unity/Samples~/MotionDemo)
 
 ### Turn clip events into damage
 
@@ -59,7 +63,7 @@ Open **Tl > Samples > Build Crowd Demo** and press Play. Choose **100k** to see 
 2. Stop Play. In the **Hello Objects** SubScene, select **Player**. On its **Playable Director**, check that **Playable** is `Teleport.playable` and **Play On Awake** is on. Open the Timeline window, select **Jump and stay** and set **Distance** to `3`. Play again. The jumps now end at `3`, `11` and `3` because the second jump adds eight and then returns.
 3. Stop and untick **Play On Awake** on the Director, then replay. The automatic jumps stop. Restore **Play On Awake** and **Distance** `5`. **Tl Hello > Rebuild Scene…** regenerates the two scenes and reuses the timeline and material. **Tl Hello > Reset Hello Tl Assets…** restores the timeline and material defaults. If the readout stays on the loading message with **Play On Awake** enabled, check the SubScene and look for baking errors in the Console.
 
-The Director is the authoring input for ECS playback. Sample code consumes **Teleport** and writes the transform. Use an existing input bridge such as [Bond's timeline playground](#combined-gameplay--scatter-a-crowd-with-a-button), or have a developer connect your game's trigger to tl playback. [Hello Tl sample at the Studio pin](https://github.com/IAFahim/tl.unity/tree/450ea0cfdb3284493f381133946dc3e1353d370a/com.tl.unity/Samples~/HelloTl)
+The Director is the authoring input for ECS playback. Sample code consumes **Teleport** and writes the transform. Use an existing input bridge such as [Bond's timeline playground](#combined-gameplay--scatter-a-crowd-with-a-button), or have a developer connect your game's trigger to tl playback. [Hello Tl sample at the Studio pin](https://github.com/IAFahim/tl.unity/tree/bbdb916bab9b82435344b4c6aaa08b420ca254d8/com.tl.unity/Samples~/HelloTl)
 
 ## tl.unity.ui · Animate a progress bar
 
@@ -89,11 +93,21 @@ The sample exposes templates, cards, values and rules as JSON and sends the test
 
 Gi gives the sensor a value or direction. A follower, guard or AI decision needs a consumer such as the one in the Crowd sample or the Bond influence playground. [Gi authoring and tools](https://github.com/IAFahim/grid-influence/tree/main/unity/com.gi.entities)
 
+### Check what a crowd is following
+
+Play **Crowd**. In **Gi > Field Window**, choose the grid and layer, then hover over a cell to read its value and gradient. Look for a change in direction along the edge of the field. Use **Gi > Toggle Game View Field Draw** to compare the same scene with and without the debug overlay. Toggle it again to restore the original setting. The menu affects the whole Editor session, including **Studio Showcase**. Switch the overlay off when you want a clean view of the characters or are profiling gameplay.
+
+![Gi Crowd on layer zero. The orange tiles show the field, and the small lines show live binding results.](images/gi-crowd.png)
+
 ### Let guards see and hear the player
 
 1. Import **Stealth** from **Gi Entities** in Package Manager. Open `Stealth.unity`, press **Play** and click the Game view. Use WASD or the arrow keys to walk. Hold Shift to make more noise. In **Gi > Field Window**, compare **Noise** to **Sight** while you move.
 2. Stop Play and open **StealthSubScene**. Pick a guard. Note **Hearing** (the sample starts at `26`) and set **Sweep Rate** from `40` to `0`. Save the SubScene and replay. With the player out of sight and no sound alert, this guard holds a fixed direction. Run nearby to get its attention. Lower **Hearing** and compare the distance at which it turns toward the sound.
 3. On **Player**, keep the noise source and check that the moving sensor reads **Sight**. When the player is detected, guards turn toward the player even if they heard a noise elsewhere. Return the guard to **Sweep Rate** `40` and restore its original **Hearing**.
+
+The [camera verification](https://github.com/IAFahim/studio/actions/runs/50593403900) selected debug layer `1` for Stealth and layer `0` for Crowd. The Field Window has its own layer selector. Choosing a layer there does not change the separate Game view setting `gi.draw.layer`.
+
+![Stealth in the Game camera. Four source markers and their reach rings sit over the four visible heat tiles.](images/gi-stealth.png)
 
 ## bond · Give one button a temporary buff
 
@@ -157,7 +171,7 @@ For game-controlled blends or decisions, use an existing Timeline or Layers driv
 
 ![The default scene places the hero in front of a grid of 100 characters.](images/sa-crowd.png)
 
-[SA Showcase and Crowd authoring](https://github.com/IAFahim/com.sa.unity/tree/42df348bfdaddc1f994b4c20ced302679595b052/Samples~/Showcase)
+[SA Showcase and Crowd authoring](https://github.com/IAFahim/com.sa.unity/tree/dcb43b85a082e0f73b7228f4a01b39928387f2b2/Samples~/Showcase)
 
 ## humanoid-clips · Swap a retargeted animation
 
