@@ -21,6 +21,8 @@ Play the defaults first, make the suggested change in Edit mode and play again. 
 
 For more mechanics, [push a prop](#push-your-own-prop-with-a-force-clip), [connect a live HUD](#show-live-stats-or-bag-values-on-a-hud), or [spawn unit templates](#spawn-sv-unit-templates-from-a-subscene). Check each recipe’s package requirements first.
 
+The [Studio graphics run](https://github.com/IAFahim/studio/actions/runs/50581254726) captured the Events, Crowd and Force frames in Unity 7000.0.0a22 using software OpenGL. All six selected graphics tests passed. The full run also exposed two unrelated physics test failures.
+
 [Existing library images](#existing-library-images) show examples of the Timeline Inspector, fields and character playback.
 
 ## tl · Animate a prop
@@ -30,6 +32,18 @@ For more mechanics, [push a prop](#push-your-own-prop-with-a-force-clip), [conne
 3. Stop and set **To** to `(1, 1, 1)`, the same as **From**. Play again. The sphere keeps a constant size and its colour still cycles. Restore `(1.5, 1.5, 1.5)` to reset. The sample builder regenerates its timelines and materials.
 
 The Motion pack supplies **Move**, **Step**, **Scale**, **Spin** and **Tint**. Its Unity adapter applies those clips to the entity's transform and URP colour. Check Tint in the Game view during Play. A developer supplies a new clip kind and its consumer when a mechanic needs to write a new kind of gameplay value. [Motion demo at the Studio pin](https://github.com/IAFahim/tl.unity/tree/450ea0cfdb3284493f381133946dc3e1353d370a/com.tl.unity/Samples~/MotionDemo)
+
+### Turn clip events into damage
+
+Import **Events demo** from **Tl Unity Playback** and choose **Tl > Samples > Build Events Demo**. Open **Events Demo Objects**. Select **Knight** and open **Combo** in Timeline. Each of the three **Strike** clips deals six damage. The default loop lands 15 hits in ten seconds, leaving the dummy at 10 Health. Change one clip’s **Amount** to `20`, then watch the larger drop on that strike and the spark at contact. Restore `6` to reset the clip. Restart Play to reset Health.
+
+![The yellow spark and compressed training dummy mark a Strike event in the Events demo.](images/tl-strike.png)
+
+### Give the crowd a second turn
+
+Open **Tl > Samples > Build Crowd Demo** and press Play. Choose **100k** to see the wave spread through 100,000 dancers. Stop Play, open the sample’s `Scenes/Dancer.prefab` and select **Spin** on its **Dance** timeline. Increase **Turns** from `1` to `2` and replay. Each dancer now turns twice during the same half-second. Restore `1` afterward.
+
+![The Crowd demo plays a shared timeline at staggered starting ticks for 100,000 dancers.](images/tl-crowd.png)
 
 ## tl.unity · Bind and start a gameplay timeline
 
@@ -77,6 +91,12 @@ Gi gives the sensor a value or direction. A follower, guard or AI decision needs
 For a reactive buff, **Reset** and arm `WHEN value Health drops THEN boost_power 20 for 60 frames`. Damage a unit until Health actually decreases. Look for the boost and its expiry in the trace. Damage that only reduces Shield leaves the Health condition false. Keep the two rules separate while tuning so you can tell which one fired.
 
 Use **Bond > Bond Studio** to check sentence rules in Edit mode. A developer adds new verbs, conditions backed by new data, or ports to other systems. [Bond Lego authoring guide](https://github.com/IAFahim/bond/blob/main/unity/BondPlayground/Assets/BondSvPlayground/Designer%20Guide.md)
+
+### Retreat only when Health is low
+
+1. Choose **Bond > Build Timeline Unit Playground**. Enter Play, select **beast** and arm `When HitButton is pressed, if Health is below 50% of MaxHealth, then play_tl Retreat.` using **Check** and **Arm rule**.
+2. Press **HitButton** while the beast is healthy. It stays in place. Use **hit** to bring its Health below half, keeping it alive. Press **HitButton** again. The **Retreat** timeline moves it six units along Z over 1.5 seconds. Choose **Return** and use **play_tl** to bring it home.
+3. Stop Play. Open `Assets/BondTimelineUnit/Retreat.playable` and lower the **Move** clip’s **To** Z from `6` to `3`. Replay the low-health case and compare the distance. Restore `6` before using **Return**, which starts at the original endpoint.
 
 ## sa-motion · Switch, blend and match animation
 
@@ -164,6 +184,10 @@ This recipe needs the [Force adapter](https://github.com/IAFahim/tl.unity/pull/8
 2. Select the cube and open **Window > Sequencing > Timeline**. Choose **+ > Force > Force**, then right-click that track and choose **Add Tl Clip**. Select the clip. Set **Start** to `0 s`, **Duration** to `2 s`, **Direction** to `(1, 0, 0)` and **Strength** to `2`. In **Falloff**, set the endpoints at time `0` and `1` to value `1` and keep the curve horizontal.
 3. Play. In **Window > Entities > Hierarchy**, inspect the cube's **Local Transform**. X reaches about `4 m` and then holds. Stop Play, set **Strength** to `0` and replay. X stays at its initial value. Restore `2` for the baseline. If the track is missing, check `com.tl.pack.force` in Package Manager. If the track exists and the cube stays still, check the Studio `tl.unity` pin, the SubScene, the Director's **Playable** reference and **Play On Awake**.
 
+![In the supplied Force demo the cube stops just past the four-metre line while the camera follows.](images/tl-force.png)
+
+The screenshot uses the packaged **Force Demo** with a shaped falloff and return timeline. The custom constant-strength clip above stops at four metres.
+
 This adapter moves the transform each tick. Game code supplies collision handling when this push must respect obstacles. [Force adapter and checks](https://github.com/IAFahim/tl.unity/pull/89)
 
 ## Show live Stats or Bag values on a HUD
@@ -204,7 +228,7 @@ These images come from the library checkouts. Each caption identifies the sample
 
 ### Capture fresh Studio screenshots on Linux
 
-In a Studio checkout with initialized libraries and demos built by `./s d`, use the pinned licensed Unity Editor, a Vulkan driver that works under Xvfb, Python 3.9 or later, `xvfb-run`, `Xvfb`, `xauth` and `libX11.so.6`.
+In a Studio checkout with initialized libraries and demos built by `./s d`, use the pinned licensed Unity Editor, a graphics driver that works under Xvfb, Python 3.9 or later, `xvfb-run`, `Xvfb`, `xauth` and `libX11.so.6`.
 
 ```sh
 python3 eng/capture-designer.py --target scenes /tmp/studio-scenes --unity /path/to/Editor/Unity
@@ -214,7 +238,7 @@ python3 eng/capture-designer.py --target needle /tmp/needle-shots --unity /path/
 
 Use a new destination outside the checkout. The command copies the built scenes and local packages into a temporary project, adds its Editor helper there, opens a dedicated Xvfb display and cleans up the temporary project. It uses Studio's default Enter Play Mode settings and honors `STUDIO_UNITY_LOCK`. It uses the existing Unity license and package caches.
 
-The **scenes** command uses a graphics-enabled batch Editor. It runs Showcase, Motion Matching, Bond Lego, Py Demo and Clip Switcher in Play mode. It waits for scene streaming, reads the Game camera and combines the live UI Toolkit panel when available. See `manifest.json` for the scene, camera, UI status and elapsed game time. A Linux queue branch starting with `unity-queue/linux/render-` requests this capture in the `scenes` artifact folder.
+The **scenes** command uses a graphics-enabled batch Editor. It runs Showcase, Motion Matching, Bond Lego, Py Demo and Clip Switcher in Play mode. It waits for scene streaming, reads the Game camera and combines the live UI Toolkit panel when available. Check the actual graphics API and renderer in `manifest.json` along with the camera, UI status and elapsed game time. Unity can fall back from Vulkan to software OpenGL. Use those frames for visual review only. A Linux queue branch starting with `unity-queue/linux/render-` requests this capture in the `scenes` artifact folder.
 
 The two interactive commands require a runner account that has completed Editor setup, including review of the Editor Software Terms. The installer can check with `unity terms status`. If Unity opens a consent dialog, leave it to the person installing the Editor.
 
