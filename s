@@ -560,12 +560,22 @@ demos() { with_batch_editor demos_batch; }
 previews() { with_batch_editor previews_batch; }
 
 previews_batch() {
-  local log="$OUT/previews.log"
+  local exe=$1 log="$OUT/previews.log" code
+  local -a screen=()
   check_license || return 1
+  if [ "$(uname -s)" = Linux ] && command -v xvfb-run >/dev/null; then
+    screen=(env -u WAYLAND_DISPLAY -u WAYLAND_SOCKET XDG_SESSION_TYPE=x11 GDK_BACKEND=x11
+      xvfb-run --auto-servernum --server-args "-screen 0 1920x1200x24 -nolisten tcp")
+    set -- -force-vulkan
+  else
+    set --
+  fi
   echo "Playing every demo scene and recording its preview (a few minutes)."
-  batch "$1" --graphics -executeMethod Studio.Editor.StudioPreviewRecorder.RecordAllThenQuit -logFile "$log"
-  check_batch_log $? "$log" "Preview recording" || { grep -m 20 'STUDIO_PREVIEW Could not' "$log"; return 1; }
-  ok "previews are in Assets/Studio/Editor/Previews (log: $log)"
+  "${screen[@]}" "$exe" "$@" -projectPath "$ROOT" -executeMethod Studio.Editor.StudioPreviewRecorder.RecordAllThenQuit -logFile "$log" > "$OUT/previews-launch.log" 2>&1
+  code=$?
+  grep 'STUDIO_PREVIEW Could not' "$log"
+  check_batch_log "$code" "$log" "Preview recording" || return 1
+  ok "previews are in Assets/Studio/Editor/Previews, full-size screenshots in Logs/previews (log: $log)"
 }
 
 demos_batch() {

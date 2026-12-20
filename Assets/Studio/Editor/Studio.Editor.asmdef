@@ -9,7 +9,8 @@
     "Gi.Entities.Authoring",
     "Tl.Unity.UI",
     "Tl.Unity.Tracks.Editor",
-    "Unity.Scenes"
+    "Unity.Scenes",
+    "Unity.InputSystem"
   ],
   "includePlatforms": [
     "Editor"
