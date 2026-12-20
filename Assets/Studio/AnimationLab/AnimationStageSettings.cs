@@ -14,6 +14,8 @@ namespace Studio.AnimationLab
         [Range(8, 256)] public int SharedPoses = 64;
         [Tooltip("Upper limit for independent GPU rigs in the comparison mode.")]
         [Range(100, 5000)] public int IndependentLimit = 1000;
+        [Tooltip("Cache this many samples per second for each animation loop, up to 120 intervals per clip. The GPU blends adjacent frames.")]
+        [Range(12, 60)] public int LoopSamplesPerSecond = 24;
         [Min(0.5f)] public float Spacing = 1.55f;
         [Min(0.1f)] public float CycleSeconds = 24;
         [Min(0.1f)] public float WaveLength = 16;

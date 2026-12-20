@@ -40,6 +40,8 @@ namespace Studio.AnimationLab
             public GraphicsBuffer Addresses;
             public int PoseCount { get; private set; }
             GraphicsBuffer positions;
+            GraphicsBuffer animated;
+            public bool HasFrames;
             int[] remap = Array.Empty<int>();
             int[] poses = Array.Empty<int>();
             uint[] bases = Array.Empty<uint>();
@@ -56,18 +58,19 @@ namespace Studio.AnimationLab
                 PoseCount = 0;
             }
 
-            public void Upload(int count, AnimationStageSettings settings, bool skin, bool atlas = false)
+            public void Upload(int count, AnimationStageSettings settings, bool skin, bool atlas, bool cached)
             {
                 if (Actors.Count == 0 && !atlas) return;
                 if (skin)
                 {
-                    if (remap.Length < count)
+                    if (!cached && remap.Length < count)
                     {
                         remap = new int[count];
                         poses = new int[count];
                         bases = new uint[count];
                     }
-                    if (atlas)
+                    if (cached) PoseCount = count;
+                    else if (atlas)
                     {
                         PoseCount = count;
                         for (int i = 0; i < count; i++) poses[i] = i;
@@ -100,17 +103,33 @@ namespace Studio.AnimationLab
                         Source = new GraphicsBuffer(GraphicsBuffer.Target.Structured, points.Length, 32);
                         Source.SetData(data);
                     }
-                    Resize(ref Addresses, PoseCount, 4);
+                    if (!cached)
+                    {
+                        HasFrames = false;
+                        Resize(ref Addresses, PoseCount, 4);
+                    }
                     Resize(ref Surface, PoseCount * Geometry.vertexCount, 8);
                     Material.SetBuffer("_Surface", Surface);
                     Material.SetInt("_Stride", Geometry.vertexCount);
                 }
                 Resize(ref positions, Mathf.Max(1, Actors.Count), 16);
                 if (Actors.Count > 0) positions.SetData(Actors);
-                Material.SetBuffer("_Placement", positions);
+                if (cached && Actors.Count > 0)
+                    Resize(ref animated, Actors.Count, 16);
+                Material.SetBuffer("_Placement", cached && Actors.Count > 0 ? animated : positions);
+                Material.SetInteger("_Interpolate", cached ? 1 : 0);
                 Material.SetColor("_NearTint", settings.Near);
                 Material.SetColor("_FarTint", settings.Far);
                 Material.SetColor("_Trim", settings.Accent);
+            }
+
+            public void Animate(CommandBuffer commands, ComputeShader shader, int animate)
+            {
+                if (Actors.Count == 0) return;
+                commands.SetComputeIntParam(shader, "_Visible", Actors.Count);
+                commands.SetComputeBufferParam(shader, animate, "_Actors", positions);
+                commands.SetComputeBufferParam(shader, animate, "_Animated", animated);
+                commands.DispatchCompute(shader, animate, (Actors.Count + 63) / 64, 1, 1);
             }
 
             public void UpdateAddresses(NativeArray<uint> palette)
@@ -125,6 +144,7 @@ namespace Studio.AnimationLab
                 Surface?.Dispose();
                 Addresses?.Dispose();
                 positions?.Dispose();
+                animated?.Dispose();
                 UnityEngine.Object.Destroy(Material);
             }
         }
@@ -137,6 +157,9 @@ namespace Studio.AnimationLab
         readonly Batch distant;
         readonly ComputeShader deform;
         readonly int kernel;
+        readonly int animate;
+        ClipFrames cache;
+        double clock;
         readonly CommandBuffer commands;
         RenderTexture atlas;
         Bounds bounds;
@@ -149,6 +172,8 @@ namespace Studio.AnimationLab
         public int Visible { get; private set; }
         public int Distant => distant.Actors.Count;
         public int LivePoses => cast.Count;
+        public int CachedFrames => cache?.Length ?? 0;
+        public float PlaybackTime => (float)clock;
         public int DrawVertices { get; private set; }
         public int SkinnedVertices { get; private set; }
         public bool Shadows { get; set; } = true;
@@ -167,6 +192,7 @@ namespace Studio.AnimationLab
             distant = new Batch(settings.Quad, settings.Impostors);
             deform = settings.Deform;
             kernel = deform.FindKernel("Deform");
+            animate = deform.FindKernel("Animate");
             commands = new CommandBuffer { name = "SA stage poses" };
             RenderPipelineManager.beginCameraRendering += Prepare;
         }
@@ -180,11 +206,13 @@ namespace Studio.AnimationLab
             return new Vector3(x * spacing, 0, -(index / columns + 2f) * spacing);
         }
 
-        public void Layout(int count, bool independent, bool allGeometry)
+        public void Layout(int count, bool independent, bool allGeometry, bool cached = false)
         {
             if (count < 0 || independent && count > settings.IndependentLimit)
                 throw new ArgumentOutOfRangeException(nameof(count));
             prepared = false;
+            if (cached && independent) throw new ArgumentException("Choose either cached playback or independent rigs.");
+            cache = null;
             Visible = 0;
             DrawVertices = 0;
             SkinnedVertices = 0;
@@ -211,14 +239,19 @@ namespace Studio.AnimationLab
                 bool useAtlas = !allGeometry && !independent && height < settings.AtlasHeight;
                 var batch = useAtlas ? distant : geometry[index];
                 var wave = (position.x + position.z) / Mathf.Max(settings.WaveLength, .1f);
-                int pose = independent ? Visible : Mathf.FloorToInt(Mathf.Repeat(wave + i * .017f, 1f) * poses) % poses;
+                int pose = cached ? i : independent ? Visible : Mathf.FloorToInt(Mathf.Repeat(wave + i * .017f, 1f) * poses) % poses;
                 batch.Actors.Add(new Vector4(position.x, position.y, position.z, pose));
                 Visible++;
             }
             if (independent) poses = Mathf.Min(Visible, poses);
             if (Visible == 0) poses = 0;
-            cast.Resize(poses);
-            if (poses == 0) return;
+            cast.Resize(cached ? 0 : poses);
+            if (Visible == 0) return;
+            if (cached)
+            {
+                cache = cast.Frames;
+                poses = cache.Length;
+            }
             if (Distant > 0)
             {
                 int side = Mathf.CeilToInt(Mathf.Sqrt(poses));
@@ -236,7 +269,7 @@ namespace Studio.AnimationLab
                     atlas.Create();
                 }
                 distant.Actors.Reverse();
-                distant.Upload(poses, settings, false);
+                distant.Upload(poses, settings, false, false, cached);
                 distant.Material.SetTexture("_Poses", atlas);
                 distant.Material.SetVector("_Sheet", sheet);
                 distant.Material.SetVector("_View", view);
@@ -248,14 +281,14 @@ namespace Studio.AnimationLab
                 bool paintSheet = Distant > 0 && i == geometry.Length - 2;
                 if (batch.Actors.Count == 0 && !paintSheet) continue;
                 int actual = batch.Actors.Count;
-                batch.Upload(poses, settings, true, paintSheet);
+                batch.Upload(poses, settings, true, paintSheet, cached);
                 if (paintSheet)
                 {
                     batch.Material.SetVector("_Sheet", sheet);
                     batch.Material.SetVector("_View", view);
                 }
                 DrawVertices += actual * batch.Geometry.vertexCount;
-                SkinnedVertices += batch.PoseCount * batch.Geometry.vertexCount;
+                if (!cached) SkinnedVertices += batch.PoseCount * batch.Geometry.vertexCount;
             }
         }
 
@@ -268,49 +301,74 @@ namespace Studio.AnimationLab
 
         void Prepare(ScriptableRenderContext context, Camera current)
         {
-            if (current != camera || cast.Count == 0 || !world.IsCreated || !world.EntityManager.Exists(cast.Group)) return;
-            var palette = world.GetExistingSystemManaged<SkinningSystem>()?.SkinMatrixBuffer;
-            if (palette == null || !palette.IsValid()) return;
-            var bases = world.EntityManager.GetBuffer<CrowdAddress>(cast.Group, true).AsNativeArray().Reinterpret<uint>();
-            if (bases.Length != cast.Count || bases[0] == 0) return;
-            var layout = world.EntityManager.GetComponentData<CrowdLayout>(cast.Group);
-            if (version != layout.Version || !prepared)
-            {
-                foreach (var batch in geometry)
-                    if (batch.PoseCount > 0) batch.UpdateAddresses(bases);
-                version = layout.Version;
-            }
+            if (current != camera || Visible == 0 || !world.IsCreated || !world.EntityManager.Exists(cast.Group)) return;
             commands.Clear();
-            commands.SetComputeBufferParam(deform, kernel, "_Palette", palette);
-            commands.SetComputeVectorParam(deform, "_Key", settings.KeyLight.normalized);
-            for (int i = 0; i < geometry.Length; i++)
+            if (cache != null)
             {
-                var batch = geometry[i];
-                if (batch.PoseCount == 0) continue;
-                commands.SetComputeBufferParam(deform, kernel, "_Address", batch.Addresses);
-                int vertices = batch.Geometry.vertexCount;
-                commands.SetComputeIntParam(deform, "_Stride", vertices);
-                commands.SetComputeBufferParam(deform, kernel, "_Source", batch.Source);
-                commands.SetComputeBufferParam(deform, kernel, "_Surface", batch.Surface);
-                commands.DispatchCompute(deform, kernel, (vertices + 63) / 64, batch.PoseCount, 1);
+                var sequence = cast.Sequence;
+                if (!prepared)
+                {
+                    Skin(cache.Palette, cache.Addresses);
+                    DrawSheet(cache.Length);
+                }
+                commands.SetComputeVectorArrayParam(deform, "_Tracks", cache.Tracks);
+                commands.SetComputeVectorParam(deform, "_TimeParams", new Vector4(PlaybackTime, settings.SpeedSpread, sequence.Dance ? 1 : 0, 0));
+                foreach (var batch in geometry) batch.Animate(commands, deform, animate);
+                distant.Animate(commands, deform, animate);
             }
-            if (Distant > 0)
+            else
             {
-                var batch = geometry[geometry.Length - 2];
-                commands.SetRenderTarget(atlas);
-                commands.ClearRenderTarget(true, true, Color.clear);
-                commands.DrawMeshInstancedProcedural(batch.Geometry, 0, batch.Material, 2, cast.Count);
-                commands.SetRenderTarget(BuiltinRenderTextureType.CameraTarget);
-                commands.GenerateMips(atlas);
+                var palette = world.GetExistingSystemManaged<SkinningSystem>()?.SkinMatrixBuffer;
+                if (palette == null || !palette.IsValid()) return;
+                var bases = world.EntityManager.GetBuffer<CrowdAddress>(cast.Group, true).AsNativeArray().Reinterpret<uint>();
+                if (cast.Count == 0 || bases.Length != cast.Count || bases[0] == 0) return;
+                var layout = world.EntityManager.GetComponentData<CrowdLayout>(cast.Group);
+                if (version != layout.Version || !prepared)
+                {
+                    foreach (var batch in geometry)
+                        if (batch.PoseCount > 0) batch.UpdateAddresses(bases);
+                    version = layout.Version;
+                }
+                Skin(palette, null);
+                DrawSheet(cast.Count);
             }
             Graphics.ExecuteCommandBuffer(commands);
             prepared = true;
             frame++;
         }
 
-        public void Draw()
+        void Skin(GraphicsBuffer palette, GraphicsBuffer addresses)
         {
-            if (!prepared || cast.Count == 0) return;
+            commands.SetComputeBufferParam(deform, kernel, "_Palette", palette);
+            commands.SetComputeVectorParam(deform, "_Key", settings.KeyLight.normalized);
+            foreach (var batch in geometry)
+            {
+                if (batch.PoseCount == 0 || cache != null && batch.HasFrames) continue;
+                commands.SetComputeBufferParam(deform, kernel, "_Address", addresses ?? batch.Addresses);
+                int vertices = batch.Geometry.vertexCount;
+                commands.SetComputeIntParam(deform, "_Stride", vertices);
+                commands.SetComputeBufferParam(deform, kernel, "_Source", batch.Source);
+                commands.SetComputeBufferParam(deform, kernel, "_Surface", batch.Surface);
+                commands.DispatchCompute(deform, kernel, (vertices + 63) / 64, batch.PoseCount, 1);
+                batch.HasFrames = cache != null;
+            }
+        }
+
+        void DrawSheet(int count)
+        {
+            if (Distant == 0) return;
+            var batch = geometry[geometry.Length - 2];
+            commands.SetRenderTarget(atlas);
+            commands.ClearRenderTarget(true, true, Color.clear);
+            commands.DrawMeshInstancedProcedural(batch.Geometry, 0, batch.Material, 2, count);
+            commands.SetRenderTarget(BuiltinRenderTextureType.CameraTarget);
+            commands.GenerateMips(atlas);
+        }
+
+        public void Draw(float deltaTime, float speed)
+        {
+            if (cache != null) clock += deltaTime * speed;
+            if (!prepared || Visible == 0) return;
             foreach (var batch in geometry)
                 if (batch.Actors.Count != 0)
                     Draw(batch, Shadows ? ShadowCastingMode.On : ShadowCastingMode.Off);

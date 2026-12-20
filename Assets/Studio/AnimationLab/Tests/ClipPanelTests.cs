@@ -40,6 +40,8 @@ namespace Studio.AnimationLab.Tests
             yield return new WaitForSeconds(.5f);
             Assert.AreEqual(dance.text, panel.Q<Label>("playing").text);
             var slider = panel.Q<Slider>("position");
+            Assert.LessOrEqual(panel.Q<Button>("pause").worldBound.yMax, slider.worldBound.yMin);
+            Assert.Greater(slider.worldBound.height, 0);
             slider.value = .36f;
             yield return new WaitForSeconds(.3f);
             var step = manager.GetComponentData<TimelineScrubState>(rig);

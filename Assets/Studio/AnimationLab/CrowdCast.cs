@@ -15,6 +15,11 @@ namespace Studio.AnimationLab
         readonly Entity group;
         readonly AnimationStageSettings settings;
         NativeArray<Entity> members;
+        readonly ClipAsset[] castClips;
+        ClipFrames cache;
+
+        public ClipFrames Frames => cache ??= new ClipFrames(entities.GetComponentData<Rig>(source).Value,
+            entities.GetComponentData<Skin>(source).Value, castClips, settings.LoopSamplesPerSecond);
 
         public int Count => members.IsCreated ? members.Length : 0;
         public Entity Group => group;
@@ -32,7 +37,7 @@ namespace Studio.AnimationLab
             var selection = entities.GetComponentData<StageClips>(hero);
             var clips = entities.GetBuffer<ClipAsset>(hero, true);
             var ids = new[] { selection.Idle, selection.Walk, selection.Run, selection.Sprint, selection.Gesture, selection.Dance };
-            var castClips = new ClipAsset[ids.Length];
+            castClips = new ClipAsset[ids.Length];
             for (int i = 0; i < ids.Length; i++)
             {
                 var id = Names.Clip(clips.AsNativeArray().AsReadOnlySpan(), ids[i]);
@@ -93,6 +98,7 @@ namespace Studio.AnimationLab
         public void Dispose()
         {
             Clear();
+            cache?.Dispose();
             if (!world.IsCreated) return;
             if (entities.Exists(source)) entities.DestroyEntity(source);
             if (entities.Exists(group)) entities.DestroyEntity(group);

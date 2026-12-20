@@ -57,8 +57,8 @@ namespace Phone.Editor
                 launcher.Fill = key.AddComponent<Light>();
                 launcher.Fill.type = LightType.Directional;
                 launcher.Fill.color = new Color(.9f, .96f, 1f);
-                launcher.Fill.intensity = .95f;
-                launcher.Fill.shadows = LightShadows.None;
+                launcher.Fill.intensity = 1.65f;
+                launcher.Fill.shadows = LightShadows.Hard;
                 launcher.Fill.enabled = false;
                 launcher.Menu = launcher.gameObject.AddComponent<UIDocument>();
                 launcher.Menu.panelSettings = MenuSettings();

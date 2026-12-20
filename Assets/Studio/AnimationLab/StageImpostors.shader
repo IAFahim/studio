@@ -22,12 +22,14 @@ Shader "Studio/SA Distant Actors"
             float4 _NearTint;
             float4 _FarTint;
             float4 _Trim;
+            uint _Interpolate;
             struct Pixel
             {
                 float4 position : SV_POSITION;
                 float4 uv : TEXCOORD0;
                 half3 color : TEXCOORD1;
                 float mip : TEXCOORD2;
+                float3 next : TEXCOORD3;
             };
 
             Pixel Place(float2 uv : TEXCOORD0, uint id : SV_InstanceID)
@@ -41,6 +43,8 @@ Shader "Studio/SA Distant Actors"
                 float pixels = _ScreenParams.y * UNITY_MATRIX_P._m11 * .5 / (_View.z * max(.001, o.position.w));
                 o.mip = clamp(log2(64.0 / max(1, pixels)) - .35, 0.0, 4.0);
                 o.uv = float4(uv, tile);
+                uint next = (uint)data.w + 1;
+                o.next = float3(next % (uint)_Sheet.x, next / (uint)_Sheet.x, frac(data.w));
                 float tint = frac(dot(data.xz, float2(.147, .238)));
                 o.color = lerp(_NearTint.rgb, _FarTint.rgb, tint);
                 return o;
@@ -49,8 +53,11 @@ Shader "Studio/SA Distant Actors"
             half4 Show(Pixel i) : SV_Target
             {
                 float inset = exp2(ceil(i.mip)) / 128.0;
-                float2 uv = (i.uv.zw + clamp(i.uv.xy, inset, 1 - inset)) * _Sheet.zw;
+                float2 local = clamp(i.uv.xy, inset, 1 - inset);
+                float2 uv = (i.uv.zw + local) * _Sheet.zw;
                 half4 pose = SAMPLE_TEXTURE2D_LOD(_Poses, sampler_Poses, uv, i.mip);
+                if (_Interpolate != 0)
+                    pose = lerp(pose, SAMPLE_TEXTURE2D_LOD(_Poses, sampler_Poses, (i.next.xy + local) * _Sheet.zw, i.mip), i.next.z);
                 return half4(i.color * pose.r + _Trim.rgb * pose.g, pose.a);
             }
             ENDHLSL

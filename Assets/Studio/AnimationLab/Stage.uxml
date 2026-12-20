@@ -25,7 +25,8 @@
                 <ui:Label text="GPU PLAYBACK" class="caption"/>
                 <ui:VisualElement class="row">
                     <ui:Button name="independent" text="Individual"/>
-                    <ui:Button name="shared" text="Share poses"/>
+                    <ui:Button name="shared" text="Shared"/>
+                    <ui:Button name="cached" text="Cached"/>
                 </ui:VisualElement>
                 <ui:VisualElement class="row">
                     <ui:Button name="geometry" text="3D only"/>

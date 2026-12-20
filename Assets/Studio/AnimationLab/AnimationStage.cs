@@ -16,6 +16,7 @@ namespace Studio.AnimationLab
         public StageView View;
         public int Count;
         public bool Individual;
+        public bool Cached;
         public bool Geometry;
         public bool NoShadows;
         public bool Dance;
@@ -70,6 +71,7 @@ namespace Studio.AnimationLab
         public StageView View { get; private set; }
         public int Count { get; private set; }
         public bool Independent { get; private set; }
+        public bool Cached { get; private set; }
         public bool Geometry { get; private set; }
         public bool Paused { get; private set; }
         public bool Ready => Motion != null;
@@ -139,6 +141,7 @@ namespace Studio.AnimationLab
             if (launch.Count > 0) SetCount(launch.Count);
             View = launch.View;
             Independent = launch.Individual && Count <= Settings.IndependentLimit;
+            Cached = launch.Cached && !Independent;
             Geometry = launch.Geometry;
             shadow = !launch.NoShadows;
             dancing = launch.Dance;
@@ -180,7 +183,7 @@ namespace Studio.AnimationLab
             if (Page == StagePage.Crowd)
             {
                 Count = Settings.StartingCount;
-                Independent = Geometry = false;
+                Independent = Geometry = Cached = false;
                 View = Settings.StartingView;
             }
             if (Page == StagePage.Shape)
@@ -251,8 +254,9 @@ namespace Studio.AnimationLab
                 case "overview": View = StageView.Overview; dirty = true; break;
                 case "close": View = StageView.FrontRow; dirty = true; break;
                 case "street": View = StageView.CloseUp; dirty = true; break;
-                case "independent": Independent = Count <= Settings.IndependentLimit; dirty = true; break;
-                case "shared": Independent = false; dirty = true; break;
+                case "independent": Independent = Count <= Settings.IndependentLimit; Cached = false; dirty = true; break;
+                case "cached": Cached = true; Independent = false; dirty = true; break;
+                case "shared": Independent = Cached = false; dirty = true; break;
                 case "geometry": Geometry = !Geometry; dirty = true; break;
                 case "shadow": shadow = !shadow; break;
                 case "all-dance": dancing = !dancing; break;
@@ -287,7 +291,7 @@ namespace Studio.AnimationLab
             panel.Select(Page, Paused, slow);
             if (Page == StagePage.Crowd)
             {
-                panel.Ensemble(Count, View, Independent, Geometry, shadow, dancing);
+                panel.Ensemble(Count, View, Independent, Geometry, shadow, dancing, Cached);
                 if (cast != null)
                 {
                     var next = cast.Sequence;
@@ -338,11 +342,11 @@ namespace Studio.AnimationLab
                 StageCamera.Frame(Camera, Settings, space, Page, View, Count, feet, side);
                 if (Page == StagePage.Crowd)
                 {
-                    Crowd?.Layout(Count, Independent, Geometry);
+                    Crowd?.Layout(Count, Independent, Geometry, Cached);
                     panel.Statistics(Crowd);
                 }
             }
-            if (Page == StagePage.Crowd) Crowd?.Draw();
+            if (Page == StagePage.Crowd) Crowd?.Draw(Time.deltaTime, Rate);
             if (warming < 3)
             {
                 warming++;

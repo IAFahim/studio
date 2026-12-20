@@ -9,6 +9,7 @@ Shader "Studio/SA Stage Crowd"
         StructuredBuffer<uint2> _Surface;
         StructuredBuffer<float4> _Placement;
         uint _Stride;
+        uint _Interpolate;
         float4 _NearTint;
         float4 _FarTint;
         float4 _Trim;
@@ -34,10 +35,19 @@ Shader "Studio/SA Stage Crowd"
             return f16tof32(uint4(bits.x & 65535, bits.x >> 16, bits.y & 65535, bits.y >> 16));
         }
 
+        float4 Surface(float phase, uint id)
+        {
+            uint start = (uint)phase;
+            float4 sample = VertexLight(start, id);
+            if (_Interpolate != 0)
+                sample = lerp(sample, VertexLight(start + 1, id), frac(phase));
+            return sample;
+        }
+
         Pixel Forward(Input v)
         {
             float4 data = _Placement[v.actor];
-            float4 skin = VertexLight((uint)data.w, v.vertex);
+            float4 skin = Surface(data.w, v.vertex);
             Pixel o;
             o.position = TransformWorldToHClip(skin.xyz + data.xyz);
             float tint = frac(dot(data.xz, float2(.147, .238)));
@@ -48,7 +58,7 @@ Shader "Studio/SA Stage Crowd"
         float4 Shadow(Input v) : SV_POSITION
         {
             float4 data = _Placement[v.actor];
-            float3 skin = VertexLight((uint)data.w, v.vertex).xyz;
+            float3 skin = Surface(data.w, v.vertex).xyz;
             return TransformWorldToHClip(skin + data.xyz);
         }
 

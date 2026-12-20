@@ -67,6 +67,7 @@ namespace Phone
                 launch.Page = (StagePage)Mathf.Clamp(intent.Call<int>("getIntExtra", "page", 0), 0, 3);
                 launch.View = (StageView)Mathf.Clamp(intent.Call<int>("getIntExtra", "view", launch.Count > 0 ? 0 : 2), 0, 2);
                 launch.Individual = intent.Call<bool>("getBooleanExtra", "individual", false);
+                launch.Cached = intent.Call<bool>("getBooleanExtra", "cached", false);
                 launch.Geometry = intent.Call<bool>("getBooleanExtra", "geometry", false);
                 launch.NoShadows = intent.Call<bool>("getBooleanExtra", "noshadows", false);
                 launch.Dance = intent.Call<bool>("getBooleanExtra", "dance", false);
@@ -142,6 +143,7 @@ namespace Phone
             yield return SceneManager.LoadSceneAsync(scene);
             yield return null;
             demo = SceneManager.GetActiveScene().name;
+            if (Fill != null && Fill.enabled) RenderSettings.sun = Fill;
             var playground = FindAnyObjectByType<BondSvLegoPlayground>();
             if (playground != null)
             {
@@ -273,6 +275,14 @@ namespace Phone
         void Frame(float aspect)
         {
             if (scene == Animation || scene == Clips) return;
+            if (scene == Matching)
+            {
+                view.ResetProjectionMatrix();
+                var projection = view.projectionMatrix;
+                projection.m12 = aspect > 1 ? -.15f : -.055f;
+                view.projectionMatrix = projection;
+                return;
+            }
             if (scene == Showcase)
             {
                 bool stacked = aspect < 1f;

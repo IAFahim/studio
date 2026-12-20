@@ -158,6 +158,50 @@ namespace Studio.AnimationLab.Tests
             Assert.IsTrue(rigs.IsEmpty);
         }
 
+        [UnityTest]
+        public IEnumerator LoopFramesPlayAndPauseWithoutRuntimeSkeletons()
+        {
+            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null || !SystemInfo.supportsComputeShaders)
+                Assert.Ignore("Loop frames need a compute-capable graphics device.");
+            stage.SetCount(1000);
+            stage.Choose("cached");
+            stage.Choose("geometry");
+            yield return new WaitForSeconds(.35f);
+            var crowd = stage.Crowd;
+            Assert.IsTrue(stage.Cached);
+            Assert.AreEqual(1000, crowd.Visible);
+            Assert.AreEqual(0, crowd.Distant);
+            Assert.Greater(crowd.CachedFrames, 32);
+            Assert.AreEqual(0, crowd.SkinnedVertices);
+            Assert.AreEqual(0, crowd.LivePoses);
+            using var rigs = manager.CreateEntityQuery(ComponentType.ReadOnly<CrowdPose>());
+            Assert.IsTrue(rigs.IsEmpty);
+            stage.Choose("pause");
+            yield return null;
+            float held = crowd.PlaybackTime;
+            Assert.Greater(held, 0);
+            yield return new WaitForSeconds(.25f);
+            Assert.AreEqual(held, crowd.PlaybackTime);
+            stage.Choose("pause");
+            stage.Choose("all-dance");
+            stage.Choose("geometry");
+            stage.SetCount(60000);
+            yield return new WaitForSeconds(.35f);
+            Assert.AreEqual(60000, crowd.Visible);
+            Assert.Greater(crowd.Distant, 0);
+            Assert.Greater(crowd.PlaybackTime, held);
+            stage.Choose("shared");
+            yield return new WaitForSeconds(.25f);
+            Assert.AreEqual(0, crowd.CachedFrames);
+            Assert.AreEqual(stage.Settings.SharedPoses, crowd.LivePoses);
+            stage.Choose("cached");
+            stage.Choose("close");
+            yield return new WaitForSeconds(.25f);
+            Assert.IsTrue(rigs.IsEmpty);
+            Assert.Greater(crowd.CachedFrames, 32);
+            Assert.Greater(crowd.Visible - crowd.Distant, 0);
+        }
+
         Matrix4x4[] Palette()
         {
             var skinning = World.DefaultGameObjectInjectionWorld.GetExistingSystemManaged<SkinningSystem>();
