@@ -10,14 +10,18 @@ using UnityEngine.UIElements;
 
 namespace Studio.AnimationLab
 {
+    public enum CrowdPlayback { Shared, Individual, Burst, Cached }
+
     public struct StageLaunch : IComponentData
     {
         public StagePage Page;
         public StageView View;
         public int Count;
         public bool Individual;
+        public bool Burst;
         public bool Cached;
         public bool Geometry;
+        public bool HighDetail;
         public bool NoShadows;
         public bool Dance;
         public bool InspectStep;
@@ -70,9 +74,11 @@ namespace Studio.AnimationLab
         public StagePage Page { get; private set; }
         public StageView View { get; private set; }
         public int Count { get; private set; }
-        public bool Independent { get; private set; }
-        public bool Cached { get; private set; }
+        public CrowdPlayback PlaybackMode { get; private set; }
+        public bool Independent => PlaybackMode is CrowdPlayback.Individual or CrowdPlayback.Burst;
+        public bool Cached => PlaybackMode == CrowdPlayback.Cached;
         public bool Geometry { get; private set; }
+        public bool HighDetail { get; private set; }
         public bool Paused { get; private set; }
         public bool Ready => Motion != null;
         public float Rate => Paused ? 0 : slow ? .25f : 1f;
@@ -140,9 +146,11 @@ namespace Studio.AnimationLab
             Show(launch.Page);
             if (launch.Count > 0) SetCount(launch.Count);
             View = launch.View;
-            Independent = launch.Individual && Count <= Settings.IndependentLimit;
-            Cached = launch.Cached && !Independent;
+            PlaybackMode = launch.Burst && Count <= Settings.IndependentLimit ? CrowdPlayback.Burst :
+                launch.Individual && Count <= Settings.IndependentLimit ? CrowdPlayback.Individual :
+                launch.Cached ? CrowdPlayback.Cached : CrowdPlayback.Shared;
             Geometry = launch.Geometry;
+            HighDetail = launch.HighDetail && Crowd != null && Crowd.HasHigherDetail(Count);
             shadow = !launch.NoShadows;
             dancing = launch.Dance;
             feet = launch.InspectStep;
@@ -168,7 +176,7 @@ namespace Studio.AnimationLab
             foreach (var renderer in modelMeshes) manager.SetComponentEnabled<MaterialMeshInfo>(renderer, shaped);
             Marker.gameObject.SetActive(page == StagePage.Targets);
             Step.gameObject.SetActive(page == StagePage.Targets);
-            if (page != StagePage.Crowd) Crowd?.Layout(0, false, false);
+            if (page != StagePage.Crowd) Crowd?.Layout(0, CrowdPlayback.Shared, false);
             ResetPage();
         }
 
@@ -183,7 +191,8 @@ namespace Studio.AnimationLab
             if (Page == StagePage.Crowd)
             {
                 Count = Settings.StartingCount;
-                Independent = Geometry = Cached = false;
+                PlaybackMode = CrowdPlayback.Shared;
+                Geometry = HighDetail = false;
                 View = Settings.StartingView;
             }
             if (Page == StagePage.Shape)
@@ -200,7 +209,8 @@ namespace Studio.AnimationLab
             if (Array.IndexOf(Settings.Sizes, count) < 0) return;
             Count = count;
             View = StageView.Overview;
-            if (Count > Settings.IndependentLimit) Independent = false;
+            if (Count > Settings.IndependentLimit && Independent) PlaybackMode = CrowdPlayback.Shared;
+            if (Crowd == null || !Crowd.HasHigherDetail(Count)) HighDetail = false;
             dirty = true;
             Refresh();
         }
@@ -254,10 +264,16 @@ namespace Studio.AnimationLab
                 case "overview": View = StageView.Overview; dirty = true; break;
                 case "close": View = StageView.FrontRow; dirty = true; break;
                 case "street": View = StageView.CloseUp; dirty = true; break;
-                case "independent": Independent = Count <= Settings.IndependentLimit; Cached = false; dirty = true; break;
-                case "cached": Cached = true; Independent = false; dirty = true; break;
-                case "shared": Independent = Cached = false; dirty = true; break;
+                case "independent":
+                case "burst":
+                    if (Count > Settings.IndependentLimit) return;
+                    PlaybackMode = control == "burst" ? CrowdPlayback.Burst : CrowdPlayback.Individual;
+                    dirty = true;
+                    break;
+                case "cached": PlaybackMode = CrowdPlayback.Cached; dirty = true; break;
+                case "shared": PlaybackMode = CrowdPlayback.Shared; dirty = true; break;
                 case "geometry": Geometry = !Geometry; dirty = true; break;
+                case "detail": HighDetail = !HighDetail && Crowd != null && Crowd.HasHigherDetail(Count); dirty = true; break;
                 case "shadow": shadow = !shadow; break;
                 case "all-dance": dancing = !dancing; break;
                 case "idle": SetGait(0); return;
@@ -291,7 +307,7 @@ namespace Studio.AnimationLab
             panel.Select(Page, Paused, slow);
             if (Page == StagePage.Crowd)
             {
-                panel.Ensemble(Count, View, Independent, Geometry, shadow, dancing, Cached);
+                panel.Ensemble(Count, View, Geometry, shadow, dancing);
                 if (cast != null)
                 {
                     var next = cast.Sequence;
@@ -342,7 +358,7 @@ namespace Studio.AnimationLab
                 StageCamera.Frame(Camera, Settings, space, Page, View, Count, feet, side);
                 if (Page == StagePage.Crowd)
                 {
-                    Crowd?.Layout(Count, Independent, Geometry, Cached);
+                    Crowd?.Layout(Count, PlaybackMode, Geometry, HighDetail);
                     panel.Statistics(Crowd);
                 }
             }

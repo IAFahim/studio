@@ -67,8 +67,10 @@ namespace Phone
                 launch.Page = (StagePage)Mathf.Clamp(intent.Call<int>("getIntExtra", "page", 0), 0, 3);
                 launch.View = (StageView)Mathf.Clamp(intent.Call<int>("getIntExtra", "view", launch.Count > 0 ? 0 : 2), 0, 2);
                 launch.Individual = intent.Call<bool>("getBooleanExtra", "individual", false);
+                launch.Burst = intent.Call<bool>("getBooleanExtra", "burst", false);
                 launch.Cached = intent.Call<bool>("getBooleanExtra", "cached", false);
                 launch.Geometry = intent.Call<bool>("getBooleanExtra", "geometry", false);
+                launch.HighDetail = intent.Call<bool>("getBooleanExtra", "detail", false);
                 launch.NoShadows = intent.Call<bool>("getBooleanExtra", "noshadows", false);
                 launch.Dance = intent.Call<bool>("getBooleanExtra", "dance", false);
                 launch.InspectStep = intent.Call<bool>("getBooleanExtra", "feet", false);

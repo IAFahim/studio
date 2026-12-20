@@ -186,9 +186,10 @@ namespace Studio.AnimationLab
             this.cast = cast;
             this.settings = settings;
             this.camera = camera;
-            geometry = new Batch[settings.Geometry.Length];
-            for (int i = 0; i < geometry.Length; i++)
-                geometry[i] = new Batch(settings.Geometry[i], settings.Crowd);
+            geometry = new Batch[settings.Geometry.Length + 1];
+            geometry[0] = new Batch(settings.FullGeometry ? settings.FullGeometry : settings.Geometry[0], settings.Crowd);
+            for (int i = 0; i < settings.Geometry.Length; i++)
+                geometry[i + 1] = new Batch(settings.Geometry[i], settings.Crowd);
             distant = new Batch(settings.Quad, settings.Impostors);
             deform = settings.Deform;
             kernel = deform.FindKernel("Deform");
@@ -206,12 +207,23 @@ namespace Studio.AnimationLab
             return new Vector3(x * spacing, 0, -(index / columns + 2f) * spacing);
         }
 
-        public void Layout(int count, bool independent, bool allGeometry, bool cached = false)
+        int DetailLevel(int count)
         {
+            int level = 0;
+            while (level < geometry.Length - 1 && (long)geometry[level].Geometry.vertexCount * count > settings.HighDetailVertices)
+                level++;
+            return level;
+        }
+
+        public bool HasHigherDetail(int count) => DetailLevel(count) < geometry.Length - 1;
+
+        public void Layout(int count, CrowdPlayback mode, bool allGeometry, bool highDetail = false)
+        {
+            bool independent = mode is CrowdPlayback.Burst or CrowdPlayback.Individual;
+            bool cached = mode == CrowdPlayback.Cached;
             if (count < 0 || independent && count > settings.IndependentLimit)
                 throw new ArgumentOutOfRangeException(nameof(count));
             prepared = false;
-            if (cached && independent) throw new ArgumentException("Choose either cached playback or independent rigs.");
             cache = null;
             Visible = 0;
             DrawVertices = 0;
@@ -219,6 +231,7 @@ namespace Studio.AnimationLab
             foreach (var batch in geometry) batch.Clear();
             distant.Clear();
             var columns = Columns(count, camera.aspect);
+            int detail = highDetail ? DetailLevel(count) : geometry.Length - 1;
             var pitch = camera.transform.eulerAngles.x * Mathf.Deg2Rad;
             var scale = settings.ActorHeight * camera.pixelHeight * 0.5f / Mathf.Tan(camera.fieldOfView * Mathf.Deg2Rad * 0.5f);
             var matrix = camera.projectionMatrix * camera.worldToCameraMatrix;
@@ -234,9 +247,10 @@ namespace Studio.AnimationLab
                 else bounds.Encapsulate(box);
                 var depth = Vector3.Dot(box.center - camera.transform.position, camera.transform.forward);
                 var height = scale / Mathf.Max(depth, camera.nearClipPlane);
-                var index = 0;
-                while (index < geometry.Length - 1 && height < settings.MinimumHeights[index]) index++;
-                bool useAtlas = !allGeometry && !independent && height < settings.AtlasHeight;
+                var index = 1;
+                while (index < geometry.Length - 1 && height < settings.MinimumHeights[index - 1]) index++;
+                if (highDetail) index = Mathf.Min(detail, index);
+                bool useAtlas = !allGeometry && !highDetail && !independent && height < settings.AtlasHeight;
                 var batch = useAtlas ? distant : geometry[index];
                 var wave = (position.x + position.z) / Mathf.Max(settings.WaveLength, .1f);
                 int pose = cached ? i : independent ? Visible : Mathf.FloorToInt(Mathf.Repeat(wave + i * .017f, 1f) * poses) % poses;
@@ -245,7 +259,7 @@ namespace Studio.AnimationLab
             }
             if (independent) poses = Mathf.Min(Visible, poses);
             if (Visible == 0) poses = 0;
-            cast.Resize(cached ? 0 : poses);
+            cast.Resize(cached ? 0 : poses, mode == CrowdPlayback.Burst);
             if (Visible == 0) return;
             if (cached)
             {

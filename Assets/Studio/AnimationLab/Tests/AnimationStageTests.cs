@@ -159,6 +159,39 @@ namespace Studio.AnimationLab.Tests
         }
 
         [UnityTest]
+        public IEnumerator SwitchingBetweenBurstAndGpuRetainsThePausedActorsAndTheirMotion()
+        {
+            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null || !SystemInfo.supportsComputeShaders)
+                Assert.Ignore("This comparison reads the skin buffer.");
+            stage.SetCount(100);
+            stage.Choose("independent");
+            yield return new WaitForSeconds(.4f);
+            stage.Choose("pause");
+            yield return new WaitForSeconds(.25f);
+            using var actors = manager.CreateEntityQuery(ComponentType.ReadOnly<CrowdPose>());
+            using var cpu = manager.CreateEntityQuery(ComponentType.ReadOnly<CrowdPose>(), ComponentType.ReadOnly<CpuPaletteSampling>());
+            Entity actor;
+            using (var list = actors.ToEntityArray(Allocator.Temp)) actor = list[0];
+            var state = manager.GetBuffer<ClipState>(actor, true)[0];
+            var before = Palette(actor);
+            stage.Choose("burst");
+            yield return new WaitForSeconds(.3f);
+            Assert.AreEqual(100, cpu.CalculateEntityCount());
+            Assert.AreEqual(CrowdPlayback.Burst, stage.PlaybackMode);
+            Assert.AreEqual(state.Phase, manager.GetBuffer<ClipState>(actor, true)[0].Phase);
+            var after = Palette(actor);
+            Assert.Less(after.Zip(before, (a, b) => (a.GetColumn(3) - b.GetColumn(3)).magnitude).Max(), .002f);
+            stage.Choose("pause");
+            yield return new WaitForSeconds(.3f);
+            Assert.Greater(Palette(actor).Zip(after, (a, b) => (a.GetColumn(3) - b.GetColumn(3)).magnitude).Max(), .01f);
+            stage.Choose("independent");
+            yield return new WaitForSeconds(.25f);
+            Assert.IsTrue(cpu.IsEmpty);
+            Assert.IsTrue(manager.Exists(actor));
+            Assert.AreEqual(100, stage.Crowd.LivePoses);
+        }
+
+        [UnityTest]
         public IEnumerator LoopFramesPlayAndPauseWithoutRuntimeSkeletons()
         {
             if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null || !SystemInfo.supportsComputeShaders)
@@ -202,13 +235,86 @@ namespace Studio.AnimationLab.Tests
             Assert.Greater(crowd.Visible - crowd.Distant, 0);
         }
 
+        [UnityTest]
+        public IEnumerator HighDetailUsesTheSourceAtOneHundredAndFitsTheBudgetAtOneThousand()
+        {
+            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null || !SystemInfo.supportsComputeShaders)
+                Assert.Ignore("The mesh comparison needs a compute-capable graphics device.");
+            var settings = stage.Settings;
+            Assert.IsNotNull(settings.FullGeometry);
+            Assert.Greater(settings.FullGeometry.vertexCount, settings.Geometry[0].vertexCount);
+            stage.SetCount(100);
+            stage.Choose("cached");
+            stage.Choose("detail");
+            yield return new WaitForSeconds(.35f);
+            Assert.AreEqual(settings.FullGeometry.vertexCount * 100, stage.Crowd.DrawVertices);
+            Assert.AreEqual(0, stage.Crowd.Distant);
+            stage.SetCount(1000);
+            yield return new WaitForSeconds(.35f);
+            Assert.AreEqual(settings.Geometry[0].vertexCount * 1000, stage.Crowd.DrawVertices);
+            Assert.LessOrEqual(stage.Crowd.DrawVertices, settings.HighDetailVertices);
+            stage.SetCount(60000);
+            yield return new WaitForSeconds(.35f);
+            Assert.IsFalse(stage.HighDetail);
+            Assert.Greater(stage.Crowd.Distant, 0);
+        }
+
+        [UnityTest]
+        public IEnumerator CachedShaderAdvancesDifferentActorsAndStaysWithinEachTrack()
+        {
+            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null || !SystemInfo.supportsComputeShaders)
+                Assert.Ignore("Shader readback needs a compute-capable GPU.");
+            stage.Choose("motion");
+            yield return null;
+            const int count = 65;
+            var shader = stage.Settings.Deform;
+            int kernel = shader.FindKernel("Animate");
+            using var source = new GraphicsBuffer(GraphicsBuffer.Target.Structured, count, 16);
+            using var result = new GraphicsBuffer(GraphicsBuffer.Target.Structured, count, 16);
+            source.SetData(Enumerable.Range(0, count).Select(i => new Vector4(i, 2, 3, i)).ToArray());
+            var tracks = Enumerable.Range(0, 5).Select(i => new Vector4(i * 21, 20, 1, 0)).ToArray();
+            using var commands = new CommandBuffer();
+            Vector4[] Read(float time, bool dance)
+            {
+                commands.Clear();
+                commands.SetComputeIntParam(shader, "_Visible", count);
+                commands.SetComputeVectorArrayParam(shader, "_Tracks", tracks);
+                commands.SetComputeVectorParam(shader, "_TimeParams", new Vector4(time, .15f, dance ? 1 : 0, 0));
+                commands.SetComputeBufferParam(shader, kernel, "_Actors", source);
+                commands.SetComputeBufferParam(shader, kernel, "_Animated", result);
+                commands.DispatchCompute(shader, kernel, 2, 1, 1);
+                Graphics.ExecuteCommandBuffer(commands);
+                var values = new Vector4[count];
+                result.GetData(values);
+                return values;
+            }
+            var a = Read(0, false);
+            var b = Read(.2f, false);
+            var dance = Read(.2f, true);
+            Assert.AreEqual(4, a.Select(v => (int)v.w / 21).Distinct().Count());
+            Assert.Greater(a.Select(v => v.w).Distinct().Count(), 60);
+            for (int i = 0; i < count; i++)
+            {
+                Assert.AreEqual(new Vector3(i, 2, 3), (Vector3)b[i]);
+                Assert.Less(a[i].w % 21, 20);
+                Assert.AreEqual((int)a[i].w / 21, (int)b[i].w / 21);
+                Assert.That(Mathf.Repeat(b[i].w - a[i].w, 20), Is.InRange(3.39f, 4.61f));
+                Assert.That(dance[i].w, Is.GreaterThanOrEqualTo(84f).And.LessThan(104f));
+            }
+        }
+
         Matrix4x4[] Palette()
         {
-            var skinning = World.DefaultGameObjectInjectionWorld.GetExistingSystemManaged<SkinningSystem>();
             using var rigs = manager.CreateEntityQuery(ComponentType.ReadOnly<CrowdPose>());
             using var members = rigs.ToEntityArray(Allocator.Temp);
-            var matrices = new Matrix4x4[manager.GetComponentData<Skin>(members[0]).Value.Value.Bones.Length];
-            var offset = manager.GetComponentData<SkinBinding>(members[0]).MatrixBase;
+            return Palette(members[0]);
+        }
+
+        Matrix4x4[] Palette(Entity actor)
+        {
+            var skinning = World.DefaultGameObjectInjectionWorld.GetExistingSystemManaged<SkinningSystem>();
+            var matrices = new Matrix4x4[manager.GetComponentData<Skin>(actor).Value.Value.Bones.Length];
+            var offset = manager.GetComponentData<SkinBinding>(actor).MatrixBase;
             skinning.SkinMatrixBuffer.GetData(matrices, 0, (int)offset, matrices.Length);
             return matrices;
         }

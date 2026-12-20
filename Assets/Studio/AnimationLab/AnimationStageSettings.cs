@@ -12,7 +12,7 @@ namespace Studio.AnimationLab
         public StageView StartingView = StageView.CloseUp;
         [Tooltip("Maximum independently evaluated skeletons in the shared pose mode.")]
         [Range(8, 256)] public int SharedPoses = 64;
-        [Tooltip("Upper limit for independent GPU rigs in the comparison mode.")]
+        [Tooltip("Upper limit for independently evaluated GPU or Burst rigs in the comparison modes.")]
         [Range(100, 5000)] public int IndependentLimit = 1000;
         [Tooltip("Cache this many samples per second for each animation loop, up to 120 intervals per clip. The GPU blends adjacent frames.")]
         [Range(12, 60)] public int LoopSamplesPerSecond = 24;
@@ -51,6 +51,10 @@ namespace Studio.AnimationLab
         public Material Crowd;
         public Material Impostors;
         public Mesh Quad;
+        [Tooltip("The source mannequin mesh with all material sections in a single draw for High detail.")]
+        public Mesh FullGeometry;
+        [Tooltip("High detail picks the most detailed mesh that fits this vertex budget for the whole crowd.")]
+        [Min(100000)] public int HighDetailVertices = 8000000;
         [Tooltip("Meshes ordered from the most detailed to the simplest. The last mesh covers distant actors.")]
         public Mesh[] Geometry;
         public float[] MinimumHeights = { 210, 105, 62, 40, 0 };

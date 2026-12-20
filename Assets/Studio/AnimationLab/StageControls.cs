@@ -142,18 +142,24 @@ namespace Studio.AnimationLab
             buttons["pause"].text = paused ? "Resume" : "Pause";
         }
 
-        public void Ensemble(int count, StageView view, bool independent, bool geometry, bool shadow, bool dancing, bool cached)
+        public void Ensemble(int count, StageView view, bool geometry, bool shadow, bool dancing)
         {
+            bool independent = stage.Independent;
+            bool cached = stage.Cached;
             foreach (var pair in sizes) pair.Value.EnableInClassList("on", pair.Key == count);
             On("overview", view == StageView.Overview);
             On("close", view == StageView.FrontRow);
             On("street", view == StageView.CloseUp);
-            On("independent", independent);
+            On("independent", stage.PlaybackMode == CrowdPlayback.Individual);
+            On("burst", stage.PlaybackMode == CrowdPlayback.Burst);
+            buttons["burst"].SetEnabled(count <= stage.Settings.IndependentLimit);
             buttons["independent"].SetEnabled(count <= stage.Settings.IndependentLimit);
             On("shared", !independent && !cached);
             On("cached", cached);
-            On("geometry", geometry || independent);
-            buttons["geometry"].SetEnabled(!independent);
+            On("detail", stage.HighDetail);
+            buttons["detail"].SetEnabled(stage.Crowd != null && stage.Crowd.HasHigherDetail(count));
+            On("geometry", geometry || independent || stage.HighDetail);
+            buttons["geometry"].SetEnabled(!independent && !stage.HighDetail);
             On("shadow", shadow);
             On("all-dance", dancing);
         }
@@ -171,15 +177,17 @@ namespace Studio.AnimationLab
                 return;
             }
             count.text = $"{crowd.Visible:N0} of {stage.Count:N0} in view";
+            deck.Q<Label>("vertices").text = $"PLAYBACK   ·   {crowd.DrawVertices:N0} vertices";
             string animation = stage.Cached ? $"{crowd.CachedFrames:N0} frames" : $"{crowd.LivePoses:N0} poses";
             rendering.text = $"{animation}  ·  {crowd.Visible - crowd.Distant:N0} in 3D  ·  {crowd.Distant:N0} cards";
             note.text = stage.Cached
                 ? "Each actor runs a cached loop at its own speed. The GPU blends adjacent frames."
                 : crowd.Distant > 0
                 ? $"Below {stage.Settings.AtlasHeight} px, live cards replace meshes. Only 3D actors cast shadows."
-                : stage.Independent ? "Each visible actor runs its own GPU skeleton."
+                : stage.PlaybackMode == CrowdPlayback.Burst ? "Burst samples every visible skeleton on the CPU. The GPU skins the meshes."
+                : stage.Independent ? "The GPU samples and skins each visible skeleton independently."
                 : $"Nearby actors share poses. Up to {stage.Settings.IndependentLimit:N0} can run individually.";
-            Debug.Log($"SA CROWD {stage.View} actors={stage.Count} visible={crowd.Visible} poses={crowd.LivePoses} cards={crowd.Distant} skinned={crowd.SkinnedVertices} vertices={crowd.DrawVertices} shadows={crowd.Shadows} cached={crowd.CachedFrames}");
+            Debug.Log($"SA CROWD {stage.View} actors={stage.Count} visible={crowd.Visible} poses={crowd.LivePoses} cards={crowd.Distant} skinned={crowd.SkinnedVertices} vertices={crowd.DrawVertices} shadows={crowd.Shadows} cached={crowd.CachedFrames} engine={stage.PlaybackMode}");
         }
 
         public void Playback(HeroMotion motion)

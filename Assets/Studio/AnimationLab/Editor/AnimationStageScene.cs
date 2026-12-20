@@ -17,7 +17,21 @@ namespace Studio.AnimationLab.Editor
         public static void Build()
         {
             BuildActors();
-            if (File.Exists(Scene)) return;
+            if (File.Exists(Scene))
+            {
+                var existing = Require<AnimationStageSettings>(Settings);
+                if (!existing.FullGeometry && existing.Geometry.Length > 0)
+                {
+                    var original = Require<GameObject>(Models + "Mannequin_F.fbx").GetComponentInChildren<SkinnedMeshRenderer>(true);
+                    if (original && original.sharedMesh.bindposes.Length == existing.Geometry[0].bindposes.Length)
+                    {
+                        existing.FullGeometry = Level(original.sharedMesh, 0);
+                        EditorUtility.SetDirty(existing);
+                        AssetDatabase.SaveAssetIfDirty(existing);
+                    }
+                }
+                return;
+            }
             var previous = SceneManager.GetActiveScene();
             if (string.IsNullOrEmpty(previous.path) && previous.isDirty)
                 throw new InvalidOperationException("Save the active scene before building Animation Studio.");

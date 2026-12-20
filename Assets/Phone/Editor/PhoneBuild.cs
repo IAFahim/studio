@@ -35,13 +35,14 @@ namespace Phone.Editor
             var demos = StudioDemos.All(StudioSettings.LoadOrCreate());
             StudioCrowdMesh.Prepare(demos);
             demos = StudioDemos.All(StudioSettings.LoadOrCreate());
-            var all = demos.SelectMany(demo => demo.Scenes).Distinct().ToArray();
+            var all = demos.Where(demo => demo.Library != "sv").SelectMany(demo => demo.Scenes).Distinct().ToArray();
+            var additional = demos.Where(demo => demo.Library == "sv").SelectMany(demo => demo.Scenes);
             const string legacy = "Assets/ReactionsDemo/ReactionsDemoUAL.unity";
             var current = all.Any(path => path.StartsWith("Assets/Samples/", StringComparison.Ordinal)
                 && path.EndsWith("/ReactionsDemoUAL.unity", StringComparison.Ordinal));
             var paths = all.Where(path => !current || path != legacy)
                 .OrderBy(path => path.EndsWith("/ReactionsDemoUAL.unity", StringComparison.Ordinal));
-            var scenes = new[] { Launcher }.Concat(paths).Append(StudioShowcaseBuilder.ScenePath).Distinct().ToArray();
+            var scenes = new[] { Launcher }.Concat(paths).Append(StudioShowcaseBuilder.ScenePath).Concat(additional).Distinct().ToArray();
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var launcher = new GameObject("Studio Phone").AddComponent<PhoneLauncher>();
             launcher.Showcase = Array.IndexOf(scenes, StudioShowcaseBuilder.ScenePath);

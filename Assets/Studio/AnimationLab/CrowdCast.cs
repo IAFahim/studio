@@ -17,6 +17,7 @@ namespace Studio.AnimationLab
         NativeArray<Entity> members;
         readonly ClipAsset[] castClips;
         ClipFrames cache;
+        bool onCpu;
 
         public ClipFrames Frames => cache ??= new ClipFrames(entities.GetComponentData<Rig>(source).Value,
             entities.GetComponentData<Skin>(source).Value, castClips, settings.LoopSamplesPerSecond);
@@ -62,13 +63,19 @@ namespace Studio.AnimationLab
             entities.GetBuffer<MaskAsset>(source).CopyFrom(entities.GetBuffer<MaskAsset>(hero, true));
         }
 
-        public void Resize(int count)
+        public void Resize(int count, bool burst)
         {
-            if (Count == count) return;
+            if (Count == count)
+            {
+                if (count > 0 && onCpu != burst) SetEngine(burst);
+                return;
+            }
             Clear();
             entities.GetBuffer<CrowdAddress>(group).Resize(count, NativeArrayOptions.ClearMemory);
             if (count == 0) return;
             members = entities.Instantiate(source, count, Allocator.Persistent);
+            onCpu = false;
+            if (burst) SetEngine(true);
             for (int i = 0; i < count; i++)
             {
                 var phase = math.frac((i + 1) * 0.618034f);
@@ -86,6 +93,14 @@ namespace Studio.AnimationLab
                 first.Phase = phase;
                 states[0] = first;
             }
+        }
+
+        void SetEngine(bool burst)
+        {
+            var sampler = ComponentType.ReadWrite<CpuPaletteSampling>();
+            if (burst) entities.AddComponent(members, sampler);
+            else entities.RemoveComponent(members, sampler);
+            onCpu = burst;
         }
 
         void Clear()

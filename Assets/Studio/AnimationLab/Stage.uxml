@@ -22,14 +22,16 @@
                     <ui:Button name="close" text="Front row"/>
                     <ui:Button name="street" text="Close up"/>
                 </ui:VisualElement>
-                <ui:Label text="GPU PLAYBACK" class="caption"/>
+                <ui:Label name="vertices" text="PLAYBACK" class="caption"/>
                 <ui:VisualElement class="row">
-                    <ui:Button name="independent" text="Individual"/>
+                    <ui:Button name="independent" text="GPU"/>
+                    <ui:Button name="burst" text="CPU"/>
                     <ui:Button name="shared" text="Shared"/>
                     <ui:Button name="cached" text="Cached"/>
                 </ui:VisualElement>
                 <ui:VisualElement class="row">
                     <ui:Button name="geometry" text="3D only"/>
+                    <ui:Button name="detail" text="Detail +"/>
                     <ui:Button name="shadow" text="Shadows"/>
                     <ui:Button name="all-dance" text="Dance"/>
                 </ui:VisualElement>

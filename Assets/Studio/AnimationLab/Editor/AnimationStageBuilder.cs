@@ -108,7 +108,9 @@ namespace Studio.AnimationLab.Editor
             settings.Crowd = MaterialFor("Ensemble", Require<Shader>(Source + "StageCrowd.shader"));
             settings.Impostors = MaterialFor("Distance", Require<Shader>(Source + "StageImpostors.shader"));
             settings.Quad = MakeQuad();
-            settings.Geometry = MakeLevels(hero.GetComponentInChildren<MeshFilter>(true).sharedMesh);
+            var source = hero.GetComponentInChildren<MeshFilter>(true).sharedMesh;
+            settings.Geometry = MakeLevels(source);
+            settings.FullGeometry = Level(source, 0);
             AssetDatabase.CreateAsset(settings, Settings);
             return settings;
         }
