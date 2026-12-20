@@ -1,0 +1,58 @@
+name: Upload reviewed preview assets
+on:
+  push:
+    branches: [codex/31-release-baseline]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    if: github.repository == 'IAFahim/studio' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && !github.event.deleted
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      GH_REPO: IAFahim/studio
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Fetch and verify the reviewed media
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 "https://raw.githubusercontent.com/IAFahim/studio/66f8f60632026e287a854d032b29ba409cb9df9b/Assets/Studio/Editor/Previews/studio%20-%20Studio%20Showcase.jpg" -o studio-showcase-v1.jpg
+          echo "5904055442894b27514a85d8c73010f9bc118d8b517ff1d970a5dcdb5a12ec64  studio-showcase-v1.jpg" | sha256sum -c -
+          curl -fsSL --retry 3 "https://raw.githubusercontent.com/IAFahim/studio/66f8f60632026e287a854d032b29ba409cb9df9b/docs/previews/studio-showcase.png" -o studio-showcase-v1.png
+          echo "282fdd48c0a9f5bfe01b964450cd8cb51ad1facd5d07fe43dcbe1d1420c512fb  studio-showcase-v1.png" | sha256sum -c -
+          curl -fsSL --retry 3 "https://raw.githubusercontent.com/IAFahim/studio/66f8f60632026e287a854d032b29ba409cb9df9b/Assets/Studio/Editor/Previews/py%20-%20Py%20Demo.jpg" -o py-demo-v1.jpg
+          echo "59b879860663e5b9850ad69a1df5ae47034909bd1d12d788256ca00877f01278  py-demo-v1.jpg" | sha256sum -c -
+          curl -fsSL --retry 3 "https://raw.githubusercontent.com/IAFahim/studio/66f8f60632026e287a854d032b29ba409cb9df9b/docs/previews/py-demo.png" -o py-demo-v1.png
+          echo "ccc4681bf2902bb9fc6cb1c0f4a63a7387fae9ba3be34e04a76e04c23cb20864  py-demo-v1.png" | sha256sum -c -
+          curl -fsSL --retry 3 "https://raw.githubusercontent.com/IAFahim/studio/66f8f60632026e287a854d032b29ba409cb9df9b/Assets/Studio/Editor/Previews/more%20demos%20-%20Bond%20Timeline%20Unit.jpg" -o bond-timeline-unit-v1.jpg
+          echo "b4afc3d75a455b1760a3bf1fd6cb85e86deea8a6a825c03628aa42011e56872f  bond-timeline-unit-v1.jpg" | sha256sum -c -
+          curl -fsSL --retry 3 "https://raw.githubusercontent.com/IAFahim/studio/66f8f60632026e287a854d032b29ba409cb9df9b/docs/previews/bond-timeline-unit.png" -o bond-timeline-unit-v1.png
+          echo "ee3ddaddba83c872f5c4646108065b9fd13ee2c7f2a98fd035677fa91d675864  bond-timeline-unit-v1.png" | sha256sum -c -
+          curl -fsSL --retry 3 "https://raw.githubusercontent.com/IAFahim/studio/66f8f60632026e287a854d032b29ba409cb9df9b/Assets/Studio/Editor/Previews/more%20demos%20-%20BondPlayground.jpg" -o bondplayground-v1.jpg
+          echo "0331a769eeb89550020a2e79ff5acf9cc172936c1bbb0e63d073ff5ea9b9cb6d  bondplayground-v1.jpg" | sha256sum -c -
+          curl -fsSL --retry 3 "https://raw.githubusercontent.com/IAFahim/studio/66f8f60632026e287a854d032b29ba409cb9df9b/docs/previews/bondplayground.png" -o bondplayground-v1.png
+          echo "98719e45b53c77c671ac830c25bdd7b1cdc5193b0fe16b02a919dba8931e05b3  bondplayground-v1.png" | sha256sum -c -
+          curl -fsSL --retry 3 "https://raw.githubusercontent.com/IAFahim/studio/66f8f60632026e287a854d032b29ba409cb9df9b/Assets/Studio/Editor/Previews/more%20demos%20-%20BondSvPlayground.jpg" -o bondsvplayground-v1.jpg
+          echo "097d5776ba3632ac3f6610917337b59f6de21437140700360bbd420bb3075693  bondsvplayground-v1.jpg" | sha256sum -c -
+          curl -fsSL --retry 3 "https://raw.githubusercontent.com/IAFahim/studio/66f8f60632026e287a854d032b29ba409cb9df9b/docs/previews/bondsvplayground.png" -o bondsvplayground-v1.png
+          echo "12a102e65b6fb1fa33a32f809926fb2d795f95bb06f6c3c0893cc0001288bfb4  bondsvplayground-v1.png" | sha256sum -c -
+          curl -fsSL --retry 3 "https://raw.githubusercontent.com/IAFahim/studio/66f8f60632026e287a854d032b29ba409cb9df9b/Assets/Studio/Editor/Previews/more%20demos%20-%20Influence%20Playground.jpg" -o influence-playground-v1.jpg
+          echo "43094d18e42213bba585d5308fc4de089ab5a2476830ce88cd299c3b2bf31fcb  influence-playground-v1.jpg" | sha256sum -c -
+          curl -fsSL --retry 3 "https://raw.githubusercontent.com/IAFahim/studio/66f8f60632026e287a854d032b29ba409cb9df9b/docs/previews/influence-playground.png" -o influence-playground-v1.png
+          echo "ace4d7b6b4e1b7b425404c69314b44e227eeaaaf36969e6640ebcb9a4c632d16  influence-playground-v1.png" | sha256sum -c -
+          curl -fsSL --retry 3 "https://raw.githubusercontent.com/IAFahim/studio/66f8f60632026e287a854d032b29ba409cb9df9b/Assets/Studio/Editor/Previews/more%20demos%20-%20Motion%20Matching%20Demo.jpg" -o motion-matching-demo-v1.jpg
+          echo "2cda80dc0b1c1e70c7926cdd38ebacfab9c52567c955d84824a607908738fea7  motion-matching-demo-v1.jpg" | sha256sum -c -
+          curl -fsSL --retry 3 "https://raw.githubusercontent.com/IAFahim/studio/66f8f60632026e287a854d032b29ba409cb9df9b/docs/previews/motion-matching-demo.png" -o motion-matching-demo-v1.png
+          echo "c6beda978197d7d5bda7efb108e6da048d00c3df11edfd78173a7494249621f2  motion-matching-demo-v1.png" | sha256sum -c -
+      - name: Add only new release assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! gh release view media --json isPrerelease >/dev/null 2>&1; then
+            gh release create media --target 66f8f60632026e287a854d032b29ba409cb9df9b --prerelease --latest=false --title "Studio demo media" --notes "Silent previews and stills for the Studio demo browser. This pre-release contains media only."
+          fi
+          test "$(gh release view media --json isPrerelease --jq .isPrerelease)" = true
+          gh release upload media studio-showcase-v1.jpg studio-showcase-v1.png py-demo-v1.jpg py-demo-v1.png bond-timeline-unit-v1.jpg bond-timeline-unit-v1.png bondplayground-v1.jpg bondplayground-v1.png bondsvplayground-v1.jpg bondsvplayground-v1.png influence-playground-v1.jpg influence-playground-v1.png motion-matching-demo-v1.jpg motion-matching-demo-v1.png
+          gh release view media --json assets --jq '.assets[] | [.name, .size, .digest] | @tsv'
