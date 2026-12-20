@@ -50,6 +50,18 @@ class PhoneRunnerTests(unittest.TestCase):
                     patch.object(runner, "adb", side_effect=AssertionError("Offline replay must stay local")):
                 runner.check_demo(19, "Stage.unity", args)
 
+    def test_field_build_indices_come_from_the_launcher(self):
+        self.assertEqual(runner.field_scenes("PHONE_FIELDS 11 12 17 18\n"), {11, 12, 17, 18})
+        self.assertEqual(runner.field_scenes("PHONE_SCENE 15 Crowd.unity"), set())
+
+    def test_field_requires_cells_and_live_entities(self):
+        runner.check_field("Scenes/Crowd.unity", "PHONE field Crowd cells=True")
+        runner.check_field("Scenes/Read.unity", "PHONE field Read markers=600 cells=True")
+        for report in ("", "PHONE field Read markers=0 cells=True", "PHONE field Read markers=600 cells=False",
+                       "PHONE field Stealth markers=5 cells=True"):
+            with self.subTest(report=report), self.assertRaisesRegex(ValueError, "markers for Read"):
+                runner.check_field("Scenes/Read.unity", report)
+
     def test_reverse_requires_portrait_between_landscapes(self):
         self.replay(["Portrait", "LandscapeLeft", "Portrait", "LandscapeRight"])
         self.replay(["Portrait", "LandscapeLeft", "Portrait", "LandscapeRight"], reverse=False)

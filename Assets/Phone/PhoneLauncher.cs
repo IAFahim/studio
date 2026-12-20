@@ -164,6 +164,15 @@ namespace Phone
             }
             foreach (var document in FindObjectsByType<UIDocument>(FindObjectsInactive.Exclude))
             {
+                if (demo is "Basics" or "Hud")
+                {
+                    var content = document.rootVisualElement?.Q(demo == "Basics" ? "screen" : "hud");
+                    if (content == null) continue;
+                    content.style.alignSelf = Align.Center;
+                    content.style.flexGrow = 0;
+                    document.rootVisualElement.style.justifyContent = Justify.Center;
+                    break;
+                }
                 var root = document.rootVisualElement?.Q(className: "bond-root");
                 if (root == null) continue;
                 bondPanel = document.panelSettings;
@@ -190,7 +199,8 @@ namespace Phone
                 panel.screenMatchMode = PanelScreenMatchMode.Expand;
                 panel.referenceResolution = demo switch
                 {
-                    "Basics" or "Hud" => new Vector2Int(700, 780),
+                    "Basics" => new Vector2Int(520, 580),
+                    "Hud" => new Vector2Int(604, 680),
                     "Menu" => new Vector2Int(640, 680),
                     "Cards" => new Vector2Int(1120, 800),
                     "Inventory" => new Vector2Int(1320, 820),

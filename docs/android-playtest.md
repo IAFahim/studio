@@ -2,6 +2,8 @@
 
 Set up all demos in Studio first. Install Android Build Support with the SDK, NDK and OpenJDK for the project’s Unity Editor. In a dedicated checkout, run the Editor in batch mode with `-buildTarget Android -executeMethod Phone.Editor.PhoneBuild.Android -quit`. On a shared machine use its Unity lock. The generated scene stays out of version control.
 
+On a memory-limited Linux machine, set `BEE_BUILD_THREADS=2` for the Editor process. On the test machine, `-job-worker-count 2` alone left 32 Bee workers active. The environment setting reduced that count to two in the new `Library/Bee/backend*.traceevents` files. The Burst compiler and Android linker can still run together. The successful build peaked at 10.0 GiB in its own memory group with swap disabled. Leave room for the desktop and other applications.
+
 The build writes `Builds/studio.apk` and prints one `PHONE_SCENE` line per scene. The ARM64 development player uses the Checked variant because the Gi samples draw fields under `UNITY_ENABLE_CHECKS`. The builder restores the previous app ID, backend, architectures and managed code variant. The Studio playtest activity can display over the lock screen. Use this build only for development.
 
 Install with `adb install -r Builds/studio.apk`. Launching the app normally opens Studio Showcase. To open a particular demo, substitute its index from the build log.
@@ -27,6 +29,16 @@ python3 eng/phone/playtest.py Logs/android.log Builds/shots Builds/logs 1 --reve
 The first command restarts just the test app for each demo, follows its process log and fetches its own PNGs. It leaves a two-second gap between stopping Studio and opening the next scene. If a low-memory notification and a stop interrupt startup before any scene opens, it saves the log and retries once. App errors and missing captures still fail the check. It checks the selected scene, the order of rotations, each saved image’s dimensions against the app log, app errors and opacity in the right third of the frame. This catches a rotation failure where the texture has the right dimensions but only the original portrait width renders. The Android builder disables Vulkan pre-transform for this APK and restores the project setting afterward. Check the images by eye as well. A fully opaque sky passes the opacity check even if all the characters are missing.
 
 Append scene indices to check a subset. Use `--offline` to recheck saved evidence. The `--reverse` option requests a second portrait and the opposite landscape orientation. The second portrait replaces the first. Logs include the graphics API, compute support, camera viewport and short frame-rate samples. Capturing a frame stalls rendering. Measure sustained performance without capture mode and discard the first sample.
+
+## Grid Influence on the phone
+
+**Crowd**, **Territory**, **Stealth** and **Read** show the field at cell resolution. This applies while the sample is open. The previous drawing setting is restored when the camera leaves the scene. Other scenes keep their own drawing budget.
+
+- In **Territory**, compare the red and blue banner totals. White markers belong to the border. Use **Pause a source** to stop one emitter, then cycle through the others. The previous one resumes on each tap. **Restore all** returns to the original field.
+- In **Stealth**, hold the screen where the yellow player should move. Aim farther away to run and make noise. Guards turn red when alerted. Release to stop.
+- In **Read**, yellow motes sample a positive value. The counter reports how many of the moving probes are in range.
+
+The build log lists the affected scene numbers on the `PHONE_FIELDS` line. The playtest checks the active scene's `PHONE field` report in addition to its images. Read, Stealth and Territory also require visible markers. A capture with only the heatmap cannot pass those three checks.
 
 ## Animation Studio on the phone
 

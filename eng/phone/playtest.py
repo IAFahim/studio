@@ -81,6 +81,20 @@ def check_frame(path, portrait):
     return f"{width}x{height}"
 
 
+def field_scenes(build):
+    report = re.search(r"^PHONE_FIELDS ([0-9 ]+)$", build, re.MULTILINE)
+    return {int(key) for key in report.group(1).split()} if report else set()
+
+
+def check_field(scene, lines):
+    name = Path(scene).stem
+    if name not in {"Crowd", "Read", "Stealth", "Territory"}:
+        return
+    markers = "" if name == "Crowd" else r" markers=[1-9]\d*"
+    if not re.search(rf"PHONE field {name}{markers} cells=True$", lines, re.MULTILINE):
+        raise ValueError(f"No active per-cell display or required markers for {name}")
+
+
 def check_demo(index, scene, args):
     log = args.logs / f"android-{index}.log"
     if not args.offline:
@@ -97,6 +111,8 @@ def check_demo(index, scene, args):
         raise RuntimeError(error)
     if not re.search(rf"PHONE scenes \d+ opening {index} {re.escape(scene)}$", lines, re.MULTILINE):
         raise ValueError(f"Could not verify the scene in {log}")
+    if index in getattr(args, "fields", ()):
+        check_field(scene, lines)
     captures = re.findall(rf"PHONE saved demo-{index}-(\w+)\.png (\d+x\d+)\b", lines)
     turns = ["Portrait", "LandscapeLeft"]
     if args.reverse:
@@ -129,6 +145,7 @@ def main():
     parser.add_argument("--offline", action="store_true", help="Check existing app logs and images only")
     args = parser.parse_args()
     build = args.build_log.read_text(errors="replace")
+    args.fields = field_scenes(build)
     scenes = {int(i): path for i, path in re.findall(r"^PHONE_SCENE (\d+) (.+?\.unity)$", build, re.MULTILINE)
               if int(i) != 0}
     if not scenes or "PHONE_BUILD Succeeded 0 errors" not in build:

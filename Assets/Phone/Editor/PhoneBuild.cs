@@ -61,13 +61,18 @@ namespace Phone.Editor
                 launcher.Fill.intensity = 1.65f;
                 launcher.Fill.shadows = LightShadows.Hard;
                 launcher.Fill.enabled = false;
+            }
+            launcher.SquareFields = demos.Where(demo => demo.Library == "grid-influence").SelectMany(demo => demo.Scenes)
+                .Select(path => Array.IndexOf(scenes, path)).ToArray();
+            var hasFields = new[] { "Read", "Territory", "Stealth" }.All(name =>
+                launcher.SquareFields.Any(index => index > 0 && scenes[index].EndsWith("/" + name + ".unity", StringComparison.Ordinal)));
+            if (launcher.Animation > 0 || hasFields)
+            {
                 launcher.Menu = launcher.gameObject.AddComponent<UIDocument>();
                 launcher.Menu.panelSettings = MenuSettings();
                 launcher.Menu.visualTreeAsset = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>("Assets/Phone/PhoneMenu.uxml");
                 if (!launcher.Menu.visualTreeAsset) throw new BuildFailedException("Missing the animation navigation layout.");
             }
-            launcher.SquareFields = demos.Where(demo => demo.Library == "grid-influence").SelectMany(demo => demo.Scenes)
-                .Select(path => Array.IndexOf(scenes, path)).ToArray();
             launcher.FullHeight = scenes.Select((path, index) => (path, index))
                 .Where(entry => entry.path.EndsWith("/Motion Matching Demo.unity", StringComparison.Ordinal))
                 .Select(entry => entry.index).ToArray();
@@ -75,6 +80,13 @@ namespace Phone.Editor
             for (int i = 0; i < scenes.Length; i++) Debug.Log($"PHONE_SCENE {i} {scenes[i]}");
 
             var hasDancers = scenes.Any(path => path.EndsWith("/Crowd demo/Scenes/Crowd Demo.unity", StringComparison.Ordinal));
+            var defines = new System.Collections.Generic.List<string>();
+            if (hasDancers) defines.Add("STUDIO_PHONE_TIMELINE");
+            if (hasFields)
+            {
+                defines.Add("STUDIO_PHONE_FIELDS");
+                Debug.Log("PHONE_FIELDS " + string.Join(" ", launcher.SquareFields));
+            }
             var android = NamedBuildTarget.Android;
             var id = PlayerSettings.GetApplicationIdentifier(android);
             var backend = PlayerSettings.GetScriptingBackend(android);
@@ -94,7 +106,7 @@ namespace Phone.Editor
                     scenes = scenes,
                     locationPathName = "Builds/studio.apk",
                     target = BuildTarget.Android,
-                    extraScriptingDefines = hasDancers ? new[] { "STUDIO_PHONE_TIMELINE" } : Array.Empty<string>(),
+                    extraScriptingDefines = defines.ToArray(),
                     options = BuildOptions.Development
                 });
             }
