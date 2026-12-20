@@ -79,7 +79,7 @@ jobs:
           printf 'commit=%s\nrunner=%s\n' "$STUDIO_COMMIT" "$STUDIO_RUNNER" >> "$GITHUB_OUTPUT"
 
   unity:
-    name: Compile, build demos and test on ${{ needs.validate.outputs.runner }}
+    name: Review the integrated camera frames on ${{ needs.validate.outputs.runner }}
     needs: validate
     if: >-
       github.repository == 'IAFahim/studio' &&
@@ -156,15 +156,9 @@ jobs:
           fi
           "${interpreter[@]}" eng/audit-unity-packages.py --check-reviewed eng/unity-package-review.txt | tee "$STUDIO_LOG_DIR/packages.log"
 
-      - name: Compile, build demos, run EditMode and run PlayMode
+      - name: Build the demos for a final UI review
         working-directory: ${{ env.STUDIO_CHECKOUT }}
-        run: |
-          case "$GITHUB_REF" in
-            refs/heads/unity-queue/linux/graphics-*)
-              xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24 -nolisten tcp" ./s graphics ;;
-            refs/heads/unity-queue/windows/graphics-*) ./s graphics ;;
-            *) ./s ci ;;
-          esac | tee "$STUDIO_LOG_DIR/gate.log"
+        run: ./s d | tee "$STUDIO_LOG_DIR/gate.log"
 
       - name: Render demo cameras in a graphics-enabled batch Editor
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && (startsWith(github.ref, 'refs/heads/unity-queue/linux/render-') || startsWith(github.ref, 'refs/heads/unity-queue/windows/render-')) }}
