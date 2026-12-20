@@ -13,6 +13,7 @@ A set of small, engine-portable C# libraries that together run a game's simulati
 | bond | Links between entities across libraries: ledger, journal, grants, the sv and tl and Gi and SA bridges | ledger rows, journal, edge sets |
 | Gi | Influence grid: emitters stamp influence, readers sense it, windows track changed tiles | tile rows, stamps, source storage |
 | sa-motion | Animation: codec, sampling, shared clip families, shape, balance | encoded tracks, poses, segments |
+| inp | Recognizes ordered input and replays corrected commands | tick history, action samples, listener state |
 | needle-cs | Small on-device model: tokenizer, inference, voice to tool call | vocabulary, weights, activations |
 | sa-inbetween | Clip generation tools and ONNX network glue | tensors, poses |
 

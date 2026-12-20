@@ -35,8 +35,10 @@ namespace Phone.Editor
             var demos = StudioDemos.All(StudioSettings.LoadOrCreate());
             StudioCrowdMesh.Prepare(demos);
             demos = StudioDemos.All(StudioSettings.LoadOrCreate());
-            var all = demos.Where(demo => demo.Library != "sv").SelectMany(demo => demo.Scenes).Distinct().ToArray();
-            var additional = demos.Where(demo => demo.Library == "sv").SelectMany(demo => demo.Scenes);
+            var all = demos.Where(demo => demo.Library != "sv" && demo.Library != "inp")
+                .SelectMany(demo => demo.Scenes).Distinct().ToArray();
+            var additional = demos.Where(demo => demo.Library == "sv" || demo.Library == "inp")
+                .OrderBy(demo => demo.Library == "inp").SelectMany(demo => demo.Scenes);
             const string legacy = "Assets/ReactionsDemo/ReactionsDemoUAL.unity";
             var current = all.Any(path => path.StartsWith("Assets/Samples/", StringComparison.Ordinal)
                 && path.EndsWith("/ReactionsDemoUAL.unity", StringComparison.Ordinal));

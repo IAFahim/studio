@@ -519,12 +519,24 @@ namespace Studio.Editor
             return menuItems;
         }
 
+        [Serializable]
+        sealed class Manifest
+        {
+            public string[] testables = Array.Empty<string>();
+        }
+
         static IEnumerable<PackageInfo> LibraryPackages()
         {
-            var manifest = File.ReadAllText("Packages/manifest.json");
+            var manifest = JsonUtility.FromJson<Manifest>(File.ReadAllText("Packages/manifest.json"));
+            var order = manifest.testables ?? Array.Empty<string>();
             return PackageInfo.GetAllRegisteredPackages()
                 .Where(package => LibraryOf(package) != null)
-                .OrderBy(package => manifest.IndexOf("\"" + package.name + "\"", StringComparison.Ordinal));
+                .OrderBy(package =>
+                {
+                    int index = Array.IndexOf(order, package.name);
+                    return index < 0 ? int.MaxValue : index;
+                })
+                .ThenBy(package => package.name, StringComparer.Ordinal);
         }
 
         static string LibraryOf(PackageInfo package)

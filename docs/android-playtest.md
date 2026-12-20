@@ -49,7 +49,12 @@ Motion Matching and Reactions, revisits Animation Studio and returns to Studio S
 Studio runs all four pages. Touch a control to take over. The separate Speak project has its own player.
 
 The current stock setup uses scene 19 for Animation Studio, 20 for Clip Switcher, 26 for Motion Matching, 28 for Reactions,
-29 for Studio Showcase, 30 for Hello sv and 31 for Arena. Use the indices from the actual build log if the catalog changes.
+29 for Studio Showcase, 30 for Hello sv, 31 for Arena and 32 for Input Lab. Studio orders the sample packages by
+the manifest’s `testables` list so that Package Manager can alphabetize `dependencies` without renumbering the demos.
+Use the indices from the actual build log if the catalog changes.
+
+In **Input Lab**, tap **Light** then **Heavy** for Rising strike. Press **Switch** twice to take control of the squad,
+then **Show combo**. Check that the attack reaches every listener. **Clear** empties the buffered input.
 
 To measure CPU and GPU on the same live workload, run the following. `SA comparison` in the app log records both readings,
 the number of visible independent rigs and the submitted vertices. `PHONE Showcase fps` counts three-second windows.
