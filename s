@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)" || exit 1
-LIBS="tl tl.unity tl.unity.ui sv grid-influence sa-motion com.sa.unity sa-inbetween bond py humanoid-clips needle-cs"
+LIBS="tl tl.unity tl.unity.ui sv grid-influence sa-motion com.sa.unity sa-inbetween bond py inp humanoid-clips needle-cs"
 OUT="${STUDIO_LOG_DIR:-$ROOT/Logs/s}"
 
 ok() { printf 'ok  %s\n' "$*"; }
@@ -282,12 +282,13 @@ run_batch_editor() {
 batch() {
   local exe=$1 code; shift
   local -a cmd=("$exe") device=(-nographics)
-  if [ "${1:-}" = --graphics ]; then
-    shift
-    if windows; then device=(-force-d3d11)
+  if [ "${1:-}" = --graphics ] || [ "${1:-}" = --preview ]; then
+    if windows && [ "$1" = --preview ]; then device=(-force-vulkan)
+    elif windows; then device=(-force-d3d11)
     elif [ "$(uname -s)" = Linux ]; then device=(-force-vulkan)
     else device=()
     fi
+    shift
   fi
   if [ -n "${STUDIO_UNITY_TIMEOUT:-}" ]; then
     cmd=(timeout --kill-after=30s "$STUDIO_UNITY_TIMEOUT" "$exe")
@@ -475,11 +476,15 @@ run_tests() {
     code=$?
     if [ "$mode" = EditMode ] && [ "$require_showcase" = 1 ]; then
       required=(
+        Inp.UnityHost.Tests.StarterTests.StarterCreatesLinkedAssetsAndKeepsDesignerEdits
         Studio.MotionMatching.Tests.StudioWalkProgramTests.SeveralWholeCyclesPreserveTheCurrentStepsElapsedTime
         Studio.MotionMatching.Tests.StudioWalkProgramTests.ACorruptClockRecoversOnTheNextUpdate
       )
     elif [ "$mode" = PlayMode ] && [ "$require_showcase" = 1 ]; then
       required=(
+        Studio.Showcase.Tests.InputLabTests.AGamepadDrivesTheGeneratedActionsAndCombo
+        Studio.Showcase.Tests.InputLabTests.BlockClearHoldAndMashReachTheLiveSession
+        Studio.Showcase.Tests.InputLabTests.ShowComboDeliversToEverySquadMember
         Studio.Showcase.Tests.MotionMatchingPlaybackTests.TheMotionMatchingDemoPlaysEveryRequestedGait
         Studio.Showcase.Tests.StudioShowcaseTests.EveryLibraryRunsTogether
         Studio.Showcase.Tests.StudioShowcaseTests.ThePanelDrawsTheLiveNumbers
@@ -563,7 +568,7 @@ previews_batch() {
   local log="$OUT/previews.log"
   check_license || return 1
   echo "Playing every demo scene and recording its preview (a few minutes)."
-  batch "$1" --graphics -executeMethod Studio.Editor.StudioPreviewRecorder.RecordAllThenQuit -logFile "$log"
+  batch "$1" --preview -executeMethod Studio.Editor.StudioPreviewRecorder.RecordAllThenQuit -logFile "$log"
   check_batch_log $? "$log" "Preview recording" || { grep -m 20 'STUDIO_PREVIEW Could not' "$log"; return 1; }
   ok "preview sheets and screenshots are in Logs/previews (log: $log)"
 }
@@ -719,7 +724,7 @@ net() {
   mkdir -p "$OUT"
   git -C "$ROOT" submodule update --init libs/needle-cs > /dev/null 2>&1
   git -C "$ROOT/libs/tl.unity" submodule update --init external/tl-kinds > /dev/null 2>&1
-  for lib in tl tl.unity tl.unity.ui sv grid-influence sa-motion py bond needle-cs; do
+  for lib in tl tl.unity tl.unity.ui sv grid-influence sa-motion py inp bond needle-cs; do
     [ -n "$(git -C "$ROOT/libs/$lib" status --porcelain 2>/dev/null)" ] && bad "$lib has edits: they are tested too"
   done
   echo "Standalone .NET checks at the commits Studio pins (about 30 minutes)."
@@ -731,6 +736,7 @@ net() {
   net_step grid-influence grid-influence sh -c 'dotnet build Gi.slnx -c Release -m:1 -warnaserror && dotnet test Gi.slnx -c Release --no-build'
   net_step sa-motion sa-motion bash eng/verify.sh --no-unity
   net_step py py sh -c 'dotnet build py.slnx -c Release && dotnet test py.slnx -c Release --no-build && dotnet test tests/Py.Tests -c Release -p:PyNetStandard=true'
+  net_step inp inp sh -c 'dotnet build inp.slnx -c Release -warnaserror -p:NuGetAudit=false && dotnet test inp.slnx -c Release --no-build && dotnet run --project samples/Standalone -c Release --no-build && dotnet run --project samples/Studio -c Release -p:NuGetAudit=false'
   if [ ! -f "$ROOT/libs/needle-cs/ref/golden/whistle/test/meta.json" ] || [ ! -f "$ROOT/libs/needle-cs/ref/golden/golden.json" ]; then
     echo "    needle-cs makes its reference answers once with Python (15-25 minutes)"
     net_step needle-cs-ref needle-cs needle_reference "$OUT/needle-venv"

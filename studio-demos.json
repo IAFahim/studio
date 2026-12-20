@@ -39,6 +39,33 @@
       ]
     },
     {
+      "sample": "Input Lab",
+      "scene": "Input Lab",
+      "shows": "One controller can drive either fighter or the whole squad.",
+      "changes": "Matched presses turn gray. Each recipient flashes when it receives a move.",
+      "tryIt": "Press J then K. Switch twice with C and press P to send the combo to 100 units.",
+      "media": [
+        {
+          "kind": "video",
+          "url": "https://github.com/IAFahim/studio/releases/download/media/input-lab-v1.jpg",
+          "title": "Watch",
+          "seconds": 5,
+          "captions": [
+            { "start": 0, "end": 1, "text": "J then K triggers Rising strike" },
+            { "start": 1, "end": 2, "text": "Two switches select the squad" },
+            { "start": 2, "end": 3.1, "text": "One combo reaches 100 units" },
+            { "start": 3.1, "end": 5, "text": "Guard to counter, then tap J three times" }
+          ],
+          "captionAtTop": true
+        },
+        {
+          "kind": "image",
+          "url": "https://github.com/IAFahim/studio/releases/download/media/input-lab-v1.png",
+          "title": "Squad"
+        }
+      ]
+    },
+    {
       "sample": "Py Demo",
       "scene": "Py Demo",
       "shows": "Boxes, balls and capsules fall onto a ramp.",

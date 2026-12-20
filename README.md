@@ -1,8 +1,8 @@
 # Studio
 
 Every library of the stack in one Unity project: **tl** (time), **tl.unity.ui** (screens), **sv** (state),
-**Gi** (space), **SA** (animation), **py** (physics) and **bond** (the glue between them). Open one project, pick a demo, press Play.
-py also runs in plain .NET (see [Outside Unity](#outside-unity)).
+**Gi** (space), **SA** (animation), **py** (physics), **inp** (input and replay) and **bond** (the glue between them). Open one project, pick a demo, press Play.
+Both inp and py also run in plain .NET (see [Outside Unity](#outside-unity)).
 
 ## Designers: start here (no code)
 
@@ -27,6 +27,12 @@ sets up the demos, and opens **Studio Showcase**. Press **Play**.
 - To set up from Unity Hub, run `./s i` from the cloned `studio` folder, then choose **Unity Hub > Add project
   from disk**, select `studio`, and choose **Studio > Set Up All Demos** in Unity.
 - Needle runs in a separate Unity project. In Unity Hub, add `libs/needle-cs/unity/NeedleDemo`.
+
+### Try input in two minutes
+
+Choose **Studio > Build Input Lab** and press **Play**. Press **J** then **K** for Rising strike. Press **C** twice to take control of 100 units, then **P** to supply the same combo to the squad. Every recipient flashes. You can use the on-screen buttons or a gamepad.
+
+Under **Studio > Demos > inp**, use **Moves**, **Controls** and **Lab settings** to edit the combo timing, bindings and squad size. See the [Input Lab walkthrough](docs/designer-guide.md#inp--build-and-tune-a-combo) or [view the squad in Play mode](https://github.com/IAFahim/studio/releases/download/media/input-lab-v1.png).
 
 ### The showcase
 
@@ -69,7 +75,7 @@ The arcade runs Py locally in WebAssembly.
 Each library also has demos of its own. Choose **Studio > Demos**: the Studio window lists them, grouped by library.
 Watch the silent loop just under the title. The captions point out the important moment. **Shows**, **Changes** and **Try it** tell you what to look for and what to change. The buttons below the loop switch between takes and stills. Turn off **Play previews** to pause. The window fetches media for visible cards, keeps downloaded files in `Library/Studio/Previews` and releases textures as you scroll away. Playback pauses while a demo runs. A missing or offline preview shows **No preview**. You can still open the scene. Use **Refresh** to retry.
 
-To refresh previews, close this checkout’s Editor, build the demos with `./s d` and run `./s p` with graphics enabled. `STUDIO_PREVIEW_ONLY=Cards,Hello ./s p` selects matching names. Adjust timing, crops and input in `eng/preview-shots.json`. Coordinates are fractions from the top left of the full frame. Inspect the JPG sheets and corresponding PNGs in `Logs/previews`. The recorder checks for movement before drawing the pointer. Check the log for each successful take before [publishing new media](docs/previews/README.md).
+To refresh previews, close this checkout’s Editor, build the demos with `./s d` and run `./s p` with graphics enabled. The preview recorder uses Vulkan on Windows and Linux. `STUDIO_PREVIEW_ONLY='Input Lab' ./s p` selects just the input demo. Adjust timing, crops and input in `eng/preview-shots.json`. Coordinates are fractions from the top left of the full frame. Inspect the JPG sheets and corresponding PNGs in `Logs/previews`. The recorder checks for movement before drawing the pointer. Check the log for each successful take before [publishing new media](docs/previews/README.md).
 
 Each shot samples 40 frames beginning at `Start` over `Seconds` of game time. `Zoom` sets camera magnification and `ShiftX` and `ShiftY` move the subject horizontally and vertically. `Background` replaces the sky for contrast. `CropX`, `CropY` and `CropWidth` select a rectangle at the original aspect ratio. `Steps` specify keys or a pointer position and button state at a time in seconds. These changes last only for that capture.
 
@@ -161,6 +167,7 @@ On a fresh checkout with the libraries initialized, `./s t` compiles the generat
 | Gi | `libs/grid-influence` | influence fields: emitters, sensors, crowds that steer by the field |
 | SA | `libs/com.sa.unity`, `libs/sa-motion`, `libs/sa-inbetween` | skeletal animation, baked motion and Timeline, motion matching (**Studio > Demos > more demos > Motion Matching Demo**), IK and hit reactions |
 | bond | `libs/bond` | commands and rules, and the playgrounds that put the others together |
+| [inp](https://github.com/IAFahim/inp) | `libs/inp` | fixed-tick input, Timeline windows, possession, combos and rollback. **Studio > Build Input Lab** creates a playable example |
 | py | `libs/py` | deterministic physics: rigid bodies, queries, characters and vehicles. Its Unity package is installed and tested; *Studio > Build Py Demo* shows its rigid bodies and deterministic replay |
 | humanoid-clips | `libs/humanoid-clips` | the characters and animation clips the SA demos play |
 
@@ -186,8 +193,20 @@ made by its Python tools. The first `./s n` makes them
 | SA (`com.sa.unity`) | nothing: it is the Unity runtime (skinning on the GPU, Unity.Mathematics) | all of it |
 | humanoid-clips | nothing: animation assets and their editor | all of it |
 | bond | the core, rule checks, the generator, and the glue to sv, tl, Gi, SA, py and Needle | the ECS systems, the HUD, the playgrounds |
+| inp | recognition, input routing, network tape, prediction, replay and the optional Bond / sv / tl example | action bindings, the Entities adapter, Input Lab and tl window clips |
 | py | all of it: shapes, queries, rigid bodies, joints, characters and vehicles | `com.iafahim.py`: the Entities adapter |
 | needle-cs | the language model runtime and its tool calls | its Unity package and demo |
+
+To run just the input checks after `./s i`, use the following commands from the Studio root.
+
+```sh
+dotnet test libs/inp/inp.slnx -c Release
+dotnet run --project libs/inp/samples/Standalone -c Release
+dotnet run --project libs/inp/samples/Studio -c Release
+dotnet run --project libs/inp/benchmarks/Inp.Bench -c Release -- --network
+```
+
+The Studio example routes a combo to two actors. A Bond rule changes sv Power and starts tl playback. Correcting a late input removes and then reinstates both effects. [See the replay contract](https://github.com/IAFahim/inp/blob/main/docs/studio.md).
 
 What proves they work together, in plain .NET (bond's `tests/Bond.Integration.Tests`):
 

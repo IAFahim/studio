@@ -41,10 +41,13 @@ Who uses it:
 | sa-motion | `libs/sa-motion` | `com.sa.motion.unity`, `com.sa.unity.ik`, `com.sa.unity.reactions`, `com.sa.unity.tl`, `com.sa.unity.layers` | animation: IK, reactions, SA Timeline clips, and motion matching with eight animation layers (`com.sa.unity.layers`, whose `PostAnimBridgeSystem` also reads the Look At Weight, Reaction Drive, Event Marker, Motion Control and Motion Warp clips) |
 | com.sa.unity | `libs/com.sa.unity` | `com.sa.unity` | animation: skeletal playback and skinning |
 | bond | `libs/bond` | `com.bond.unity` | glue: commands, rules, and the playgrounds that join the others |
+| inp | `libs/inp` | `com.iafahim.inp`, `com.iafahim.inp.tl` | Ordered input, independent history per listener, prediction and rollback. The optional host package joins Timeline windows to input. |
 | py | `libs/py` | `com.iafahim.py` | physics: deterministic rigid bodies, queries, characters and vehicles; references no other library (bond's `Sv.Bond` joins it to the rest) |
 | humanoid-clips | `libs/humanoid-clips` | `com.humanoid.clips` | animation assets: the characters and clips the SA demos play |
 | needle-cs | `libs/needle-cs` | none here | the small on-device model; its Unity demo is a separate project (`libs/needle-cs/unity/NeedleDemo`), and `./s n` runs its .NET tests |
-| studio | `Assets/Studio` | `Studio.Editor` (editor only), `Studio.Showcase`, `Studio.PyDemo`, `Studio.MotionMatching`, `Studio.MotionMatching.Editor` (editor only), `Studio.Showcase.Tests` (PlayMode), `Studio.MotionMatching.Tests` (EditMode) | host: lists, imports and builds the demos; the showcase glue; the py demo (the host may reference every library; libraries never reference each other) |
+| studio | `Assets/Studio` | `Studio.Editor` (editor only), `Studio.Showcase`, `Studio.PyDemo`, `Studio.InputLab`, `Studio.MotionMatching`, `Studio.MotionMatching.Editor` (editor only), `Studio.Showcase.Tests` (PlayMode), `Studio.MotionMatching.Tests` (EditMode) | The host lists, imports and builds demos and connects the libraries in the showcase, Py Demo and Input Lab. |
+
+The Input Lab in `Assets/Studio/InputLab` uses the package's starter assets and a Burst system to deliver moves to two fighters or a squad. **Studio > Build Input Lab** creates `Assets/Input Lab` on demand. Keep the generated assets out of Git. Verify the virtual gamepad, check timing, filter controls and fanout in `InputLabTests` after building the scene. Run `dotnet run --project libs/inp/samples/Studio -c Release` for the rollback integration.
 
 `libs/tl.unity` has submodules of its own (`external/`); its Unity package does not need them, so `./s i` does not fetch them.
 

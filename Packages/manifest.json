@@ -3,6 +3,8 @@
     "com.bond.unity": "file:../libs/bond/packages/com.bond.unity",
     "com.gi.entities": "file:../libs/grid-influence/unity/com.gi.entities",
     "com.humanoid.clips": "file:../libs/humanoid-clips/com.humanoid.clips",
+    "com.iafahim.inp": "file:../libs/inp/Packages/com.iafahim.inp",
+    "com.iafahim.inp.tl": "file:../libs/inp/Packages/com.iafahim.inp.tl",
     "com.iafahim.py": "file:../libs/py/unity/com.iafahim.py",
     "com.sa.inbetween.sa": "file:../libs/sa-inbetween/unity/com.sa.inbetween.sa",
     "com.sa.inbetween.sa.timeline": "file:../libs/sa-inbetween/unity/com.sa.inbetween.sa.timeline",
@@ -96,6 +98,8 @@
     "com.sa.unity.layers",
     "com.bond.unity",
     "com.iafahim.py",
+    "com.iafahim.inp",
+    "com.iafahim.inp.tl",
     "com.humanoid.clips",
     "com.sa.inbetween.sa",
     "com.sa.inbetween.sa.timeline"

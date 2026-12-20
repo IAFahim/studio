@@ -95,25 +95,26 @@ if scenario == "all-skipped":
     cases = cases.replace('Passed', 'Skipped')
 if scenario == "inconsistent":
     cases = cases.replace('Passed', 'Failed')
-if arg("-testPlatform").name == "EditMode" and scenario in ("pass", "showcase-skipped", "retreat-missing"):
+if arg("-testPlatform").name == "EditMode" and scenario in ("pass", "showcase-skipped", "retreat-missing", "input-missing"):
     namespace = "Studio.MotionMatching.Tests.StudioWalkProgramTests"
+    cases += '<test-case fullname="Inp.UnityHost.Tests.StarterTests.StarterCreatesLinkedAssetsAndKeepsDesignerEdits" result="Passed" />'
     cases += f'<test-case fullname="{namespace}.SeveralWholeCyclesPreserveTheCurrentStepsElapsedTime" result="Passed" />'
     cases += f'<test-case fullname="{namespace}.ACorruptClockRecoversOnTheNextUpdate" result="Passed" />'
-    counts = counts.replace('total="2"', 'total="4"').replace('passed="1"', 'passed="3"')
-if arg("-testPlatform").name == "PlayMode" and scenario in ("pass", "showcase-skipped", "walk-missing", "retreat-missing"):
+    counts = counts.replace('total="2"', 'total="5"').replace('passed="1"', 'passed="4"')
+if arg("-testPlatform").name == "PlayMode" and scenario in ("pass", "showcase-skipped", "walk-missing", "retreat-missing", "input-missing"):
     namespace = "Studio.Showcase.Tests.StudioShowcaseTests"
     live_numbers = "Skipped" if scenario == "showcase-skipped" else "Passed"
     cases += '<test-case fullname="Studio.Showcase.Tests.MotionMatchingPlaybackTests.TheMotionMatchingDemoPlaysEveryRequestedGait" result="Passed" />'
     cases += f'<test-case fullname="{namespace}.EveryLibraryRunsTogether" result="Passed" />'
     cases += f'<test-case fullname="{namespace}.ThePanelDrawsTheLiveNumbers" result="{live_numbers}" />'
-    counts = counts.replace('total="2"', 'total="5"')
-    if live_numbers == "Skipped":
-        counts = counts.replace('passed="1"', 'passed="3"').replace('skipped="1"', 'skipped="2"')
-    else:
-        counts = counts.replace('passed="1"', 'passed="4"')
+    if scenario != "input-missing":
+        for method in ("AGamepadDrivesTheGeneratedActionsAndCombo", "BlockClearHoldAndMashReachTheLiveSession", "ShowComboDeliversToEverySquadMember"):
+            cases += f'<test-case fullname="Studio.Showcase.Tests.InputLabTests.{method}" result="Passed" />'
     if scenario != "retreat-missing":
         cases += '<test-case fullname="Bond.Unity.Sv.Tl.Tests.PlayMode.BondTimelineUnitPlayModeTests.ARulePlaysTheDesignersTimelineInTheRealSceneAndRewindPutsItBack" result="Passed" />'
-        counts = counts.replace('total="5"', 'total="6"').replace('passed="4"', 'passed="5"').replace('passed="3"', 'passed="4"')
+    passed = cases.count('result="Passed"')
+    skipped = cases.count('result="Skipped"')
+    counts = f'result="Skipped:Ignored" total="{passed + skipped}" passed="{passed}" failed="0" skipped="{skipped}" inconclusive="0"'
 if os.environ.get("GRAPHICS"):
     if "-nographics" in args:
         cases = cases.replace('<test-case result="Skipped" />', '<test-case result="Skipped" fullname="Studio.Gpu.Frame(7)" classname="Studio.Gpu" methodname="Frame"><reason><message>no graphics device (-nographics)</message></reason></test-case>')
@@ -324,7 +325,7 @@ class GateTests(unittest.TestCase):
                 self.assertNotEqual(result.returncode, 0, result.stdout)
         result = self.studio("t")
         self.assertEqual(result.returncode, 0, result.stdout)
-        self.assertIn("3 of 4 passed", result.stdout)
+        self.assertIn("4 of 5 passed", result.stdout)
 
     def test_fixture_teardown_failure_is_reported_even_if_every_case_passed(self):
         xml = self.project / "result.xml"
@@ -378,6 +379,11 @@ class GateTests(unittest.TestCase):
         result = self.studio("ci", TEST_SCENARIO="walk-missing")
         self.assertNotEqual(result.returncode, 0, result.stdout)
         self.assertIn("StudioWalkProgramTests.ACorruptClockRecoversOnTheNextUpdate", result.stdout)
+
+    def test_full_ci_requires_the_input_lab(self):
+        result = self.studio("ci", TEST_SCENARIO="input-missing")
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("InputLabTests.ShowComboDeliversToEverySquadMember", result.stdout)
 
     def test_full_ci_requires_the_bond_retreat_scene(self):
         result = self.studio("ci", TEST_SCENARIO="retreat-missing")

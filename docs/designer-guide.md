@@ -16,6 +16,7 @@ Play the defaults first, make the suggested change in Edit mode and play again. 
 | [com.sa.unity](#comsaunity--play-an-animation-on-an-ecs-character) | An ECS mannequin with a startup animation |
 | [humanoid-clips](#humanoid-clips--swap-a-retargeted-animation) | A different animation on the same humanoid |
 | [py](#py--make-a-body-dynamic-or-static) | Rigid bodies that can be pushed and replayed |
+| [inp](#inp--build-and-tune-a-combo) | A buffered combo that works for a fighter or a squad |
 | [needle-cs](#needle-cs--turn-a-typed-order-into-an-action) | A squad that responds to a typed order |
 | [Combined gameplay](#combined-gameplay--scatter-a-crowd-with-a-button) | A button that makes a moving Leader repel followers |
 
@@ -229,6 +230,26 @@ The [Windows Unity run](https://github.com/IAFahim/studio/actions/runs/505878857
 ![At speed zero the squad stays near the middle of the arena at X 0, Z −2 after accepting the order.](images/needle-hold.png)
 
 ![At speed 7.5 the squad reaches the upper right of the arena at X 9.994, Z 7.994.](images/needle-move.png)
+
+## inp · Build and tune a combo
+
+Choose **Studio > Build Input Lab**, press **Play**, then focus the Game view. You can also use **Studio > Demos > inp > Input Lab** after **Set Up All Demos**. Start with one fighter. Mint history entries are still available. Gray entries have been used or cleared.
+
+| Try | Keyboard | Gamepad | What to watch |
+|---|---|---|---|
+| Rising strike | J then K | West then north | Both presses turn gray. |
+| Flurry | J three times | West three times | Three quick presses trigger one Flurry. |
+| Counter | Hold left Shift and tap K | Hold left shoulder and tap north | The guard must be down first. The on-screen Guard button toggles. |
+| Possess another actor | C | Right shoulder | The highlight moves to the second fighter, then the squad. Buffered moves stay behind. |
+| Supply a combo | P | D-pad up | Two timed presses play automatically. All selected recipients flash. |
+| Clear history | X | D-pad down | Press J, clear, then press K. Heavy fires by itself. |
+| Block attacks | B | D-pad left | A countdown appears. Attacks during the block have no effect. |
+
+**Change the timing.** Stop Play. Choose **Moves** on the Studio card. Expand **Checks > Rising strike > Sequence**. Change **Maximum gap in ticks** on the second step from 30 to 4. Play again and press P. The supplied presses are 14 ticks apart, so the final result is now Heavy. Restore 30 to get Rising strike back. Lookback bounds the entire history the check can see.
+
+**Change the group.** Choose **Lab settings** and change **Squad Size** from 100 to 12. Play, press C twice, then P. The grid now has 12 members. Each receives a Light and a Rising strike. The counter shows 24 delivered hits. Choose **Controls** to rebind keyboard and gamepad actions. Setup keeps these assets and all scene edits.
+
+**Use it in a new scene.** Choose **GameObject > inp > Input session**. That creates a local seat and a session with a separate set of starter assets under `Assets/Input Starter`. To limit a check to a Timeline interval, use a positive Window ID on the rule and the same ID on an **Input/Window** clip. The gameplay host binds playback to the listener and consumes signals. See the [Unity setup](https://github.com/IAFahim/inp/blob/main/docs/unity.md) and [Timeline wiring](https://github.com/IAFahim/inp/blob/main/docs/timeline.md).
 
 ## Combined gameplay · Scatter a crowd with a button
 
