@@ -21,9 +21,15 @@ Play the defaults first, make the suggested change in Edit mode and play again. 
 
 For more mechanics, [push a prop](#push-your-own-prop-with-a-force-clip), [connect a live HUD](#show-live-stats-or-bag-values-on-a-hud), or [spawn unit templates](#spawn-sv-unit-templates-from-a-subscene). Check each recipe’s package requirements first.
 
+### Read the Showcase while it plays
+
+Open **Studio Showcase** and press **Play**. The orange Leader follows the timeline. The blue followers turn toward its influence field. Look at the **tl** tick first, then **Gi** reads and **Bond** followers. When **sv** Health drops, watch the bar and Power values together. This scene runs automatically. Use the recipes below to change each part.
+
+![Studio Showcase at tick 152. The panel shows 600 followers, 40 Health and 10 Power while the crowd moves.](images/showcase.png)
+
 The [Studio graphics run](https://github.com/IAFahim/studio/actions/runs/50581254726) captured the Events, Crowd and Force frames in Unity 7000.0.0a22 using software OpenGL. All six selected graphics tests passed. Two physics tests in that run were fixed and passed in the [Windows integration run](https://github.com/IAFahim/studio/actions/runs/50583211580).
 
-The Motion Matching and Py Demo camera views came from the [Linux](https://github.com/IAFahim/studio/actions/runs/50583970621) and [Windows](https://github.com/IAFahim/studio/actions/runs/50584766911) runs. The [SA Crowd camera](https://github.com/IAFahim/studio/actions/runs/50585898889) waited for all 101 rigs to load. These are individual camera frames. Other views failed in those runs. See [verification](verification.md) for the scope of each check.
+The Motion Matching and Py Demo camera views came from the [Linux](https://github.com/IAFahim/studio/actions/runs/50583970621) and [Windows](https://github.com/IAFahim/studio/actions/runs/50584766911) runs. The [SA Crowd camera](https://github.com/IAFahim/studio/actions/runs/50585898889) waited for all 101 rigs to load. The [Linux panel capture](https://github.com/IAFahim/studio/actions/runs/50590368413) shows the Showcase, Bond and Clip Switcher labels. These frames show the game cameras and available UI Toolkit panels. See [verification](verification.md) for the scope of each check.
 
 [Existing library images](#existing-library-images) show examples of the Timeline Inspector, fields and character playback.
 
@@ -96,6 +102,8 @@ Gi gives the sensor a value or direction. A follower, guard or AI decision needs
 3. Use **Reset**, change `35` to `10` in the rule, **Check** and **Arm rule** again. Select **beast** and use the same buttons. The Hit button grants the smaller boost and the Jump button leaves Power at its baseline. **Revoke** removes an armed rule. **Reset** starts the session and its live rules over.
 4. To keep the rule text ready for the next run, stop Play and select the `BondSvLegoWorld` settings asset with **Bond > Edit Lego Cast Settings**. Set **Starter Rule** under **HUD starts with**. This fills the editor box at startup, where you can check and arm it again.
 
+![The Bond Lego playground. Pick a target at top left, check and arm the rule at top right, then scroll the left column to the input buttons.](images/bond-rules.png)
+
 For a reactive buff, **Reset** and arm `WHEN value Health drops THEN boost_power 20 for 60 frames`. Damage a unit until Health actually decreases. Look for the boost and its expiry in the trace. Damage that only reduces Shield leaves the Health condition false. Keep the two rules separate while tuning so you can tell which one fired.
 
 Use **Bond > Bond Studio** to check sentence rules in Edit mode. A developer adds new verbs, conditions backed by new data, or ports to other systems. [Bond Lego authoring guide](https://github.com/IAFahim/bond/blob/main/unity/BondPlayground/Assets/BondSvPlayground/Designer%20Guide.md)
@@ -113,6 +121,8 @@ Use **Bond > Bond Studio** to check sentence rules in Edit mode. A developer add
 1. Import **Clip Switcher** from **SA Timeline Clips** if needed, then choose **Tools > SA > Build Clip Switcher**. Enter Play. Click `Idle_Loop`, then `Sprint_Loop` in the panel. **Play timeline** restarts the authored sequence after a manual choice.
 2. Set **Blend seconds** on the panel to zero and switch between those clips. The pose changes immediately. Raise the slider and repeat to see the transition. To save a blend for the sequence, stop Play, open `Clip Switcher.playable` and change **Blend Seconds** on a clip on the **Clips** track. Watch that transition on the next run.
 3. If a clip is missing from the panel, check **Choices** on **Clip Switcher Panel** and the rig's **Animation packs**. Each choice must reference a clip available to the rig. **Tools > SA > Reset Clip Switcher Assets…** restores the sample assets after confirmation.
+
+![Clip Switcher playing Idle_Loop. Use Blend seconds above the scrolling clip list to compare transitions, then choose Play timeline.](images/humanoid-clip-switcher.png)
 
 ### Match locomotion with Layers
 
@@ -276,7 +286,7 @@ Each Linux command opens a dedicated Xvfb display.
 
 To reproduce the **Needle** movement comparison, first run `bash tools/fetch.sh` in `libs/needle-cs`. Return to the Studio root. On Windows run `py -3 eng/capture-designer.py --target needle-order "$env:TEMP/needle-order"`. On Linux run `python3 eng/capture-designer.py --target needle-order /tmp/needle-order`. Choose a fresh output path for each run. The launcher checks the model against `tools/ref.lock` and stages only the typed model in an isolated demo. Compare the positions in `manifest.json` with `needle-hold.png` and `needle-move.png`. This check does not exercise the microphone or the optional voice models.
 
-The **scenes** command uses a graphics-enabled batch Editor. It runs Showcase, Motion Matching, Bond Lego, Py Demo and Clip Switcher in Play mode. It waits for scene streaming, reads the Game camera and combines the live UI Toolkit panel when available. Check the actual graphics API and renderer in `manifest.json` along with the camera, UI status and elapsed game time. Unity can fall back from Vulkan to software OpenGL. Use those frames for visual review only. A queue branch starting with `unity-queue/linux/render-` or `unity-queue/windows/render-` requests this capture in the `scenes` artifact folder.
+The **scenes** command uses a graphics-enabled batch Editor. It runs Showcase, Motion Matching, Bond Lego, Py Demo and Clip Switcher in Play mode. It waits for scene streaming, reads the Game camera and combines the live UI Toolkit panel when available. Check the actual graphics API and renderer in `manifest.json` along with the camera, UI status and elapsed game time. The Linux scene capture requests OpenGL Core and one job worker. This combination produced readable labels under Xvfb after earlier batch runs lost letters. These settings affect only that screenshot command. Use the normal test commands for benchmarks. A queue branch starting with `unity-queue/linux/render-` or `unity-queue/windows/render-` requests this capture in the `scenes` artifact folder.
 
 The two interactive commands require a runner account that has completed Editor setup, including review of the Editor Software Terms. The installer can check with `unity terms status`. If Unity opens a consent dialog, leave it to the person installing the Editor.
 

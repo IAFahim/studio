@@ -142,10 +142,23 @@ class XvfbLaunchTests(unittest.TestCase):
                 capture.run_editor(Path("/Unity"), scratch, output, 10, "scenes")
                 command = launch.call_args.args[0]
                 self.assertIn("-batchmode", command)
-                self.assertIn("-force-vulkan", command)
+                self.assertIn("-force-glcore", command)
+                self.assertNotIn("-force-vulkan", command)
+                self.assertEqual(command[command.index("-job-worker-count") + 1], "1")
                 self.assertNotIn("-nographics", command)
                 self.assertNotIn("-quit", command)
                 self.assertIn("StudioSceneCapture.Run", command)
+
+    def test_only_the_linux_ui_panel_capture_restricts_workers(self):
+        for target in ("studio", "needle", "needle-order"):
+            with self.subTest(target=target), tempfile.TemporaryDirectory() as folder:
+                root = Path(folder)
+                with patch.object(capture.sys, "platform", "linux"), patch.object(capture.subprocess, "Popen") as launch:
+                    launch.return_value.wait.return_value = 0
+                    capture.run_editor(Path("/Unity"), root / "clone", root, 10, target)
+                    command = launch.call_args.args[0]
+                    self.assertIn("-force-vulkan", command)
+                    self.assertNotIn("-job-worker-count", command)
 
     def test_windows_scene_capture_runs_only_the_batch_editor(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -162,6 +175,7 @@ class XvfbLaunchTests(unittest.TestCase):
                 self.assertEqual(command[0], str(editor))
                 self.assertIn("-batchmode", command)
                 self.assertIn("-force-d3d11", command)
+                self.assertNotIn("-job-worker-count", command)
                 self.assertIn("StudioSceneCapture.Run", command)
                 self.assertEqual(command[command.index("-projectPath") + 1], str(scratch))
                 self.assertNotIn("-nographics", command)

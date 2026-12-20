@@ -284,8 +284,9 @@ def run_editor(editor, scratch, output, seconds, target="studio"):
     display_file = scratch.parent / "capture-display"
     authority.touch(mode=0o600, exist_ok=False)
     scenes = target in BATCH_HELPERS
+    graphics = ["-force-glcore", "-job-worker-count", "1"] if target == "scenes" else ["-force-vulkan"]
     editor_command = [str(editor), *(["-batchmode"] if scenes else []),
-        "-force-vulkan", "-projectPath", str(scratch),
+        *graphics, "-projectPath", str(scratch),
         "-executeMethod", method,
         "-logFile", str(output / "editor.log"),
     ]

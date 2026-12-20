@@ -17,6 +17,7 @@ Each row identifies the configuration it covers. Different runs have different p
 | [Stealth and crowd](https://github.com/IAFahim/studio/actions/runs/50585898889) | All 17 Stealth EditMode cases passed. Unity saved a moving Sight sensor and preserved the Noise binding. The SA camera captured 101 rigs. The Gi overlay was still unverified in this run. |
 | [Linux scene captures](https://github.com/IAFahim/studio/actions/runs/50587536135) | All five scenes entered Play mode and produced camera frames, including Showcase after the startup fix. Manual review found missing glyphs in batch UI Toolkit panels. A successful capture alone does not verify the labels. |
 | [Panel warm-up](https://github.com/IAFahim/studio/actions/runs/50588610906) | Waiting 25 frames and starting with Clip Switcher still yielded incomplete text on the batch renderer. The Bond command rows have [a PlayMode layout test](https://github.com/IAFahim/bond/pull/76). The [Clip Switcher label colors](https://github.com/IAFahim/sa-motion/pull/35) are set explicitly. Check the text in a desktop Game view. |
+| [Readable Linux UI](https://github.com/IAFahim/studio/actions/runs/50590368413) | OpenGL Core under Xvfb with one job worker produced five camera images. The Showcase, Bond and Clip Switcher panels all passed visual inspection. Only Linux scene screenshots use these settings. |
 | [Gi Game view comparison](https://github.com/IAFahim/studio/actions/runs/50588045579) | The separate [overlay proposal](https://github.com/IAFahim/grid-influence/pull/203) reported 12 Crowd tiles and four Stealth tiles. A standalone camera render showed zero foreground pixels in both scenes. This overlay is outside the Studio pins. Use **Gi > Field Window** for the field recipes. |
 | [Needle movement](https://github.com/IAFahim/studio/actions/runs/50587885780) | Direct3D 11 on an RTX 3060. For `move to 10, 8`, the squad stayed at X 0 and Z −2 with speed zero. At 7.5 it reached X 9.994 and Z 7.994. The guide shows both frames. |
 | [Needle Unity](https://github.com/IAFahim/needle-cs/actions/runs/50584657069) | The [binding and reload change](https://github.com/IAFahim/needle-cs/pull/197) passed 36 fresh-install tests, 63 EditMode tests, eight PlayMode tests and the Editor benchmark. Both IL2CPP and CoreCLR player benchmarks ran. |
@@ -42,8 +43,9 @@ An isolated Walk Program comparison ran the old and bounded clock loops in alter
 | [Earlier combined revision](https://github.com/IAFahim/studio/actions/runs/50580716566) | 219.4 ns/entity | 169.8 ns/entity |
 | [Physics fixture rerun](https://github.com/IAFahim/studio/actions/runs/50583211580) | 195.4 ns/entity | 170.4 ns/entity |
 | [Shape and balance revision](https://github.com/IAFahim/studio/actions/runs/50584766911) | 172.3 ns/entity | 170.8 ns/entity |
+| [Full graphics selection, headless phase](https://github.com/IAFahim/studio/actions/runs/50588154052) | 173.1 ns/entity | 210.1 ns/entity |
 
-The 100k simulation step took about 17 ms by itself. These shared-runner measurements include different library changes. They cannot isolate the effect of one change or predict game FPS.
+The 100k simulation step took about 17 to 21 ms by itself. These shared-runner measurements include different library changes. They cannot isolate the effect of one change or predict game FPS.
 
 ## What the library checks cover
 
