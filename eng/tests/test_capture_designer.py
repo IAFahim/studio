@@ -99,6 +99,27 @@ class XvfbLaunchTests(unittest.TestCase):
         self.assertEqual("/private/Xauthority", env["STUDIO_CAPTURE_XAUTHORITY"])
         self.assertTrue(set(env).isdisjoint({"DISPLAY", "XAUTHORITY", "WAYLAND_DISPLAY", "WAYLAND_SOCKET"}))
 
+    def test_batch_camera_capture_requests_graphics_and_a_separate_helper(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            project = root / "project"
+            scratch = root / "scratch/clone"
+            output = root / "out"
+            output.mkdir()
+            write_project(project, {})
+            capture.copy_project(project, scratch, "scenes")
+            self.assertTrue((scratch / "Assets/Editor/StudioSceneCapture.cs").is_file())
+            self.assertFalse((scratch / "Assets/Editor/StudioDesignerCapture.cs").exists())
+            with patch.object(capture.subprocess, "Popen") as launch:
+                launch.return_value.wait.return_value = 0
+                capture.run_editor(Path("/Unity"), scratch, output, 10, "scenes")
+                command = launch.call_args.args[0]
+                self.assertIn("-batchmode", command)
+                self.assertIn("-force-vulkan", command)
+                self.assertNotIn("-nographics", command)
+                self.assertNotIn("-quit", command)
+                self.assertIn("StudioSceneCapture.Run", command)
+
     def test_timeout_collects_diagnostics_before_killing_the_display(self):
         with tempfile.TemporaryDirectory() as folder:
             private = Path(folder, "private")

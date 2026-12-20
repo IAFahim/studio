@@ -21,6 +21,7 @@ CAPTURE_NAMES = {
     "studio": {"walk-program", "motion-scale", "ui-progress", "gi-profile", "showcase",
                "bond-rules", "py-bodies", "humanoid-clip-switcher"},
     "needle": {"needle-controller"},
+    "scenes": {"showcase", "motion-matching", "bond-rules", "py-bodies", "humanoid-clip-switcher"},
 }
 
 
@@ -58,12 +59,14 @@ def copy_project(source, scratch, target):
             if not package.is_relative_to(source / "libs") or not (package / "package.json").is_file():
                 raise ValueError(f"Initialize the Studio library package at {package}")
             copy(package, scratch / package.relative_to(source))
+    scenes = target == "scenes"
     helpers = scratch / "Assets/Editor"
-    helpers.mkdir(exist_ok=True)
-    with (helpers / "StudioDesignerCapture.cs").open("xb") as destination:
-        if not needle:
+    helpers.mkdir(parents=True, exist_ok=True)
+    name = "StudioSceneCapture.cs" if scenes else "StudioDesignerCapture.cs"
+    with (helpers / name).open("xb") as destination:
+        if target == "studio":
             destination.write(b"#define STUDIO_CAPTURE_TIMELINE\n")
-        destination.write((ROOT / "eng/StudioDesignerCapture.cs").read_bytes())
+        destination.write((ROOT / "eng" / name).read_bytes())
 
 
 @contextmanager
@@ -239,15 +242,16 @@ def inspect_xvfb(name, authority, output):
         library.XCloseDisplay(display)
 
 
-def run_editor(editor, scratch, output, seconds):
+def run_editor(editor, scratch, output, seconds, target="studio"):
     size = f"{RESOLUTION[0]}x{RESOLUTION[1]}"
     display = f"-screen 0 {size}x24 -nolisten tcp"
     authority = scratch.parent / "Xauthority"
     display_file = scratch.parent / "capture-display"
     authority.touch(mode=0o600, exist_ok=False)
-    editor_command = [str(editor),
+    scenes = target == "scenes"
+    editor_command = [str(editor), *(["-batchmode"] if scenes else []),
         "-force-vulkan", "-projectPath", str(scratch),
-        "-executeMethod", "StudioDesignerCapture.Run",
+        "-executeMethod", "StudioSceneCapture.Run" if scenes else "StudioDesignerCapture.Run",
         "-logFile", str(output / "editor.log"),
     ]
     command = ["xvfb-run", "--auto-servernum", "--auth-file", str(authority),
@@ -347,7 +351,7 @@ def main():
     parser.add_argument("output", type=Path, help="new directory outside the source checkout")
     parser.add_argument("--project", type=Path, default=ROOT, help="Studio checkout with initialized libraries")
     parser.add_argument("--target", choices=CAPTURE_NAMES, default="studio",
-                        help="Studio demos after ./s d, or the separate model-free NeedleDemo Inspector")
+                        help="Studio Editor windows, batch camera renders, or the separate NeedleDemo Inspector")
     parser.add_argument("--unity", type=Path, help="absolute path to a licensed Unity executable")
     parser.add_argument("--timeout", type=int, default=900, help="maximum Unity runtime in seconds")
     args = parser.parse_args()
@@ -376,7 +380,7 @@ def main():
             scratch = Path(temp, project.name)
             copy_project(project, scratch, args.target)
             print(f"Capturing {args.target} on Xvfb. Logs and images are in {output}", flush=True)
-            exited = run_editor(editor, scratch, output, args.timeout)
+            exited = run_editor(editor, scratch, output, args.timeout, args.target)
         report = read_manifest(output)
         if exited:
             failed = next((row for row in report["captures"] if row["status"] == "failed"), None)
