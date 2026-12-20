@@ -165,7 +165,7 @@ namespace Studio.AnimationLab
         Bounds bounds;
         Vector4 sheet;
         Vector4 view;
-        bool prepared;
+        bool layoutChanged;
         uint version;
         int frame;
 
@@ -178,7 +178,7 @@ namespace Studio.AnimationLab
         public int DrawVertices { get; private set; }
         public int SkinnedVertices { get; private set; }
         public bool Shadows { get; set; } = true;
-        public bool Ready => prepared;
+        public bool Ready { get; private set; }
         public int Frame => frame;
 
         public CrowdView(World world, CrowdCast cast, AnimationStageSettings settings, Camera camera)
@@ -231,7 +231,9 @@ namespace Studio.AnimationLab
             bool cached = mode == CrowdPlayback.Cached;
             if (count < 0 || independent && count > IndependentLimit)
                 throw new ArgumentOutOfRangeException(nameof(count));
-            prepared = false;
+            bool reuse = Ready && cached == (cache != null);
+            Ready = false;
+            layoutChanged = true;
             cache = null;
             Visible = 0;
             DrawVertices = 0;
@@ -267,7 +269,9 @@ namespace Studio.AnimationLab
             }
             if (independent) poses = Mathf.Min(Visible, poses);
             if (Visible == 0) poses = 0;
-            cast.Resize(cached ? 0 : poses, mode == CrowdPlayback.Burst);
+            int livePoses = cached ? 0 : poses;
+            reuse &= livePoses == cast.Count;
+            cast.Resize(livePoses, mode == CrowdPlayback.Burst);
             if (Visible == 0) return;
             if (cached)
             {
@@ -312,6 +316,7 @@ namespace Studio.AnimationLab
                 DrawVertices += actual * batch.Geometry.vertexCount;
                 if (!cached) SkinnedVertices += batch.PoseCount * batch.Geometry.vertexCount;
             }
+            Ready = reuse;
         }
 
         static void Resize(ref GraphicsBuffer buffer, int count, int stride)
@@ -328,7 +333,7 @@ namespace Studio.AnimationLab
             if (cache != null)
             {
                 var sequence = cast.Sequence;
-                if (!prepared)
+                if (layoutChanged)
                 {
                     Skin(cache.Palette, cache.Addresses);
                     DrawSheet(cache.Length);
@@ -345,7 +350,7 @@ namespace Studio.AnimationLab
                 var bases = world.EntityManager.GetBuffer<CrowdAddress>(cast.Group, true).AsNativeArray().Reinterpret<uint>();
                 if (cast.Count == 0 || bases.Length != cast.Count || bases[0] == 0) return;
                 var layout = world.EntityManager.GetComponentData<CrowdLayout>(cast.Group);
-                if (version != layout.Version || !prepared)
+                if (version != layout.Version || layoutChanged)
                 {
                     foreach (var batch in geometry)
                         if (batch.PoseCount > 0) batch.UpdateAddresses(bases);
@@ -355,7 +360,8 @@ namespace Studio.AnimationLab
                 DrawSheet(cast.Count);
             }
             Graphics.ExecuteCommandBuffer(commands);
-            prepared = true;
+            layoutChanged = false;
+            Ready = true;
             frame++;
         }
 
@@ -390,7 +396,7 @@ namespace Studio.AnimationLab
         public void Draw(float deltaTime, float speed)
         {
             if (cache != null) clock += deltaTime * speed;
-            if (!prepared || Visible == 0) return;
+            if (!Ready || Visible == 0) return;
             foreach (var batch in geometry)
                 if (batch.Actors.Count != 0)
                     Draw(batch, Shadows ? ShadowCastingMode.On : ShadowCastingMode.Off);

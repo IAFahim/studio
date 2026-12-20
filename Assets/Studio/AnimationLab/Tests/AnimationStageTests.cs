@@ -306,6 +306,29 @@ namespace Studio.AnimationLab.Tests
         }
 
         [UnityTest]
+        public IEnumerator ReframingKeepsTheCrowdInTheFirstRenderedFrame()
+        {
+            if (stage.Crowd == null) Assert.Ignore("The formation needs a compute-capable graphics device.");
+            using var target = new RenderTarget(stage.Camera);
+            foreach (var mode in new[] { "shared", "cached" })
+            {
+                stage.SetCount(100);
+                stage.Choose(mode);
+                for (int i = 0; i < 6; i++) yield return null;
+                var crowd = stage.Crowd;
+                Assert.IsTrue(crowd.Ready);
+                int poses = crowd.LivePoses;
+                int frame = crowd.Frame;
+                stage.SetCount(1000);
+                yield return null;
+                Assert.AreEqual(1000, crowd.Visible);
+                Assert.AreEqual(poses, crowd.LivePoses);
+                Assert.Greater(crowd.Frame, frame);
+                target.Save($"Logs/sa-reframe-{mode}.png");
+            }
+        }
+
+        [UnityTest]
         public IEnumerator AutoComparesBothLiveEnginesAndSelectingAnotherWorkloadCancelsTheTest()
         {
             if (stage.Crowd == null) Assert.Ignore("A live engine comparison needs a GPU.");
