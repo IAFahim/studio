@@ -149,17 +149,33 @@ jobs:
         working-directory: ${{ env.STUDIO_CHECKOUT }}
         run: ./s ci | tee "$STUDIO_LOG_DIR/gate.log"
 
-      - name: Capture the designer views on a graphics runner
-        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && runner.os == 'Linux' && startsWith(github.ref, 'refs/heads/unity-queue/linux/capture-') }}
+      - name: Render the playground and verify the graphics tests in the licensed batch Editor
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && runner.os == 'Linux' }}
         working-directory: ${{ env.STUDIO_CHECKOUT }}
         run: |
           grep -q '^ok  Demo build ' "$STUDIO_LOG_DIR/gate.log"
-          python3 eng/capture-designer.py "$STUDIO_LOG_DIR/screenshots"
-
-      - name: Capture the separate NeedleDemo controller inspector
-        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && runner.os == 'Linux' && startsWith(github.ref, 'refs/heads/unity-queue/linux/capture-') }}
-        working-directory: ${{ env.STUDIO_CHECKOUT }}
-        run: python3 eng/capture-designer.py --target needle "$STUDIO_LOG_DIR/needle"
+          version=$(sed -n 's/^m_EditorVersion: //p' ProjectSettings/ProjectVersion.txt | tr -d '\r')
+          exe="${UNITY:-$HOME/Unity/Hub/Editor/$version/Editor/Unity}"
+          export BOND_SCREENSHOT="$STUDIO_LOG_DIR/Bond-playground.png"
+          filters='SvPlaygroundScreenshot;TheCubeIsPushedThereAndBackAndTheCameraFollows;FifteenStrikesInTenSecondsLeaveTheDummyAtTen;TenThousandAndAHundredThousandDancersStepWithoutAllocating;OnAGpuTheMannequinsSkinMovesWhileTheTimelinePlays;TheLayeredMannequinPublishesAnAnimatedSkinPalette'
+          mkdir "$STUDIO_UNITY_LOCK"
+          trap 'rmdir "$STUDIO_UNITY_LOCK"' EXIT
+          code=0
+          env -u WAYLAND_DISPLAY -u WAYLAND_SOCKET XDG_SESSION_TYPE=x11 GDK_BACKEND=x11 timeout --kill-after=1m 25m xvfb-run -a -s '-screen 0 1920x1080x24 -nolisten tcp' "$exe" -batchmode -force-vulkan -projectPath "$PWD" -runTests -testPlatform PlayMode -testFilter "$filters" -testResults "$STUDIO_LOG_DIR/graphics.xml" -logFile "$STUDIO_LOG_DIR/graphics.log" || code=$?
+          for file in Logs/ForceDemo-pushed.png Logs/EventsDemo.png Logs/CrowdDemo-*.png; do
+            if [[ -f "$file" && ! -L "$file" ]]; then cp "$file" "$STUDIO_LOG_DIR/"; fi
+          done
+          test "$code" = 0
+          test -s "$BOND_SCREENSHOT"
+          python3 - "$STUDIO_LOG_DIR/graphics.xml" <<'PY'
+          import xml.etree.ElementTree as ET
+          import sys
+          tests = list(ET.parse(sys.argv[1]).iter("test-case"))
+          for t in tests:
+              print(t.get("name"), t.get("result"))
+          if len(tests) != 6 or any(t.get("result") != "Passed" for t in tests):
+              raise SystemExit("Expected six passing graphics tests")
+          PY
 
       - name: Save generated Unity metadata
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
