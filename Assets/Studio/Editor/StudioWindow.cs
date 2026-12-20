@@ -179,13 +179,12 @@ namespace Studio.Editor
                 return card;
             }
 
+            var buttons = Row();
+            buttons.style.flexWrap = Wrap.Wrap;
             if (scene != null)
             {
-                var row = Row();
-                row.Add(new Label(Path.GetFileNameWithoutExtension(scene)) { style = { minWidth = 200f } });
-                row.Add(EditModeButton("Open", () => OpenScene(scene, false)));
-                row.Add(EditModeButton("Play", () => OpenScene(scene, true)));
-                card.Add(row);
+                buttons.Add(EditModeButton("Open", () => OpenScene(scene, false)));
+                buttons.Add(EditModeButton("Play", () => OpenScene(scene, true)));
             }
 
             if (demo.Scenes.Count == 0)
@@ -193,16 +192,23 @@ namespace Studio.Editor
                     : demo.Readme != null ? "This demo has no scene to build. Its README says how to run it."
                     : "This demo has no scene to build. Its files are in " + demo.Folder + "."));
             if (demo.Readme != null)
-                card.Add(new Button(() => EditorUtility.OpenWithDefaultApp(demo.Readme)) { text = "Read how it works" });
+                buttons.Add(new Button(() => EditorUtility.OpenWithDefaultApp(demo.Readme)) { text = "Read how it works" });
             if (demo.Package != null)
-                card.Add(EditModeButton("Reset Sample...", () => StudioDemos.ResetSample(demo.Package, demo.Title)));
+            {
+                var reset = EditModeButton("Reset Sample...", () => StudioDemos.ResetSample(demo.Package, demo.Title));
+                reset.style.marginLeft = StyleKeyword.Auto;
+                buttons.Add(reset);
+            }
+            if (buttons.childCount > 0) card.Add(buttons);
             return card;
         }
 
         static VisualElement Header(string title, StudioCard entry, string description)
         {
             var card = new VisualElement { name = "studio-card" };
-            card.style.marginBottom = 14;
+            card.style.maxWidth = StudioPreview.MaxWidth + 13;
+            card.style.marginBottom = 18;
+            card.style.flexShrink = 0;
             card.style.paddingLeft = 10;
             card.style.borderLeftWidth = 3;
             card.style.borderLeftColor = new Color(0.35f, 0.64f, 0.9f);
@@ -243,6 +249,7 @@ namespace Studio.Editor
         static Button EditModeButton(string title, System.Action action)
         {
             var button = new Button(action) { text = title };
+            button.style.minWidth = 60;
             button.SetEnabled(!EditorApplication.isPlayingOrWillChangePlaymode);
             return button;
         }

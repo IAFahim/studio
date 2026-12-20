@@ -34,6 +34,7 @@ namespace Studio.Editor
         public string Background;
         public float Zoom = 1f;
         public float ShiftX;
+        public float ShiftY;
         public int Width = 1280;
         public float Start = 1f;
         public float Seconds = 4f;
@@ -290,7 +291,7 @@ namespace Studio.Editor
             var active = RenderTexture.active;
             var camera = Camera.main;
             var previous = camera.targetTexture;
-            var reframe = shot.Zoom != 1f || shot.ShiftX != 0f;
+            var reframe = shot.Zoom != 1f || shot.ShiftX != 0f || shot.ShiftY != 0f;
             try
             {
                 camera.targetTexture = game;
@@ -299,8 +300,16 @@ namespace Studio.Editor
                     var projection = camera.projectionMatrix;
                     projection.m00 *= shot.Zoom;
                     projection.m11 *= shot.Zoom;
-                    if (camera.orthographic) projection.m03 += shot.ShiftX * 2f;
-                    else projection.m02 -= shot.ShiftX * 2f;
+                    if (camera.orthographic)
+                    {
+                        projection.m03 += shot.ShiftX * 2f;
+                        projection.m13 += shot.ShiftY * 2f;
+                    }
+                    else
+                    {
+                        projection.m02 -= shot.ShiftX * 2f;
+                        projection.m12 -= shot.ShiftY * 2f;
+                    }
                     camera.projectionMatrix = projection;
                 }
                 if (frame >= 0) field?.Capture(camera, (float)frame / StudioPreview.Frames);

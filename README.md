@@ -56,7 +56,7 @@ Watch the silent loop just under the title. The captions point out the important
 
 To refresh previews, close this checkout’s Editor, build the demos with `./s d` and run `./s p` with graphics enabled. `STUDIO_PREVIEW_ONLY=Cards,Hello ./s p` selects matching names. Adjust timing, crops and input in `eng/preview-shots.json`. Coordinates are fractions from the top left of the full frame. Inspect the JPG sheets and corresponding PNGs in `Logs/previews`. The recorder checks for movement before drawing the pointer. Check the log for each successful take before [publishing new media](docs/previews/README.md).
 
-Each shot samples 40 frames beginning at `Start` over `Seconds` of game time. `Zoom` sets camera magnification and `ShiftX` moves the subject across the frame. `Background` replaces the sky for contrast. `CropX`, `CropY` and `CropWidth` select a rectangle at the original aspect ratio. `Steps` specify keys or a pointer position and button state at a time in seconds. These changes last only for that capture.
+Each shot samples 40 frames beginning at `Start` over `Seconds` of game time. `Zoom` sets camera magnification and `ShiftX` and `ShiftY` move the subject horizontally and vertically. `Background` replaces the sky for contrast. `CropX`, `CropY` and `CropWidth` select a rectangle at the original aspect ratio. `Steps` specify keys or a pointer position and button state at a time in seconds. These changes last only for that capture.
 
 For the Gi samples, `Field` marks live simulation data on the recording. Read shows the moving motes, Stealth tracks the player, and Territory colors banners by strength while taking one emitter offline at a time. The scene assets stay unchanged.
 

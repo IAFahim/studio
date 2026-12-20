@@ -15,6 +15,7 @@ namespace Studio.Editor
     public sealed class StudioPreview : VisualElement
     {
         public const string Folder = "Logs/previews";
+        public const int MaxWidth = 640;
         public const int FrameWidth = 400;
         public const int FrameHeight = 224;
         public const int Columns = 5;
@@ -30,6 +31,7 @@ namespace Studio.Editor
 
         readonly StudioMediaCache cache;
         readonly StudioMedia[] items;
+        readonly VisualElement strip = new VisualElement();
         readonly Image image = new Image { scaleMode = ScaleMode.ScaleToFit };
         readonly Label placeholder = new Label("No preview") { name = "studio-placeholder" };
         readonly Label caption = new Label { name = "studio-caption", enableRichText = false };
@@ -45,8 +47,8 @@ namespace Studio.Editor
             this.cache = cache ?? StudioMediaCache.Shared;
             items = card?.Playlist().ToArray() ?? Array.Empty<StudioMedia>();
             name = "studio-preview";
-            style.width = FrameWidth;
-            style.maxWidth = Length.Percent(100);
+            style.width = Length.Percent(100);
+            style.maxWidth = MaxWidth;
             style.flexShrink = 0;
             style.marginTop = 4;
             style.marginBottom = 6;
@@ -68,23 +70,27 @@ namespace Studio.Editor
             placeholder.style.top = 0;
             caption.style.backgroundColor = new Color(0.02f, 0.04f, 0.07f, 0.88f);
             caption.style.paddingTop = caption.style.paddingBottom = 5;
+            caption.style.fontSize = 13;
             caption.style.whiteSpace = WhiteSpace.Normal;
             caption.style.display = DisplayStyle.None;
             Add(screen);
             if (items.Length > 1)
             {
-                var strip = new VisualElement();
+                strip.style.marginTop = 3;
                 strip.style.flexDirection = FlexDirection.Row;
                 strip.style.flexWrap = Wrap.Wrap;
                 for (var i = 0; i < items.Length; i++)
                 {
                     var index = i;
                     var item = items[i];
-                    strip.Add(new Button(() => Select(index))
+                    var button = new Button(() => Select(index))
                     {
                         text = string.IsNullOrWhiteSpace(item.title) ? (item.IsVideo ? "Loop " : "Image ") + (index + 1) : item.title,
                         enableRichText = false
-                    });
+                    };
+                    button.style.minWidth = 64;
+                    button.SetEnabled(i != 0);
+                    strip.Add(button);
                 }
                 Add(strip);
             }
@@ -105,7 +111,9 @@ namespace Studio.Editor
         void Select(int index)
         {
             Release();
+            strip[selected].SetEnabled(true);
             selected = index;
+            strip[selected].SetEnabled(false);
             failed = false;
         }
 
