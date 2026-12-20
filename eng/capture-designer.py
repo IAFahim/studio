@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 import argparse
 from contextlib import contextmanager
+import ctypes
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import signal
 import struct
@@ -78,35 +80,199 @@ def unity_lock(source):
         lock.rmdir()
 
 
+def capture_environment(output, authority):
+    size = f"{RESOLUTION[0]}x{RESOLUTION[1]}"
+    env = dict(os.environ, STUDIO_CAPTURE_OUTPUT=str(output), TMPDIR=str(authority.parent),
+               STUDIO_CAPTURE_XAUTHORITY=str(authority), STUDIO_CAPTURE_SIZE=size,
+               XDG_SESSION_TYPE="x11", GDK_BACKEND="x11", QT_QPA_PLATFORM="xcb")
+    for name in ("DISPLAY", "XAUTHORITY", "WAYLAND_DISPLAY", "WAYLAND_SOCKET"):
+        env.pop(name, None)
+    return env
+
+
+def internal_command(entry, *args):
+    return [sys.executable, "-c", "import runpy, sys; sys.exit(runpy.run_path(sys.argv[1])[sys.argv[2]](*sys.argv[3:]))",
+            str(Path(__file__).resolve()), entry, *map(str, args)]
+
+
+def launch_on_xvfb(display_file, authority, output, *editor_command):
+    name = os.environ.get("DISPLAY", "")
+    if not re.fullmatch(r":[0-9]+", name) or os.environ.get("XAUTHORITY") != authority:
+        raise RuntimeError("xvfb-run did not provide the expected local display and private Xauthority file.")
+    with Path(display_file).open("x") as display:
+        display.write(name)
+    print(f"Unity launch on dedicated Xvfb {name} with XDG_SESSION_TYPE={os.environ['XDG_SESSION_TYPE']}", flush=True)
+    result = subprocess.run(editor_command).returncode
+    try:
+        status = read_manifest(Path(output)).get("status")
+    except (OSError, ValueError):
+        status = "unreadable"
+    if result or status != "complete":
+        diagnose_failure(Path(output), Path(display_file), Path(authority),
+                         f"Unity exited with status {result}, capture manifest status {status}")
+    return result
+
+
+def diagnose_failure(output, display_file, authority, reason):
+    try:
+        log = (output / "xvfb-diagnostics.log").open("x", encoding="utf-8")
+    except OSError:
+        return
+    with log:
+        print(reason, file=log, flush=True)
+        try:
+            if not display_file.is_file():
+                print("xvfb-run did not start the Editor wrapper. See xvfb.log and launcher.log.", file=log)
+                return
+            name = display_file.read_text()
+            if not re.fullmatch(r":[0-9]+", name) or not authority.is_file():
+                print("The dedicated Xvfb display or its authority file is unavailable.", file=log)
+                return
+            env = dict(capture_environment(output, authority), DISPLAY=name, XAUTHORITY=str(authority))
+            command = internal_command("inspect_xvfb", name, authority, output / "xvfb-failure.png")
+            result = subprocess.run(command, env=env, stdout=log, stderr=subprocess.STDOUT, timeout=8)
+            if result.returncode:
+                print(f"Xvfb diagnostics exited with status {result.returncode}.", file=log)
+        except (OSError, subprocess.SubprocessError) as error:
+            print(f"Xvfb diagnostics could not finish: {error}", file=log)
+
+
+class XImage(ctypes.Structure):
+    _fields_ = [(name, ctypes.c_int) for name in ("width", "height", "x_offset", "format")] + [
+        ("data", ctypes.c_void_p),
+    ] + [(name, ctypes.c_int) for name in ("byte_order", "bitmap_unit", "bitmap_bit_order", "bitmap_pad",
+                                          "depth", "bytes_per_line", "bits_per_pixel")] + [
+        (name, ctypes.c_ulong) for name in ("red", "green", "blue")
+    ]
+
+
+def load_x11():
+    library = ctypes.CDLL("libX11.so.6")
+    pointer, window, integer = ctypes.c_void_p, ctypes.c_ulong, ctypes.c_int
+    image = ctypes.POINTER(XImage)
+    for name, result, *arguments in (
+        ("XOpenDisplay", pointer, ctypes.c_char_p),
+        ("XCloseDisplay", integer, pointer),
+        ("XDefaultScreen", integer, pointer),
+        ("XRootWindow", window, pointer, integer),
+        ("XDisplayWidth", integer, pointer, integer),
+        ("XDisplayHeight", integer, pointer, integer),
+        ("XGetImage", image, pointer, window, integer, integer, ctypes.c_uint, ctypes.c_uint, window, integer),
+        ("XDestroyImage", integer, image),
+        ("XQueryTree", integer, pointer, window, ctypes.POINTER(window), ctypes.POINTER(window),
+         ctypes.POINTER(ctypes.POINTER(window)), ctypes.POINTER(ctypes.c_uint)),
+        ("XFetchName", integer, pointer, window, ctypes.POINTER(pointer)),
+        ("XFree", integer, pointer),
+    ):
+        function = getattr(library, name)
+        function.restype = result
+        function.argtypes = arguments
+    return library
+
+
+def write_x11_png(image, output):
+    width, height = RESOLUTION
+    if ((image.width, image.height) != RESOLUTION or image.x_offset != 0 or image.format != 2 or
+            image.depth != 24 or image.bits_per_pixel != 32 or image.byte_order != 0 or not image.data or
+            image.bytes_per_line < width * 4 or (image.red, image.green, image.blue) != (0xff0000, 0xff00, 0xff)):
+        raise ValueError("Xvfb diagnostics expected a 24-bit, little-endian BGRX screen image.")
+    raw = ctypes.string_at(image.data, image.bytes_per_line * height)
+    pixels = bytearray(width * 3)
+    rows = bytearray()
+    for y in range(height):
+        start = y * image.bytes_per_line
+        row = raw[start:start + width * 4]
+        pixels[0::3], pixels[1::3], pixels[2::3] = row[2::4], row[1::4], row[0::4]
+        rows.extend(b"\0")
+        rows.extend(pixels)
+
+    def chunk(kind, payload):
+        return struct.pack(">I", len(payload)) + kind + payload + struct.pack(">I", zlib.crc32(kind + payload))
+
+    header = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+    with Path(output).open("xb") as png:
+        png.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
+
+
+def inspect_xvfb(name, authority, output):
+    if (not re.fullmatch(r":[0-9]+", name) or os.environ.get("DISPLAY") != name or
+            os.environ.get("XAUTHORITY") != authority or os.environ.get("STUDIO_CAPTURE_XAUTHORITY") != authority or
+            not Path(authority).is_file()):
+        raise RuntimeError("Xvfb diagnostics require the display and authority from the capture launcher.")
+    library = load_x11()
+    display = library.XOpenDisplay(name.encode())
+    if not display:
+        raise RuntimeError(f"Could not open the dedicated Xvfb display {name}.")
+    try:
+        screen = library.XDefaultScreen(display)
+        root = library.XRootWindow(display, screen)
+        size = library.XDisplayWidth(display, screen), library.XDisplayHeight(display, screen)
+        if size != RESOLUTION:
+            raise ValueError(f"Unexpected dedicated Xvfb screen size: {size}.")
+        print(f"Dedicated Xvfb display {name}, {size[0]}x{size[1]}", flush=True)
+        image = library.XGetImage(display, root, 0, 0, *size, 0xffffff, 2)
+        if not image:
+            raise RuntimeError("Could not read the dedicated Xvfb root image.")
+        try:
+            write_x11_png(image.contents, output)
+        finally:
+            library.XDestroyImage(image)
+        print(f"Diagnostic image: {output}", flush=True)
+        returned_root, parent, count = ctypes.c_ulong(), ctypes.c_ulong(), ctypes.c_uint()
+        windows = ctypes.POINTER(ctypes.c_ulong)()
+        if library.XQueryTree(display, root, ctypes.byref(returned_root), ctypes.byref(parent),
+                              ctypes.byref(windows), ctypes.byref(count)):
+            try:
+                print(f"Top-level X11 windows: {count.value}", flush=True)
+                for index in range(min(count.value, 64)):
+                    title = ctypes.c_void_p()
+                    if library.XFetchName(display, windows[index], ctypes.byref(title)) and title.value:
+                        try:
+                            value = ctypes.string_at(title).decode("utf-8", "replace")
+                            print(f"  0x{windows[index]:x} {value[:500]!r}", flush=True)
+                        finally:
+                            library.XFree(title)
+            finally:
+                if windows:
+                    library.XFree(windows)
+    finally:
+        library.XCloseDisplay(display)
+
+
 def run_editor(editor, scratch, output, seconds):
     size = f"{RESOLUTION[0]}x{RESOLUTION[1]}"
     display = f"-screen 0 {size}x24 -nolisten tcp"
     authority = scratch.parent / "Xauthority"
+    display_file = scratch.parent / "capture-display"
     authority.touch(mode=0o600, exist_ok=False)
-    command = [
-        "xvfb-run", "--auto-servernum", "--auth-file", str(authority), "--server-args", display, str(editor),
+    editor_command = [str(editor),
         "-force-vulkan", "-projectPath", str(scratch),
         "-executeMethod", "StudioDesignerCapture.Run",
         "-logFile", str(output / "editor.log"),
     ]
-    env = dict(os.environ, STUDIO_CAPTURE_OUTPUT=str(output), TMPDIR=str(scratch.parent),
-               STUDIO_CAPTURE_XAUTHORITY=str(authority), STUDIO_CAPTURE_SIZE=size,
-               GDK_BACKEND="x11", QT_QPA_PLATFORM="xcb",
-               WAYLAND_DISPLAY=str(scratch.parent / "no-wayland-display"))
-    env.pop("DISPLAY", None)
-    env.pop("WAYLAND_SOCKET", None)
-    env.pop("XAUTHORITY", None)
+    command = ["xvfb-run", "--auto-servernum", "--auth-file", str(authority),
+               "--server-args", display, "--error-file", str(output / "xvfb.log"),
+               *internal_command("launch_on_xvfb", display_file, authority, output, *editor_command)]
     with (output / "launcher.log").open("wb") as launcher_log:
-        process = subprocess.Popen(command, env=env, stdout=launcher_log, stderr=subprocess.STDOUT,
+        process = subprocess.Popen(command, env=capture_environment(output, authority), stdout=launcher_log, stderr=subprocess.STDOUT,
                                    start_new_session=True)
         try:
-            return process.wait(timeout=seconds)
-        except (subprocess.TimeoutExpired, KeyboardInterrupt):
+            result = process.wait(timeout=seconds)
+            if result:
+                diagnose_failure(output, display_file, authority, f"Capture launcher exited with status {result}")
+            return result
+        except (subprocess.TimeoutExpired, KeyboardInterrupt) as exc:
             try:
-                os.killpg(process.pid, signal.SIGKILL)
-            except ProcessLookupError:
-                pass
-            process.wait()
+                if isinstance(exc, subprocess.TimeoutExpired):
+                    diagnose_failure(output, display_file, authority, f"Unity timed out after {seconds} seconds")
+            finally:
+                try:
+                    os.killpg(process.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                process.wait()
+            if isinstance(exc, subprocess.TimeoutExpired):
+                raise TimeoutError(f"Unity did not exit after {seconds} seconds on Xvfb") from None
             raise
 
 
@@ -230,7 +396,7 @@ def main():
         report.update(status="failed", reason=error)
     (output / "manifest.json").write_text(json.dumps(report, indent=2) + "\n")
     if error:
-        print(f"{error}. See {output / 'manifest.json'}, launcher.log and editor.log when present.", file=sys.stderr)
+        print(f"{error}. See {output / 'manifest.json'} and the launcher, Editor and Xvfb logs in that directory.", file=sys.stderr)
         return 1
     print(f"Captured {len(report['captures'])} images. See {output / 'manifest.json'}.")
     return 0
