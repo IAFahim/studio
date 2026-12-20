@@ -82,20 +82,29 @@
             <ui:VisualElement name="shape-page" class="page hidden">
                 <ui:Label text="Live proportions" class="headline"/>
                 <ui:Label text="Change the skeleton while the motion plays." class="body"/>
-                <ui:Label name="legs-name" text="BOTH LEGS" class="caption"/>
-                <ui:Slider name="legs" low-value="-1" high-value="1" value="0"/>
+                <ui:VisualElement class="leg-controls">
+                    <ui:VisualElement class="leg-column">
+                        <ui:Label name="legs-name" text="BOTH LEGS" class="caption"/>
+                        <ui:Slider name="legs" low-value="-1" high-value="1" value="0"/>
+                    </ui:VisualElement>
+                    <ui:VisualElement name="left-column" class="leg-column">
+                        <ui:Label name="left-name" text="LEFT LEG" class="caption"/>
+                        <ui:Slider name="left-leg" low-value="-1" high-value="1" value="0"/>
+                    </ui:VisualElement>
+                </ui:VisualElement>
                 <ui:Label name="arm-name" text="RIGHT ARM" class="caption"/>
                 <ui:Slider name="arm" low-value="-1" high-value="1" value="0"/>
                 <ui:VisualElement class="row">
                     <ui:Button name="shape-idle" text="Idle"/>
                     <ui:Button name="shape-walk" text="Walk"/>
                     <ui:Button name="shape-run" text="Jog"/>
+                    <ui:Button name="shape-file" text=".saclip"/>
                 </ui:VisualElement>
                 <ui:VisualElement class="row">
                     <ui:Button name="neutral" text="Restore neutral"/>
                     <ui:Button name="turn" text="Side view"/>
                 </ui:VisualElement>
-                <ui:Label text="Pause, adjust a limb, then restore its original length." class="note"/>
+                <ui:Label name="shape-note" class="note"/>
             </ui:VisualElement>
             <ui:VisualElement class="row transport">
                 <ui:Button name="pause" text="Pause" class="major"/>

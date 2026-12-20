@@ -31,3 +31,6 @@
 [submodule "libs/py"]
 	path = libs/py
 	url = https://github.com/IAFahim/py.git
+[submodule "libs/sa-inbetween"]
+	path = libs/sa-inbetween
+	url = https://github.com/IAFahim/sa-inbetween.git

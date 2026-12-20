@@ -1,4 +1,5 @@
 # Cross-library dependencies of the animation and UI integration packages.
+com.sa.inbetween.sa -> com.sa.unity
 com.sa.unity -> com.sa.motion.unity
 com.sa.unity.ik -> com.sa.unity
 com.sa.unity.layers -> com.sa.unity

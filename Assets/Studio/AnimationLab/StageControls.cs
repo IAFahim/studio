@@ -15,6 +15,7 @@ namespace Studio.AnimationLab
         readonly Label status;
         readonly Label fps;
         readonly Label support;
+        readonly Label shapeNote;
         readonly Slider gait;
         readonly Slider step;
         readonly Label height;
@@ -22,6 +23,7 @@ namespace Studio.AnimationLab
         readonly string[] differences = new string[201];
         int millimetres = -1;
         readonly Slider legs;
+        readonly Slider leftLeg;
         readonly Slider arm;
         readonly Dictionary<string, Button> buttons = new Dictionary<string, Button>();
         readonly Dictionary<int, Button> sizes = new Dictionary<int, Button>();
@@ -47,6 +49,7 @@ namespace Studio.AnimationLab
             status = root.Q<Label>("status");
             fps = root.Q<Label>("fps");
             support = root.Q<Label>("support");
+            shapeNote = root.Q<Label>("shape-note");
             gait = root.Q<Slider>("gait");
             step = root.Q<Slider>("step");
             step.highValue = stage.Targets.StepHeight;
@@ -55,6 +58,7 @@ namespace Studio.AnimationLab
             step.SetEnabled(adjustable);
             root.Q<Button>("move-step").SetEnabled(adjustable);
             legs = root.Q<Slider>("legs");
+            leftLeg = root.Q<Slider>("left-leg");
             arm = root.Q<Slider>("arm");
             deck.SetEnabled(false);
             deck.Query<Button>().ForEach(button =>
@@ -74,8 +78,9 @@ namespace Studio.AnimationLab
             }
             step.RegisterValueChangedCallback(change => stage.SetStep(change.newValue));
             gait.RegisterValueChangedCallback(change => stage.SetGait(change.newValue));
-            legs.RegisterValueChangedCallback(change => stage.SetProportions(change.newValue, arm.value));
-            arm.RegisterValueChangedCallback(change => stage.SetProportions(legs.value, change.newValue));
+            legs.RegisterValueChangedCallback(change => stage.SetProportions(change.newValue, arm.value, leftLeg.value));
+            leftLeg.RegisterValueChangedCallback(change => stage.SetProportions(legs.value, arm.value, change.newValue));
+            arm.RegisterValueChangedCallback(change => stage.SetProportions(legs.value, change.newValue, leftLeg.value));
             root.RegisterCallback<PointerDownEvent>(InterruptGuide, TrickleDown.TrickleDown);
             root.RegisterCallback<PointerDownEvent>(StartDrag);
             root.RegisterCallback<PointerMoveEvent>(Drag);
@@ -122,13 +127,15 @@ namespace Studio.AnimationLab
         public bool Measure(out Rect space)
         {
             space = default;
-            var size = new Vector2(Screen.width, Screen.height);
+            var texture = panel.targetTexture;
+            var size = texture ? new Vector2(texture.width, texture.height) : new Vector2(Screen.width, Screen.height);
+            var safeArea = texture ? new Rect(Vector2.zero, size) : Screen.safeArea;
             if (size.x == 0 || size.y == 0) return false;
-            Resized = display != size || Screen.safeArea != safe;
+            Resized = display != size || safeArea != safe;
             if (Resized)
             {
                 display = size;
-                safe = Screen.safeArea;
+                safe = safeArea;
                 if (safe.width <= 0 || safe.height <= 0) safe = new Rect(Vector2.zero, display);
                 bool portrait = size.x < size.y;
                 root.EnableInClassList("portrait", portrait);
@@ -273,20 +280,30 @@ namespace Studio.AnimationLab
             static string Distance(int mm) => $"Right foot planted   ·   {mm * .1f:+0.0;-0.0;0} cm above left";
         }
 
-        public void Proportions(float legLength, float rightArm)
+        public void Proportions(float legLength, float rightArm, float leftAdjustment, bool hasLeftLeg)
         {
             legs.SetValueWithoutNotify(legLength);
+            leftLeg.SetValueWithoutNotify(leftAdjustment);
             arm.SetValueWithoutNotify(rightArm);
-            deck.Q<Label>("legs-name").text = $"BOTH LEGS    {Mathf.Pow(1.25f, legLength):P0}";
-            deck.Q<Label>("arm-name").text = $"RIGHT ARM    {Mathf.Pow(1.3f, rightArm):P0}";
+            deck.Q("left-column").EnableInClassList("hidden", !hasLeftLeg);
+            float ratio = Mathf.Pow(StudioShape.LegFactor, legLength);
+            deck.Q<Label>("legs-name").text = $"BOTH LEGS  {ratio:P0}";
+            deck.Q<Label>("left-name").text = $"LEFT LEG  {ratio * Mathf.Pow(StudioShape.LeftLegFactor, leftAdjustment):P0}";
+            deck.Q<Label>("arm-name").text = $"RIGHT ARM  {Mathf.Pow(StudioShape.ArmFactor, rightArm):P0}";
         }
 
-        public void Shape(int clip, bool side)
+        public void Shape(int clip, bool side, bool baked, bool rejected)
         {
-            On("shape-idle", clip == 0);
-            On("shape-walk", clip == 1);
-            On("shape-run", clip == 2);
+            On("shape-idle", !baked && clip == 0);
+            On("shape-walk", !baked && clip == 1);
+            On("shape-run", !baked && clip == 2);
+            On("shape-file", baked);
             On("turn", side);
+            buttons["shape-file"].SetEnabled(stage.Settings.BakedClip);
+            shapeNote.text = !stage.Settings.BakedClip ? "Assign a .saclip to Baked Clip in Stage settings."
+                : rejected ? "Clip rejected. Check the rig and the .saclip file."
+                : baked ? "SA Inbetween · Baked motion on the live rig."
+                : "Pause to adjust a limb or try the baked .saclip.";
         }
 
         public void Dispose()

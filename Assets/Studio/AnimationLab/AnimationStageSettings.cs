@@ -1,3 +1,4 @@
+using SA.Inbetween.Clips;
 using UnityEngine;
 
 namespace Studio.AnimationLab
@@ -40,6 +41,8 @@ namespace Studio.AnimationLab
         public AnimationClip Dance;
         public AnimationClip Flinch;
         public AnimationClip Spell;
+        [Tooltip("Humanoid .saclip for the Shape page and tour. The builder converts Dance if this is empty.")]
+        public SaClipAsset BakedClip;
         [Min(0.01f)] public float TransitionSeconds = 0.32f;
         [Min(0.01f)] public float ActionFade = 0.11f;
         [Header("Camera")]

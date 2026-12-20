@@ -1,6 +1,8 @@
 using System;
 using System.IO;
 using System.Linq;
+using SA.Inbetween.Clips;
+using SA.Inbetween.Clips.Editor;
 using Unity.Scenes;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -19,10 +21,47 @@ namespace Studio.AnimationLab.Editor
             if (stage) stage.PlayGuide(seconds);
         }
 
+        static byte[] BakeDance(AnimationClip dance)
+        {
+            var cast = SceneManager.GetSceneByPath(Actors);
+            bool preview = !cast.IsValid() || !cast.isLoaded;
+            if (preview) cast = EditorSceneManager.OpenPreviewScene(Actors);
+            try
+            {
+                var model = cast.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<StageActorAuthoring>(true))
+                    .SingleOrDefault(actor => actor.Proportions);
+                if (!model) throw new InvalidOperationException("The Cast scene needs a Shape model.");
+                if (!SaClipConvert.TryConvert(model.gameObject, dance, out var bytes, out var error))
+                    throw new InvalidOperationException("Could not bake the Shape dance. " + error);
+                return bytes;
+            }
+            finally
+            {
+                if (preview) EditorSceneManager.ClosePreviewScene(cast);
+            }
+        }
+
+        static void PrepareBakedClip(AnimationStageSettings settings)
+        {
+            if (settings.BakedClip) return;
+            const string path = Folder + "/Dance.saclip";
+            if (!File.Exists(path))
+            {
+                var bytes = BakeDance(settings.Dance);
+                using (var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write))
+                    stream.Write(bytes, 0, bytes.Length);
+            }
+            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
+            settings.BakedClip = Require<SaClipAsset>(path);
+            EditorUtility.SetDirty(settings);
+            AssetDatabase.SaveAssetIfDirty(settings);
+        }
+
         [MenuItem("Studio/Build Animation Studio")]
         public static void Build()
         {
             BuildActors();
+            PrepareBakedClip(Require<AnimationStageSettings>(Settings));
             if (File.Exists(Scene))
             {
                 var existing = Require<AnimationStageSettings>(Settings);

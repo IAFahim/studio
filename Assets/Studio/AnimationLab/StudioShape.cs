@@ -10,10 +10,18 @@ namespace Studio.AnimationLab
     {
         public const uint LegLengthChannel = 1;
         public const uint RightArmLengthChannel = 2;
+        public const uint LeftLegLengthChannel = 3;
+        public const float LegFactor = 1.25f;
+        public const float ArmFactor = 1.3f;
+        public const float LeftLegFactor = 1.12f;
 
-        public static bool SetSliders(EntityManager manager, Entity rig, float legs, float rightArm)
+        public static bool SetSliders(EntityManager manager, Entity rig, float legs, float rightArm) =>
+            SetSliders(manager, rig, legs, rightArm, 0f, out _);
+
+        public static bool SetSliders(EntityManager manager, Entity rig, float legs, float rightArm, float leftLeg, out bool hasLeftLeg)
         {
-            if (!math.isfinite(legs) || !math.isfinite(rightArm)
+            hasLeftLeg = false;
+            if (!math.isfinite(legs) || !math.isfinite(rightArm) || !math.isfinite(leftLeg)
                 || !manager.Exists(rig) || !manager.HasBuffer<ShapeChannelState>(rig)
                 || !manager.HasComponent<ShapeDefinitionRef>(rig))
                 return false;
@@ -30,6 +38,11 @@ namespace Studio.AnimationLab
                 || channels[legIndex].Id != LegLengthChannel || channels[armIndex].Id != RightArmLengthChannel)
                 return false;
 
+            var leftIndex = ShapeControl.FindChannel(states, LeftLegLengthChannel);
+            hasLeftLeg = (uint)leftIndex < (uint)channels.Length && channels[leftIndex].Id == LeftLegLengthChannel;
+            if (!hasLeftLeg && leftLeg != 0f) return false;
+            if (hasLeftLeg)
+                ShapeControl.SetRequested(states, LeftLegLengthChannel, SliderValue(channels[leftIndex], leftLeg));
             ShapeControl.SetRequested(states, LegLengthChannel, SliderValue(channels[legIndex], legs));
             ShapeControl.SetRequested(states, RightArmLengthChannel, SliderValue(channels[armIndex], rightArm));
             return true;

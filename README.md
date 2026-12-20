@@ -42,7 +42,8 @@ on the panel is live.
 | tl.unity.ui | the panel on the left, which shows all of these numbers |
 
 For [Animation Studio](docs/sa-demos.md), choose **Studio > Demos > com.sa.unity > Showcase and Crowd > Play**.
-Press **Tour** to compare the crowd, motion layers, a moving foot support and live proportions. **Open sample**
+Press **Tour** to see the crowd, motion layers, foot planting on a moving step and a baked dance with live proportions.
+In **Shape**, try **.saclip** or [assign your own clip](docs/sa-demos.md#bring-your-own-baked-motion). **Open sample**
 keeps the original scene available. On Android, choose **SA ›** to switch between the animation demos.
 For the [Android player](docs/android-playtest.md), use the scene indices printed in its build log.
 
@@ -158,7 +159,7 @@ On a fresh checkout with the libraries initialized, `./s t` compiles the generat
 | tl.unity.ui | `libs/tl.unity.ui` | UI Toolkit screens driven by timelines (HUD, menus, inventory, cards) |
 | sv | `libs/sv` | state: stats, events and rules in JSON packs |
 | Gi | `libs/grid-influence` | influence fields: emitters, sensors, crowds that steer by the field |
-| SA | `libs/com.sa.unity`, `libs/sa-motion` | skeletal animation, motion matching (**Studio > Demos > more demos > Motion Matching Demo**), IK and hit reactions |
+| SA | `libs/com.sa.unity`, `libs/sa-motion`, `libs/sa-inbetween` | skeletal animation, baked motion and Timeline, motion matching (**Studio > Demos > more demos > Motion Matching Demo**), IK and hit reactions |
 | bond | `libs/bond` | commands and rules, and the playgrounds that put the others together |
 | py | `libs/py` | deterministic physics: rigid bodies, queries, characters and vehicles. Its Unity package is installed and tested; *Studio > Build Py Demo* shows its rigid bodies and deterministic replay |
 | humanoid-clips | `libs/humanoid-clips` | the characters and animation clips the SA demos play |

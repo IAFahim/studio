@@ -56,7 +56,8 @@ namespace Studio.AnimationLab
             stage.SetProportions(1, -1);
             yield return new WaitForSeconds(seconds * .12f);
             stage.Perform("turn");
-            stage.SetProportions(-1, 1);
+            stage.Perform("shape-file");
+            stage.SetProportions(-1, 1, stage.HasLeftLegAdjustment ? 1 : 0);
             yield return new WaitForSeconds(seconds * .11f);
             stage.Show(StagePage.Crowd);
             Completed = true;

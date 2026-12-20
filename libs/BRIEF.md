@@ -16,7 +16,7 @@ A set of small, engine-portable C# libraries that together run a game's simulati
 | needle-cs | Small on-device model: tokenizer, inference, voice to tool call | vocabulary, weights, activations |
 | sa-inbetween | Clip generation tools and ONNX network glue | tensors, poses |
 
-Each core runs in plain .NET 10 and netstandard2.1 with no Unity. The Unity packages (tl.unity, com.sa.unity, the `unity/` folders) are thin adapters that add Burst, ECS and editor tools. Studio pins every library except sa-inbetween (the `sa` superproject pins that one) and runs them all in one Unity project and in one plain .NET integration run (`./s n`).
+Each core runs in plain .NET 10 and netstandard2.1 with no Unity. The Unity packages (tl.unity, com.sa.unity, the `unity/` folders) are thin adapters that add Burst, ECS and editor tools. Studio pins each library in the table. The Unity project includes the SA Inbetween playback and Timeline packages. The separate [plain .NET integration run](README.md) covers the simulation libraries and Needle.
 
 "God tier" means three things, in this order:
 

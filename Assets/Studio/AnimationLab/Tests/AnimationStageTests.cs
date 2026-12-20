@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using NUnit.Framework;
 using SA;
+using SA.Inbetween.Clips;
 using SA.IK;
 using SA.Reactions;
 using SA.Shape.Unity;
@@ -91,19 +92,263 @@ namespace Studio.AnimationLab.Tests
         }
 
         [UnityTest]
+        public IEnumerator BakedClipAnimatesTheShapeRigAndReleasesItsSlot()
+        {
+            stage.Choose("shape");
+            var root = stage.Controls.rootVisualElement;
+            var button = root.Q<Button>("shape-file");
+            Assert.IsNotNull(button, "The Shape page must offer .saclip playback");
+            Assert.IsTrue(button.enabledInHierarchy, "Rebuild Animation Studio to import the sample clip");
+            int clips = manager.GetBuffer<SharedClipAsset>(stage.Model, true).Length;
+            int layers = manager.GetBuffer<SharedContribution>(stage.Model, true).Length;
+            stage.Choose("shape-file");
+            stage.Choose("shape-file");
+            Assert.IsTrue(button.ClassListContains("on"), root.Q<Label>("shape-note").text);
+            Assert.AreEqual(clips + 1, manager.GetBuffer<SharedClipAsset>(stage.Model, true).Length);
+            Assert.AreEqual(layers + 1, manager.GetBuffer<SharedContribution>(stage.Model, true).Length);
+            yield return new WaitForSeconds(.15f);
+            var first = Current();
+            Assert.AreEqual(clips, first.Clip);
+            Assert.AreEqual(1f, first.Weight);
+            var bones = manager.GetBuffer<BoneEntity>(stage.Model, true).AsNativeArray().ToArray();
+            var pose = bones.Select(b => manager.GetComponentData<LocalTransform>(b.Value).Rotation).ToArray();
+            yield return new WaitForSeconds(.35f);
+            Assert.AreNotEqual(first.Sample, Current().Sample);
+            Assert.IsTrue(bones.Where((bone, i) => math.angle(pose[i],
+                manager.GetComponentData<LocalTransform>(bone.Value).Rotation) > .05f).Any(), "The rig must move");
+            stage.Choose("pause");
+            yield return null;
+            var held = Current();
+            var before = Lengths();
+            root.Q<Slider>("legs").value = 1;
+            yield return new WaitForSeconds(.6f);
+            Assert.That(Current().Sample, Is.EqualTo(held.Sample).Within(.001));
+            Assert.That(Lengths().Zip(before, (a, b) => a - b).Max(), Is.GreaterThan(.03f));
+            foreach (var exit in new[] { "shape-run", "reset", "motion" })
+            {
+                stage.Choose("shape-file");
+                Assert.AreEqual(1f, Current().Weight);
+                stage.Choose(exit);
+                Assert.AreEqual(clips, manager.GetBuffer<SharedClipAsset>(stage.Model, true).Length, exit);
+                Assert.AreEqual(layers, manager.GetBuffer<SharedContribution>(stage.Model, true).Length, exit);
+                Assert.AreEqual(1f, manager.GetBuffer<SharedContribution>(stage.Model, true)[exit == "shape-run" ? 2 : 1].Weight, exit);
+            }
+
+            SharedContribution Current() => manager.GetBuffer<SharedContribution>(stage.Model, true)[layers];
+        }
+
+        [UnityTest]
+        public IEnumerator LeftLegLengthFollowsTheShapeDefinition()
+        {
+            stage.Choose("shape");
+            stage.Choose("pause");
+            yield return new WaitForSeconds(.35f);
+            var root = stage.Controls.rootVisualElement;
+            var left = root.Q<Slider>("left-leg");
+            Assert.IsNotNull(left, "The stock Shape rig needs a separate left leg control");
+            var channels = manager.GetBuffer<ShapeChannelState>(stage.Model, true);
+            if (ShapeControl.FindChannel(channels, StudioShape.LeftLegLengthChannel) < 0)
+            {
+                Assert.AreEqual(DisplayStyle.None, root.Q("left-column").resolvedStyle.display);
+                Assert.IsFalse(StudioShape.SetSliders(manager, stage.Model, 1, 1, 1, out _));
+                Assert.IsTrue(StudioShape.RestoreNeutral(manager, stage.Model));
+                yield break;
+            }
+            Assert.Greater(left.worldBound.width, 90);
+            var before = Lengths();
+            left.value = 1;
+            yield return new WaitForSeconds(1);
+            var onlyLeft = Lengths();
+            AssertLegLengths(before, onlyLeft, StudioShape.LeftLegFactor, 1);
+            root.Q<Slider>("legs").value = 1;
+            yield return new WaitForSeconds(1);
+            AssertLegLengths(before, Lengths(), StudioShape.LegFactor * StudioShape.LeftLegFactor, StudioShape.LegFactor);
+            Assert.AreEqual(1, left.value);
+            stage.Choose("neutral");
+            yield return new WaitForSeconds(1);
+            Assert.AreEqual(0, left.value);
+            Assert.That(Lengths().Zip(before, (a, b) => Mathf.Abs(a - b)).Max(), Is.LessThan(.005f));
+        }
+
+        [UnityTest]
+        public IEnumerator MissingOrRejectedBakedClipKeepsTheSelectedMotion()
+        {
+            var settings = stage.Settings;
+            var copy = Object.Instantiate(settings);
+            var invalid = ScriptableObject.CreateInstance<SaClipAsset>();
+            invalid.Bytes = new byte[] { 1, 2, 3 };
+            try
+            {
+                stage.Settings = copy;
+                copy.BakedClip = null;
+                stage.Choose("shape");
+                var root = stage.Controls.rootVisualElement;
+                var button = root.Q<Button>("shape-file");
+                Assert.IsFalse(button.enabledSelf);
+                stage.Choose("shape-run");
+                stage.Choose("shape-file");
+                Assert.IsTrue(root.Q<Button>("shape-run").ClassListContains("on"));
+                copy.BakedClip = invalid;
+                stage.Choose("shape-file");
+                Assert.IsTrue(button.enabledSelf);
+                Assert.IsFalse(button.ClassListContains("on"));
+                StringAssert.Contains("rejected", root.Q<Label>("shape-note").text);
+                yield return null;
+                Assert.AreEqual(3, manager.GetBuffer<SharedClipAsset>(stage.Model, true).Length);
+                Assert.AreEqual(1f, manager.GetBuffer<SharedContribution>(stage.Model, true)[2].Weight);
+                stage.Choose("shape-walk");
+                StringAssert.DoesNotContain("rejected", root.Q<Label>("shape-note").text);
+            }
+            finally
+            {
+                stage.Settings = settings;
+                Object.Destroy(copy);
+                Object.Destroy(invalid);
+            }
+        }
+
+        void AssertLegLengths(float[] before, float[] current, float left, float right)
+        {
+            var rig = manager.GetComponentData<Rig>(stage.Model).Value;
+            int Index(string name)
+            {
+                int index = Names.Bone(ref rig.Value, new FixedString64Bytes(name));
+                Assert.GreaterOrEqual(index, 0, name);
+                return index;
+            }
+            int hips = Index("pelvis");
+            int leftCalf = Index("calf_l"), leftFoot = Index("foot_l");
+            int rightCalf = Index("calf_r"), rightFoot = Index("foot_r");
+            Assert.Greater(current[hips], before[hips], "KeepBase lifts the hips to compensate for longer legs");
+            for (int i = 0; i < current.Length; i++)
+            {
+                if (i == hips) continue;
+                float scale = i == leftCalf || i == leftFoot ? left : i == rightCalf || i == rightFoot ? right : 1;
+                Assert.That(current[i], Is.EqualTo(before[i] * scale).Within(.005f), $"Bone {i}");
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator ShapeTextAndControlsFitBothOrientations()
+        {
+            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null)
+                Assert.Ignore("Reading the rendered UI needs a graphics device.");
+            stage.Choose("shape");
+            stage.Choose("shape-file");
+            var root = stage.Controls.rootVisualElement;
+            var panel = stage.Controls.panelSettings;
+            var previous = panel.targetTexture;
+            var color = panel.colorClearValue;
+            var clear = panel.clearColor;
+            var scale = panel.scale;
+            try
+            {
+                panel.clearColor = true;
+                panel.colorClearValue = Color.clear;
+                foreach (int width in new[] { 720, 1570, 720 })
+                {
+                    int height = width == 720 ? 1570 : 720;
+                    var target = RenderTexture.GetTemporary(width, height, 24, RenderTextureFormat.ARGB32);
+                    try
+                    {
+                        var prior = RenderTexture.active;
+                        try
+                        {
+                            RenderTexture.active = target;
+                            GL.Clear(true, true, Color.clear);
+                        }
+                        finally
+                        {
+                            RenderTexture.active = prior;
+                        }
+                        panel.targetTexture = target;
+                        root.MarkDirtyRepaint();
+                        var title = root.Q("shape-page").Q<Label>(className: "headline");
+                        float deadline = Time.realtimeSinceStartup + 3;
+                        int lit = 0;
+                        do
+                        {
+                            yield return new WaitForSecondsRealtime(.05f);
+                            var area = root.Q("stage").worldBound.size * panel.scale;
+                            if (Mathf.Abs(area.x - width) <= 2 && Mathf.Abs(area.y - height) <= 2)
+                                lit = TitlePixels(target, title.worldBound, panel.scale);
+                        }
+                        while (lit <= 150 && Time.realtimeSinceStartup < deadline);
+                        Assert.Greater(lit, 150, $"Shape title missing at {width} × {height}");
+                        yield return null;
+                        Assert.Greater(TitlePixels(target, title.worldBound, panel.scale), 150, $"Shape title disappeared at {width} × {height}");
+                        var deck = root.Q("deck").worldBound;
+                        var display = root.Q("stage").worldBound;
+                        Assert.That(display.width * panel.scale, Is.EqualTo(width).Within(2));
+                        Assert.That(display.height * panel.scale, Is.EqualTo(height).Within(2));
+                        Assert.That(deck.xMin, Is.AtLeast(0));
+                        Assert.That(deck.yMin, Is.AtLeast(0));
+                        Assert.LessOrEqual(deck.xMax, display.xMax);
+                        Assert.LessOrEqual(deck.yMax, display.yMax);
+                        var file = root.Q<Button>("shape-file").worldBound;
+                        Assert.Greater(file.width, 60);
+                        Assert.LessOrEqual(file.xMax, deck.xMax);
+                        Assert.LessOrEqual(root.Q("reset").worldBound.yMax, deck.yMax);
+                    }
+                    finally
+                    {
+                        panel.targetTexture = previous;
+                        RenderTexture.ReleaseTemporary(target);
+                    }
+                }
+            }
+            finally
+            {
+                panel.colorClearValue = color;
+                panel.clearColor = clear;
+                panel.scale = scale;
+            }
+        }
+
+        static int TitlePixels(RenderTexture target, Rect title, float scale)
+        {
+            int width = Mathf.FloorToInt(title.width * scale);
+            int height = Mathf.FloorToInt(title.height * scale);
+            Assert.Greater(width, 50);
+            Assert.Greater(height, 15);
+            var active = RenderTexture.active;
+            var image = new Texture2D(width, height, TextureFormat.RGBA32, false);
+            try
+            {
+                RenderTexture.active = target;
+                var origin = new Vector2(Mathf.Round(title.xMin * scale), target.height - Mathf.Round(title.yMax * scale));
+                image.ReadPixels(new Rect(origin, new Vector2(width, height)), 0, 0);
+                return image.GetPixels32().Count(pixel => pixel.r > 180 && pixel.g > 180 && pixel.b > 180);
+            }
+            finally
+            {
+                RenderTexture.active = active;
+                Object.Destroy(image);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator TourVisitsAllPagesAndYieldsToManualControls()
         {
             var root = stage.Controls.rootVisualElement;
             stage.PlayGuide(3.5f);
             Assert.That(root.Q<Button>("guide").text, Is.EqualTo("Stop"));
             int visited = 0;
+            bool playedFile = false;
             float deadline = Time.realtimeSinceStartup + 12;
             while (stage.Guiding && Time.realtimeSinceStartup < deadline)
             {
                 visited |= 1 << (int)stage.Page;
+                if (stage.Page == StagePage.Shape && root.Q<Button>("shape-file").ClassListContains("on"))
+                {
+                    playedFile = true;
+                    if (stage.HasLeftLegAdjustment) Assert.AreEqual(1f, root.Q<Slider>("left-leg").value);
+                }
                 yield return null;
             }
             Assert.AreEqual(15, visited);
+            Assert.IsTrue(playedFile, "The tour should play the assigned .saclip");
+            Assert.AreEqual(3, manager.GetBuffer<SharedClipAsset>(stage.Model, true).Length);
             Assert.AreEqual(StagePage.Crowd, stage.Page);
             Assert.IsFalse(stage.Guiding);
             stage.Choose("guide");

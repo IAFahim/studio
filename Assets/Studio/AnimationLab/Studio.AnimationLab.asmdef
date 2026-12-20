@@ -3,6 +3,7 @@
   "rootNamespace": "Studio.AnimationLab",
   "references": [
     "SA.Runtime",
+    "SA.Inbetween.Clips",
     "SA.IK",
     "SA.Motion.Unity",
     "SA.Reactions",

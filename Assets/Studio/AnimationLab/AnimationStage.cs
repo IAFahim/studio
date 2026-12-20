@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using SA;
+using SA.Inbetween.Clips;
 using SA.Reactions;
 using Unity.Collections;
 using Unity.Entities;
@@ -72,8 +73,8 @@ namespace Studio.AnimationLab
         bool shadow = true;
         bool slow;
         int clip;
-        float legs;
-        float arm;
+        SaClipHandle baked;
+        bool clipRejected;
 
         public Entity Hero { get; private set; }
         public Entity Model { get; private set; }
@@ -92,6 +93,7 @@ namespace Studio.AnimationLab
         public bool Geometry { get; private set; }
         public bool HighDetail { get; private set; }
         public bool Paused { get; private set; }
+        public bool HasLeftLegAdjustment { get; private set; }
         public bool Ready => Motion != null;
         public bool Guiding => guide != null && guide.Running;
         public bool GuideCompleted => guide != null && guide.Completed;
@@ -190,6 +192,7 @@ namespace Studio.AnimationLab
 
         public void Show(StagePage page)
         {
+            if (page != StagePage.Shape && baked.IsValid) SetClip(1);
             Page = page;
             if (page != StagePage.Targets) StudioTargets.Disable(manager, Hero);
             bool shaped = page == StagePage.Shape;
@@ -270,18 +273,43 @@ namespace Studio.AnimationLab
             Refresh();
         }
 
-        public void SetProportions(float legLength, float rightArm)
+        public void SetProportions(float legLength, float rightArm, float leftLeg = 0)
         {
-            legs = Mathf.Clamp(legLength, -1, 1);
-            arm = Mathf.Clamp(rightArm, -1, 1);
-            if (!StudioShape.SetSliders(manager, Model, legs, arm)) panel.Message("Check the two Shape channels on the model.");
-            panel.Proportions(legs, arm);
+            var legs = Mathf.Clamp(legLength, -1, 1);
+            var arm = Mathf.Clamp(rightArm, -1, 1);
+            var left = Mathf.Clamp(leftLeg, -1, 1);
+            if (!StudioShape.SetSliders(manager, Model, legs, arm, left, out bool hasLeftLeg))
+            {
+                panel.Message("Check the Shape channels on the model.");
+                return;
+            }
+            HasLeftLegAdjustment = hasLeftLeg;
+            panel.Proportions(legs, arm, left, hasLeftLeg);
+        }
+
+        void PlayBaked()
+        {
+            if (Page != StagePage.Shape || baked.IsValid || !Settings.BakedClip) return;
+            clipRejected = !SaClipRuntime.TryAttach(manager, Model, Settings.BakedClip.Bytes, true, true, out baked, out _);
+        }
+
+        void ReleaseBaked()
+        {
+            if (!baked.IsValid) return;
+            SaClipRuntime.Detach(manager, Model, baked);
+            baked = default;
         }
 
         void SetClip(int index)
         {
-            if (StudioShape.SelectClip(manager, Model, index)) clip = index;
-            else panel.Message("Assign Idle, Walk and Jog to the Shape family.");
+            if (!StudioShape.SelectClip(manager, Model, index))
+            {
+                panel.Message("Assign Idle, Walk and Jog to the Shape family.");
+                return;
+            }
+            ReleaseBaked();
+            clipRejected = false;
+            clip = index;
         }
 
         public void Aim(Vector2 screen)
@@ -412,6 +440,7 @@ namespace Studio.AnimationLab
                 case "shape-idle": SetClip(0); break;
                 case "shape-walk": SetClip(1); break;
                 case "shape-run": SetClip(2); break;
+                case "shape-file": PlayBaked(); break;
                 case "neutral": SetProportions(0, 0); break;
                 case "turn": side = !side; dirty = true; break;
                 default: return;
@@ -436,7 +465,7 @@ namespace Studio.AnimationLab
             }
             else if (Page == StagePage.Motion) panel.Playback(Motion);
             else if (Page == StagePage.Targets) panel.Aim(tracking, look, reach, plant, feet, movingStep);
-            else panel.Shape(clip, side);
+            else panel.Shape(clip, side, baked.IsValid, clipRejected);
             Sun.shadows = shadow ? LightShadows.Hard : LightShadows.None;
             StudioShape.SetSpeed(manager, Model, Page == StagePage.Shape ? Rate : 0);
         }
@@ -513,6 +542,7 @@ namespace Studio.AnimationLab
             Crowd?.Dispose();
             cast?.Dispose();
             if (world == null || !world.IsCreated) return;
+            ReleaseBaked();
             heroes.Dispose();
             models.Dispose();
         }

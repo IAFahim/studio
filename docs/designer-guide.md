@@ -173,7 +173,9 @@ For game-controlled blends or decisions, use an existing Timeline or Layers driv
 ### Explore Animation Studio
 
 Press **Play** on **Showcase and Crowd**. Take the **Tour** or open **IK**, drag the target and try **Inspect > Move step**.
-In **Shape**, pause a jog and change the leg length. In **Crowd**, choose **1k**, then **Auto** to compare CPU and GPU
+In **Shape**, choose **.saclip** to play a baked dance, then pause it. Adjust **Both legs** and **Left leg** independently.
+To try your own performance, [assign a baked motion](sa-demos.md#bring-your-own-baked-motion) to the stage.
+In **Crowd**, choose **1k**, then **Auto** to compare CPU and GPU
 animation on the current device. The [animation guide](sa-demos.md) explains all four pages, the counters and settings.
 
 ### Change the size of the original sample crowd and remove a gesture

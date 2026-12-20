@@ -4,6 +4,8 @@
   "references": [
     "Studio.AnimationLab",
     "SA.Runtime",
+    "SA.Inbetween.Clips",
+    "SA.Inbetween.Clips.Editor",
     "SA.Editor",
     "SA.IK",
     "SA.Motion.Unity",

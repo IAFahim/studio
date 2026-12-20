@@ -38,6 +38,23 @@
         "com.unity.mathematics": "1.3.1"
       }
     },
+    "com.sa.inbetween.sa": {
+      "version": "file:../libs/sa-inbetween/unity/com.sa.inbetween.sa",
+      "depth": 0,
+      "source": "local",
+      "dependencies": {
+        "com.sa.unity": "0.3.7"
+      }
+    },
+    "com.sa.inbetween.sa.timeline": {
+      "version": "file:../libs/sa-inbetween/unity/com.sa.inbetween.sa.timeline",
+      "depth": 0,
+      "source": "local",
+      "dependencies": {
+        "com.sa.inbetween.sa": "0.10.0",
+        "com.unity.timeline": "6.7.0"
+      }
+    },
     "com.sa.motion.unity": {
       "version": "file:../libs/sa-motion/packages/com.sa.motion.unity",
       "depth": 0,

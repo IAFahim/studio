@@ -158,18 +158,26 @@ namespace Studio.AnimationLab.Editor
             var leftFoot = Bone(HumanBodyBones.LeftFoot);
             var rightFoot = Bone(HumanBodyBones.RightFoot);
             var hips = Bone(HumanBodyBones.Hips);
-            Stretch(Bone(HumanBodyBones.LeftUpperLeg), Bone(HumanBodyBones.LeftLowerLeg), 0, 1.25f);
-            Stretch(Bone(HumanBodyBones.LeftLowerLeg), leftFoot, 0, 1.25f);
-            Stretch(Bone(HumanBodyBones.RightUpperLeg), Bone(HumanBodyBones.RightLowerLeg), 0, 1.25f);
-            Stretch(Bone(HumanBodyBones.RightLowerLeg), rightFoot, 0, 1.25f);
-            Stretch(Bone(HumanBodyBones.RightUpperArm), Bone(HumanBodyBones.RightLowerArm), 1, 1.3f);
-            Stretch(Bone(HumanBodyBones.RightLowerArm), Bone(HumanBodyBones.RightHand), 1, 1.3f);
+            Stretch(Bone(HumanBodyBones.LeftUpperLeg), Bone(HumanBodyBones.LeftLowerLeg), 0, StudioShape.LegFactor);
+            Stretch(Bone(HumanBodyBones.LeftLowerLeg), leftFoot, 0, StudioShape.LegFactor);
+            Stretch(Bone(HumanBodyBones.RightUpperLeg), Bone(HumanBodyBones.RightLowerLeg), 0, StudioShape.LegFactor);
+            Stretch(Bone(HumanBodyBones.RightLowerLeg), rightFoot, 0, StudioShape.LegFactor);
+            Stretch(Bone(HumanBodyBones.RightUpperArm), Bone(HumanBodyBones.RightLowerArm), 1, StudioShape.ArmFactor);
+            Stretch(Bone(HumanBodyBones.RightLowerArm), Bone(HumanBodyBones.RightHand), 1, StudioShape.ArmFactor);
+
+            Stretch(Bone(HumanBodyBones.LeftUpperLeg), Bone(HumanBodyBones.LeftLowerLeg), 2, StudioShape.LeftLegFactor);
+            Stretch(Bone(HumanBodyBones.LeftLowerLeg), leftFoot, 2, StudioShape.LeftLegFactor);
 
             return "{\n"
                 + $"  \"schemaVersion\": 1,\n  \"targetRigId\": \"{SharedFamilyBake.ToHex(target)}\",\n"
                 + "  \"units\": \"metres\",\n  \"up\": \"+Y\",\n  \"grounding\": \"KeepBase\",\n"
                 + ArrayProperty("supports", new[] { Support(leftFoot, HumanBodyBones.LeftToes), Support(rightFoot, HumanBodyBones.RightToes) }) + ",\n"
-                + ArrayProperty("channels", new[] { Channel(StudioShape.LegLengthChannel, "Leg length"), Channel(StudioShape.RightArmLengthChannel, "Right arm length") }) + ",\n"
+                + ArrayProperty("channels", new[]
+                {
+                    Channel(StudioShape.LegLengthChannel, "Leg length"),
+                    Channel(StudioShape.RightArmLengthChannel, "Right arm length"),
+                    Channel(StudioShape.LeftLegLengthChannel, "Left leg length")
+                }) + ",\n"
                 + ArrayProperty("offsetEffects", offsets) + ",\n"
                 + ArrayProperty("skinEffects", skin) + ",\n"
                 + ArrayProperty("skinFrames", frames) + "\n}\n";

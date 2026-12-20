@@ -15,7 +15,7 @@ What to build next and the rules for it: [BRIEF.md](BRIEF.md).
 | sa-motion | https://github.com/IAFahim/sa-motion.git | animation: motion, sampling, shape, balance | `SA.Motion.sln` |
 | py | https://github.com/IAFahim/py.git | physics: rigid bodies, queries, characters, vehicles, snapshots | `py.slnx` |
 | needle-cs | https://github.com/IAFahim/needle-cs.git | small tool-calling model, voice to tool call | `src/`, `tests/` (no solution file) |
-| sa-inbetween | https://github.com/IAFahim/sa-inbetween.git | clip generation tools and apps | `SA.Inbetween.sln` (not a studio submodule: the `sa` superproject pins it, so there is no `libs/sa-inbetween` here) |
+| sa-inbetween | https://github.com/IAFahim/sa-inbetween.git | clip generation tools and apps | `SA.Inbetween.sln` (Studio uses its clip and Timeline packages) |
 
 Unity only (no .NET core to speed up here): https://github.com/IAFahim/tl.unity.git, https://github.com/IAFahim/tl.unity.ui.git, https://github.com/IAFahim/com.sa.unity.git, https://github.com/IAFahim/humanoid-clips.git. The Unity project that runs them all: https://github.com/IAFahim/studio.git.
 
@@ -33,7 +33,7 @@ Use the .NET 10 SDK. Read each repo's `AGENTS.md` first: it holds that repo's fu
 | py | `dotnet build py.slnx -c Release`, `dotnet test py.slnx -c Release --no-build`, `dotnet test tests/Py.Tests -c Release -p:PyNetStandard=true`, goldens: `dotnet tools/Py.Golden/bin/Release/net10.0/Py.Golden.dll -w 4 -o /tmp/g` against `tests/Py.Tests/Golden` | `benchmarks/Py.Micro`, `Py.Bench`, `Py.Character.Bench`, `Py.Vehicles.Bench` (BenchmarkDotNet); `dotnet run -c Release --project tools/Py.Audit` must print 0 missing |
 | needle-cs | `tools/fetch.sh`, then `dotnet test tests/Needle.Tests -c Release` | `needle bench-e2e …`, compared with `tools/bench_ab.py` |
 
-Studio's own plain .NET integration run is `./s n` from the studio root. At the commits studio pins, it runs each library's standalone .NET checks (tl, tl.unity's plain generator, tl.unity.ui's `com.tl.ui`, sv, Gi, sa-motion, py, needle-cs, bond), then bond's `SynergyFrameTests` and `UnitySmokeParityTests` (the libraries in one frame, and the Unity Editor's smoke line), then checks that bond's `eng/siblings.lock` names studio's pins. It needs every submodule, py included, and a .NET SDK 10.0.4xx.
+Studio's own plain .NET integration run is `./s n` from the studio root. Studio runs the following standalone .NET checks at the pinned commits (tl, tl.unity's plain generator, tl.unity.ui's `com.tl.ui`, sv, Gi, sa-motion, py, needle-cs, bond), then bond's `SynergyFrameTests` and `UnitySmokeParityTests` (the libraries in one frame, and the Unity Editor's smoke line), then checks that bond's `eng/siblings.lock` names studio's pins. It needs every submodule, py included, and a .NET SDK 10.0.4xx. Studio tests the Inbetween clip and Timeline adapters through Unity. The generation tools have their own checks in [sa-inbetween](https://github.com/IAFahim/sa-inbetween).
 
 ## Rules for speed work
 

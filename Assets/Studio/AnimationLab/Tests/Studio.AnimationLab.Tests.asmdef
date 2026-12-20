@@ -6,6 +6,7 @@
     "Studio.MotionMatching",
     "SA.Layers",
     "SA.Runtime",
+    "SA.Inbetween.Clips",
     "SA.IK",
     "SA.Motion.Unity",
     "SA.Reactions.Character",
