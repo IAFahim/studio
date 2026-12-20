@@ -52,7 +52,9 @@ the same bits. Every object with a **Py Body** component under the **Py Demo** o
 by its scale, and a Mass of 0 makes it static, so you can duplicate, move and retune bodies with no code.
 
 Each library also has demos of its own. Choose **Studio > Demos**: the Studio window lists them, grouped by library.
-Click **Play** next to one.
+Watch the silent four-second loop above **Open** and **Play** to choose a demo. Turn off **Play previews** to pause the loops. Only visible cards load frames, and playback pauses while a demo runs.
+
+To refresh previews, close this checkout’s Editor, build the demos with `./s d` and run `./s p` with graphics enabled. `STUDIO_PREVIEW_ONLY=Cards,Hello ./s p` selects matching names. Adjust timing, crops and input in `eng/preview-shots.json`. Coordinates are fractions from the top left of the full frame. Inspect the JPG sheets under `Assets/Studio/Editor/Previews` and the corresponding PNGs under `Logs/previews`. The recorder checks for movement before drawing the pointer and keeps the previous sheet when a capture fails.
 
 **Set Up All Demos** imports missing samples and builds demos that have no generated files yet. It runs only the
 **Build** menu items of the imported samples, never their Reset or Export items. Use

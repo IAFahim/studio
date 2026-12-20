@@ -1,0 +1,49 @@
+{
+  "Shots": [
+    { "Preview": "tl.unity - Hello", "Width": 960, "Start": 0, "Seconds": 5 },
+    { "Preview": "tl.unity - Control Demo", "Width": 960, "Start": 0, "Seconds": 4 },
+    { "Preview": "tl.unity - Force Demo", "Width": 960, "Start": 0, "Seconds": 6 },
+    { "Preview": "tl.unity - Inventory Demo", "Width": 960, "Start": 0, "Seconds": 9 },
+    { "Preview": "tl.unity - Stats Demo", "Width": 800, "Start": 0, "Seconds": 10 },
+    { "Preview": "tl.unity - Many At Once", "Width": 1600, "Start": 0, "Seconds": 5, "CropX": 0.22, "CropY": 0.15, "CropWidth": 0.56 },
+    { "Preview": "grid-influence - Read", "Start": 0, "Seconds": 8, "CropX": 0.1, "CropY": 0.1, "CropWidth": 0.8 },
+    { "Preview": "grid-influence - Territory", "Start": 0, "Seconds": 8, "Width": 800 },
+    { "Preview": "grid-influence - Stealth", "Start": 0, "Seconds": 5, "Width": 800, "Steps": [
+      { "At": -0.1, "Keys": "D" }, { "At": 1.3, "Keys": "W LeftShift" }, { "At": 3, "Keys": "A" }
+    ] },
+    { "Preview": "py - Py Demo", "Start": 0, "Seconds": 3 },
+    { "Preview": "py - Playground", "Start": 0, "Seconds": 5, "Steps": [
+      { "At": 0, "Keys": "UpArrow W" }, { "At": 1.5, "Keys": "UpArrow W Space" }, { "At": 1.7, "Keys": "UpArrow W" }, { "At": 3, "Keys": "W" }
+    ] },
+    { "Preview": "more demos - ReactionsDemoUAL", "Seconds": 5, "Steps": [
+      { "At": 0.25, "Keys": "Digit2" }, { "At": 0.4 }, { "At": 2.1, "Keys": "Digit4" }, { "At": 2.3 }
+    ] },
+    { "Preview": "more demos - Motion Matching Demo", "Start": 2, "Seconds": 7, "CropX": 0.24, "CropY": 0.27, "CropWidth": 0.52 },
+    { "Preview": "sa-motion - Clip Switcher", "Seconds": 9 },
+    { "Preview": "tl.unity.ui - Basics", "CropWidth": 0.46, "Steps": [
+      { "At": 0.2, "Pointer": true, "X": 0.06, "Y": 0.07 },
+      { "At": 0.5, "Pointer": true, "X": 0.06, "Y": 0.07, "Press": true },
+      { "At": 0.7, "Pointer": true, "X": 0.06, "Y": 0.07 },
+      { "At": 1.8, "Pointer": true, "X": 0.06, "Y": 0.2 },
+      { "At": 2.1, "Pointer": true, "X": 0.06, "Y": 0.2, "Press": true },
+      { "At": 2.3, "Pointer": true, "X": 0.06, "Y": 0.2 }
+    ] },
+    { "Preview": "tl.unity.ui - Hud", "CropWidth": 0.58, "Seconds": 6 },
+    { "Preview": "tl.unity.ui - Inventory", "CropWidth": 0.72, "Seconds": 7 },
+    { "Preview": "tl.unity.ui - Cards", "Steps": [
+      { "At": 0, "Pointer": true, "X": 0.42, "Y": 0.89 },
+      { "At": 0.3, "Pointer": true, "X": 0.42, "Y": 0.89, "Press": true },
+      { "At": 1.1, "Pointer": true, "X": 0.4, "Y": 0.42 },
+      { "At": 1.8, "Pointer": true, "X": 0.54, "Y": 0.89 },
+      { "At": 2, "Pointer": true, "X": 0.54, "Y": 0.89, "Press": true },
+      { "At": 2.8, "Pointer": true, "X": 0.6, "Y": 0.48 }
+    ] },
+    { "Preview": "tl.unity.ui - Menu", "CropX": 0.28, "CropY": 0.28, "CropWidth": 0.44, "Steps": [
+      { "At": 0, "Pointer": true, "X": 0.47, "Y": 0.5 },
+      { "At": 0.6, "Pointer": true, "X": 0.5, "Y": 0.56, "Press": true },
+      { "At": 0.8, "Pointer": true, "X": 0.5, "Y": 0.56 },
+      { "At": 2, "Pointer": true, "X": 0.5, "Y": 0.61, "Press": true },
+      { "At": 2.2, "Pointer": true, "X": 0.5, "Y": 0.61 }
+    ] }
+  ]
+}

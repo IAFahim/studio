@@ -41,7 +41,7 @@ namespace Studio.Editor
     [Serializable]
     public sealed class StudioPreviewShots
     {
-        public const string AssetPath = StudioPreview.Folder + "/Shots.json";
+        public const string AssetPath = "eng/preview-shots.json";
         public List<StudioPreviewShot> Shots = new List<StudioPreviewShot>();
 
         public static StudioPreviewShots Load() =>
@@ -77,7 +77,10 @@ namespace Studio.Editor
         float startTime;
         int lastGameFrame;
         int nextFrame;
+        readonly Action<RenderTexture, int, Vector2, bool, bool> render = GameRenderer();
+        RenderTexture game;
         Texture2D sheet;
+        byte[] screenshotBytes;
         Color32[] firstPixels;
         int mostMoving;
         Keyboard keyboard;
@@ -89,9 +92,9 @@ namespace Studio.Editor
 
         public static void RecordAllThenQuit()
         {
-            if (Application.isBatchMode)
+            if (!Application.isBatchMode)
             {
-                Debug.LogError("STUDIO_PREVIEW Run ./s p. The Game view needs an Editor window, so batch mode cannot record it.");
+                Debug.LogError("STUDIO_PREVIEW Use ./s p in a closed checkout. Recording enters Play mode.");
                 EditorApplication.Exit(1);
                 return;
             }
@@ -149,6 +152,11 @@ namespace Studio.Editor
         {
             target = next;
             shot = shots.For(target.Preview);
+            if (shot.Width < StudioPreview.FrameWidth || shot.Seconds <= 0f || shot.Start < 0f ||
+                shot.CropWidth <= 0f || shot.CropX < 0f || shot.CropY < 0f ||
+                shot.CropX + shot.CropWidth > 1f || shot.CropY + shot.CropWidth > 1f)
+                throw new InvalidDataException("Invalid shot for " + shot.Preview);
+            screenshotBytes = null;
             recording = true;
             startTime = -1f;
             nextFrame = 0;
@@ -157,8 +165,8 @@ namespace Studio.Editor
             firstPixels = null;
             deadline = EditorApplication.timeSinceStartup + SceneTimeout;
             EditorSceneManager.OpenScene(target.Scene);
-            PlayModeWindow.SetCustomRenderingResolution((uint)shot.Width, (uint)(shot.Width * StudioPreview.FrameHeight / StudioPreview.FrameWidth), "Studio preview");
-            EditorWindow.GetWindow(GameViewType).maximized = true;
+            game = new RenderTexture(shot.Width, shot.Width * StudioPreview.FrameHeight / StudioPreview.FrameWidth, 24, RenderTextureFormat.ARGB32);
+            if (!game.Create()) throw new InvalidOperationException("Cannot create a preview render texture. Run with graphics enabled.");
             Application.runInBackground = true;
             EditorApplication.EnterPlaymode();
         }
@@ -185,6 +193,7 @@ namespace Studio.Editor
             if (mostMoving < LeastMovingPixels) throw new InvalidOperationException("Nothing moved in the preview. Change its shot in " + StudioPreviewShots.AssetPath + ".");
             sheet.Apply(false);
             File.WriteAllBytes(target.Preview, sheet.EncodeToJPG(80));
+            File.WriteAllBytes(Path.Combine(ScreenshotFolder, shot.Preview + ".png"), screenshotBytes);
             Debug.Log("STUDIO_PREVIEW Recorded " + target.Preview + " (" + mostMoving + " pixels moved)");
             Close();
         }
@@ -222,8 +231,7 @@ namespace Studio.Editor
             InputSystem.QueueStateEvent(keyboard, new KeyboardState(keys.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries)
                 .Select(key => (Key)Enum.Parse(typeof(Key), key, true)).ToArray()));
             if (!PointerAt(time, out var place, out var pressed)) return;
-            var height = shot.Width * StudioPreview.FrameHeight / StudioPreview.FrameWidth;
-            var state = new MouseState { position = new Vector2(place.x * shot.Width, (1f - place.y) * height) };
+            var state = new MouseState { position = new Vector2(place.x * Screen.width, (1f - place.y) * Screen.height) };
             InputSystem.QueueStateEvent(mouse, state.WithButton(MouseButton.Left, pressed));
         }
 
@@ -241,29 +249,27 @@ namespace Studio.Editor
             return true;
         }
 
-        static Type GameViewType => typeof(EditorWindow).Assembly.GetType("UnityEditor.GameView");
-
-        static RenderTexture GameViewImage()
+        static Action<RenderTexture, int, Vector2, bool, bool> GameRenderer()
         {
-            var view = EditorWindow.GetWindow(GameViewType);
-            for (var type = view.GetType(); type != null; type = type.BaseType)
-                foreach (var name in new[] { "m_RenderTexture", "m_TargetTexture" })
-                    if (type.GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(view) is RenderTexture image && image != null)
-                        return image;
-            throw new InvalidOperationException("The Game view has no image.");
+            var method = typeof(EditorGUIUtility).GetMethod("RenderPlayModeViewCamerasInternal",
+                BindingFlags.Static | BindingFlags.NonPublic, null,
+                new[] { typeof(RenderTexture), typeof(int), typeof(Vector2), typeof(bool), typeof(bool) }, null);
+            if (method == null) throw new MissingMethodException("This Editor has no compatible Game view renderer.");
+            return (Action<RenderTexture, int, Vector2, bool, bool>)method.CreateDelegate(typeof(Action<RenderTexture, int, Vector2, bool, bool>));
         }
 
         void DrawFrame(int frame)
         {
-            var game = GameViewImage();
-            if (game.width != shot.Width) throw new InvalidOperationException("The Game view is " + game.width + " pixels wide instead of " + shot.Width + ".");
+            bool hasPointer = PointerAt(Time.time - startTime, out var place, out var pressed);
+            var position = hasPointer ? new Vector2(place.x * game.width, place.y * game.height) : new Vector2(-1, -1);
+            render(game, 0, position, false, true);
             if (frame == StudioPreview.Frames / 2) SaveScreenshot(game);
             var pixels = Read(game, StudioPreview.FrameWidth, StudioPreview.FrameHeight);
             var column = frame % StudioPreview.Columns;
             var row = StudioPreview.Rows - 1 - frame / StudioPreview.Columns;
             if (firstPixels == null) firstPixels = pixels;
             mostMoving = Math.Max(mostMoving, Moving(firstPixels, pixels));
-            if (PointerAt(Time.time - startTime, out var place, out var pressed)) pixels = WithPointer(pixels, place, pressed);
+            if (hasPointer) pixels = WithPointer(pixels, place, pressed);
             sheet.SetPixels32(column * StudioPreview.FrameWidth, row * StudioPreview.FrameHeight, StudioPreview.FrameWidth, StudioPreview.FrameHeight, pixels);
         }
 
@@ -320,13 +326,18 @@ namespace Studio.Editor
             var height = width * StudioPreview.FrameHeight / StudioPreview.FrameWidth;
             var screenshot = new Texture2D(width, height, TextureFormat.RGB24, false);
             screenshot.SetPixels32(Read(game, width, height));
-            File.WriteAllBytes(ScreenshotFolder + "/" + Path.GetFileNameWithoutExtension(target.Preview) + ".png", screenshot.EncodeToPNG());
+            screenshotBytes = screenshot.EncodeToPNG();
             Object.DestroyImmediate(screenshot);
         }
 
         void Close()
         {
             if (sheet != null) Object.DestroyImmediate(sheet);
+            if (game != null)
+            {
+                game.Release();
+                Object.DestroyImmediate(game);
+            }
             if (keyboard != null) InputSystem.RemoveDevice(keyboard);
             if (mouse != null) InputSystem.RemoveDevice(mouse);
             if (recordingInput != null)

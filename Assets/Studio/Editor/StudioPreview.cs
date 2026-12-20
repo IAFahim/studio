@@ -59,7 +59,11 @@ namespace Studio.Editor
 
         void ShowCurrentFrame()
         {
-            if (!OnScreen()) return;
+            if (!OnScreen())
+            {
+                if (image.image != null) image.image = null;
+                return;
+            }
             if (image.image == null)
             {
                 image.image = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
