@@ -560,6 +560,12 @@ demos() { with_batch_editor demos_batch; }
 previews() { with_batch_editor previews_batch; }
 
 previews_batch() {
+  if [ "${STUDIO_AUDIT_DEMOS:-0}" = 1 ]; then
+    local native="$OUT"
+    if windows; then native=$(cygpath -am "$OUT"); fi
+    STUDIO_LOG_DIR="$native" batch "$1" --graphics -executeMethod Studio.Editor.StudioDemoAudit.Run -logFile "$OUT/audit-editor.log"
+    return $?
+  fi
   local log="$OUT/previews.log"
   check_license || return 1
   echo "Playing every demo scene and recording its preview (a few minutes)."
