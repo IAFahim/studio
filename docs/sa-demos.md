@@ -31,6 +31,25 @@ The mobile independent limit defaults to 1,000. Choosing a larger size while an 
 
 The stage needs compute shaders, instancing, the SA runtime, and supported stage shaders for the crowd. It checks its compute kernels before use. The deformation kernel reads the active bone matrices directly and packs each skinned vertex and lighting value into eight bytes. The stage reports which graphics API Unity selected.
 
+## Measured Android frame rates
+
+With all 1,000 compact meshes in view, live Burst playback was about 2.5 times as fast as live GPU playback on this phone. At 60,000 meshes both reuse modes reached the same rate. Changing those actors to cards cut the submitted geometry from 12 million vertices to 240,000 and removed their shadow passes.
+
+| Visible actors | Per actor | Burst CPU | Live GPU | Shared | Cached |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 100 | 29,876 vertices | 12.5 | 12.0 | 16.7 | 27.4 |
+| 1,000 | 3,307 vertices | 10.6 | 7.8 | 26.6 | 31.0 |
+| 1,000 | 200 vertices | 45.5 | 18.0 | 60.0 | 60.0 |
+| 5,000 | 1,404 vertices | — | — | — | 19.1 |
+| 5,000 | 200 vertices | — | — | — | 60.0 |
+| 10,000 | 200 vertices | — | — | — | 50.3 |
+| 60,000 | 200 vertices | — | — | 13.3 | 13.3 |
+| 60,000 | animated card | — | — | 60.0 | 60.0 |
+
+These are median fps on one Adreno 610 with Vulkan, portrait 720 × 1570, using a Checked ARM64 development player built with Unity 7000.0.0a23. The target was 60 fps. Dashes mark unmeasured combinations. Shared used 64 live poses. Cached used 161 precomputed samples. Both live columns used one rig per actor.
+
+To reproduce, select **Fit all**, leave shadows enabled, turn off capture and choose the engine explicitly. Use **Detail +** for the higher vertex counts or **3D only** for the 200-vertex meshes. Verify `SA CROWD` in the app log before comparing. For each launch, discard the first `PHONE Showcase fps` reading and take the median of the next three 3-second windows. For the 1,000 compact live rigs, pool three launches per engine. Exclude launches interrupted by Android. Auto runs a shorter comparison for the current view. [Android commands](android-playtest.md#animation-studio-on-the-phone).
+
 ## The other animation scenes
 
 | Scene | Try it |
