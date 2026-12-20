@@ -16,6 +16,10 @@ namespace Studio.AnimationLab
         readonly Label fps;
         readonly Label support;
         readonly Slider gait;
+        readonly Slider step;
+        readonly Label height;
+        readonly string[] measurements = new string[101];
+        int millimetres = -1;
         readonly Slider legs;
         readonly Slider arm;
         readonly Dictionary<string, Button> buttons = new Dictionary<string, Button>();
@@ -43,6 +47,12 @@ namespace Studio.AnimationLab
             fps = root.Q<Label>("fps");
             support = root.Q<Label>("support");
             gait = root.Q<Slider>("gait");
+            step = root.Q<Slider>("step");
+            step.highValue = stage.Targets.StepHeight;
+            height = root.Q<Label>("height");
+            bool adjustable = step.highValue > step.lowValue;
+            step.SetEnabled(adjustable);
+            root.Q<Button>("move-step").SetEnabled(adjustable);
             legs = root.Q<Slider>("legs");
             arm = root.Q<Slider>("arm");
             deck.SetEnabled(false);
@@ -61,6 +71,7 @@ namespace Studio.AnimationLab
                 choices.Add(button);
                 sizes.Add(count, button);
             }
+            step.RegisterValueChangedCallback(change => stage.SetStep(change.newValue));
             gait.RegisterValueChangedCallback(change => stage.SetGait(change.newValue));
             legs.RegisterValueChangedCallback(change => stage.SetProportions(change.newValue, arm.value));
             arm.RegisterValueChangedCallback(change => stage.SetProportions(legs.value, change.newValue));
@@ -177,7 +188,7 @@ namespace Studio.AnimationLab
                 return;
             }
             count.text = $"{crowd.Visible:N0} of {stage.Count:N0} in view";
-            deck.Q<Label>("vertices").text = $"PLAYBACK   ·   {crowd.DrawVertices:N0} vertices";
+            deck.Q<Label>("vertices").text = $"{SystemInfo.graphicsDeviceType}   ·   {crowd.DrawVertices:N0} vertices";
             string animation = stage.Cached ? $"{crowd.CachedFrames:N0} frames" : $"{crowd.LivePoses:N0} poses";
             rendering.text = $"{animation}  ·  {crowd.Visible - crowd.Distant:N0} in 3D  ·  {crowd.Distant:N0} cards";
             note.text = stage.Cached
@@ -203,12 +214,23 @@ namespace Studio.AnimationLab
             On("inertia", motion.Smooth);
         }
 
-        public void Aim(bool tracking, bool look, bool reach, bool plant, bool feet)
+        public void Step(float metres, bool moving)
+        {
+            step.SetValueWithoutNotify(metres);
+            On("move-step", moving);
+            int value = Mathf.Clamp(Mathf.RoundToInt(1000 * metres), 0, measurements.Length - 1);
+            if (value == millimetres) return;
+            millimetres = value;
+            height.text = measurements[value] ??= $"STEP HEIGHT    {value * .1f:0.0} cm";
+        }
+
+        public void Aim(bool tracking, bool look, bool reach, bool plant, bool feet, bool moving)
         {
             On("track", tracking);
             On("look", look);
             On("reach", reach);
             On("plant", plant);
+            On("move-step", moving);
             On("feet-view", feet);
         }
 

@@ -118,6 +118,45 @@ namespace Studio.AnimationLab.Tests
         }
 
         [UnityTest]
+        public IEnumerator MovingSupportCarriesOnlyThePlantedFootAndStopsAfterPause()
+        {
+            stage.Choose("targets");
+            stage.Choose("feet-view");
+            yield return new WaitForSeconds(.45f);
+            var initial = manager.GetBuffer<LegIKFoot>(stage.Hero, true);
+            var support = initial[1].Support;
+            var floor = initial[0].State.Anchor.Y;
+            var slider = stage.Controls.rootVisualElement.Q<Slider>("step");
+            slider.value = .02f;
+            yield return new WaitForSeconds(.35f);
+            Check(.02f);
+            stage.Choose("move-step");
+            float deadline = Time.time + stage.Targets.StepPeriod;
+            while (slider.value < .045f && Time.time < deadline) yield return null;
+            Assert.GreaterOrEqual(slider.value, .045f);
+            stage.Choose("pause");
+            float paused = slider.value;
+            yield return new WaitForSeconds(.35f);
+            Assert.AreEqual(paused, slider.value);
+            Check(paused);
+            stage.Choose("reset");
+            yield return new WaitForSeconds(.35f);
+            Check(stage.Targets.StepHeight);
+
+            void Check(float height)
+            {
+                var feet = manager.GetBuffer<LegIKFoot>(stage.Hero, true);
+                Assert.AreEqual(support, feet[1].Support);
+                Assert.AreNotEqual(Entity.Null, support);
+                Assert.AreNotEqual(0, feet[1].State.Planted);
+                Assert.That(feet[0].State.Anchor.Y, Is.EqualTo(floor).Within(.006f));
+                Assert.That(feet[1].State.Anchor.Y - floor, Is.EqualTo(height).Within(.009f));
+                Assert.That(stage.Step.position.y + stage.Step.localScale.y * .5f, Is.EqualTo(height).Within(.001f));
+                Assert.That(manager.GetComponentData<LocalToWorld>(support).Position.y, Is.EqualTo(stage.Step.position.y).Within(.001f));
+            }
+        }
+
+        [UnityTest]
         public IEnumerator GpuPosesAnimateAndScaleToTheWholeFormation()
         {
             if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null || !SystemInfo.supportsComputeShaders)

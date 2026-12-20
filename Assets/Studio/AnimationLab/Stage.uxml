@@ -69,10 +69,12 @@
                     <ui:Button name="look" text="Look"/>
                     <ui:Button name="reach" text="Reach"/>
                 </ui:VisualElement>
-                <ui:Label text="RIGHT FOOT" class="caption"/>
+                <ui:Label name="height" text="STEP HEIGHT" class="caption"/>
+                <ui:Slider name="step" low-value="0.01" high-value="0.08" value="0.08"/>
                 <ui:VisualElement class="row">
                     <ui:Button name="plant" text="Plant feet"/>
-                    <ui:Button name="feet-view" text="Inspect step"/>
+                    <ui:Button name="move-step" text="Move step"/>
+                    <ui:Button name="feet-view" text="Inspect"/>
                 </ui:VisualElement>
                 <ui:Label name="support" class="note" text="Watch the right sole follow the raised surface."/>
             </ui:VisualElement>

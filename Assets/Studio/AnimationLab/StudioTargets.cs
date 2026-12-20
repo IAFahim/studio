@@ -42,6 +42,16 @@ namespace Studio.AnimationLab
             return true;
         }
 
+        public static bool MoveStep(EntityManager manager, Entity hero, float3 center)
+        {
+            if (!IsHero(manager, hero) || !math.all(math.isfinite(center))) return false;
+            var step = manager.GetComponentData<StudioTargetRig>(hero).Step;
+            if (!manager.HasComponent<LocalTransform>(step) || !manager.HasComponent<LocalToWorld>(step)) return false;
+            manager.SetComponentData(step, LocalTransform.FromPosition(center));
+            manager.SetComponentData(step, new LocalToWorld { Value = float4x4.Translate(center) });
+            return true;
+        }
+
         public static void Disable(EntityManager manager, Entity hero)
         {
             if (!IsHero(manager, hero))

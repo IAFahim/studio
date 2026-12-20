@@ -21,8 +21,12 @@ namespace Studio.AnimationLab
         [Tooltip("Step width and depth in metres.")]
         public Vector2 StepFootprint = new Vector2(0.42f, 0.52f);
         [Range(0.01f, 0.10f)]
-        [Tooltip("Height of the step above the ground in metres.")]
+        [Tooltip("Maximum height of the moving step above the ground in metres.")]
         public float StepHeight = 0.08f;
+
+        [Min(0.5f)]
+        [Tooltip("Seconds for a full trip down and back up at regular speed.")]
+        public float StepPeriod = 3f;
 
         public Vector3 GroundCenter => new Vector3(0f, -GroundSize.y * 0.5f, 0f);
         public Vector3 StepCenter => new Vector3(StepCenterXZ.x, StepHeight * 0.5f, StepCenterXZ.y);

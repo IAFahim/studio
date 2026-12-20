@@ -33,15 +33,15 @@ namespace Studio.AnimationLab
                     return;
                 }
 
-                AddComponent<StudioTargetRig>(GetEntity(TransformUsageFlags.Dynamic));
                 AddSurface("Studio IK Ground", settings.GroundCenter, settings.GroundSize);
-                AddSurface("Studio IK Step", settings.StepCenter, settings.StepSize);
+                var step = AddSurface("Studio IK Step", settings.StepCenter, settings.StepSize);
+                AddComponent(GetEntity(TransformUsageFlags.Dynamic), new StudioTargetRig { Step = step });
             }
 
             static bool ValidBox(float3 center, float3 size) =>
                 math.all(math.isfinite(center)) && math.all(math.isfinite(size)) && math.all(size > 0f);
 
-            void AddSurface(string name, float3 center, float3 size)
+            Entity AddSurface(string name, float3 center, float3 size)
             {
                 var collider = Unity.Physics.BoxCollider.Create(new BoxGeometry
                 {
@@ -57,9 +57,13 @@ namespace Studio.AnimationLab
                 AddComponent(entity, new LocalToWorld { Value = float4x4.Translate(center) });
                 AddComponent(entity, new PhysicsCollider { Value = collider });
                 AddSharedComponent(entity, new PhysicsWorldIndex());
+                return entity;
             }
         }
     }
 
-    internal struct StudioTargetRig : IComponentData { }
+    internal struct StudioTargetRig : IComponentData
+    {
+        public Entity Step;
+    }
 }

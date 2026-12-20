@@ -54,6 +54,8 @@ namespace Studio.AnimationLab
         int frames;
         int warming;
         float targetTime;
+        float stepPhase;
+        bool movingStep;
         bool tracking;
         bool look;
         bool reach;
@@ -134,7 +136,8 @@ namespace Studio.AnimationLab
             Motion = new HeroMotion(manager, Hero, Settings);
             Debug.Log($"SA stage {SystemInfo.graphicsDeviceType} hero bones={manager.GetComponentData<Rig>(Hero).Value.Value.Bones.Length} clips={manager.GetBuffer<ClipAsset>(Hero, true).Length} GPU lanes={SystemInfo.maxComputeWorkGroupSizeX}");
             if (source.Value.IsCreated && SystemInfo.supportsComputeShaders && SystemInfo.supportsInstancing
-                && Settings.Crowd.shader.isSupported && Settings.Impostors.shader.isSupported)
+                && Settings.Crowd.shader.isSupported && Settings.Impostors.shader.isSupported
+                && Supports("Animate") && Supports("Deform"))
             {
                 cast = new CrowdCast(world, Hero, source, Settings);
                 Crowd = new CrowdView(world, cast, Settings, Camera);
@@ -167,6 +170,9 @@ namespace Studio.AnimationLab
             Refresh();
         }
 
+        bool Supports(string kernel) => Settings.Deform != null && Settings.Deform.HasKernel(kernel)
+            && Settings.Deform.IsSupported(Settings.Deform.FindKernel(kernel));
+
         public void Show(StagePage page)
         {
             Page = page;
@@ -187,6 +193,7 @@ namespace Studio.AnimationLab
             Motion.Reset();
             if (Page == StagePage.Motion) Motion.Gait = 1;
             targetTime = 0;
+            if (Page == StagePage.Targets) SetStep(Targets.StepHeight);
             Marker.position = Targets.TargetPosition;
             if (Page == StagePage.Crowd)
             {
@@ -213,6 +220,30 @@ namespace Studio.AnimationLab
             if (Crowd == null || !Crowd.HasHigherDetail(Count)) HighDetail = false;
             dirty = true;
             Refresh();
+        }
+
+        public void SetStep(float height)
+        {
+            if (Page != StagePage.Targets || !float.IsFinite(height)) return;
+            movingStep = false;
+            var level = Mathf.InverseLerp(.01f, Targets.StepHeight, height);
+            stepPhase = Mathf.Acos(2 * level - 1);
+            PlaceStep(level);
+        }
+
+        void PlaceStep(float level)
+        {
+            float height = Mathf.Lerp(.01f, Targets.StepHeight, level);
+            Vector3 center = Targets.StepCenter;
+            center.y = height - Targets.StepHeight * .5f;
+            if (!StudioTargets.MoveStep(manager, Hero, center))
+            {
+                movingStep = false;
+                panel.Message("Rebuild Animation Studio to update the step collider.");
+                return;
+            }
+            Step.position = center;
+            panel.Step(height, movingStep);
         }
 
         public void SetGait(float gait)
@@ -291,6 +322,7 @@ namespace Studio.AnimationLab
                 case "look": look = !look; break;
                 case "reach": reach = !reach; break;
                 case "plant": plant = !plant; break;
+                case "move-step": movingStep = !movingStep; break;
                 case "feet-view": feet = !feet; dirty = true; break;
                 case "shape-idle": SetClip(0); break;
                 case "shape-walk": SetClip(1); break;
@@ -318,7 +350,7 @@ namespace Studio.AnimationLab
                 }
             }
             else if (Page == StagePage.Motion) panel.Playback(Motion);
-            else if (Page == StagePage.Targets) panel.Aim(tracking, look, reach, plant, feet);
+            else if (Page == StagePage.Targets) panel.Aim(tracking, look, reach, plant, feet, movingStep);
             else panel.Shape(clip, side);
             Sun.shadows = shadow ? LightShadows.Hard : LightShadows.None;
             StudioShape.SetSpeed(manager, Model, Page == StagePage.Shape ? Rate : 0);
@@ -336,6 +368,11 @@ namespace Studio.AnimationLab
             Motion.Dancing = Page == StagePage.Crowd ? dancing : Motion.Dancing;
             Motion.Tick(dt, Page == StagePage.Shape ? 0 : Rate);
             if (Page != StagePage.Targets) return;
+            if (movingStep && Rate > 0)
+            {
+                stepPhase = Mathf.Repeat(stepPhase + dt * Rate * 2 * Mathf.PI / Mathf.Max(.5f, Targets.StepPeriod), 2 * Mathf.PI);
+                PlaceStep(.5f + .5f * Mathf.Cos(stepPhase));
+            }
             if (tracking)
             {
                 targetTime += dt * Rate;
