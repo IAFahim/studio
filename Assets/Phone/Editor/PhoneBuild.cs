@@ -18,6 +18,7 @@ namespace Phone.Editor
         public static void Android()
         {
             var demos = StudioDemos.All(StudioSettings.LoadOrCreate());
+            StudioCrowdMesh.Prepare(demos);
             var paths = demos.SelectMany(demo => demo.Scenes);
             var scenes = new[] { Launcher }.Concat(paths).Append(StudioShowcaseBuilder.ScenePath).Distinct().ToArray();
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
@@ -31,14 +32,17 @@ namespace Phone.Editor
             if (!EditorSceneManager.SaveScene(scene, Launcher)) throw new BuildFailedException("Could not write phone launcher.");
             for (int i = 0; i < scenes.Length; i++) Debug.Log($"PHONE_SCENE {i} {scenes[i]}");
 
+            var hasDancers = scenes.Any(path => path.EndsWith("/Crowd demo/Scenes/Crowd Demo.unity", StringComparison.Ordinal));
             var android = NamedBuildTarget.Android;
             var id = PlayerSettings.GetApplicationIdentifier(android);
             var backend = PlayerSettings.GetScriptingBackend(android);
             var architectures = PlayerSettings.Android.targetArchitectures;
+            var preTransform = PlayerSettings.vulkanEnablePreTransform;
             var variant = PlayerSettings.GetManagedCodeVariant(android);
             BuildReport report;
             try
             {
+                PlayerSettings.vulkanEnablePreTransform = false;
                 PlayerSettings.SetApplicationIdentifier(android, App);
                 PlayerSettings.SetScriptingBackend(android, ScriptingImplementation.IL2CPP);
                 PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
@@ -48,11 +52,13 @@ namespace Phone.Editor
                     scenes = scenes,
                     locationPathName = "Builds/studio.apk",
                     target = BuildTarget.Android,
+                    extraScriptingDefines = hasDancers ? new[] { "STUDIO_PHONE_TIMELINE" } : Array.Empty<string>(),
                     options = BuildOptions.Development
                 });
             }
             finally
             {
+                PlayerSettings.vulkanEnablePreTransform = preTransform;
                 PlayerSettings.SetManagedCodeVariant(android, variant);
                 PlayerSettings.Android.targetArchitectures = architectures;
                 PlayerSettings.SetScriptingBackend(android, backend);

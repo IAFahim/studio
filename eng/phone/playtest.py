@@ -1,0 +1,123 @@
+import argparse
+import os
+from pathlib import Path
+import re
+import shutil
+import struct
+import subprocess
+import time
+
+
+PACKAGE = "com.iafahim.studiophone"
+ACTIVITY = PACKAGE + "/com.unity3d.player.UnityPlayerGameActivity"
+SDK = Path(os.getenv("ANDROID_HOME", Path.home() / ".android-sdk"))
+ADB = shutil.which("adb") or str(SDK / "platform-tools/adb")
+ERROR = re.compile(r" E (?:Unity|AndroidRuntime|libc) |Fatal signal |FATAL EXCEPTION|PHONE rotation timed out|compute shaders are unsupported")
+
+
+def adb(*args):
+    return subprocess.check_output([ADB, *args], timeout=40)
+
+
+def play(index, log, reverse):
+    last = "LandscapeRight" if reverse else "LandscapeLeft"
+    reply = adb("shell", "am", "start", "-S", "-W", "-n", ACTIVITY,
+                "--ei", "scene", str(index), "--ez", "capture", "true", "--ez", "reverse", str(reverse).lower())
+    if b"Error" in reply:
+        raise RuntimeError(reply.decode(errors="replace"))
+    pid = int(adb("shell", "pidof", PACKAGE))
+    deadline = time.monotonic() + 60
+    with log.open("wb") as output:
+        with subprocess.Popen([ADB, "logcat", f"--pid={pid}", "-s", "Unity", "AndroidRuntime", "libc"],
+                              stdout=output) as reader:
+            try:
+                while time.monotonic() < deadline:
+                    time.sleep(0.5)
+                    lines = log.read_text(errors="replace")
+                    if f"PHONE saved demo-{index}-{last}.png" in lines or ERROR.search(lines):
+                        return
+                    if reader.poll() is not None:
+                        raise RuntimeError("Lost the app log")
+                raise RuntimeError("Timed out waiting for the landscape capture")
+            finally:
+                if reader.poll() is None:
+                    reader.terminate()
+
+
+def check_frame(path, portrait):
+    with path.open("rb") as image:
+        header = image.read(24)
+    if len(header) != 24 or not header.startswith(b"\x89PNG\r\n\x1a\n"):
+        raise ValueError(f"Invalid PNG at {path}")
+    width, height = struct.unpack(">II", header[16:])
+    if (width < height) != portrait or width == height:
+        raise ValueError(f"Wrong orientation at {path}")
+    side = f"{width // 4}x{height // 2}+{width * 2 // 3}+{height // 4}"
+    alpha = subprocess.check_output(["magick", str(path), "-crop", side, "+repage",
+                                     "-alpha", "extract", "-format", "%[fx:mean]", "info:"], text=True)
+    if float(alpha) < 0.95:
+        raise ValueError(f"Right side of {path} has mean alpha {alpha}")
+    return f"{width}x{height}"
+
+
+def check_demo(index, scene, args):
+    log = args.logs / f"android-{index}.log"
+    if not args.offline:
+        play(index, log, args.reverse)
+    lines = log.read_text(errors="replace")
+    error = next((line for line in lines.splitlines() if ERROR.search(line)), None)
+    if error:
+        raise RuntimeError(error)
+    if not re.search(rf"PHONE scenes \d+ opening {index} {re.escape(scene)}$", lines, re.MULTILINE):
+        raise ValueError(f"Could not verify the scene in {log}")
+    sizes = []
+    frames = [("Portrait", "-portrait"), ("LandscapeLeft", "")]
+    if args.reverse:
+        if lines.count(f"PHONE saved demo-{index}-Portrait.png ") < 2:
+            raise ValueError("Missing return to portrait")
+        frames.append(("LandscapeRight", "-right"))
+    for orientation, suffix in frames:
+        name = f"demo-{index}-{orientation}.png"
+        if f"PHONE saved {name} " not in lines:
+            raise ValueError(f"No capture confirmation for {name}")
+        photo = args.shots / f"phone-{Path(scene).stem}{suffix}.png"
+        if not args.offline:
+            photo.write_bytes(adb("exec-out", "cat", f"/sdcard/Android/data/{PACKAGE}/files/{name}"))
+        sizes.append(check_frame(photo, orientation == "Portrait"))
+    print("PASS", index, Path(scene).stem, *sizes, flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Check Studio's Android portrait and landscape frames.")
+    parser.add_argument("build_log", type=Path)
+    parser.add_argument("shots", type=Path)
+    parser.add_argument("logs", type=Path)
+    parser.add_argument("scenes", type=int, nargs="*")
+    parser.add_argument("--reverse", action="store_true", help="Also return to portrait and rotate the other way")
+    parser.add_argument("--offline", action="store_true", help="Check existing app logs and images only")
+    args = parser.parse_args()
+    build = args.build_log.read_text(errors="replace")
+    scenes = {int(i): path for i, path in re.findall(r"^PHONE_SCENE (\d+) (.+?\.unity)$", build, re.MULTILINE)
+              if int(i) != 0}
+    if not scenes or "PHONE_BUILD Succeeded 0 errors" not in build:
+        parser.error("Use the log of a successful PhoneBuild.Android build")
+    if set(args.scenes) - scenes.keys():
+        parser.error("Requested a scene missing from the build log")
+    if not shutil.which("magick"):
+        parser.error("Install ImageMagick before running the check")
+    if not args.offline:
+        args.shots.mkdir(parents=True, exist_ok=True)
+        args.logs.mkdir(parents=True, exist_ok=True)
+    failures = []
+    for index in args.scenes or scenes:
+        try:
+            check_demo(index, scenes[index], args)
+        except (OSError, subprocess.SubprocessError, RuntimeError, ValueError) as error:
+            print("FAIL", index, error, flush=True)
+            failures.append(index)
+    if failures:
+        raise SystemExit(f"Failed scenes {failures}")
+
+
+if __name__ == "__main__":
+    main()

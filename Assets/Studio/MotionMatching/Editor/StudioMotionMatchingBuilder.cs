@@ -63,6 +63,25 @@ namespace Studio.MotionMatching.Editor
             EditorSceneManager.OpenScene(ScenePath);
         }
 
+        [MenuItem("Studio/Enable Motion Matching Foot Lock", priority = 24)]
+        public static void EnableFootLock()
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode || !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+                return;
+            BuildMissing();
+            using (var prefab = new PrefabUtility.EditPrefabContentsScope(CharacterPrefabPath))
+            {
+                var layered = prefab.prefabContentsRoot.GetComponentInChildren<LayeredCharacterAuthoring>(true);
+                layered.GetComponent<RigAuthoring>().Engine = Engine.Cpu;
+                layered.EnableFootLock = true;
+            }
+            var scene = EditorSceneManager.OpenScene(ScenePath);
+            var camera = Camera.main;
+            if (camera.GetComponent<StudioFootContacts>() != null) return;
+            camera.gameObject.AddComponent<StudioFootContacts>();
+            if (!EditorSceneManager.SaveScene(scene)) throw new IOException("Could not save " + ScenePath + ".");
+        }
+
         [MenuItem(RestoreWeightsMenu, true)]
         static bool CanRestoreWeights() => !EditorApplication.isPlayingOrWillChangePlaymode &&
             AssetDatabase.LoadAssetAtPath<MotionDatabaseAsset>(DatabasePath) != null;
@@ -115,6 +134,8 @@ namespace Studio.MotionMatching.Editor
                 var layered = LayeredCharacterSetup.Configure(instance);
                 var rig = layered.GetComponent<RigAuthoring>();
                 rig.AnimationLibraries.AddRange(clipLibraries);
+                rig.Engine = Engine.Cpu;
+                layered.EnableFootLock = true;
                 rig.InPlace = true;
                 rig.Inertialize = true;
                 var clips = AnimationDiscovery.Clips(rig).ToArray();
@@ -183,6 +204,7 @@ namespace Studio.MotionMatching.Editor
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
             var camera = Camera.main;
+            camera.gameObject.AddComponent<StudioFootContacts>();
             camera.transform.position = new Vector3(2.4f, 1.5f, 3.2f);
             camera.transform.LookAt(new Vector3(0f, 0.9f, 0f));
             GameObject.CreatePrimitive(PrimitiveType.Plane).name = "Ground";
@@ -201,6 +223,8 @@ namespace Studio.MotionMatching.Editor
                 "# Motion Matching Demo",
                 "",
                 "A mannequin whose clips are picked by motion matching (sa-motion's com.sa.unity.layers). A walk program asks it to stand, walk, jog and sprint in turn, and motion matching picks the clip from the Motion Database whose speed is closest, blending with inertialization.",
+                "",
+                "The two foot indicators read the live anchor weights. Foot locking needs CPU bones and both leg chains. The Reactions demo separately demonstrates ground raycasts.",
                 "",
                 "What to change:",
                 "",
