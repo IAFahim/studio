@@ -31,3 +31,6 @@
 [submodule "libs/py"]
 	path = libs/py
 	url = https://github.com/IAFahim/py.git
+[submodule "libs/inp"]
+	path = libs/inp
+	url = https://github.com/IAFahim/inp.git

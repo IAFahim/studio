@@ -18,6 +18,27 @@
       {"At": 5.75}
     ]},
     {"Preview": "py - Py Demo", "Start": 0, "Seconds": 3},
+    {"Preview": "inp - Input Lab", "Start": 0.3, "Seconds": 5, "Width": 1440, "Steps": [
+      {"At": 0.05, "Keys": "J"},
+      {"At": 0.18},
+      {"At": 0.33, "Keys": "K"},
+      {"At": 0.47},
+      {"At": 0.93, "Keys": "C"},
+      {"At": 1.05},
+      {"At": 1.35, "Keys": "C"},
+      {"At": 1.48},
+      {"At": 2.0, "Keys": "P"},
+      {"At": 2.14},
+      {"At": 3.1, "Keys": "LeftShift"},
+      {"At": 3.35, "Keys": "LeftShift K"},
+      {"At": 3.5},
+      {"At": 3.92, "Keys": "J"},
+      {"At": 4.05},
+      {"At": 4.18, "Keys": "J"},
+      {"At": 4.32},
+      {"At": 4.48, "Keys": "J"},
+      {"At": 4.6}
+    ]},
     {"Preview": "py - Playground", "Start": 0.8, "Seconds": 3.95, "CropX": 0.225, "CropY": 0.274, "CropWidth": 0.58, "Width": 1800, "Steps": [
       {"At": -0.8, "Keys": "UpArrow W"},
       {"At": 0.7, "Keys": "UpArrow W Space"},

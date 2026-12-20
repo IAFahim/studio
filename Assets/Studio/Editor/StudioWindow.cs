@@ -185,6 +185,12 @@ namespace Studio.Editor
             {
                 buttons.Add(EditModeButton("Open", () => OpenScene(scene, false)));
                 buttons.Add(EditModeButton("Play", () => OpenScene(scene, true)));
+                if (scene == StudioInputLabBuilder.ScenePath)
+                {
+                    buttons.Add(EditModeButton("Moves", () => SelectLabAsset("Moves.asset")));
+                    buttons.Add(EditModeButton("Controls", () => SelectLabAsset("Controls.inputactions")));
+                    buttons.Add(EditModeButton("Lab settings", () => SelectLabAsset("Lab Settings.asset")));
+                }
             }
 
             if (demo.Scenes.Count == 0)
@@ -201,6 +207,18 @@ namespace Studio.Editor
             }
             if (buttons.childCount > 0) card.Add(buttons);
             return card;
+        }
+
+        static void SelectLabAsset(string file)
+        {
+            var asset = AssetDatabase.LoadMainAssetAtPath(StudioInputLabBuilder.Folder + "/" + file);
+            if (!asset)
+            {
+                Debug.LogError("Input Lab is missing " + file + ". Restore the asset before editing.");
+                return;
+            }
+            Selection.activeObject = asset;
+            EditorGUIUtility.PingObject(asset);
         }
 
         static VisualElement Header(string title, StudioCard entry, string description)

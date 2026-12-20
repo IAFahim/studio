@@ -1,0 +1,6 @@
+{
+  "name": "Studio.InputLab",
+  "rootNamespace": "Studio.InputLab",
+  "references": ["Inp", "Inp.Unity", "Unity.Burst", "Unity.Collections", "Unity.Entities", "Unity.InputSystem"],
+  "allowUnsafeCode": true
+}

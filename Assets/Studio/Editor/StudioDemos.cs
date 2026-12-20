@@ -272,6 +272,19 @@ namespace Studio.Editor
                     result.Add("Could not build Py Demo. " + error.Message, true);
                 }
 
+            if (StudioInputLabBuilder.IsBuilt)
+                result.Add("Kept the existing Input Lab.");
+            else
+                try
+                {
+                    StudioInputLabBuilder.BuildMissing();
+                    result.Add("Built Input Lab.");
+                }
+                catch (Exception error)
+                {
+                    result.Add("Could not build Input Lab. " + error.Message, true);
+                }
+
             if (StudioShowcaseBuilder.IsBuilt)
                 result.Add("Kept the existing Studio Showcase.");
             else
@@ -474,7 +487,8 @@ namespace Studio.Editor
                 var readme = Readme(Path.GetFullPath(folder));
                 yield return new StudioDemo
                 {
-                    Library = folder == StudioPyDemoBuilder.Folder ? "py" : MoreDemosLibrary,
+                    Library = folder == StudioPyDemoBuilder.Folder ? "py" :
+                        folder == StudioInputLabBuilder.Folder ? "inp" : MoreDemosLibrary,
                     Title = ObjectNames.NicifyVariableName(Path.GetFileName(folder)),
                     Description = readme == null ? "" : FirstParagraph(readme),
                     Imported = true,

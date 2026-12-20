@@ -4,7 +4,18 @@ Use the [designer guide](designer-guide.md) for things to try in Play mode. Use 
 
 The project pins Unity 7000.0.0a22, Entities 7.0.0 and Burst 2.0.0. NeedleDemo is a separate Unity project. The Studio Git tree records the exact submodule commits. Run `./s pins` before comparing a checkout with a CI artifact.
 
-## Integrated result on the final library pins
+## Input Lab
+
+The [inp pin](https://github.com/IAFahim/inp/commit/2e535bbd1091a48eb84e5b00a62e04bd5f7f68b8) passed 58 standalone tests, 14 Unity EditMode tests and three Input Lab PlayMode tests on Windows. The [recorded squad](https://github.com/IAFahim/studio/releases/download/media/input-lab-v1.png) shows the result after a fighter performs a two-hit move, control switches to the squad and all 100 units receive both hits.
+
+1. Run `./s i`. Build the scene with **Studio > Build Input Lab** or run `./s d` for all demos. Stop the Editor before running a batch check.
+2. Run `S_TEST_FILTER='Inp.UnityHost.Tests;Inp.Timeline.Tests;Studio.Showcase.Tests.InputLabTests' ./s t`. Look for the designer timing cases in EditMode and the virtual gamepad, block and squad cases in PlayMode. The full `./s ci` gate requires the starter and all three scene tests.
+3. Run `dotnet run --project libs/inp/samples/Studio -c Release` to verify a late correction and replay through Bond, sv and tl without launching Unity.
+4. Run `STUDIO_PREVIEW_ONLY='Input Lab' ./s p` for a five-second recording. On this Windows machine Unity's Direct3D 11 Game view capture crashed in batch mode. The Vulkan recording passed. This choice applies only to the recorder.
+
+The [benchmarks](https://github.com/IAFahim/inp/blob/main/docs/benchmarks.md) cover 1,024 simulated seats and compare shared and independent histories. They exclude network transit and the rest of a game frame. Local pairing tests use virtual devices.
+
+## Integrated result on the earlier library pins
 
 [Studio b29e0fb](https://github.com/IAFahim/studio/commit/b29e0fbec927cc29627e0e16c100fd779e6e83b6) compiled cleanly on both PCs. Both built the demos and ran the same 1,725 EditMode and PlayMode tests. The 300-frame Bond replay produced the same digest on both PCs. The PlayMode logs had no warnings about creating type handles during updates.
 

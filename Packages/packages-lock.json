@@ -28,6 +28,26 @@
       "source": "local",
       "dependencies": {}
     },
+    "com.iafahim.inp": {
+      "version": "file:../libs/inp/Packages/com.iafahim.inp",
+      "depth": 0,
+      "source": "local",
+      "dependencies": {
+        "com.unity.burst": "2.0.0",
+        "com.unity.collections": "7.0.0",
+        "com.unity.entities": "7.0.0",
+        "com.unity.inputsystem": "7.0.0"
+      }
+    },
+    "com.iafahim.inp.tl": {
+      "version": "file:../libs/inp/Packages/com.iafahim.inp.tl",
+      "depth": 0,
+      "source": "local",
+      "dependencies": {
+        "com.iafahim.inp": "0.1.0",
+        "com.tl.unity": "0.3.0-preview.2"
+      }
+    },
     "com.iafahim.py": {
       "version": "file:../libs/py/unity/com.iafahim.py",
       "depth": 0,
@@ -173,7 +193,7 @@
       "depth": 0,
       "source": "local",
       "dependencies": {
-        "com.tl.unity": "0.2.0-preview.1"
+        "com.tl.unity": "0.3.0-preview.1"
       }
     },
     "com.tl.unity": {
@@ -193,7 +213,7 @@
       "source": "local",
       "dependencies": {
         "com.tl.ui": "0.3.0-preview.6",
-        "com.tl.unity": "0.2.0-preview.1",
+        "com.tl.unity": "0.3.0-preview.1",
         "com.unity.entities": "6.7.0",
         "com.unity.inputsystem": "7.0.0",
         "com.unity.timeline": "6.7.0",
