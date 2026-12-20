@@ -6,6 +6,8 @@ py also runs in plain .NET (see [Outside Unity](#outside-unity)).
 
 ## Designers: start here (no code)
 
+The [designer guide](docs/designer-guide.md) walks through one mechanic at a time, with a setting to change and a result to check for each library.
+
 On Windows, install **Git for Windows** and **Unity 7000.0.0a22** in Unity Hub. Automatic Editor installation
 requires the Unity CLI.
 
@@ -58,6 +60,49 @@ Click **Play** next to one.
 choose **Studio > Rebuild Showcase...** and save the scene when you want to keep the changes.
 Run custom builders listed in **Studio > Settings > More Builders** from their own menus in Unity.
 
+Before compiling, testing or building demos, `./s` checks that C# and assembly files in imported library samples match
+their package sources. It reports changed, missing and unmatched code and stops before Unity starts. The check leaves
+your files in place. To keep your changes, back up the sample outside `Assets` and compare the listed code with its
+package. Move custom files to a separate folder in Unity and keep obsolete package code outside `Assets`.
+Use **Studio > Demos > Reset Sample...** after backing up when you want to replace an entire imported sample.
+A fresh Studio checkout can run the gate against clean sample imports.
+
+## Share an offline designer guide
+
+After `./s i`, run `python3 eng/guide/build-guide.py` on a machine with Python 3.10+ and
+MD4C's `md2html` on the path. Share the resulting `Logs/studio-designer-guide.html`.
+It embeds the setup, recipes, reviewed Studio frames and library examples. Select **View full size**
+to check values in a screenshot. Only links to external sources need a connection.
+Use `--output path/to/guide.html` to choose another destination.
+
+## Verification and package independence
+
+See [verification results and remaining limits](docs/verification.md) for the Windows and Linux runs, graphics coverage and managed ECS systems.
+
+After `./s i`, run `python3 eng/audit-unity-packages.py` from the Studio root. The report lists
+cross-library assembly references. When an assembly uses a package version symbol in a C# conditional,
+the audit asks for a build with and without that provider. The presence of a conditional alone cannot
+prove that every reference is guarded.
+It also flags runtime classes that directly inherit managed ECS types. Each finding includes a path.
+A graphics or editor bridge may need a managed Unity API, so check how the class is used before changing it.
+
+The audit reads the installed local packages, assembly definitions and C# declarations. It cannot prove that a
+job executed as native code. Run `./s ci` for Unity’s Burst probes, worker tests and scene checks. Exit code
+`1` from the audit means findings need review. Exit code `2` means the audit could not read the project completely.
+
+Both Unity queues also run this review before starting the Editor.
+
+```sh
+python3 eng/audit-unity-packages.py --check-reviewed eng/unity-package-review.txt
+```
+
+This mode still prints every finding. It fails when a local package is missing from `testables`,
+an assembly has an unguarded dependency, or it finds a new cross-library integration, conditional
+reference or managed ECS declaration outside the [review list](eng/unity-package-review.txt).
+The list records assembly names and symbols. When the source behind a conditional changes,
+compile it with and without the provider before updating the list. Remove entries that the audit
+reports as obsolete. The queue saves the report in `packages.log`.
+
 ## The `s` command
 
 Type `./s` alone for a menu. One letter is enough, and small typos are fine.
@@ -71,9 +116,14 @@ Type `./s` alone for a menu. One letter is enough, and small typos are fine.
 | `s` | show which commit each library is on, and whether it has edits |
 | `u` | move every library to its latest `main` |
 | `c` | compile everything and count errors and warnings |
-| `t` | run every library's tests together |
+| `t` | run every library's Unity tests together with Python 3 validating the results |
+| `pins` | check that the library checkouts are clean and match Studio's recorded commits |
+| `graphics` | run the full Unity gate, then rerun the tests that skipped for lack of graphics and require every one to pass |
+| `ci` | compile, build demos and run EditMode and PlayMode, requiring the Showcase and its panel to pass. See [running CI on a licensed PC](docs/multi-pc.md#unity-gate-in-github-actions) |
 | `n` | run standalone checks for libraries with .NET targets (needs .NET SDK 10.0.404 or a later 10.0.4xx, and Python 3, about 35 minutes, longer on the first run) |
 | `q` | quit the menu |
+
+On a fresh checkout with the libraries initialized, `./s t` compiles the generated Timeline menus before running tests. It reuses the existing Unity compilation cache on repeat runs.
 
 ## What is inside
 

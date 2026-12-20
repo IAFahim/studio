@@ -8,6 +8,7 @@
     "Bond.Unity.SvLego",
     "Gi.Entities.Authoring",
     "Tl.Unity.UI",
+    "Tl.Unity.Tracks.Editor",
     "Unity.Scenes"
   ],
   "includePlatforms": [

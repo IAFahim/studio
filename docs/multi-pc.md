@@ -34,15 +34,56 @@ Gemini: use `gemini-pro-orchestrator-neon`. Effort follows the work: `max` for e
 - A reviewer from a different vendor than the writer reviews each change.
 - Releases, tags, licences, money and making anything public wait for the owner.
 
-## Unity gate on llm
+## Unity gate in GitHub Actions
 
-Push the branches first, then from any PC:
+Use Studio's issue queue to claim a run on an idle licensed PC. Record the full Studio commit SHA and any library overrides in the issue. The operator reviews the Studio commit, its submodule URLs, and the exact library commits before starting Unity. Unity can execute editor code from each checkout. Run the gate from a trusted checkout and use the issue as a handoff for the reviewed SHAs.
+
+Only the repository owner's GitHub identity can queue a job. Forks, pull requests and other contributors cannot start this workflow on a self-hosted PC. The job uses the `studio-unity` environment and respects its existing branch and approval rules. Studio and its libraries are public. The checkout action uses the job's read-only token and clears it before the gate runs.
+
+Studio must already have access to a licensed self-hosted runner with the project's Unity Editor and Python 3. Linux uses the `self-hosted`, `Linux`, `X64`, `unity` labels. Windows uses `self-hosted`, `Windows`, `X64`, `unity-win` and needs Git for Windows on the runner's PATH. The workflow shares `$HOME/.studio-unity.lock` with the llm gate by default. To coordinate checkouts that use another lock directory, set the runner's `STUDIO_UNITY_LOCK` to that path. Reserve an idle window with jobs that use a different runner account or lock.
+
+Push the reviewed Studio SHA as the tip of a branch in `IAFahim/studio`. Put any reviewed library changes into that commit's gitlinks. An owner-authorized agent can queue the reviewed commit on a new branch named `unity-queue/linux/TASK` or `unity-queue/windows/TASK` where TASK contains only letters, digits, hyphens and underscores. This runs the workflow version in the reviewed commit. Check the workflow diff before queueing it.
 
 ```sh
-ssh llm 'bash -s' -- my-run libs/tl.unity=codex/77-dense-clock libs/tl=main < eng/llm/gate.sh
+git push origin STUDIO_SHA:refs/heads/unity-queue/linux/TASK
 ```
 
-To run only some tests, put the Unity test filter first: `ssh llm 'S_TEST_FILTER="SA.Reactions" bash -s' -- my-run ... < eng/llm/gate.sh` (passed to Unity as `-testFilter`; an empty filter runs everything). `UNITY=<editor path inside the ci container>` passed the same way picks another installed editor; by default the gate uses the project's version. It waits for the gate lock, checks out studio `origin/main` with the given submodule refs, runs `./s c` and `./s t` in the `ci` container, prints the `ok` and `!` lines and lists `.meta` files Unity created. The gate saves a copy of each in `~/ci-home/gate-<name>/meta/<path>` before it releases the lock (the next gate's Unity deletes them from the shared checkout). Copy them back with `scp llm:ci-home/gate-<name>/meta/<path> <dest>` and commit them; never write a `.meta` by hand. Logs stay in `~/ci-home/gate-<name>` on llm.
+On the current two PCs, queue `unity-queue/linux/test-TASK` for the full headless suite on Linux and `unity-queue/windows/graphics-TASK` for the full headless and graphics suites on the RTX 3060. Use the same commit on both. The [Linux graphics run](https://github.com/IAFahim/studio/actions/runs/50600478017) requested Vulkan but Unity selected Mesa llvmpipe OpenGL Core under Xvfb. This backend works for the camera checks and skips 61 required SA compute tests. The graphics job reports those skips as a failure. Use a Linux runner with a working Vulkan device to verify that path and confirm the actual device in `graphics/EditMode.log`.
+
+Use `unity-queue/windows/graphics-TASK` or `unity-queue/linux/graphics-TASK` to run `./s graphics` on a licensed machine with graphics support. The Linux job starts Xvfb. The first pass runs the full headless gate under one Unity lock. The next pass selects methods that reported a skipped test for lack of a graphics device or compute shaders and runs them with graphics enabled. It checks each original case by full name, including parameter values. It fails if either phase has no identifiable graphics skips, a case goes missing or one still skips. Compare the original reports with `graphics/EditMode.xml` and `graphics/PlayMode.xml` under the same run directory. Read the Editor logs for the actual device and graphics API before publishing performance figures.
+
+Use `unity-queue/windows/render-TASK` or `unity-queue/linux/render-TASK` for camera renders from a graphics-enabled batch Editor. Use `unity-queue/linux/capture-TASK` for interactive Studio and NeedleDemo views after the installer has completed Editor setup for the runner account. Both modes run on a graphics runner with the [capture dependencies](designer-guide.md#capture-fresh-studio-screenshots) to collect the screenshots and capture manifest in the same artifact after the demos build. Screenshots are collected even when a later test fails. Either a test failure or a missing capture fails the job.
+
+Alternatively, dispatch the workflow from `main` against a reviewed branch tip.
+
+```sh
+gh workflow run studio-unity.yml --repo IAFahim/studio --ref main -f commit=STUDIO_SHA -f runner=Linux
+```
+
+Choose `Windows` to use a Windows runner. The run artifact contains the pinned library SHAs, compile and demo-build logs, EditMode and PlayMode logs and NUnit XML, and any new trackable `.meta` files from Studio or its libraries. Report the run link and its result on the queue issue.
+
+## Unity gate on llm
+
+For llm, use the existing `ci` container and its runner home mounted from `~/ci-home`. Substitute the reviewed 40-character SHA for `STUDIO_SHA` in this command.
+
+```sh
+ssh llm 'bash -s -- studio-4 STUDIO_SHA' < eng/llm/gate.sh
+```
+
+Append `libs/tl.unity=LIBRARY_SHA` inside the quoted command to substitute an exact review commit for that library. The gate verifies that the path is a Studio gitlink and that Git checked out the requested SHA. An optional `UNITY` environment value selects a specific Editor binary in the container. The default uses the version in Studio's project settings.
+
+The gate and benchmark share a machine lock and refuse to start while they see a runner job. Schedule the gate in an idle window with no jobs waiting to start. The gate compiles, imports and builds the demos, then runs EditMode and PlayMode in a fresh checkout. EditMode must pass the walk cycle and clock recovery tests. PlayMode must pass the gait playback, Showcase integration, live numbers panel and Bond Timeline Unit retreat tests. The gate prints the completed run directory, `~/ci-home/gate-<name>.<suffix>`. Keep that exact path when reporting results. It contains the shell transcript, checked-out library SHAs, Unity logs, NUnit XML and any generated submodule `.meta` files. Copy a generated file back with `scp llm:ci-home/gate-<name>.<suffix>/meta/<path> <dest>` and commit it.
+
+For diagnosis, you can set `S_TEST_FILTER="SA.Reactions"` and `S_TEST_PLATFORM=PlayMode` before the remote `bash -s`. The gate records that selection in the transcript. Report a full gate separately with both settings unset.
+
+On another licensed PC, use a dedicated checkout of the reviewed SHA and run these commands (Git Bash on Windows). Python 3 is required for NUnit validation. Set `STUDIO_UNITY_LOCK` to the machine's shared Unity lock when other checkouts also use it. Record the Studio SHA, library pins, Editor version, exit status and log directory on the issue.
+
+```sh
+git submodule update --init
+./s pins && ./s ci
+```
+
+Set `STUDIO_LOG_DIR` to collect artifacts in a chosen directory. Each `./s ci` invocation makes its own run folder inside it.
 
 ## tl benchmark A/B on llm
 

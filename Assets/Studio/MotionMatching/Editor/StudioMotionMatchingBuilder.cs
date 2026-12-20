@@ -1,8 +1,8 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using SA;
-using SA.Animation;
 using SA.Editor;
 using SA.Layers;
 using SA.Layers.Editor;
@@ -11,6 +11,9 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using Object = UnityEngine.Object;
+using MotionWeights = SA.Animation.MotionDatabaseWeights;
+
+[assembly: InternalsVisibleTo("Studio.MotionMatching.Tests")]
 
 namespace Studio.MotionMatching.Editor
 {
@@ -19,6 +22,7 @@ namespace Studio.MotionMatching.Editor
         public const string Folder = "Assets/Motion Matching Demo";
         public const string ScenePath = Folder + "/Motion Matching Demo.unity";
         public const string BuildMenu = "Studio/Build Motion Matching Demo";
+        const string RestoreWeightsMenu = "Studio/Restore Motion Matching Demo Weights...";
         const string CharacterScenePath = Folder + "/Motion Matching Character.unity";
         const string CharacterPrefabPath = Folder + "/Motion Matching Character.prefab";
         const string DatabasePath = Folder + "/Motion Database.asset";
@@ -38,6 +42,18 @@ namespace Studio.MotionMatching.Editor
 
         public static bool IsBuilt => File.Exists(ScenePath);
 
+        internal static MotionWeights WalkProgramWeights
+        {
+            get
+            {
+                var weights = MotionWeights.Default;
+                weights.TrajectoryPosition = 3f;
+                weights.FootPosition = 0.5f;
+                weights.FootVelocity = 0.5f;
+                return weights;
+            }
+        }
+
         [MenuItem(BuildMenu, priority = 22)]
         static void BuildAndOpen()
         {
@@ -45,6 +61,25 @@ namespace Studio.MotionMatching.Editor
                 return;
             BuildMissing();
             EditorSceneManager.OpenScene(ScenePath);
+        }
+
+        [MenuItem(RestoreWeightsMenu, true)]
+        static bool CanRestoreWeights() => !EditorApplication.isPlayingOrWillChangePlaymode &&
+            AssetDatabase.LoadAssetAtPath<MotionDatabaseAsset>(DatabasePath) != null;
+
+        [MenuItem(RestoreWeightsMenu, priority = 23)]
+        static void RestoreWeights()
+        {
+            var database = AssetDatabase.LoadAssetAtPath<MotionDatabaseAsset>(DatabasePath);
+            if (database == null || EditorApplication.isPlayingOrWillChangePlaymode ||
+                !EditorUtility.DisplayDialog("Restore demo matching weights", "Restore the weights that make the mannequin follow the Walk Program's requested speeds?", "Restore Weights", "Cancel"))
+                return;
+
+            Undo.RecordObject(database, "Restore Motion Matching Demo Weights");
+            database.Weights = WalkProgramWeights;
+            EditorUtility.SetDirty(database);
+            AssetDatabase.SaveAssetIfDirty(database);
+            Debug.Log("Restored the demo's motion matching weights on " + database.name + ".", database);
         }
 
         public static void BuildMissing()
@@ -103,7 +138,7 @@ namespace Studio.MotionMatching.Editor
             if (existing != null)
                 return existing;
             var database = ScriptableObject.CreateInstance<MotionDatabaseAsset>();
-            database.Weights = FirstWeightsForSeparateLoops();
+            database.Weights = WalkProgramWeights;
             foreach (var (clipName, metresPerSecond) in FirstDatabase)
                 database.Clips.Add(new MotionDatabaseAsset.ClipEntry
                 {
@@ -114,15 +149,6 @@ namespace Studio.MotionMatching.Editor
                 });
             AssetDatabase.CreateAsset(database, DatabasePath);
             return database;
-        }
-
-        static MotionDatabaseWeights FirstWeightsForSeparateLoops()
-        {
-            var weights = MotionDatabaseWeights.Default;
-            weights.TrajectoryPosition = 3f;
-            weights.FootPosition = 0.5f;
-            weights.FootVelocity = 0.5f;
-            return weights;
         }
 
         static StudioWalkProgram LoadOrMakeWalkProgram()
@@ -179,12 +205,13 @@ namespace Studio.MotionMatching.Editor
                 "What to change:",
                 "",
                 "- `Walk Program.asset`: the speeds asked for, in metres per second, and how many seconds each lasts.",
-                "- `Motion Database.asset`: the clips motion matching picks from. Each clip's Fallback Planar Velocity is its speed (y is forward, metres per second). Its Weights start trajectory-led (trajectory position 3, foot position 0.5, foot velocity 0.5): these clips are separate loops with no transitions between them, so with the default weights the clip that is playing keeps winning on pose.",
+                "- `Motion Database.asset`: the clips motion matching picks from. Each clip's Fallback Planar Velocity is its speed (y is forward, metres per second). Trajectory position starts at 3 and foot position and velocity at 0.5 so separate loops can switch gaits without matching the previous pose.",
                 "- `Motion Matching Character.prefab`: Layered Character Authoring (query interval, foot lock, motion warp, timeline drivers) and Rig Authoring.",
                 "",
                 "The SA Timeline clips Motion Control, Event Marker and Motion Warp act on a character with Layered Character Authoring, like this one. Look At Weight needs IK Authoring with a head target, and Reaction Drive a Ragdoll Authoring.",
                 "",
                 "Studio > Build Motion Matching Demo makes this folder when it is missing. Delete the scene to rebuild it; the assets above are kept.",
+                "Studio > Restore Motion Matching Demo Weights... applies the current demo weights to a previously built database.",
                 ""));
             AssetDatabase.ImportAsset(ReadmePath);
         }

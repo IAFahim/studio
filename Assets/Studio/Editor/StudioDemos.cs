@@ -88,16 +88,30 @@ namespace Studio.Editor
             StudioWindow.ShowSetupResult(result.Actions, result.Failures);
         }
 
+        public static void ConfirmCompilation()
+        {
+            if (EditorUtility.scriptCompilationFailed)
+                throw new InvalidOperationException("Studio scripts failed to compile.");
+            if (Tl.Unity.Editor.TlMenuStubFiles.Sync())
+                Debug.Log("STUDIO_COMPILE Generated Timeline menu scripts.");
+            Debug.Log("STUDIO_COMPILE Loaded the Studio Editor assembly in Unity " + Application.unityVersion);
+        }
+
         public static void ImportAllThenQuit()
         {
             var result = new SetupReport();
             ImportAll(result);
+            Report("Completed import with " + result.Failures.Count + " failures.");
             EditorApplication.Exit(result.Failures.Count == 0 ? 0 : 1);
         }
 
         public static void BuildAllThenQuit()
         {
-            EditorApplication.Exit(BuildAll().Count == 0 ? 0 : 1);
+            var failures = BuildAll().Count;
+            if (failures == 0)
+                Tl.Unity.Editor.TlMenuStubFiles.Sync();
+            Report("Completed build with " + failures + " failures.");
+            EditorApplication.Exit(failures == 0 ? 0 : 1);
         }
 
         static IEnumerable<string> ImportedFolders(Sample sample)
@@ -286,6 +300,16 @@ namespace Studio.Editor
                     return new[] { "Assets/BondPlayground/BondPlayground.unity", "Assets/BondPlayground/BondShowcaseTimeline.playable" };
                 case StudioShowcaseBuilder.SvBuildMenu:
                     return new[] { "Assets/BondSvPlayground/BondSvPlayground.unity", "Assets/BondSvPlaygroundWords/BondSvPlaygroundWords.unity" };
+                case StudioSettings.TimelineUnitBuilder:
+                    return new[]
+                    {
+                        "Assets/BondTimelineUnit/Bond Timeline Unit.unity",
+                        "Assets/BondTimelineUnit/Bond Timeline Unit Objects.unity",
+                        "Assets/BondTimelineUnit/Bond Timeline Unit World.asset",
+                        "Assets/BondTimelineUnit/Retreat.playable",
+                        "Assets/BondTimelineUnit/Return.playable",
+                        "Assets/BondTimelineUnit/Beast.mat",
+                    };
                 case StudioShowcaseBuilder.InfluenceBuildMenu:
                     return new[]
                     {

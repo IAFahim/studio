@@ -1,0 +1,214 @@
+name: Studio Unity
+run-name: Studio Unity · ${{ inputs.runner || github.ref_name }} · ${{ inputs.commit || github.sha }}
+
+on:
+  push:
+    branches:
+      - unity-queue/linux/*
+      - unity-queue/windows/*
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Reviewed Studio commit SHA (40 characters, at a Studio branch tip)
+        type: string
+        required: true
+      runner:
+        description: Licensed Unity runner OS
+        type: choice
+        options:
+          - Linux
+          - Windows
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Verify the dispatch and reviewed commit
+    runs-on: ubuntu-latest
+    permissions: {}
+    outputs:
+      commit: ${{ steps.review.outputs.commit }}
+      runner: ${{ steps.review.outputs.runner }}
+    timeout-minutes: 5
+    steps:
+      - name: Check owner, workflow ref, runner and Studio branch tip
+        id: review
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          AFTER: ${{ github.event.after }}
+          DELETED: ${{ github.event.deleted }}
+          REPOSITORY: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
+          ACTOR: ${{ github.actor }}
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+          DISPATCH_REF: ${{ github.ref }}
+          WORKFLOW_REF: ${{ github.workflow_ref }}
+          STUDIO_COMMIT: ${{ inputs.commit }}
+          STUDIO_RUNNER: ${{ inputs.runner }}
+          GIT_TERMINAL_PROMPT: '0'
+        run: |
+          if [[ "$REPOSITORY" != IAFahim/studio ||
+                "$ACTOR" != "$OWNER" ||
+                "$TRIGGERING_ACTOR" != "$OWNER" ||
+                "$WORKFLOW_REF" != "$REPOSITORY/.github/workflows/studio-unity.yml@$DISPATCH_REF" ]]; then
+            echo "Only the repository owner can queue Studio on a licensed runner." >&2
+            exit 1
+          fi
+          case "$EVENT" in
+            workflow_dispatch) [[ "$DISPATCH_REF" == refs/heads/main ]] ;;
+            push)
+              [[ "$DELETED" == false && "$DISPATCH_REF" =~ ^refs/heads/unity-queue/(linux|windows)/[A-Za-z0-9_-]+$ ]]
+              STUDIO_RUNNER=${BASH_REMATCH[1]^}
+              STUDIO_COMMIT=$AFTER
+              ;;
+            *) exit 1 ;;
+          esac
+          if [[ ! "$STUDIO_COMMIT" =~ ^[0-9a-f]{40}$ ||
+                ( "$STUDIO_RUNNER" != Linux && "$STUDIO_RUNNER" != Windows ) ]]; then
+            echo "Supply a full lowercase Studio commit SHA and select Linux or Windows." >&2
+            exit 1
+          fi
+          if ! git ls-remote --heads https://github.com/IAFahim/studio.git |
+              awk -v sha="$STUDIO_COMMIT" '$1 == sha { found = 1 } END { exit !found }'; then
+            echo "The reviewed commit must be the tip of a branch in IAFahim/studio." >&2
+            exit 1
+          fi
+          printf 'commit=%s\nrunner=%s\n' "$STUDIO_COMMIT" "$STUDIO_RUNNER" >> "$GITHUB_OUTPUT"
+
+  unity:
+    name: Compile, build demos and test on ${{ needs.validate.outputs.runner }}
+    needs: validate
+    if: >-
+      github.repository == 'IAFahim/studio' &&
+      github.actor == github.repository_owner &&
+      github.triggering_actor == github.repository_owner &&
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' ||
+       github.event_name == 'push' && startsWith(github.ref, 'refs/heads/unity-queue/') && !github.event.deleted)
+    environment: studio-unity
+    runs-on: ${{ fromJSON(needs.validate.outputs.runner == 'Linux' && '["self-hosted","Linux","X64","unity"]' || '["self-hosted","Windows","X64","unity-win"]') }}
+    timeout-minutes: 240
+    concurrency:
+      group: studio-unity-${{ needs.validate.outputs.runner }}
+      queue: max
+    defaults:
+      run:
+        shell: bash
+    env:
+      STUDIO_COMMIT: ${{ needs.validate.outputs.commit }}
+      STUDIO_RUNNER: ${{ needs.validate.outputs.runner }}
+      STUDIO_CHECKOUT: studio-${{ github.run_id }}-${{ github.run_attempt }}
+      STUDIO_UNITY_TIMEOUT: ${{ needs.validate.outputs.runner == 'Linux' && '40m' || '' }}
+      S_TEST_FILTER: ''
+      S_TEST_PLATFORM: ''
+      GIT_TERMINAL_PROMPT: '0'
+      GIT_CONFIG_COUNT: '1'
+      GIT_CONFIG_KEY_0: core.autocrlf
+      GIT_CONFIG_VALUE_0: 'false'
+    steps:
+      - name: Prepare a new checkout and report directory
+        id: prepare
+        run: |
+          test "$RUNNER_OS" = "$STUDIO_RUNNER"
+          [[ "$STUDIO_CHECKOUT" =~ ^studio-[0-9]+-[0-9]+$ ]]
+          [[ ! -e "$STUDIO_CHECKOUT" && ! -L "$STUDIO_CHECKOUT" ]]
+          STUDIO_LOG_DIR="$RUNNER_TEMP/studio-unity-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          if [ "$RUNNER_OS" = Windows ]; then
+            STUDIO_LOG_DIR=$(cygpath -au "$STUDIO_LOG_DIR")
+          fi
+          if [ -z "${STUDIO_UNITY_LOCK:-}" ]; then
+            printf 'STUDIO_UNITY_LOCK=%s\n' "$HOME/.studio-unity.lock" >> "$GITHUB_ENV"
+          fi
+          mkdir -- "$STUDIO_LOG_DIR"
+          printf 'STUDIO_LOG_DIR=%s\n' "$STUDIO_LOG_DIR" >> "$GITHUB_ENV"
+          printf 'Studio %s\nRunner %s (%s)\n' "$STUDIO_COMMIT" "$RUNNER_NAME" "$RUNNER_OS" | tee "$STUDIO_LOG_DIR/run.txt"
+
+      - name: Check out the reviewed Studio commit and its library pins
+        id: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ needs.validate.outputs.commit }}
+          path: ${{ env.STUDIO_CHECKOUT }}
+          submodules: true
+          persist-credentials: false
+          clean: false
+
+      - name: Verify the actual checkout and library pins
+        working-directory: ${{ env.STUDIO_CHECKOUT }}
+        run: |
+          actual=$(git rev-parse --verify HEAD)
+          if [ "$actual" != "$STUDIO_COMMIT" ]; then
+            echo "Expected Studio $STUDIO_COMMIT, checked out $actual." >&2
+            exit 1
+          fi
+          ./s pins | tee "$STUDIO_LOG_DIR/pins.log"
+
+      - name: Check declared package dependencies and managed ECS systems
+        working-directory: ${{ env.STUDIO_CHECKOUT }}
+        run: |
+          interpreter=(python3)
+          if [ "$RUNNER_OS" = Windows ]; then
+            if command -v python >/dev/null 2>&1; then interpreter=(python)
+            elif command -v py >/dev/null 2>&1; then interpreter=(py -3)
+            fi
+          fi
+          "${interpreter[@]}" eng/audit-unity-packages.py --check-reviewed eng/unity-package-review.txt | tee "$STUDIO_LOG_DIR/packages.log"
+
+      - name: Compile, build demos, run EditMode and run PlayMode
+        working-directory: ${{ env.STUDIO_CHECKOUT }}
+        run: |
+          case "$GITHUB_REF" in
+            refs/heads/unity-queue/linux/graphics-*)
+              xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24 -nolisten tcp" ./s graphics ;;
+            refs/heads/unity-queue/windows/graphics-*) ./s graphics ;;
+            *) ./s ci ;;
+          esac | tee "$STUDIO_LOG_DIR/gate.log"
+
+      - name: Render demo cameras in a graphics-enabled batch Editor
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && (startsWith(github.ref, 'refs/heads/unity-queue/linux/render-') || startsWith(github.ref, 'refs/heads/unity-queue/windows/render-')) }}
+        working-directory: ${{ env.STUDIO_CHECKOUT }}
+        run: |
+          grep -q '^ok  Demo build ' "$STUDIO_LOG_DIR/gate.log"
+          interpreter=(python3)
+          if [ "$RUNNER_OS" = Windows ]; then
+            if command -v python >/dev/null 2>&1; then interpreter=(python)
+            elif command -v py >/dev/null 2>&1; then interpreter=(py -3)
+            fi
+            STUDIO_UNITY_LOCK=$(cygpath -am "$STUDIO_UNITY_LOCK")
+            export STUDIO_UNITY_LOCK
+          fi
+          "${interpreter[@]}" eng/capture-designer.py --target scenes "$STUDIO_LOG_DIR/scenes"
+
+      - name: Capture the designer views on a graphics runner
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && runner.os == 'Linux' && startsWith(github.ref, 'refs/heads/unity-queue/linux/capture-') }}
+        working-directory: ${{ env.STUDIO_CHECKOUT }}
+        run: |
+          grep -q '^ok  Demo build ' "$STUDIO_LOG_DIR/gate.log"
+          python3 eng/capture-designer.py "$STUDIO_LOG_DIR/screenshots"
+
+      - name: Capture the separate NeedleDemo controller inspector
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && runner.os == 'Linux' && startsWith(github.ref, 'refs/heads/unity-queue/linux/capture-') }}
+        working-directory: ${{ env.STUDIO_CHECKOUT }}
+        run: python3 eng/capture-designer.py --target needle "$STUDIO_LOG_DIR/needle"
+
+      - name: Save generated Unity metadata
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
+        working-directory: ${{ env.STUDIO_CHECKOUT }}
+        run: bash eng/unity-meta.sh "$STUDIO_LOG_DIR"
+
+      - name: Upload Unity reports and generated metadata
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: studio-unity-${{ needs.validate.outputs.runner }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/studio-unity-${{ github.run_id }}-${{ github.run_attempt }}
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Remove the run checkout
+        if: ${{ always() && steps.prepare.outcome == 'success' }}
+        run: |
+          [[ "$STUDIO_CHECKOUT" =~ ^studio-[0-9]+-[0-9]+$ && ! -L "$STUDIO_CHECKOUT" ]]
+          rm -rf -- "$STUDIO_CHECKOUT"
