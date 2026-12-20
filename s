@@ -285,7 +285,7 @@ batch() {
   if [ "${1:-}" = --graphics ]; then
     shift
     if windows; then device=(-force-d3d11)
-    elif [ "$(uname -s)" = Linux ]; then device=(-force-vulkan)
+    elif [ "$(uname -s)" = Linux ]; then device=(-force-glcore -job-worker-count 1)
     else device=()
     fi
   fi
