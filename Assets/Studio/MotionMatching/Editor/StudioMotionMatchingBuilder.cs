@@ -72,14 +72,22 @@ namespace Studio.MotionMatching.Editor
             using (var prefab = new PrefabUtility.EditPrefabContentsScope(CharacterPrefabPath))
             {
                 var layered = prefab.prefabContentsRoot.GetComponentInChildren<LayeredCharacterAuthoring>(true);
-                layered.GetComponent<RigAuthoring>().Engine = Engine.Cpu;
-                layered.EnableFootLock = true;
+                ConfigureFootLock(layered);
             }
             var scene = EditorSceneManager.OpenScene(ScenePath);
             var camera = Camera.main;
             if (camera.GetComponent<StudioFootContacts>() != null) return;
             camera.gameObject.AddComponent<StudioFootContacts>();
             if (!EditorSceneManager.SaveScene(scene)) throw new IOException("Could not save " + ScenePath + ".");
+        }
+
+        static void ConfigureFootLock(LayeredCharacterAuthoring layered)
+        {
+            layered.GetComponent<RigAuthoring>().Engine = Engine.Cpu;
+            layered.EnableFootLock = true;
+            var defaults = SA.Animation.FootLockParams.Default;
+            if (layered.FootLock.SpeedLockThreshold == defaults.SpeedLockThreshold)
+                layered.FootLock.SpeedLockThreshold = 0.55f;
         }
 
         [MenuItem(RestoreWeightsMenu, true)]
@@ -134,8 +142,7 @@ namespace Studio.MotionMatching.Editor
                 var layered = LayeredCharacterSetup.Configure(instance);
                 var rig = layered.GetComponent<RigAuthoring>();
                 rig.AnimationLibraries.AddRange(clipLibraries);
-                rig.Engine = Engine.Cpu;
-                layered.EnableFootLock = true;
+                ConfigureFootLock(layered);
                 rig.InPlace = true;
                 rig.Inertialize = true;
                 var clips = AnimationDiscovery.Clips(rig).ToArray();

@@ -9,7 +9,7 @@ Run **Studio > Demos > Set Up All Demos** in a checkout with the submodules init
 | Reactions | Compare the character responding to hits with the character blending between gaits. | Reactions creates a physics box from the visible floor when play starts. The inertial rig enables foot IK. The ragdoll has its own physical response. |
 | Motion Matching | Watch the bars under **Left foot** and **Right foot** while the walk program cycles between standing, walking, jogging and sprinting. | Each bar shows the current anchor weight. The layered character uses CPU bones for two-bone IK. Foot locking holds a planted foot through the contact interval. |
 
-**Existing Motion Matching scenes** keep their generated prefab when setup runs again. Choose **Studio > Enable Motion Matching Foot Lock** to update this demo's rig, turn on foot locking and add indicators to its camera. The command saves the prefab and the scene. The Walk Program and Motion Database assets retain their settings.
+**Existing Motion Matching scenes** keep their generated prefab when setup runs again. Choose **Studio > Enable Motion Matching Foot Lock** to update this demo's rig, turn on foot locking and add indicators to its camera. The command saves the prefab and the scene. The Walk Program and Motion Database assets retain their settings. For the supplied mannequin, the command raises the default speed threshold for detecting contact from 0.35 to 0.55 m/s. The slowest left-foot sample in the Walk clip was about 0.40 m/s. Custom contact thresholds are kept. Expect both bars when standing, alternating bars when walking, and gaps during faster gaits.
 
 ## Where the features come from
 
