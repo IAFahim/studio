@@ -23,6 +23,8 @@ For more mechanics, [push a prop](#push-your-own-prop-with-a-force-clip), [conne
 
 The [Studio graphics run](https://github.com/IAFahim/studio/actions/runs/50581254726) captured the Events, Crowd and Force frames in Unity 7000.0.0a22 using software OpenGL. All six selected graphics tests passed. Two physics tests in that run were fixed and passed in the [Windows integration run](https://github.com/IAFahim/studio/actions/runs/50583211580).
 
+The Motion Matching and Py Demo camera views came from the [Linux](https://github.com/IAFahim/studio/actions/runs/50583970621) and [Windows](https://github.com/IAFahim/studio/actions/runs/50584766911) runs. The [SA Crowd camera](https://github.com/IAFahim/studio/actions/runs/50585898889) waited for all 101 rigs to load. These are individual camera frames. Other views failed in those runs. See [verification](verification.md) for the scope of each check.
+
 [Existing library images](#existing-library-images) show examples of the Timeline Inspector, fields and character playback.
 
 ## tl · Animate a prop
@@ -112,6 +114,8 @@ Use **Bond > Bond Studio** to check sentence rules in Edit mode. A developer add
 2. In Edit mode select `Assets/Motion Matching Demo/Walk Program.asset`. Expand **Steps** and change the second step's **Speed** from `1.4` to `0`, leaving **Seconds** at `3`. Play again. The opening idle now lasts about five seconds before the jog request. Restore `1.4` and replay to bring back the walk.
 3. `Motion Database.asset` contains the candidate clips. For the demo's in-place clips, **Use Fallback Velocity** and the forward Y value of **Fallback Planar Velocity** supply the speed used for matching. The demo's **Weights** prioritize the requested gait. On an existing demo, choose **Studio > Restore Motion Matching Demo Weights...** to apply that tuning. If the rig still stays at idle, check the database on **Layered Character Authoring** and the Walk Program asset on **Studio Walk Program Authoring**.
 
+![The layered mannequin starts walking after the idle step. Watch its feet as you change Speed.](images/motion-matching.png)
+
 On a licensed graphics runner, build the demos with `./s d` and run the PlayMode fixture `Studio.Showcase.Tests.MotionMatchingPlaybackTests` with a graphics device. Its two tests check that all four requested gaits reach playback and that the GPU writes changing skin matrices to the layered mannequin's own palette. Require both tests to pass, then repeat with `-force-vulkan` when investigating Vulkan rendering.
 
 ### Try IK and reactions
@@ -135,6 +139,8 @@ For game-controlled blends or decisions, use an existing Timeline or Layers driv
 2. Stop Play. Open **Showcase Characters** in the Hierarchy. On **Crowd**, change **Count** from `100` to `25` and **Spacing** from `1.5` to `2`. Save the SubScene and play again. Look for fewer characters and wider gaps. Restore both settings to reset.
 3. Stop Play. Select `Showcase Character.prefab` and clear **Gesture** on **Showcase Actor Authoring**. Play again and compare seconds 8 through 14 of the hero’s cycle. The upper-body gesture drops out while locomotion continues. Restore `Idle_Talking_Loop` to bring it back. An empty **Gesture Mask** uses the rig’s upper body mask.
 
+![The default scene places the hero in front of a grid of 100 characters.](images/sa-crowd.png)
+
 [SA Showcase and Crowd authoring](https://github.com/IAFahim/com.sa.unity/tree/42df348bfdaddc1f994b4c20ced302679595b052/Samples~/Showcase)
 
 ## humanoid-clips · Swap a retargeted animation
@@ -152,6 +158,8 @@ For your own Humanoid rig, use a valid Humanoid Avatar and assign the clip throu
 3. Restore **Mass** to `1.5` and replay. The capsule falls again. To tune a new body, duplicate one under **Py Demo**, move it clear of the others and adjust **Shape**, **Friction** or **Restitution** in Edit mode. Scale sets its size. If clicks have no effect, make sure **Show Panel** is enabled on **Py Demo** and click a moving body outside the panel. **Rewind and replay (R)** restores the start pose and replays your pushes. Stop and enter Play again for a fresh recording. **Studio > Rebuild Py Demo...** replaces the generated scene, including scene edits.
 
 **Py Body** and **Py Demo** are Studio authoring components. The standalone py package exposes the physics library and optional ECS adapters. A developer integrates game-specific characters, vehicles, joints, contact events or a separate py host. [Studio body authoring](../Assets/Studio/Py/StudioPyBody.cs) · [py Unity integration](https://github.com/IAFahim/py/blob/main/docs/UNITY.md)
+
+![The Py Demo camera shows blue balls rolling down the ramp and green capsules falling from the columns.](images/py-bodies.png)
 
 ### Drive a car and tune a jump in an ECS SubScene
 

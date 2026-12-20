@@ -12,11 +12,28 @@ Each row identifies the configuration it covers. Different runs have different p
 |---|---|
 | [Windows integration](https://github.com/IAFahim/studio/actions/runs/50583211580) | Clean compilation with zero warnings, sample import and demo builds. EditMode passed 1,121 with 123 skipped. PlayMode passed 457 with 11 skipped. No failures or inconclusive cases. This run included the Gi overlay candidate and the SA crowd builder. |
 | [Linux camera tests](https://github.com/IAFahim/studio/actions/runs/50581254726) | All six targeted graphics tests passed, including Clip Switcher, the layered skin palette, the Bond playground, Crowd, Strike and Force. Unity used software OpenGL. The headless phase had two failures in older physics fixtures, both resolved in the Windows integration run. |
+| [Windows candidate](https://github.com/IAFahim/studio/actions/runs/50584766911) | 1,129 EditMode and 453 PlayMode tests passed with 133 skips. The world-specific shape diagnostics, balance teardown and retreat tests passed. Direct3D 11 used an RTX 3060. Search startup interrupted Showcase capture. UI text in the Bond and Clip Switcher camera panels was missing or malformed, so these frames are excluded from the guide. |
+| [Linux candidate](https://github.com/IAFahim/studio/actions/runs/50583970621) | 1,122 EditMode and 453 PlayMode tests passed with 133 skips. Unity saved the upgraded demo settings. Search startup interrupted the first camera here too. The Linux HUDs revealed overlapping Bond rows and low contrast in Clip Switcher. |
+| [Stealth and crowd](https://github.com/IAFahim/studio/actions/runs/50585898889) | All 17 Stealth EditMode cases passed. Unity saved a moving Sight sensor and preserved the Noise binding. The SA camera captured 101 rigs. The Gi overlay was still unverified in this run. |
 | [Needle Unity](https://github.com/IAFahim/needle-cs/actions/runs/50584657069) | The [binding and reload change](https://github.com/IAFahim/needle-cs/pull/197) passed 36 fresh-install tests, 63 EditMode tests, eight PlayMode tests and the Editor benchmark. Both IL2CPP and CoreCLR player benchmarks ran. |
 
 The Windows integration log reports `burst=True`, 11 workers and zero warm calling-thread managed bytes for 200 measured steps with 10,000 and 100,000 dancers. The Bond smoke test advanced 300 frames, reproduced its digest on replay and reported Burst enabled. These checks cover the measured code paths. Worker allocations, standalone hardware frame times and peak GPU memory need their own measurements.
 
 In that Windows run, 67 EditMode and nine PlayMode cases requested graphics. Another 38 EditMode cases require test-only Tl kinds that exceed this combined project’s kind limit. Other skips include optional assets, benchmarks and recording tools. The missing Timeline Unit demo caused one PlayMode skip. Studio now builds it and requires the low-health retreat and rewind test. For graphics, run `./s graphics` and inspect both the headless and graphics XML files. For the test-only kinds, run the Tl Unity project separately.
+
+## Performance comparisons
+
+The balance controller’s previous adapter created a temporary rig list and copied a body buffer on each warm update for one rig. Replaying 60 updates in the same mocked ECS fixture counted 120 temporary collection calls before [the fix](https://github.com/IAFahim/sa-motion/pull/34) and zero afterward. That counter only covers these two adapter calls. Pose sampling still uses native temporary storage.
+
+The walk clock now skips whole cycles, bounding catch-up by the number of authored steps. The real Studio job is a parallel Burst `IJobEntity`. A local AVX2 comparison of one million ordered Gi fused reads gave medians of 2.48 ms before and 2.50 ms after the compatibility work across three trials. This gives no evidence for a speedup. Keep the optional path off until its workload has been profiled.
+
+| Windows Editor run | 10,000 dancers | 100,000 dancers |
+|---|---:|---:|
+| [Earlier combined revision](https://github.com/IAFahim/studio/actions/runs/50580716566) | 219.4 ns/entity | 169.8 ns/entity |
+| [Physics fixture rerun](https://github.com/IAFahim/studio/actions/runs/50583211580) | 195.4 ns/entity | 170.4 ns/entity |
+| [Shape and balance revision](https://github.com/IAFahim/studio/actions/runs/50584766911) | 172.3 ns/entity | 170.8 ns/entity |
+
+The 100k simulation step took about 17 ms by itself. These shared-runner measurements include different library changes. They cannot isolate the effect of one change or predict game FPS.
 
 ## What the library checks cover
 
