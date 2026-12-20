@@ -557,6 +557,17 @@ ci_batch() {
 
 demos() { with_batch_editor demos_batch; }
 
+previews() { with_batch_editor previews_batch; }
+
+previews_batch() {
+  local log="$OUT/previews.log"
+  check_license || return 1
+  echo "Playing every demo scene and recording its preview (a few minutes)."
+  batch "$1" --graphics -executeMethod Studio.Editor.StudioPreviewRecorder.RecordAllThenQuit -logFile "$log"
+  check_batch_log $? "$log" "Preview recording" || { grep -m 20 'STUDIO_PREVIEW Could not' "$log"; return 1; }
+  ok "previews are in Assets/Studio/Editor/Previews, screenshots in Logs/previews (log: $log)"
+}
+
 demos_batch() {
   check_license && check_sample_sources && build_demos "$1"
 }
@@ -747,6 +758,7 @@ studio: every library in one Unity project
   g  go       everything: libraries, Unity, demos, then open the showcase
   i  init     get the libraries (after cloning)
   d  demos    import missing samples and build demos for the first time
+  p  previews record the looping preview of each demo (STUDIO_PREVIEW_ONLY=name,name for some)
   o  open     open Unity on the showcase scene
   s  status   which commit each library is on
   u  update   move every library to its latest main
@@ -773,6 +785,7 @@ run() {
     g|go|og|start|setup|set|all) go ;;
     i|in|ini|init|int|nit) init ;;
     d|de|dem|demo|demos|deom|dmeo|demso) demos ;;
+    p|pr|pre|preview|previews) previews ;;
     o|op|ope|open|opne|oepn) open_editor ;;
     s|st|sta|stat|status|staus|stauts|satus) status ;;
     u|up|upd|update|udpate|upate|updte) update ;;

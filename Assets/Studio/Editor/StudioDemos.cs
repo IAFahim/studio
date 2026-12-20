@@ -423,6 +423,8 @@ namespace Studio.Editor
             return Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
                 .Any(file => file.EndsWith(".unity", StringComparison.OrdinalIgnoreCase)
                     || (!file.EndsWith(".meta", StringComparison.OrdinalIgnoreCase)
+                    && !file.EndsWith(".gen.csproj", StringComparison.OrdinalIgnoreCase)
+                    && !file.EndsWith(".gen.props", StringComparison.OrdinalIgnoreCase)
                     && !File.Exists(Path.Combine(sample.resolvedPath, Path.GetRelativePath(folder, file)))));
         }
 

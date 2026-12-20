@@ -75,6 +75,11 @@ namespace Studio.Editor
             actions.Add(EditModeButton("Set Up All Demos", SetUpAllDemos));
             actions.Add(new Button(Rebuild) { text = "Refresh" });
             actions.Add(new Button(SelectSettings) { text = "Settings" });
+            var animate = new Toggle("Play previews") { value = StudioPreview.Animate };
+            animate.style.marginLeft = 8f;
+            animate.labelElement.style.minWidth = 0f;
+            animate.RegisterValueChangedCallback(change => StudioPreview.Animate = change.newValue);
+            actions.Add(animate);
             page.Add(actions);
 
             if (EditorApplication.isPlayingOrWillChangePlaymode)
@@ -126,6 +131,7 @@ namespace Studio.Editor
             title.style.unityFontStyleAndWeight = FontStyle.Bold;
             card.Add(title);
             card.Add(Paragraph("Timelines, influence, crowds, and stats. The live panel follows the Leader, its influence field and crowd, and a Lego unit's health and power."));
+            AddPreview(card, "studio", StudioShowcaseBuilder.ScenePath);
             var row = Row();
             if (StudioShowcaseBuilder.IsBuilt)
             {
@@ -169,6 +175,7 @@ namespace Studio.Editor
 
             foreach (var scene in demo.Scenes)
             {
+                AddPreview(card, demo.Library, scene);
                 var row = Row();
                 row.Add(new Label(Path.GetFileNameWithoutExtension(scene)) { style = { minWidth = 200f } });
                 row.Add(EditModeButton("Open", () => OpenScene(scene, false)));
@@ -185,6 +192,12 @@ namespace Studio.Editor
             if (demo.Package != null)
                 card.Add(EditModeButton("Reset Sample...", () => StudioDemos.ResetSample(demo.Package, demo.Title)));
             return card;
+        }
+
+        static void AddPreview(VisualElement card, string library, string scene)
+        {
+            var preview = StudioPreview.For(library, scene);
+            if (preview != null) card.Add(preview);
         }
 
         static Button EditModeButton(string title, System.Action action)
