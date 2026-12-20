@@ -29,7 +29,7 @@ Automatic detail uses projected height. Below 32 pixels by default, shared and c
 
 The mobile independent limit defaults to 1,000. Choosing a larger size while an independent engine is running returns to Shared. On desktop, select the size first, then explicitly choose a live engine. The desktop limit defaults to 60,000. The graphics buffer limit and a conservative estimate of memory use can lower it. Large tests can consume hundreds of megabytes and run slowly. A card, a mesh with shared animation and a separately evaluated rig have different costs.
 
-The stage needs compute shaders, instancing, the SA runtime, and supported stage shaders for the crowd. It checks its compute kernels before use. The optional tiled deformation kernel shares bone matrices within a workgroup on supported hardware. The direct-read path handles smaller meshes and serves as a fallback. The stage reports which graphics API Unity selected.
+The stage needs compute shaders, instancing, the SA runtime, and supported stage shaders for the crowd. It checks its compute kernels before use. The deformation kernel reads the active bone matrices directly and packs each skinned vertex and lighting value into eight bytes. The stage reports which graphics API Unity selected.
 
 ## The other animation scenes
 

@@ -154,6 +154,14 @@ namespace Studio.AnimationLab.Tests
             slider.value = .02f;
             yield return new WaitForSeconds(.35f);
             Check(.02f);
+            var status = stage.Controls.rootVisualElement.Q<Label>("support");
+            stage.Choose("plant");
+            yield return null;
+            yield return null;
+            StringAssert.StartsWith("Foot correction off", status.text);
+            stage.Choose("plant");
+            yield return new WaitForSeconds(.3f);
+            Check(.02f);
             stage.Choose("move-step");
             float deadline = Time.time + stage.Targets.StepPeriod;
             while (slider.value < .045f && Time.time < deadline) yield return null;
@@ -175,6 +183,8 @@ namespace Studio.AnimationLab.Tests
                 Assert.AreNotEqual(0, feet[1].State.Planted);
                 Assert.That(feet[0].State.Anchor.Y, Is.EqualTo(floor).Within(.006f));
                 Assert.That(feet[1].State.Anchor.Y - floor, Is.EqualTo(height).Within(.009f));
+                int delta = Mathf.RoundToInt(1000 * (feet[1].State.Anchor.Y - feet[0].State.Anchor.Y));
+                StringAssert.Contains($"{delta * .1f:+0.0;-0.0;0} cm", stage.Controls.rootVisualElement.Q<Label>("support").text);
                 Assert.That(stage.Step.position.y + stage.Step.localScale.y * .5f, Is.EqualTo(height).Within(.001f));
                 Assert.That(manager.GetComponentData<LocalToWorld>(support).Position.y, Is.EqualTo(stage.Step.position.y).Within(.001f));
             }
@@ -473,13 +483,11 @@ namespace Studio.AnimationLab.Tests
         }
 
         [UnityTest]
-        public IEnumerator SharedBoneMatricesMatchDirectReadsAcrossThreeVertexTilesAndTwoPalettes()
+        public IEnumerator DeformationUsesTheRightFourWeightsAndTwoPaletteOffsetsThroughTheLastVertex()
         {
             if (stage.Crowd == null) Assert.Ignore("A graphics device is required.");
             var shader = stage.Settings.Deform;
-            int direct = shader.FindKernel("Deform");
-            int local = shader.FindKernel("DeformLocal");
-            if (!shader.IsSupported(local)) Assert.Ignore("The local palette is optional on this device.");
+            int kernel = shader.FindKernel("Deform");
             stage.Choose("motion");
             yield return null;
             const int count = 1031;
@@ -499,28 +507,28 @@ namespace Studio.AnimationLab.Tests
             points.SetData(vertices);
             offsets.SetData(new uint[] { 1, bones + 1 });
             matrices.SetData(palette);
-            uint2[] Run(int kernel, int width)
+            using var output = new GraphicsBuffer(GraphicsBuffer.Target.Structured, count * 2, 8);
+            using var commands = new CommandBuffer();
+            commands.SetComputeBufferParam(shader, kernel, "_Palette", matrices);
+            commands.SetComputeBufferParam(shader, kernel, "_Address", offsets);
+            commands.SetComputeBufferParam(shader, kernel, "_Source", points);
+            commands.SetComputeBufferParam(shader, kernel, "_Surface", output);
+            commands.SetComputeIntParam(shader, "_Stride", count);
+            commands.SetComputeVectorParam(shader, "_Key", Vector3.up);
+            commands.DispatchCompute(shader, kernel, (count + 63) / 64, 2, 1);
+            Graphics.ExecuteCommandBuffer(commands);
+            var result = new uint2[output.count];
+            output.GetData(result);
+            for (int row = 0; row < 2; row++)
+            for (int i = 0; i < count; i++)
             {
-                using var output = new GraphicsBuffer(GraphicsBuffer.Target.Structured, count * 2, 8);
-                using var commands = new CommandBuffer();
-                commands.SetComputeBufferParam(shader, kernel, "_Palette", matrices);
-                commands.SetComputeBufferParam(shader, kernel, "_Address", offsets);
-                commands.SetComputeBufferParam(shader, kernel, "_Source", points);
-                commands.SetComputeBufferParam(shader, kernel, "_Surface", output);
-                commands.SetComputeIntParam(shader, "_Stride", count);
-                commands.SetComputeIntParam(shader, "_BoneCount", bones);
-                commands.SetComputeVectorParam(shader, "_Key", Vector3.up);
-                commands.DispatchCompute(shader, kernel, (count + width - 1) / width, 2, 1);
-                Graphics.ExecuteCommandBuffer(commands);
-                var result = new uint2[output.count];
-                output.GetData(result);
-                return result;
+                var packed = result[row * count + i];
+                float blend = i % 2 == 0 ? (16 + 2 * 32 + 64 * 64) / 255f : 0;
+                float expected = i * .001f + (1 + row * bones + blend) * .02f;
+                Assert.AreEqual(expected, math.f16tof32(packed.x & 65535u), .003f);
+                Assert.AreEqual(1, math.f16tof32(packed.x >> 16), .001f);
+                Assert.AreEqual(-1, math.f16tof32(packed.y & 65535u), .001f);
             }
-            var expected = Run(direct, 64);
-            var actual = Run(local, 512);
-            Assert.AreNotEqual(expected[0], expected[count]);
-            Assert.AreNotEqual(expected[0], expected[count - 1]);
-            CollectionAssert.AreEqual(expected, actual);
         }
 
         Matrix4x4[] Palette()

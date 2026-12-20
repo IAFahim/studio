@@ -491,6 +491,8 @@ namespace Studio.AnimationLab
                 }
             }
             if (Page == StagePage.Crowd) Crowd?.Draw(Time.deltaTime, Rate);
+            if (Page == StagePage.Targets && manager.HasBuffer<LegIKFoot>(Hero))
+                panel.Feet(manager.GetBuffer<LegIKFoot>(Hero, true), plant);
             if (warming < 3)
             {
                 warming++;
@@ -503,8 +505,6 @@ namespace Studio.AnimationLab
             if (Comparing && Crowd.Ready && Crowd.LivePoses > 0) SampleEngine();
             elapsed = 0;
             frames = 0;
-            if (Page == StagePage.Targets && manager.HasBuffer<LegIKFoot>(Hero))
-                panel.Feet(manager.GetBuffer<LegIKFoot>(Hero, true), plant);
         }
 
         void OnDestroy()

@@ -19,6 +19,7 @@ namespace Studio.AnimationLab
         readonly Slider step;
         readonly Label height;
         readonly string[] measurements = new string[101];
+        readonly string[] differences = new string[201];
         int millimetres = -1;
         readonly Slider legs;
         readonly Slider arm;
@@ -257,9 +258,19 @@ namespace Studio.AnimationLab
             if (feet.Length != 2) return;
             var left = feet[0].State;
             var right = feet[1].State;
-            support.text = !plant ? "Foot correction off. Compare the sole with the top of the step."
-                : right.Planted == 0 ? "Right foot free. Waiting for contact."
-                : $"Right foot planted   ·   {100 * (right.Anchor.Y - left.Anchor.Y):+0.0;-0.0;0} cm above left";
+            if (!plant) support.text = "Foot correction off. Compare the sole with the top of the step.";
+            else if (right.Planted == 0) support.text = "Right foot free. Waiting for contact.";
+            else if (left.Planted == 0) support.text = "Right foot planted. Left foot free.";
+            else
+            {
+                int difference = Mathf.RoundToInt(1000 * (right.Anchor.Y - left.Anchor.Y));
+                int slot = difference + 100;
+                if ((uint)slot < differences.Length)
+                    support.text = differences[slot] ??= Distance(difference);
+                else support.text = Distance(difference);
+            }
+
+            static string Distance(int mm) => $"Right foot planted   ·   {mm * .1f:+0.0;-0.0;0} cm above left";
         }
 
         public void Proportions(float legLength, float rightArm)

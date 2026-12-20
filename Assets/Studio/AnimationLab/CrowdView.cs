@@ -157,7 +157,6 @@ namespace Studio.AnimationLab
         readonly Batch distant;
         readonly ComputeShader deform;
         readonly int kernel;
-        readonly int localKernel = -1;
         readonly int animate;
         ClipFrames cache;
         double clock;
@@ -202,11 +201,6 @@ namespace Studio.AnimationLab
             distant = new Batch(settings.Quad, settings.Impostors);
             deform = settings.Deform;
             kernel = deform.FindKernel("Deform");
-            if (cast.SkinBones <= 128 && deform.HasKernel("DeformLocal"))
-            {
-                int local = deform.FindKernel("DeformLocal");
-                if (deform.IsSupported(local)) localKernel = local;
-            }
             animate = deform.FindKernel("Animate");
             commands = new CommandBuffer { name = "SA stage poses" };
             RenderPipelineManager.beginCameraRendering += Prepare;
@@ -367,21 +361,17 @@ namespace Studio.AnimationLab
 
         void Skin(GraphicsBuffer palette, GraphicsBuffer addresses)
         {
-            commands.SetComputeIntParam(deform, "_BoneCount", cast.SkinBones);
+            commands.SetComputeBufferParam(deform, kernel, "_Palette", palette);
             commands.SetComputeVectorParam(deform, "_Key", settings.KeyLight.normalized);
             foreach (var batch in geometry)
             {
                 if (batch.PoseCount == 0 || cache != null && batch.HasFrames) continue;
+                commands.SetComputeBufferParam(deform, kernel, "_Address", addresses ?? batch.Addresses);
                 int vertices = batch.Geometry.vertexCount;
-                bool local = localKernel >= 0 && vertices >= 512;
-                int deformKernel = local ? localKernel : kernel;
-                int width = local ? 512 : 64;
                 commands.SetComputeIntParam(deform, "_Stride", vertices);
-                commands.SetComputeBufferParam(deform, deformKernel, "_Palette", palette);
-                commands.SetComputeBufferParam(deform, deformKernel, "_Address", addresses ?? batch.Addresses);
-                commands.SetComputeBufferParam(deform, deformKernel, "_Source", batch.Source);
-                commands.SetComputeBufferParam(deform, deformKernel, "_Surface", batch.Surface);
-                commands.DispatchCompute(deform, deformKernel, (vertices + width - 1) / width, batch.PoseCount, 1);
+                commands.SetComputeBufferParam(deform, kernel, "_Source", batch.Source);
+                commands.SetComputeBufferParam(deform, kernel, "_Surface", batch.Surface);
+                commands.DispatchCompute(deform, kernel, (vertices + 63) / 64, batch.PoseCount, 1);
                 batch.HasFrames = cache != null;
             }
         }
