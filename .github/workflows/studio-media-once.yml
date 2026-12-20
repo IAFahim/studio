@@ -1,0 +1,38 @@
+name: Upload reviewed preview assets
+on:
+  push:
+    branches: [codex/31-release-pilot]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    if: github.repository == 'IAFahim/studio' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && !github.event.deleted
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      GH_REPO: IAFahim/studio
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Fetch and verify the reviewed media
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api /repos/IAFahim/studio/actions/artifacts/17363498482/zip > source.zip
+          echo "82bbc32674d80e1148a912ce4b38c33a9d538d48d7a800faf3c6c38b82e5bc63  source.zip" | sha256sum -c -
+          unzip -p source.zip 'pilot/20261220-114532-3cd79ffb/menu.png' > pilot-menu.png
+          echo "d8d8104aab3a90fc3093deb16b827d21fa7fcdc1baad0d274083450bc85eb74b  pilot-menu.png" | sha256sum -c -
+          unzip -p source.zip 'pilot/20261220-114532-3cd79ffb/many-at-once.png' > pilot-many-at-once.png
+          echo "361cf73025c4ad264142f889947edc7edd94b4d8ac38dfdabb9fad3151300f3a  pilot-many-at-once.png" | sha256sum -c -
+          unzip -p source.zip 'pilot/20261220-114532-3cd79ffb/clip-switcher.png' > pilot-clip-switcher.png
+          echo "84589434319c56156141fb62516c46abc3ce6631a17618f95904a47bdd454380  pilot-clip-switcher.png" | sha256sum -c -
+      - name: Add only new release assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! gh release view media --json isPrerelease >/dev/null 2>&1; then
+            gh release create media --target 66f8f60632026e287a854d032b29ba409cb9df9b --prerelease --latest=false --title "Studio demo media" --notes "Silent previews and stills for the Studio demo browser. This pre-release contains media only."
+          fi
+          test "$(gh release view media --json isPrerelease --jq .isPrerelease)" = true
+          gh release upload media pilot-menu.png pilot-many-at-once.png pilot-clip-switcher.png
+          gh release view media --json assets --jq '.assets[] | [.name, .size, .digest] | @tsv'
