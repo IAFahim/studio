@@ -1,0 +1,362 @@
+using System;
+using System.Collections.Generic;
+using SA;
+using SA.Reactions;
+using Unity.Collections;
+using Unity.Entities;
+using Unity.Rendering;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace Studio.AnimationLab
+{
+    public struct StageLaunch : IComponentData
+    {
+        public StagePage Page;
+        public StageView View;
+        public int Count;
+        public bool Individual;
+        public bool Geometry;
+        public bool NoShadows;
+        public bool Dance;
+        public bool InspectStep;
+        public bool Posed;
+    }
+
+    [DefaultExecutionOrder(50)]
+    public sealed class AnimationStage : MonoBehaviour
+    {
+        public AnimationStageSettings Settings;
+        public StudioTargetSettings Targets;
+        public Camera Camera;
+        public UIDocument Controls;
+        public Transform Marker;
+        public Transform Step;
+        public Light Sun;
+
+        World world;
+        EntityManager manager;
+        EntityQuery heroes;
+        EntityQuery models;
+        readonly List<Entity> heroMeshes = new List<Entity>();
+        readonly List<Entity> modelMeshes = new List<Entity>();
+        CrowdCast cast;
+        StageControls panel;
+        Rect previousSpace;
+        bool dirty;
+        float elapsed;
+        float waiting;
+        int frames;
+        float targetTime;
+        bool tracking;
+        bool look;
+        bool reach;
+        bool plant;
+        bool feet;
+        bool side;
+        bool dancing;
+        bool shadow = true;
+        bool slow;
+        int clip;
+        float legs;
+        float arm;
+
+        public Entity Hero { get; private set; }
+        public Entity Model { get; private set; }
+        public HeroMotion Motion { get; private set; }
+        public CrowdView Crowd { get; private set; }
+        public StagePage Page { get; private set; }
+        public StageView View { get; private set; }
+        public int Count { get; private set; }
+        public bool Independent { get; private set; }
+        public bool Geometry { get; private set; }
+        public bool Paused { get; private set; }
+        public bool Ready => Motion != null;
+        public float Rate => Paused ? 0 : slow ? .25f : 1f;
+
+        void Start()
+        {
+            panel = new StageControls(this);
+            world = World.DefaultGameObjectInjectionWorld;
+            if (world == null || !world.IsCreated)
+            {
+                panel.Message("Start this scene with an Entities world.");
+                return;
+            }
+            manager = world.EntityManager;
+            heroes = manager.CreateEntityQuery(ComponentType.ReadOnly<StageHero>());
+            models = manager.CreateEntityQuery(ComponentType.ReadOnly<StageModel>());
+            Step.position = Targets.StepCenter;
+            Step.localScale = Targets.StepSize;
+            Step.gameObject.SetActive(false);
+            Marker.gameObject.SetActive(false);
+        }
+
+        void Bind()
+        {
+            if (heroes.CalculateEntityCount() != 1 || models.CalculateEntityCount() != 1)
+            {
+                waiting += Time.unscaledDeltaTime;
+                if (waiting > 15) panel.Message("Waiting for the Cast SubScene. Check the hero and Shape rig in the Inspector.");
+                return;
+            }
+            Hero = heroes.GetSingletonEntity();
+            Model = models.GetSingletonEntity();
+            Skin source = default;
+            using (var query = manager.CreateEntityQuery(new EntityQueryDesc
+            {
+                All = new[] { ComponentType.ReadOnly<Skin>(), ComponentType.ReadOnly<MaterialMeshInfo>() },
+                Options = EntityQueryOptions.IgnoreComponentEnabledState
+            }))
+            {
+                using var renderers = query.ToEntityArray(Allocator.Temp);
+                foreach (var renderer in renderers)
+                {
+                    var skin = manager.GetComponentData<Skin>(renderer);
+                    if (skin.Rig == Hero)
+                    {
+                        heroMeshes.Add(renderer);
+                        source = skin;
+                    }
+                    if (skin.Rig == Model) modelMeshes.Add(renderer);
+                }
+            }
+
+            Motion = new HeroMotion(manager, Hero, Settings);
+            if (source.Value.IsCreated && SystemInfo.supportsComputeShaders && SystemInfo.supportsInstancing
+                && Settings.Crowd.shader.isSupported && Settings.Impostors.shader.isSupported)
+            {
+                cast = new CrowdCast(world, Hero, source, Settings);
+                Crowd = new CrowdView(world, cast, Settings, Camera);
+            }
+            using var launches = manager.CreateEntityQuery(ComponentType.ReadOnly<StageLaunch>());
+            var launch = launches.IsEmptyIgnoreFilter ? new StageLaunch { View = Settings.StartingView } : launches.GetSingleton<StageLaunch>();
+            panel.Message(null);
+            Show(launch.Page);
+            if (launch.Count > 0) SetCount(launch.Count);
+            View = launch.View;
+            Independent = launch.Individual && Count <= Settings.IndependentLimit;
+            Geometry = launch.Geometry;
+            shadow = !launch.NoShadows;
+            dancing = launch.Dance;
+            feet = launch.InspectStep;
+            if (launch.Posed)
+            {
+                if (Page == StagePage.Shape) SetProportions(1, -1);
+                if (Page == StagePage.Motion)
+                {
+                    Motion.Gait = 1.6f;
+                    Motion.Talking = true;
+                    Motion.Mirrored = true;
+                }
+            }
+            Refresh();
+        }
+
+        public void Show(StagePage page)
+        {
+            Page = page;
+            if (page != StagePage.Targets) StudioTargets.Disable(manager, Hero);
+            bool shaped = page == StagePage.Shape;
+            foreach (var renderer in heroMeshes) manager.SetComponentEnabled<MaterialMeshInfo>(renderer, !shaped);
+            foreach (var renderer in modelMeshes) manager.SetComponentEnabled<MaterialMeshInfo>(renderer, shaped);
+            Marker.gameObject.SetActive(page == StagePage.Targets);
+            Step.gameObject.SetActive(page == StagePage.Targets);
+            if (page != StagePage.Crowd) Crowd?.Layout(0, false, false);
+            ResetPage();
+        }
+
+        void ResetPage()
+        {
+            Paused = slow = dancing = side = feet = false;
+            tracking = reach = look = plant = shadow = true;
+            Motion.Reset();
+            if (Page == StagePage.Motion) Motion.Gait = 1;
+            targetTime = 0;
+            Marker.position = Targets.TargetPosition;
+            if (Page == StagePage.Crowd)
+            {
+                Count = Settings.StartingCount;
+                Independent = Geometry = false;
+                View = Settings.StartingView;
+            }
+            if (Page == StagePage.Shape)
+            {
+                SetProportions(0, 0);
+                SetClip(1);
+            }
+            dirty = true;
+            Refresh();
+        }
+
+        public void SetCount(int count)
+        {
+            if (Array.IndexOf(Settings.Sizes, count) < 0) return;
+            Count = count;
+            View = StageView.Overview;
+            if (Count > Settings.IndependentLimit) Independent = false;
+            dirty = true;
+            Refresh();
+        }
+
+        public void SetGait(float gait)
+        {
+            Motion.Dancing = false;
+            Motion.Gait = Mathf.Clamp(gait, 0, 3);
+            Refresh();
+        }
+
+        public void SetProportions(float legLength, float rightArm)
+        {
+            legs = Mathf.Clamp(legLength, -1, 1);
+            arm = Mathf.Clamp(rightArm, -1, 1);
+            if (!StudioShape.SetSliders(manager, Model, legs, arm)) panel.Message("Check the two Shape channels on the model.");
+            panel.Proportions(legs, arm);
+        }
+
+        void SetClip(int index)
+        {
+            if (StudioShape.SelectClip(manager, Model, index)) clip = index;
+            else panel.Message("Assign Idle, Walk and Jog to the Shape family.");
+        }
+
+        public void Aim(Vector2 screen)
+        {
+            if (!Ready || Page != StagePage.Targets || feet) return;
+            var ray = Camera.ScreenPointToRay(screen);
+            var origin = Targets.TargetPosition;
+            var plane = new Plane(Vector3.forward, origin);
+            if (!plane.Raycast(ray, out float distance)) return;
+            var hit = ray.GetPoint(distance);
+            tracking = false;
+            Marker.position = new Vector3(Mathf.Clamp(hit.x, -.42f, .68f), Mathf.Clamp(hit.y, .88f, 1.87f), origin.z);
+            panel.On("track", false);
+        }
+
+        public void Choose(string control)
+        {
+            if (!Ready) return;
+            switch (control)
+            {
+                case "crowd": Show(StagePage.Crowd); return;
+                case "motion": Show(StagePage.Motion); return;
+                case "targets": Show(StagePage.Targets); return;
+                case "shape": Show(StagePage.Shape); return;
+                case "pause": Paused = !Paused; break;
+                case "slow": slow = !slow; break;
+                case "reset": ResetPage(); return;
+                case "overview": View = StageView.Overview; dirty = true; break;
+                case "close": View = StageView.FrontRow; dirty = true; break;
+                case "street": View = StageView.CloseUp; dirty = true; break;
+                case "independent": Independent = Count <= Settings.IndependentLimit; dirty = true; break;
+                case "shared": Independent = false; dirty = true; break;
+                case "geometry": Geometry = !Geometry; dirty = true; break;
+                case "shadow": shadow = !shadow; break;
+                case "all-dance": dancing = !dancing; break;
+                case "idle": SetGait(0); return;
+                case "walk": SetGait(1); return;
+                case "run": SetGait(2); return;
+                case "sprint": SetGait(3); return;
+                case "dance": Motion.Dancing = !Motion.Dancing; break;
+                case "talk": Motion.Talking = !Motion.Talking; break;
+                case "mirror": Motion.Mirrored = !Motion.Mirrored; break;
+                case "inertia": Motion.Smooth = !Motion.Smooth; break;
+                case "punch": Motion.Trigger(1); break;
+                case "cast": Motion.Trigger(2); break;
+                case "flinch": Motion.Trigger(0); break;
+                case "track": tracking = !tracking; break;
+                case "look": look = !look; break;
+                case "reach": reach = !reach; break;
+                case "plant": plant = !plant; break;
+                case "feet-view": feet = !feet; dirty = true; break;
+                case "shape-idle": SetClip(0); break;
+                case "shape-walk": SetClip(1); break;
+                case "shape-run": SetClip(2); break;
+                case "neutral": SetProportions(0, 0); break;
+                case "turn": side = !side; dirty = true; break;
+                default: return;
+            }
+            Refresh();
+        }
+
+        void Refresh()
+        {
+            panel.Select(Page, Paused, slow);
+            if (Page == StagePage.Crowd)
+            {
+                panel.Ensemble(Count, View, Independent, Geometry, shadow, dancing);
+                if (cast != null)
+                {
+                    var next = cast.Sequence;
+                    next.Rate = Rate;
+                    next.Dance = dancing;
+                    cast.Sequence = next;
+                    Crowd.Shadows = shadow;
+                }
+            }
+            else if (Page == StagePage.Motion) panel.Playback(Motion);
+            else if (Page == StagePage.Targets) panel.Aim(tracking, look, reach, plant, feet);
+            else panel.Shape(clip, side);
+            Sun.shadows = shadow ? LightShadows.Hard : LightShadows.None;
+            StudioShape.SetSpeed(manager, Model, Page == StagePage.Shape ? Rate : 0);
+
+        }
+
+        void Update()
+        {
+            if (world == null || !world.IsCreated) return;
+            if (!Ready)
+            {
+                Bind();
+                if (!Ready) return;
+            }
+            float dt = Time.deltaTime;
+            Motion.Dancing = Page == StagePage.Crowd ? dancing : Motion.Dancing;
+            Motion.Tick(dt, Page == StagePage.Shape ? 0 : Rate);
+            if (Page != StagePage.Targets) return;
+            if (tracking)
+            {
+                targetTime += dt * Rate;
+                Marker.position = Targets.TargetPosition + new Vector3(.16f * Mathf.Sin(targetTime * 1.7f),
+                    .18f * Mathf.Cos(targetTime * 2.1f), -.05f + .05f * Mathf.Cos(targetTime));
+            }
+            if (!StudioTargets.Apply(manager, Hero, Marker.position, look ? 1 : 0, reach ? 1 : 0, plant))
+                panel.Message("Check the IK target and the right elbow pole on the hero.");
+        }
+
+        void LateUpdate()
+        {
+            if (panel == null || !panel.Measure(out var space) || !Ready || !world.IsCreated) return;
+            if (dirty || panel.Resized || previousSpace != space)
+            {
+                dirty = false;
+                previousSpace = space;
+                StageCamera.Frame(Camera, Settings, space, Page, View, Count, feet, side);
+                if (Page == StagePage.Crowd)
+                {
+                    Crowd?.Layout(Count, Independent, Geometry);
+                    panel.Statistics(Crowd);
+                }
+            }
+            if (Page == StagePage.Crowd) Crowd?.Draw();
+            elapsed += Time.unscaledDeltaTime;
+            frames++;
+            if (elapsed < .75f) return;
+            panel.Fps(frames / elapsed);
+            elapsed = 0;
+            frames = 0;
+            if (Page == StagePage.Targets && manager.HasBuffer<LegIKFoot>(Hero))
+                panel.Feet(manager.GetBuffer<LegIKFoot>(Hero, true), plant);
+        }
+
+        void OnDestroy()
+        {
+            panel?.Dispose();
+            Crowd?.Dispose();
+            cast?.Dispose();
+            if (world == null || !world.IsCreated) return;
+            heroes.Dispose();
+            models.Dispose();
+        }
+    }
+}

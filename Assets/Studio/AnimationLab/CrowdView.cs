@@ -1,0 +1,294 @@
+using System;
+using System.Collections.Generic;
+using SA;
+using Unity.Collections;
+using Unity.Entities;
+using Unity.Mathematics;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace Studio.AnimationLab
+{
+    public sealed class CrowdView : IDisposable
+    {
+        struct Vertex
+        {
+            public Vector3 Position;
+            public uint Bones;
+            public Vector3 Normal;
+            public uint Weights;
+
+            static uint Octets(int a, int b, int c, int d) => (uint)(a | b << 8 | c << 16 | d << 24);
+            static int Weight(float value) => Mathf.Clamp(Mathf.RoundToInt(value * 255), 0, 255);
+
+            public Vertex(Vector3 point, Vector3 normal, BoneWeight skin)
+            {
+                Position = point;
+                Normal = normal;
+                Bones = Octets(skin.boneIndex0, skin.boneIndex1, skin.boneIndex2, skin.boneIndex3);
+                Weights = Octets(Weight(skin.weight0), Weight(skin.weight1), Weight(skin.weight2), Weight(skin.weight3));
+            }
+        }
+
+        sealed class Batch : IDisposable
+        {
+            public readonly Mesh Geometry;
+            public readonly List<Vector4> Actors = new List<Vector4>();
+            public readonly MaterialPropertyBlock Properties = new MaterialPropertyBlock();
+            public GraphicsBuffer Source;
+            public GraphicsBuffer Surface;
+            GraphicsBuffer positions;
+
+            public Batch(Mesh geometry) => Geometry = geometry;
+
+            public void Upload(int poseCount, AnimationStageSettings settings, bool skin)
+            {
+                if (Actors.Count == 0) return;
+                Resize(ref positions, Actors.Count, 16);
+                positions.SetData(Actors);
+                Properties.SetBuffer("_Placement", positions);
+                Properties.SetColor("_NearTint", settings.Near.linear);
+                Properties.SetColor("_FarTint", settings.Far.linear);
+                Properties.SetColor("_Trim", settings.Accent.linear);
+                if (!skin) return;
+                if (Source == null)
+                {
+                    var points = Geometry.vertices;
+                    var normals = Geometry.normals;
+                    var weights = Geometry.boneWeights;
+                    using var data = new NativeArray<Vertex>(points.Length, Allocator.Temp);
+                    var write = data.AsSpan();
+                    for (int i = 0; i < points.Length; i++)
+                        write[i] = new Vertex(points[i], normals[i], weights[i]);
+                    Source = new GraphicsBuffer(GraphicsBuffer.Target.Structured, points.Length, 32);
+                    Source.SetData(data);
+                }
+                Resize(ref Surface, poseCount * Geometry.vertexCount, 8);
+                Properties.SetBuffer("_Surface", Surface);
+                Properties.SetInt("_Stride", Geometry.vertexCount);
+            }
+
+            public void Dispose()
+            {
+                Source?.Dispose();
+                Surface?.Dispose();
+                positions?.Dispose();
+            }
+        }
+
+        readonly World world;
+        readonly CrowdCast cast;
+        readonly AnimationStageSettings settings;
+        readonly Camera camera;
+        readonly Batch[] geometry;
+        readonly Batch distant;
+        readonly ComputeShader deform;
+        readonly int kernel;
+        readonly CommandBuffer commands;
+        GraphicsBuffer addresses;
+        RenderTexture atlas;
+        Bounds bounds;
+        Vector4 sheet;
+        Vector4 view;
+        bool prepared;
+        uint version;
+        int frame;
+
+        public int Visible { get; private set; }
+        public int Distant => distant.Actors.Count;
+        public int LivePoses => cast.Count;
+        public int DrawVertices { get; private set; }
+        public int SkinnedVertices { get; private set; }
+        public bool Shadows { get; set; } = true;
+        public bool Ready => prepared;
+        public int Frame => frame;
+
+        public CrowdView(World world, CrowdCast cast, AnimationStageSettings settings, Camera camera)
+        {
+            this.world = world;
+            this.cast = cast;
+            this.settings = settings;
+            this.camera = camera;
+            geometry = new Batch[settings.Geometry.Length];
+            for (int i = 0; i < geometry.Length; i++)
+                geometry[i] = new Batch(settings.Geometry[i]);
+            distant = new Batch(settings.Quad);
+            deform = settings.Deform;
+            kernel = deform.FindKernel("Deform");
+            commands = new CommandBuffer { name = "SA stage poses" };
+            RenderPipelineManager.beginCameraRendering += Prepare;
+        }
+
+        public static int Columns(int count, float aspect) =>
+            Mathf.Max(1, Mathf.CeilToInt(Mathf.Sqrt(count * Mathf.Clamp(aspect * 0.78f, 0.6f, 2.8f))));
+
+        public static Vector3 Position(int index, int columns, float spacing)
+        {
+            var x = index % columns - (columns - 1) * 0.5f;
+            return new Vector3(x * spacing, 0, -(index / columns + 2f) * spacing);
+        }
+
+        public void Layout(int count, bool independent, bool allGeometry)
+        {
+            if (count < 0 || independent && count > settings.IndependentLimit)
+                throw new ArgumentOutOfRangeException(nameof(count));
+            prepared = false;
+            Visible = 0;
+            DrawVertices = 0;
+            SkinnedVertices = 0;
+            foreach (var batch in geometry) batch.Actors.Clear();
+            distant.Actors.Clear();
+            var columns = Columns(count, camera.aspect);
+            var pitch = camera.transform.eulerAngles.x * Mathf.Deg2Rad;
+            var scale = settings.ActorHeight * camera.pixelHeight * 0.5f / Mathf.Tan(camera.fieldOfView * Mathf.Deg2Rad * 0.5f);
+            var matrix = camera.projectionMatrix * camera.worldToCameraMatrix;
+            var poses = Mathf.Min(count, independent ? settings.IndependentLimit : settings.SharedPoses);
+            var extent = new Vector3(1, settings.ActorHeight * .6f, 1);
+            var planes = GeometryUtility.CalculateFrustumPlanes(matrix);
+            for (int i = 0; i < count; i++)
+            {
+                var position = Position(i, columns, settings.Spacing);
+                var box = new Bounds(position + Vector3.up * extent.y, extent * 2f);
+                if (!GeometryUtility.TestPlanesAABB(planes, box)) continue;
+                if (Visible == 0) bounds = box;
+                else bounds.Encapsulate(box);
+                var depth = Vector3.Dot(box.center - camera.transform.position, camera.transform.forward);
+                var height = scale / Mathf.Max(depth, camera.nearClipPlane);
+                var index = 0;
+                while (index < geometry.Length - 1 && height < settings.MinimumHeights[index]) index++;
+                bool useAtlas = !allGeometry && !independent && height < settings.AtlasHeight;
+                var batch = useAtlas ? distant : geometry[index];
+                var wave = (position.x + position.z) / Mathf.Max(settings.WaveLength, .1f);
+                int pose = independent ? Visible : Mathf.FloorToInt(Mathf.Repeat(wave + i * .017f, 1f) * poses) % poses;
+                batch.Actors.Add(new Vector4(position.x, position.y, position.z, pose));
+                Visible++;
+            }
+            if (independent) poses = Mathf.Min(Visible, poses);
+            if (Visible == 0) poses = 0;
+            cast.Resize(poses);
+            if (poses == 0) return;
+            Resize(ref addresses, poses, 4);
+            if (Distant > 0)
+            {
+                int side = Mathf.CeilToInt(Mathf.Sqrt(poses));
+                sheet = new Vector4(side, side, 1f / side, 1f / side);
+                view = new Vector4(Mathf.Cos(pitch), -Mathf.Sin(pitch), 1f / (settings.ActorHeight * 1.42f), settings.ActorHeight * .5f);
+                int resolution = side * 64;
+                if (atlas == null || atlas.width != resolution)
+                {
+                    ReleaseAtlas();
+                    atlas = new RenderTexture(resolution, resolution, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear)
+                    {
+                        name = "SA live crowd poses", filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp
+                    };
+                    atlas.Create();
+                }
+                distant.Upload(poses, settings, false);
+                distant.Properties.SetTexture("_Poses", atlas);
+                distant.Properties.SetVector("_Sheet", sheet);
+                distant.Properties.SetVector("_View", view);
+                DrawVertices += Distant * distant.Geometry.vertexCount;
+            }
+            for (int i = 0; i < geometry.Length; i++)
+            {
+                var batch = geometry[i];
+                bool paintSheet = Distant > 0 && i == geometry.Length - 2;
+                if (batch.Actors.Count == 0 && !paintSheet) continue;
+                int actual = batch.Actors.Count;
+                if (actual == 0) batch.Actors.Add(Vector4.zero);
+                batch.Upload(poses, settings, true);
+                if (actual == 0) batch.Actors.Clear();
+                if (paintSheet)
+                {
+                    batch.Properties.SetVector("_Sheet", sheet);
+                    batch.Properties.SetVector("_View", view);
+                }
+                DrawVertices += actual * batch.Geometry.vertexCount;
+                SkinnedVertices += poses * batch.Geometry.vertexCount;
+            }
+        }
+
+        static void Resize(ref GraphicsBuffer buffer, int count, int stride)
+        {
+            if (buffer != null && buffer.count >= count) return;
+            buffer?.Dispose();
+            buffer = new GraphicsBuffer(GraphicsBuffer.Target.Structured, count, stride);
+        }
+
+        void Prepare(ScriptableRenderContext context, Camera current)
+        {
+            if (current != camera || cast.Count == 0 || !world.IsCreated || !world.EntityManager.Exists(cast.Group)) return;
+            var palette = world.GetExistingSystemManaged<SkinningSystem>()?.SkinMatrixBuffer;
+            if (palette == null || !palette.IsValid()) return;
+            var bases = world.EntityManager.GetBuffer<CrowdAddress>(cast.Group, true).AsNativeArray().Reinterpret<uint>();
+            if (bases.Length != cast.Count || bases[0] == 0) return;
+            var layout = world.EntityManager.GetComponentData<CrowdLayout>(cast.Group);
+            if (version != layout.Version || !prepared)
+            {
+                addresses.SetData(bases);
+                version = layout.Version;
+            }
+            commands.Clear();
+            commands.SetComputeBufferParam(deform, kernel, "_Address", addresses);
+            commands.SetComputeBufferParam(deform, kernel, "_Palette", palette);
+            commands.SetComputeVectorParam(deform, "_Key", settings.KeyLight.normalized);
+            for (int i = 0; i < geometry.Length; i++)
+            {
+                var batch = geometry[i];
+                if (batch.Actors.Count == 0 && !(Distant > 0 && i == geometry.Length - 2)) continue;
+                int vertices = batch.Geometry.vertexCount;
+                commands.SetComputeIntParam(deform, "_Stride", vertices);
+                commands.SetComputeBufferParam(deform, kernel, "_Source", batch.Source);
+                commands.SetComputeBufferParam(deform, kernel, "_Surface", batch.Surface);
+                commands.DispatchCompute(deform, kernel, (vertices + 63) / 64, cast.Count, 1);
+            }
+            if (Distant > 0)
+            {
+                var batch = geometry[geometry.Length - 2];
+                commands.SetRenderTarget(atlas);
+                commands.ClearRenderTarget(true, true, Color.clear);
+                commands.DrawMeshInstancedProcedural(batch.Geometry, 0, settings.Crowd, 2, cast.Count, batch.Properties);
+                commands.SetRenderTarget(BuiltinRenderTextureType.CameraTarget);
+            }
+            Graphics.ExecuteCommandBuffer(commands);
+            prepared = true;
+            frame++;
+        }
+
+        public void Draw()
+        {
+            if (!prepared || cast.Count == 0) return;
+            foreach (var batch in geometry)
+                if (batch.Actors.Count != 0)
+                    Draw(batch, settings.Crowd, Shadows ? ShadowCastingMode.On : ShadowCastingMode.Off);
+            if (Distant > 0) Draw(distant, settings.Impostors, ShadowCastingMode.Off);
+        }
+
+        void Draw(Batch batch, Material material, ShadowCastingMode shadows)
+        {
+            var draw = new RenderParams(material)
+            {
+                camera = camera, worldBounds = bounds, matProps = batch.Properties, shadowCastingMode = shadows
+            };
+            Graphics.RenderMeshPrimitives(draw, batch.Geometry, 0, batch.Actors.Count);
+        }
+
+        void ReleaseAtlas()
+        {
+            if (!atlas) return;
+            atlas.Release();
+            UnityEngine.Object.Destroy(atlas);
+            atlas = null;
+        }
+
+        public void Dispose()
+        {
+            RenderPipelineManager.beginCameraRendering -= Prepare;
+            commands.Dispose();
+            addresses?.Dispose();
+            foreach (var batch in geometry) batch.Dispose();
+            distant.Dispose();
+            ReleaseAtlas();
+        }
+    }
+}

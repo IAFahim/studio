@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using Studio.AnimationLab.Editor;
 using Studio.MotionMatching.Editor;
 using UnityEditor;
 using UnityEditor.PackageManager.UI;
@@ -54,16 +55,20 @@ namespace Studio.Editor
                     if (settings.SamplesNotImported.Contains(Key(package.name, sample.displayName))) continue;
                     var imported = ImportedFolders(sample).FirstOrDefault();
                     var folder = imported == null ? null : AssetFolder(imported);
+                    var scenes = folder == null ? new List<string>() : DemoScenes(new[] { folder });
+                    bool stage = package.name == "com.sa.unity" && sample.displayName == "Showcase and Crowd"
+                        && scenes.Count == 1 && scenes[0] == folder + "/Showcase.unity" && File.Exists(AnimationStageBuilder.Scene);
+                    if (stage) scenes[0] = AnimationStageBuilder.Scene;
                     demos.Add(new StudioDemo
                     {
                         Library = LibraryOf(package),
                         Package = package.name,
                         Title = sample.displayName,
-                        Description = sample.description,
+                        Description = stage ? "Animate a crowd, blend and layer motion, drag a target, plant feet on a step and reshape a moving character." : sample.description,
                         Imported = folder != null,
                         HasBuilder = folder != null && HasBuilderIn(folder, builderTypes),
                         Folder = folder,
-                        Scenes = folder == null ? new List<string>() : DemoScenes(new[] { folder }),
+                        Scenes = scenes,
                         Readme = Readme(imported ?? sample.resolvedPath),
                     });
                 }

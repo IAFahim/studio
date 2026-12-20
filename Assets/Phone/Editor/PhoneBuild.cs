@@ -19,11 +19,13 @@ namespace Phone.Editor
         {
             var demos = StudioDemos.All(StudioSettings.LoadOrCreate());
             StudioCrowdMesh.Prepare(demos);
+            demos = StudioDemos.All(StudioSettings.LoadOrCreate());
             var paths = demos.SelectMany(demo => demo.Scenes);
             var scenes = new[] { Launcher }.Concat(paths).Append(StudioShowcaseBuilder.ScenePath).Distinct().ToArray();
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var launcher = new GameObject("Studio Phone").AddComponent<PhoneLauncher>();
             launcher.Showcase = Array.IndexOf(scenes, StudioShowcaseBuilder.ScenePath);
+            launcher.Animation = Array.FindIndex(scenes, path => path.EndsWith("/Studio Animation/Showcase.unity", StringComparison.Ordinal));
             launcher.SquareFields = demos.Where(demo => demo.Library == "grid-influence").SelectMany(demo => demo.Scenes)
                 .Select(path => Array.IndexOf(scenes, path)).ToArray();
             launcher.FullHeight = scenes.Select((path, index) => (path, index))
@@ -66,7 +68,8 @@ namespace Phone.Editor
             }
 
             Debug.Log($"PHONE_BUILD {report.summary.result} {report.summary.totalErrors} errors");
-            if (report.summary.result != BuildResult.Succeeded) throw new BuildFailedException("Android build failed.");
+            if (report.summary.result != BuildResult.Succeeded || report.summary.totalErrors != 0)
+                throw new BuildFailedException($"Android build reported {report.summary.totalErrors} errors.");
         }
     }
 }

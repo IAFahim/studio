@@ -1,0 +1,173 @@
+#if UNITY_EDITOR
+using System.Collections;
+using System.IO;
+using System.Linq;
+using NUnit.Framework;
+using SA;
+using SA.IK;
+using SA.Reactions;
+using SA.Shape.Unity;
+using Unity.Collections;
+using Unity.Entities;
+using Unity.Mathematics;
+using Unity.Transforms;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using UnityEngine.UIElements;
+
+namespace Studio.AnimationLab.Tests
+{
+    public sealed class AnimationStageTests
+    {
+        const string Scene = "Assets/Samples/Studio Animation/Showcase.unity";
+        AnimationStage stage;
+        EntityManager manager;
+
+        [UnitySetUp]
+        public IEnumerator Load()
+        {
+            if (!File.Exists(Scene)) Assert.Ignore("Run Studio > Build Animation Studio first.");
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode(Scene, new LoadSceneParameters(LoadSceneMode.Single));
+            stage = SceneManager.GetActiveScene().GetRootGameObjects()
+                .Select(root => root.GetComponent<AnimationStage>()).Single(component => component != null);
+            manager = World.DefaultGameObjectInjectionWorld.EntityManager;
+            float deadline = Time.realtimeSinceStartup + 50;
+            while (!stage.Ready && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.IsTrue(stage.Ready, "The two actors streamed in");
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator LayersAndLiveProportionsRemainInteractiveWhenPaused()
+        {
+            stage.Choose("motion");
+            stage.Choose("talk");
+            stage.Choose("mirror");
+            var root = stage.Controls.rootVisualElement;
+            root.Q<Slider>("gait").value = 1.5f;
+            yield return new WaitForSeconds(.6f);
+            var layers = manager.GetBuffer<ClipState>(stage.Hero, true).AsNativeArray().ToArray();
+            Assert.AreEqual(2, layers.Count(layer => layer.Layer == 0 && layer.Mirror && layer.Weight > .1f));
+            Assert.IsTrue(layers.Any(layer => layer.Layer == 1 && layer.Mode == ClipMode.Additive && layer.Mask.Index != 0));
+            stage.Choose("flinch");
+            Assert.IsTrue(manager.GetComponentData<HitReactionState>(stage.Hero).Active);
+            stage.Choose("punch");
+            yield return null;
+            yield return null;
+            Assert.IsTrue(manager.GetBuffer<ClipState>(stage.Hero, true).AsNativeArray().ToArray()
+                .Any(layer => layer.Layer == 1 && layer.Wrap == SA.Wrap.Clamp && layer.Mirror));
+            stage.Choose("shape");
+            stage.Choose("shape-run");
+            stage.Choose("pause");
+            yield return new WaitForSeconds(.4f);
+            var sample = manager.GetBuffer<SharedContribution>(stage.Model, true)[2];
+            Assert.Greater(sample.Weight, .9f);
+            var before = Lengths();
+            root.Q<Slider>("legs").value = 1;
+            root.Q<Slider>("arm").value = -1;
+            yield return new WaitForSeconds(1);
+            var channels = manager.GetBuffer<ShapeChannelState>(stage.Model, true);
+            Assert.That(channels[0].Value, Is.GreaterThan(.9f));
+            Assert.That(channels[1].Value, Is.LessThan(-.9f));
+            Assert.That(manager.GetBuffer<SharedContribution>(stage.Model, true)[2].Sample, Is.EqualTo(sample.Sample).Within(.001));
+            var after = Lengths();
+            Assert.That(after.Zip(before, (a, b) => a - b).Count(change => change > .03f), Is.GreaterThanOrEqualTo(4));
+            Assert.That(after.Zip(before, (a, b) => b - a).Count(change => change > .02f), Is.GreaterThanOrEqualTo(2));
+            stage.Choose("neutral");
+            yield return new WaitForSeconds(1);
+            Assert.That(Lengths().Zip(before, (a, b) => Mathf.Abs(a - b)).Max(), Is.LessThan(.005f));
+        }
+
+        float[] Lengths()
+        {
+            var bones = manager.GetBuffer<BoneEntity>(stage.Model, true);
+            var lengths = new float[bones.Length];
+            for (int i = 0; i < lengths.Length; i++)
+                lengths[i] = math.length(manager.GetComponentData<LocalTransform>(bones[i].Value).Position);
+            return lengths;
+        }
+
+        [UnityTest]
+        public IEnumerator TheArmFollowsTheTargetAndTheRightFootFindsTheStep()
+        {
+            stage.Choose("targets");
+            stage.Choose("track");
+            yield return new WaitForSeconds(1);
+            var arm = manager.GetBuffer<TwoBoneConstraint>(stage.Hero, true)[0];
+            var eye = manager.GetBuffer<LookAtConstraint>(stage.Hero, true)[0];
+            Assert.AreEqual(arm.Target, eye.Target);
+            Assert.That(math.distance(manager.GetComponentData<LocalToWorld>(arm.End).Position, arm.Position), Is.LessThan(.1f));
+            var feet = manager.GetBuffer<LegIKFoot>(stage.Hero, true);
+            Assert.AreEqual(2, feet.Length);
+            Debug.Log($"SA step left={feet[0].State.Planted} y={feet[0].State.Anchor.Y} right={feet[1].State.Planted} y={feet[1].State.Anchor.Y}");
+            Assert.AreNotEqual(Entity.Null, feet[0].Support);
+            Assert.AreNotEqual(Entity.Null, feet[1].Support);
+            Assert.AreNotEqual(feet[0].Support, feet[1].Support);
+            Assert.That(feet[1].State.Anchor.Y - feet[0].State.Anchor.Y, Is.EqualTo(stage.Targets.StepHeight).Within(.02f));
+            stage.Choose("plant");
+            stage.Choose("reach");
+            yield return null;
+            yield return null;
+            Assert.IsFalse(manager.IsComponentEnabled<LegIK>(stage.Hero));
+            Assert.AreEqual(0, manager.GetBuffer<TwoBoneConstraint>(stage.Hero, true)[0].Weight);
+            stage.Choose("motion");
+            Assert.IsFalse(manager.HasComponent<IKEnabled>(stage.Hero));
+        }
+
+        [UnityTest]
+        public IEnumerator GpuPosesAnimateAndScaleToTheWholeFormation()
+        {
+            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null || !SystemInfo.supportsComputeShaders)
+                Assert.Ignore("GPU animation needs a compute-capable graphics device.");
+            Assert.NotNull(stage.Crowd);
+            stage.SetCount(1000);
+            stage.Choose("independent");
+            yield return new WaitForSeconds(.4f);
+            var crowd = stage.Crowd;
+            Assert.AreEqual(1000, crowd.Visible);
+            Assert.AreEqual(1000, crowd.LivePoses);
+            using var rigs = manager.CreateEntityQuery(ComponentType.ReadOnly<CrowdPose>());
+            Assert.AreEqual(crowd.LivePoses, rigs.CalculateEntityCount());
+            using (var members = rigs.ToEntityArray(Allocator.Temp))
+            {
+                var skin = manager.GetComponentData<Skin>(members[0]);
+                Assert.AreEqual(members[0], skin.Rig);
+                Assert.Greater(manager.GetComponentData<SkinBinding>(members[0]).MatrixBase, 0);
+                Assert.AreNotEqual(manager.GetComponentData<SkinBinding>(members[0]).MatrixBase,
+                    manager.GetComponentData<SkinBinding>(members[1]).MatrixBase);
+            }
+            var before = Palette();
+            yield return new WaitForSeconds(.35f);
+            var after = Palette();
+            Assert.Greater(after.Zip(before, (a, b) => (a.GetColumn(3) - b.GetColumn(3)).magnitude).Max(), .01f);
+            stage.SetCount(60000);
+            yield return new WaitForSeconds(.3f);
+            Assert.AreEqual(60000, crowd.Visible);
+            Assert.IsFalse(stage.Independent);
+            Assert.AreEqual(stage.Settings.SharedPoses, rigs.CalculateEntityCount());
+            Assert.Greater(crowd.Distant, 0);
+            Assert.Less(crowd.SkinnedVertices, crowd.DrawVertices);
+            stage.Choose("street");
+            yield return null;
+            yield return null;
+            Assert.Less(crowd.Visible, 60000);
+            stage.Choose("motion");
+            Assert.IsTrue(rigs.IsEmpty);
+        }
+
+        Matrix4x4[] Palette()
+        {
+            var skinning = World.DefaultGameObjectInjectionWorld.GetExistingSystemManaged<SkinningSystem>();
+            using var rigs = manager.CreateEntityQuery(ComponentType.ReadOnly<CrowdPose>());
+            using var members = rigs.ToEntityArray(Allocator.Temp);
+            var matrices = new Matrix4x4[manager.GetComponentData<Skin>(members[0]).Value.Value.Bones.Length];
+            var offset = manager.GetComponentData<SkinBinding>(members[0]).MatrixBase;
+            skinning.SkinMatrixBuffer.GetData(matrices, 0, (int)offset, matrices.Length);
+            return matrices;
+        }
+    }
+}
+#endif

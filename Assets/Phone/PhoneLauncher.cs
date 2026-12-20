@@ -1,6 +1,7 @@
 using System.Collections;
 using System.IO;
 using Bond.Unity.SvLego;
+using Studio.AnimationLab;
 using Unity.Entities;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -18,6 +19,7 @@ namespace Phone
     public sealed class PhoneLauncher : MonoBehaviour
     {
         [HideInInspector] public int Showcase;
+        [HideInInspector] public int Animation;
         [HideInInspector] public int[] SquareFields;
         [HideInInspector] public int[] FullHeight;
         Camera view;
@@ -41,6 +43,7 @@ namespace Phone
             bool capture = false;
             bool reverse = false;
             var limits = new PhoneCrowdLimits { Dancers = 1000 };
+            var launch = new StageLaunch { View = StageView.CloseUp };
             scene = Showcase;
 #if UNITY_ANDROID && !UNITY_EDITOR
             using (var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
@@ -50,6 +53,15 @@ namespace Phone
                 scene = intent.Call<int>("getIntExtra", "scene", Showcase);
                 capture = intent.Call<bool>("getBooleanExtra", "capture", false);
                 reverse = intent.Call<bool>("getBooleanExtra", "reverse", false);
+                launch.Count = intent.Call<int>("getIntExtra", "actors", 0);
+                launch.Page = (StagePage)Mathf.Clamp(intent.Call<int>("getIntExtra", "page", 0), 0, 3);
+                launch.View = (StageView)Mathf.Clamp(intent.Call<int>("getIntExtra", "view", launch.Count > 0 ? 0 : 2), 0, 2);
+                launch.Individual = intent.Call<bool>("getBooleanExtra", "individual", false);
+                launch.Geometry = intent.Call<bool>("getBooleanExtra", "geometry", false);
+                launch.NoShadows = intent.Call<bool>("getBooleanExtra", "noshadows", false);
+                launch.Dance = intent.Call<bool>("getBooleanExtra", "dance", false);
+                launch.InspectStep = intent.Call<bool>("getBooleanExtra", "feet", false);
+                launch.Posed = intent.Call<bool>("getBooleanExtra", "posed", false);
                 limits.Dancers = Mathf.Clamp(intent.Call<int>("getIntExtra", "dancers", limits.Dancers), 1, 100000);
             }
 #endif
@@ -64,6 +76,7 @@ namespace Phone
                 var entities = world.EntityManager;
                 var config = entities.CreateEntity(typeof(PhoneCrowdLimits));
                 entities.SetComponentData(config, limits);
+                if (scene == Animation) entities.CreateSingleton(launch);
             }
             yield return SceneManager.LoadSceneAsync(scene);
             yield return null;
@@ -194,6 +207,7 @@ namespace Phone
 
         void Frame(float aspect)
         {
+            if (scene == Animation) return;
             if (scene == Showcase)
             {
                 bool stacked = aspect < 1f;

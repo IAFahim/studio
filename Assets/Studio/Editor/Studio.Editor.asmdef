@@ -3,6 +3,7 @@
   "rootNamespace": "Studio.Editor",
   "references": [
     "Studio.Showcase",
+    "Studio.AnimationLab.Editor",
     "Studio.MotionMatching.Editor",
     "Studio.PyDemo",
     "Bond.Unity.SvLego",

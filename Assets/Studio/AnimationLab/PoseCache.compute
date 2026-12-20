@@ -1,0 +1,49 @@
+#pragma kernel Deform
+#pragma target 4.5
+
+#include "Packages/com.sa.unity/Runtime/Shaders/Pose.hlsl"
+
+struct SourceVertex
+{
+    float3 position;
+    uint bones;
+    float3 normal;
+    uint weights;
+};
+
+StructuredBuffer<SourceVertex> _Source;
+StructuredBuffer<Affine> _Palette;
+StructuredBuffer<uint> _Address;
+RWStructuredBuffer<uint2> _Surface;
+float3 _Key;
+uint _Stride;
+
+void Contribute(Affine m, SourceVertex v, float weight, inout float3 position, inout float3 normal)
+{
+    position += TransformPoint(m, v.position) * weight;
+    normal += TransformVector(m, v.normal) * weight;
+}
+
+[numthreads(64,1,1)]
+void Deform(uint3 id : SV_DispatchThreadID)
+{
+    if (id.x >= _Stride) return;
+    uint start = _Address[id.y];
+    SourceVertex v = _Source[id.x];
+    uint4 shift = uint4(0, 8, 16, 24);
+    uint4 bones = start + ((v.bones >> shift) & 255u);
+    float4 w = (v.weights >> shift) & 255u;
+    w /= max(1.0, dot(w, float4(1, 1, 1, 1)));
+    float3 position = 0;
+    float3 normal = 0;
+    Contribute(_Palette[bones.x], v, w.x, position, normal);
+    if (w.y > 0) Contribute(_Palette[bones.y], v, w.y, position, normal);
+    if (w.z > 0) Contribute(_Palette[bones.z], v, w.z, position, normal);
+    if (w.w > 0) Contribute(_Palette[bones.w], v, w.w, position, normal);
+    normal *= rsqrt(max(dot(normal, normal), 1e-8));
+    float diffuse = saturate(dot(_Key, normal) * .72 + .28);
+    float rim = 1 - abs(normal.z);
+    float light = .24 + diffuse * .87 + rim * rim * .32;
+    uint4 halfs = f32tof16(float4(position, light));
+    _Surface[id.y * _Stride + id.x] = halfs.xz | (halfs.yw << 16);
+}

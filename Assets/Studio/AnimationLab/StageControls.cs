@@ -1,0 +1,238 @@
+using System;
+using System.Collections.Generic;
+using SA.Reactions;
+using Unity.Entities;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace Studio.AnimationLab
+{
+    public sealed class StageControls : IDisposable
+    {
+        readonly AnimationStage stage;
+        readonly VisualElement root;
+        readonly VisualElement deck;
+        readonly Label status;
+        readonly Label fps;
+        readonly Label support;
+        readonly Slider gait;
+        readonly Slider legs;
+        readonly Slider arm;
+        readonly Dictionary<string, Button> buttons = new Dictionary<string, Button>();
+        readonly Dictionary<int, Button> sizes = new Dictionary<int, Button>();
+        readonly string[] tabs = { "crowd", "motion", "targets", "shape" };
+        readonly string[] gaits = { "idle", "walk", "run", "sprint" };
+        readonly string[] names = { "Idle", "Walk", "Jog", "Sprint" };
+        readonly PanelSettings panel;
+        readonly float original;
+        Vector2 display;
+        Rect safe;
+        float scale;
+        int drag = -1;
+
+        public bool Resized { get; private set; }
+
+        public StageControls(AnimationStage stage)
+        {
+            this.stage = stage;
+            panel = stage.Controls.panelSettings;
+            original = panel.scale;
+            root = stage.Controls.rootVisualElement.Q("stage");
+            deck = root.Q("deck");
+            status = root.Q<Label>("status");
+            fps = root.Q<Label>("fps");
+            support = root.Q<Label>("support");
+            gait = root.Q<Slider>("gait");
+            legs = root.Q<Slider>("legs");
+            arm = root.Q<Slider>("arm");
+            deck.SetEnabled(false);
+            deck.Query<Button>().ForEach(button =>
+            {
+                buttons.Add(button.name, button);
+                button.clicked += () => stage.Choose(button.name);
+            });
+            var choices = deck.Q("sizes");
+            foreach (int count in stage.Settings.Sizes)
+            {
+                var button = new Button(() => stage.SetCount(count))
+                {
+                    name = "size-" + count, text = count % 1000 == 0 ? $"{count / 1000}k" : $"{count}"
+                };
+                choices.Add(button);
+                sizes.Add(count, button);
+            }
+            gait.RegisterValueChangedCallback(change => stage.SetGait(change.newValue));
+            legs.RegisterValueChangedCallback(change => stage.SetProportions(change.newValue, arm.value));
+            arm.RegisterValueChangedCallback(change => stage.SetProportions(legs.value, change.newValue));
+            root.RegisterCallback<PointerDownEvent>(StartDrag);
+            root.RegisterCallback<PointerMoveEvent>(Drag);
+            root.RegisterCallback<PointerUpEvent>(EndDrag);
+            root.RegisterCallback<PointerCaptureOutEvent>(Release);
+        }
+
+        void StartDrag(PointerDownEvent e)
+        {
+            if (stage.Page != StagePage.Targets || drag != -1 || deck.worldBound.Contains(e.position)) return;
+            drag = e.pointerId;
+            root.CapturePointer(drag);
+            Aim(e.position);
+        }
+
+        void Drag(PointerMoveEvent e)
+        {
+            if (e.pointerId == drag) Aim(e.position);
+        }
+
+        void Aim(Vector3 position) => stage.Aim(new Vector2(position.x * scale, display.y - position.y * scale));
+
+        void EndDrag(PointerUpEvent e)
+        {
+            if (e.pointerId == drag) root.ReleasePointer(drag);
+        }
+
+        void Release(PointerCaptureOutEvent e)
+        {
+            if (e.pointerId == drag) drag = -1;
+        }
+
+        public bool Measure(out Rect space)
+        {
+            space = default;
+            var size = new Vector2(Screen.width, Screen.height);
+            if (size.x == 0 || size.y == 0) return false;
+            Resized = display != size || Screen.safeArea != safe;
+            if (Resized)
+            {
+                display = size;
+                safe = Screen.safeArea;
+                if (safe.width <= 0 || safe.height <= 0) safe = new Rect(Vector2.zero, display);
+                bool portrait = size.x < size.y;
+                root.EnableInClassList("portrait", portrait);
+                scale = portrait ? Mathf.Min(safe.width / 760, safe.height / 1300) : Mathf.Min(safe.width / 1200, safe.height / 790);
+                panel.scale = scale;
+                root.style.paddingLeft = safe.xMin / scale;
+                root.style.paddingRight = (display.x - safe.xMax) / scale;
+                root.style.paddingTop = (display.y - safe.yMax) / scale;
+                root.style.paddingBottom = safe.yMin / scale;
+            }
+            var rect = deck.worldBound;
+            if (!(rect.width > 0) || !(rect.height > 0)) return false;
+            space = StageCamera.Space(display, new Rect(rect.position * scale, rect.size * scale), safe);
+            return space.width > 0 && space.height > 0;
+        }
+
+        public void Message(string message)
+        {
+            status.text = message;
+            status.EnableInClassList("hidden", string.IsNullOrEmpty(message));
+        }
+
+        public void Fps(float value) => fps.text = $"{value:0} fps";
+        public void On(string control, bool value) => buttons[control].EnableInClassList("on", value);
+
+        public void Select(StagePage page, bool paused, bool slow)
+        {
+            deck.SetEnabled(true);
+            for (int i = 0; i < tabs.Length; i++)
+            {
+                On(tabs[i], (int)page == i);
+                deck.Q(tabs[i] + "-page").EnableInClassList("hidden", (int)page != i);
+            }
+            On("slow", slow);
+            buttons["pause"].text = paused ? "Resume" : "Pause";
+        }
+
+        public void Ensemble(int count, StageView view, bool independent, bool geometry, bool shadow, bool dancing)
+        {
+            foreach (var pair in sizes) pair.Value.EnableInClassList("on", pair.Key == count);
+            On("overview", view == StageView.Overview);
+            On("close", view == StageView.FrontRow);
+            On("street", view == StageView.CloseUp);
+            On("independent", independent);
+            buttons["independent"].SetEnabled(count <= stage.Settings.IndependentLimit);
+            On("shared", !independent);
+            On("geometry", geometry || independent);
+            buttons["geometry"].SetEnabled(!independent);
+            On("shadow", shadow);
+            On("all-dance", dancing);
+        }
+
+        public void Statistics(CrowdView crowd)
+        {
+            var count = deck.Q<Label>("counts");
+            var rendering = deck.Q<Label>("rendering");
+            var note = deck.Q<Label>("crowd-note");
+            if (crowd == null)
+            {
+                count.text = "GPU crowd unavailable";
+                rendering.text = "Use a compute-capable graphics device.";
+                note.text = "Try Motion, IK and Shape for the hero.";
+                return;
+            }
+            count.text = $"{crowd.Visible:N0} of {stage.Count:N0} in view";
+            rendering.text = $"{crowd.LivePoses:N0} poses  ·  {crowd.Visible - crowd.Distant:N0} in 3D  ·  {crowd.Distant:N0} cards";
+            note.text = crowd.Distant > 0
+                ? $"Below {stage.Settings.AtlasHeight} px, live cards replace meshes. Only 3D actors cast shadows."
+                : stage.Independent ? "Each visible actor runs its own GPU skeleton."
+                : $"Nearby actors share poses. Up to {stage.Settings.IndependentLimit:N0} can run individually.";
+            Debug.Log($"SA CROWD {stage.View} actors={stage.Count} visible={crowd.Visible} poses={crowd.LivePoses} cards={crowd.Distant} skinned={crowd.SkinnedVertices} vertices={crowd.DrawVertices} shadows={crowd.Shadows}");
+        }
+
+        public void Playback(HeroMotion motion)
+        {
+            gait.SetValueWithoutNotify(motion.Gait);
+            int lower = Mathf.Min(2, (int)motion.Gait);
+            int upper = Mathf.RoundToInt((motion.Gait - lower) * 100);
+            deck.Q<Label>("motion-readout").text = motion.Dancing ? "Dance loop" : $"{names[lower]} {100 - upper}%   ·   {names[lower + 1]} {upper}%";
+            for (int i = 0; i < gaits.Length; i++) On(gaits[i], !motion.Dancing && Mathf.Abs(motion.Gait - i) < .01f);
+            On("dance", motion.Dancing);
+            On("talk", motion.Talking);
+            On("mirror", motion.Mirrored);
+            On("inertia", motion.Smooth);
+        }
+
+        public void Aim(bool tracking, bool look, bool reach, bool plant, bool feet)
+        {
+            On("track", tracking);
+            On("look", look);
+            On("reach", reach);
+            On("plant", plant);
+            On("feet-view", feet);
+        }
+
+        public void Feet(DynamicBuffer<LegIKFoot> feet, bool plant)
+        {
+            if (feet.Length != 2) return;
+            var left = feet[0].State;
+            var right = feet[1].State;
+            support.text = !plant ? "Foot correction off. Compare the sole with the top of the step."
+                : right.Planted == 0 ? "Right foot free. Waiting for contact."
+                : $"Right foot planted   ·   {100 * (right.Anchor.Y - left.Anchor.Y):+0.0;-0.0;0} cm above left";
+        }
+
+        public void Proportions(float legLength, float rightArm)
+        {
+            legs.SetValueWithoutNotify(legLength);
+            arm.SetValueWithoutNotify(rightArm);
+            deck.Q<Label>("legs-name").text = $"BOTH LEGS    {Mathf.Pow(1.25f, legLength):P0}";
+            deck.Q<Label>("arm-name").text = $"RIGHT ARM    {Mathf.Pow(1.3f, rightArm):P0}";
+        }
+
+        public void Shape(int clip, bool side)
+        {
+            On("shape-idle", clip == 0);
+            On("shape-walk", clip == 1);
+            On("shape-run", clip == 2);
+            On("turn", side);
+        }
+
+        public void Dispose()
+        {
+            if (panel != null) panel.scale = original;
+            root.UnregisterCallback<PointerDownEvent>(StartDrag);
+            root.UnregisterCallback<PointerMoveEvent>(Drag);
+            root.UnregisterCallback<PointerUpEvent>(EndDrag);
+            root.UnregisterCallback<PointerCaptureOutEvent>(Release);
+        }
+    }
+}
