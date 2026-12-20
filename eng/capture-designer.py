@@ -2,6 +2,7 @@
 import argparse
 from contextlib import contextmanager
 import ctypes
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -21,12 +22,36 @@ CAPTURE_NAMES = {
     "studio": {"walk-program", "motion-scale", "ui-progress", "gi-profile", "showcase",
                "bond-rules", "py-bodies", "humanoid-clip-switcher"},
     "needle": {"needle-controller"},
+    "needle-order": {"needle-hold", "needle-move"},
     "scenes": {"showcase", "motion-matching", "bond-rules", "py-bodies", "humanoid-clip-switcher"},
 }
 
 
+BATCH_HELPERS = {"scenes": "StudioSceneCapture", "needle-order": "StudioNeedleCapture"}
+
+
+def stage_needle_model(library, scratch):
+    model = library / "ref/hf/needle3.cact"
+    rows = (library / "tools/ref.lock").read_text(encoding="utf-8").splitlines()
+    matches = [row.split() for row in rows if row.startswith("file ") and row.split()[-1] == "hf/needle3.cact"]
+    if len(matches) != 1 or len(matches[0]) != 6 or not model.is_file() or model.resolve() != model:
+        raise ValueError("Expected the pinned Needle model. Run bash tools/fetch.sh in libs/needle-cs.")
+    _, digest, size, _, _, _ = matches[0]
+    destination = scratch / "Assets/StreamingAssets"
+    destination.mkdir()
+    copied = destination / model.name
+    sha = hashlib.sha256()
+    with model.open("rb") as source, copied.open("xb") as output:
+        for block in iter(lambda: source.read(1024 * 1024), b""):
+            sha.update(block)
+            output.write(block)
+    if copied.stat().st_size != int(size) or sha.hexdigest() != digest:
+        copied.unlink()
+        raise ValueError("Needle model does not match tools/ref.lock")
+
+
 def copy_project(source, scratch, target):
-    needle = target == "needle"
+    needle = target in {"needle", "needle-order"}
 
     def reject_links(directory, names):
         ignored = {".git"}
@@ -59,10 +84,11 @@ def copy_project(source, scratch, target):
             if not package.is_relative_to(source / "libs") or not (package / "package.json").is_file():
                 raise ValueError(f"Initialize the Studio library package at {package}")
             copy(package, scratch / package.relative_to(source))
-    scenes = target == "scenes"
+    if target == "needle-order":
+        stage_needle_model(source.parent.parent, scratch)
     helpers = scratch / "Assets/Editor"
     helpers.mkdir(parents=True, exist_ok=True)
-    name = "StudioSceneCapture.cs" if scenes else "StudioDesignerCapture.cs"
+    name = BATCH_HELPERS.get(target, "StudioDesignerCapture") + ".cs"
     with (helpers / name).open("xb") as destination:
         if target == "studio":
             destination.write(b"#define STUDIO_CAPTURE_TIMELINE\n")
@@ -243,11 +269,12 @@ def inspect_xvfb(name, authority, output):
 
 
 def run_editor(editor, scratch, output, seconds, target="studio"):
+    method = BATCH_HELPERS.get(target, "StudioDesignerCapture") + ".Run"
     if sys.platform == "win32":
-        if target != "scenes":
+        if target not in BATCH_HELPERS:
             raise ValueError("Windows supports batch camera renders only")
         command = [str(editor), "-batchmode", "-force-d3d11", "-projectPath", str(scratch),
-                   "-executeMethod", "StudioSceneCapture.Run", "-logFile", str(output / "editor.log")]
+                   "-executeMethod", method, "-logFile", str(output / "editor.log")]
         with (output / "launcher.log").open("wb") as log:
             return subprocess.run(command, timeout=seconds, env=dict(os.environ, STUDIO_CAPTURE_OUTPUT=str(output)),
                                   stdout=log, stderr=subprocess.STDOUT).returncode
@@ -256,10 +283,10 @@ def run_editor(editor, scratch, output, seconds, target="studio"):
     authority = scratch.parent / "Xauthority"
     display_file = scratch.parent / "capture-display"
     authority.touch(mode=0o600, exist_ok=False)
-    scenes = target == "scenes"
+    scenes = target in BATCH_HELPERS
     editor_command = [str(editor), *(["-batchmode"] if scenes else []),
         "-force-vulkan", "-projectPath", str(scratch),
-        "-executeMethod", "StudioSceneCapture.Run" if scenes else "StudioDesignerCapture.Run",
+        "-executeMethod", method,
         "-logFile", str(output / "editor.log"),
     ]
     command = ["xvfb-run", "--auto-servernum", "--auth-file", str(authority),
@@ -359,14 +386,14 @@ def main():
     parser.add_argument("output", type=Path, help="new directory outside the source checkout")
     parser.add_argument("--project", type=Path, default=ROOT, help="Studio checkout with initialized libraries")
     parser.add_argument("--target", choices=CAPTURE_NAMES, default="studio",
-                        help="Studio Editor windows, batch camera renders, or the separate NeedleDemo Inspector")
+                        help="Studio Editor windows, batch cameras, NeedleDemo Inspector or a typed Needle order")
     parser.add_argument("--unity", type=Path, help="absolute path to a licensed Unity executable")
     parser.add_argument("--timeout", type=int, default=900, help="maximum Unity runtime in seconds")
     args = parser.parse_args()
     source = args.project.resolve()
     output = args.output.resolve()
-    if sys.platform != "linux" and not (sys.platform == "win32" and args.target == "scenes"):
-        parser.error("Use Linux for Editor windows or Windows or Linux for --target scenes.")
+    if sys.platform != "linux" and not (sys.platform == "win32" and args.target in BATCH_HELPERS):
+        parser.error("Use Linux for Editor windows or Windows or Linux for --target scenes or needle-order.")
     if output.is_relative_to(source) or args.timeout < 1:
         parser.error("Use a new output directory outside the checkout and a positive timeout.")
     try:
@@ -379,7 +406,7 @@ def main():
         for program in (("xvfb-run", "Xvfb", "xauth") if sys.platform == "linux" else ()):
             if not shutil.which(program):
                 raise RuntimeError(f"Missing executable: {program}")
-        project = source / "libs/needle-cs/unity/NeedleDemo" if args.target == "needle" else source
+        project = source / "libs/needle-cs/unity/NeedleDemo" if args.target in {"needle", "needle-order"} else source
         version_file = project / "ProjectSettings/ProjectVersion.txt"
         version = version_file.read_text().splitlines()[0].split(": ", 1)[1]
         editor = args.unity or os.environ.get("UNITY")

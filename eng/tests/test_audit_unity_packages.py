@@ -30,10 +30,11 @@ class UnityPackageAuditTests(unittest.TestCase):
         path.write_text(json.dumps({"name": name, **settings}))
         return path
 
-    def audit(self):
-        self.manifest.write_text(json.dumps({"dependencies": self.local_packages}))
+    def audit(self, *options, testables=None):
+        self.manifest.write_text(json.dumps({"dependencies": self.local_packages,
+                                             "testables": list(self.local_packages) if testables is None else testables}))
         return subprocess.run(
-            [sys.executable, str(AUDIT), str(self.root)], check=False,
+            [sys.executable, str(AUDIT), str(self.root), *options], check=False,
             capture_output=True, text=True, timeout=10,
         )
 
@@ -111,3 +112,42 @@ class UnityPackageAuditTests(unittest.TestCase):
         self.assertNotIn("Example declares", result.stdout)
         self.assertNotIn("BakingSystem declares", result.stdout)
         self.assertIn("0 dependency and 2 managed ECS findings", result.stdout)
+
+    def test_review_gate_checks_conditional_targets_managed_types_and_integrations(self):
+        host = self.package("host", "host")
+        self.assembly(host, "Host")
+        graphics = self.package("graphics", "graphics", host="1")
+        self.assembly(graphics, "Display", references=["Host"])
+        (graphics / "Gpu.cs").write_text("class Upload : SystemBase {}")
+        bridge = self.package("bridge", "bridge")
+        self.assembly(bridge, "Optional", references=["Host"],
+                      versionDefines=[{"name": "host", "define": "HAS_HOST"}])
+        source = bridge / "Bridge.cs"
+        source.write_text("#if HAS_HOST\nusing Host;\n#endif\n")
+        review = self.root / "review.txt"
+        review.write_text("# Reviewed by the host\n")
+        result = self.audit("--check-reviewed", review)
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stdout.count("New package or ECS boundary:"), 3)
+        review.write_text("graphics -> host\nDisplay / Upload : SystemBase\nOptional -> host (HAS_HOST) through Host\n")
+        result = self.audit("--check-reviewed", review)
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("1 conditional source reviews", result.stdout)
+        self.assertEqual(self.audit().returncode, 1)
+        source.write_text("using Host;")
+        result = self.audit("--check-reviewed", review)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Optional needs host", result.stdout)
+        self.assertIn("No longer observed", result.stdout)
+
+    def test_review_gate_requires_local_testables_and_a_valid_package_name(self):
+        package = self.package("library", "lib")
+        review = self.root / "review.txt"
+        review.write_text("")
+        result = self.audit("--check-reviewed", review, testables=[])
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("testables: library", result.stdout)
+        (package / "package.json").write_text('{"name":"other"}')
+        result = self.audit("--check-reviewed", review)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("library: found other", result.stdout)

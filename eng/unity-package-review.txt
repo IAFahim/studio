@@ -1,0 +1,26 @@
+# Cross-library dependencies of the animation and UI integration packages.
+com.sa.unity -> com.sa.motion.unity
+com.sa.unity.ik -> com.sa.unity
+com.sa.unity.layers -> com.sa.unity
+com.sa.unity.layers -> com.tl.unity
+com.sa.unity.reactions -> com.sa.unity
+com.sa.unity.tl -> com.sa.unity
+com.sa.unity.tl -> com.tl.unity
+com.tl.ui -> com.tl.unity
+com.tl.unity.ui -> com.tl.unity
+
+# Optional providers. Recompile both ways when the source of a bridge changes.
+Bond.Unity.Sv.Tl -> com.tl.pack.motion (BOND_TL_MOTION) through Tl.Pack.Motion
+Py.Unity.Editor -> com.unity.physics (PY_UNITY_PHYSICS) through Py.Unity.Physics
+Py.Unity.Tests -> com.unity.entities (PY_ENTITIES) through Py.Unity.Authoring, Py.Unity.Entities
+Py.Unity.Tests -> com.unity.physics (PY_UNITY_PHYSICS) through Py.Unity.Physics
+
+# Managed orchestration for graphics resources, shared assets and pose jobs.
+SA.Runtime / SharedFamilyPaletteSystem : SystemBase
+SA.Runtime / SharedFamilySystem : SystemBase
+SA.Runtime / SkinningSystem : SystemBase
+SA.Shape.Unity / ShapeSkinPaletteSystem : SystemBase
+# Shape Timeline keeps a managed diagnostic callback and warning history.
+SA.Shape.Unity / ShapeTimelineSystem : SystemBase
+# Balance owns a controller and pose state per rig.
+SA.Reactions.Character / BalanceControlSystem : SystemBase

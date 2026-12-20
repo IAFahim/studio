@@ -80,6 +80,19 @@ The audit reads the installed local packages, assembly definitions and C# declar
 job executed as native code. Run `./s ci` for Unity’s Burst probes, worker tests and scene checks. Exit code
 `1` from the audit means findings need review. Exit code `2` means the audit could not read the project completely.
 
+Both Unity queues also run this review before starting the Editor.
+
+```sh
+python3 eng/audit-unity-packages.py --check-reviewed eng/unity-package-review.txt
+```
+
+This mode still prints every finding. It fails when a local package is missing from `testables`,
+an assembly has an unguarded dependency, or it finds a new cross-library integration, conditional
+reference or managed ECS declaration outside the [review list](eng/unity-package-review.txt).
+The list records assembly names and symbols. When the source behind a conditional changes,
+compile it with and without the provider before updating the list. Remove entries that the audit
+reports as obsolete. The queue saves the report in `packages.log`.
+
 ## The `s` command
 
 Type `./s` alone for a menu. One letter is enough, and small typos are fine.

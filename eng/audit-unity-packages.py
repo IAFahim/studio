@@ -55,6 +55,9 @@ def project_packages(project):
             missing.append(f"{name}: package.json is missing at {path.relative_to(project)}")
             continue
         metadata = read_json(path / "package.json")
+        if metadata.get("name") != name:
+            missing.append(f"{name}: found {metadata.get('name')} at {path.relative_to(project)}")
+            continue
         packages[name] = Package(path, path.relative_to(project / "libs").parts[0], set(metadata.get("dependencies", {})))
     return packages, missing
 
@@ -127,7 +130,7 @@ def lookup(references, name):
 def audit_edges(project, packages, assemblies, references, conditions):
     guarded = {name: guarded_packages(assembly, packages) for name, assembly in assemblies.items()}
     required = {name: package_closure(packages, name) for name in packages}
-    issues, counts, declared = [], defaultdict(int), set()
+    issues, counts, declared, reviews = [], defaultdict(int), set(), set()
     for name, assembly in assemblies.items():
         provided = required[assembly.package] | guarded[name]
         unavailable = defaultdict(list)
@@ -155,15 +158,16 @@ def audit_edges(project, packages, assemblies, references, conditions):
             symbols = sorted(candidates.intersection(conditions[name]))
             if symbols:
                 counts["conditional"] += 1
+                reviews.add(f"{name} -> {package} ({', '.join(symbols)}) through {via}")
                 issues.append(f"{path}: review {name} with and without {package}. "
                               f"Source uses {', '.join(symbols)} for conditional compilation. Check all uses of {via}.")
             else:
                 issues.append(f"{path}: {name} needs {package} through {via} without a declared dependency or assembly constraint")
-    return issues, counts, declared
+    return issues, counts, declared, reviews
 
 
 def audit_sources(project, owners, sources):
-    issues = []
+    issues, reviews = [], set()
     conditions = defaultdict(set)
     for path in sources:
         owner = next((owners[parent] for parent in path.parents if parent in owners), None)
@@ -179,9 +183,26 @@ def audit_sources(project, owners, sources):
             bases = re.split(r"\bwhere\b", match[2], maxsplit=1)[0]
             matched = MANAGED.intersection(base.strip().rsplit(".", 1)[-1] for base in bases.split(","))
             if matched:
+                reviews.add(f"{owner.data['name']} / {match[1]} : {', '.join(sorted(matched))}")
                 line = code.count("\n", 0, match.start()) + 1
                 issues.append(f"{path.relative_to(project)}:{line}: {match[1]} declares managed ECS base {', '.join(sorted(matched))} in {owner.data['name']}")
-    return issues, conditions
+    return issues, conditions, reviews
+
+
+def check_review(project, path, packages, declared, conditional, managed):
+    checked = {line.strip() for line in path.read_text(encoding="utf-8").splitlines()
+               if line.strip() and not line.lstrip().startswith("#")}
+    observed = {f"{source} -> {target}" for source, target in declared} | conditional | managed
+    unreviewed = sorted(observed - checked)
+    for finding in unreviewed:
+        print(f"New package or ECS boundary: {finding}")
+    for entry in sorted(checked - observed):
+        print(f"No longer observed: {entry}")
+    manifest = read_json(project / "Packages/manifest.json")
+    excluded = sorted(set(packages) - set(manifest.get("testables", [])))
+    for name in excluded:
+        print(f"Add the local package to testables: {name}")
+    return bool(unreviewed or excluded)
 
 
 def main():
@@ -190,12 +211,17 @@ def main():
         epilog="The audit resolves manifest packages under libs, checks version defines for package presence, and inspects direct class bases in runtime assemblies.",
     )
     parser.add_argument("project", type=Path, nargs="?", default=Path(__file__).resolve().parents[1])
-    project = parser.parse_args().project.resolve()
+    parser.add_argument("--check-reviewed", type=Path, metavar="FILE",
+                        help="Fail on missing testables, unguarded dependencies or new boundaries beyond FILE.")
+    args = parser.parse_args()
+    project = args.project.resolve()
     try:
         packages, missing = project_packages(project)
         assemblies, references, owners, sources = index_assemblies(packages)
-        managed, conditions = audit_sources(project, owners, sources)
-        dependencies, counts, declared = audit_edges(project, packages, assemblies, references, conditions)
+        managed, conditions, managed_keys = audit_sources(project, owners, sources)
+        dependencies, counts, declared, conditional = audit_edges(project, packages, assemblies, references, conditions)
+        if args.check_reviewed:
+            changed = check_review(project, args.check_reviewed, packages, declared, conditional, managed_keys)
     except (KeyError, OSError, ValueError) as error:
         print(f"Audit incomplete: {error}")
         return 2
@@ -211,6 +237,8 @@ def main():
           f"{len(dependencies) - counts['conditional']} dependency and {len(managed)} managed ECS findings")
     if missing:
         return 2
+    if args.check_reviewed:
+        return int(changed or len(dependencies) != counts["conditional"])
     return int(bool(dependencies or managed))
 
 

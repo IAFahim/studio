@@ -1,4 +1,5 @@
 import ctypes
+import hashlib
 import importlib.util
 import json
 import os
@@ -50,6 +51,32 @@ class CaptureTargetsTests(unittest.TestCase):
             self.assertTrue((scratch.parent / "com.needle.inference/Runtime/Needle.dll").is_file())
             self.assertFalse((scratch.parent / "unrelated-project").exists())
             self.assertFalse(list(scratch.parent.rglob("*.cact")))
+
+    def test_typed_order_only_stages_the_verified_squad_model(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            library = root / "libs/needle-cs"
+            project = library / "unity/NeedleDemo"
+            write_project(project, {"com.needle.inference": "file:../../com.needle.inference"})
+            (project.parent / "com.needle.inference").mkdir()
+            (library / "tools").mkdir()
+            (library / "ref/hf").mkdir(parents=True)
+            model = library / "ref/hf/needle3.cact"
+            model.write_bytes(b"model")
+            (library / "ref/hf/voice.cact").write_bytes(b"exclude")
+            digest = hashlib.sha256(model.read_bytes()).hexdigest()
+            (library / "tools/ref.lock").write_text(f"file {digest} 5 needle3 needle3.cact hf/needle3.cact")
+            scratch = root / "capture/NeedleDemo"
+            capture.copy_project(project, scratch, "needle-order")
+            staged = scratch / "Assets/StreamingAssets/needle3.cact"
+            self.assertEqual(staged.read_bytes(), b"model")
+            self.assertEqual(list(scratch.parent.rglob("*.cact")), [staged])
+            self.assertTrue((scratch / "Assets/Editor/StudioNeedleCapture.cs").exists())
+            model.write_bytes(b"wrong")
+            other = root / "invalid/NeedleDemo"
+            with self.assertRaisesRegex(ValueError, "does not match"):
+                capture.copy_project(project, other, "needle-order")
+            self.assertEqual(list(other.parent.rglob("*.cact")), [])
 
     def test_studio_stages_its_timeline_helper_and_rejects_short_reports(self):
         with tempfile.TemporaryDirectory() as folder:
