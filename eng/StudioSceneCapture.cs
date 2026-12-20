@@ -65,6 +65,7 @@ public sealed class StudioSceneCapture
     Stage stage;
     double deadline;
     string sceneError;
+    string waitingFor;
     SubScene[] subScenes;
     Camera captureCamera;
     RenderTexture cameraTarget;
@@ -119,6 +120,21 @@ public sealed class StudioSceneCapture
 
     void Tick()
     {
+        try
+        {
+            UpdateCapture();
+        }
+        catch (Exception error)
+        {
+            EditorApplication.update -= Tick;
+            Application.logMessageReceived -= RecordSceneError;
+            Debug.LogError("Studio scene capture stopped before completing its report: " + error);
+            EditorApplication.Exit(1);
+        }
+    }
+
+    void UpdateCapture()
+    {
         if (stage == Stage.ExitPlay)
         {
             if (!EditorApplication.isPlayingOrWillChangePlaymode && !EditorApplication.isPlaying)
@@ -154,15 +170,17 @@ public sealed class StudioSceneCapture
             if (sceneError != null)
                 throw new InvalidOperationException(sceneError);
             if (EditorApplication.timeSinceStartup > deadline)
-                throw new TimeoutException("Play Mode, streaming or rendering did not become ready for " + shot.scene);
+                throw new TimeoutException("Still waiting for " + waitingFor + " in " + shot.scene);
             if (!EditorApplication.isPlaying)
                 return;
             var scene = SceneManager.GetActiveScene();
             var camera = Camera.main;
+            waitingFor = "the scene's Main Camera";
             if (scene.path != shot.scene || camera == null || camera.gameObject.scene != scene)
                 return;
             if (stage == Stage.Play)
             {
+                waitingFor = "game time to advance";
                 if (Time.timeSinceLevelLoad < 1.5f || !SceneReady(scene, shot))
                     return;
                 captureCamera = camera;
@@ -175,6 +193,7 @@ public sealed class StudioSceneCapture
                 stage = Stage.Render;
                 return;
             }
+            waitingFor = "the warmed render targets";
             if (Time.frameCount - readyFrame < 5)
                 return;
             if (camera != captureCamera)
@@ -212,6 +231,7 @@ public sealed class StudioSceneCapture
         WriteManifest();
         Debug.Log("Studio scene capture entering Play Mode for " + shot.scene);
         sceneError = null;
+        waitingFor = "Play Mode";
         deadline = EditorApplication.timeSinceStartup + SceneTimeout;
         stage = Stage.Play;
         EditorApplication.EnterPlaymode();
@@ -220,10 +240,12 @@ public sealed class StudioSceneCapture
     bool SceneReady(Scene scene, Shot shot)
     {
         subScenes ??= InScene<SubScene>(scene).Where(subScene => subScene.isActiveAndEnabled && subScene.AutoLoadScene).ToArray();
+        waitingFor = "the scene's streamed SubScenes";
         if (subScenes.Length != 0 && !ScenesStreamed(subScenes))
             return false;
         if (shot.name == "showcase")
         {
+            waitingFor = "the Showcase leader and followers";
             var showcase = SceneComponent(scene, "Studio.Showcase.StudioShowcase");
             var shown = showcase?.GetType().GetProperty("Shown")?.GetValue(showcase);
             return shown != null && (int)shown.GetType().GetField("LeaderTick").GetValue(shown) > 0 &&
@@ -231,16 +253,26 @@ public sealed class StudioSceneCapture
         }
         if (shot.name == "bond-rules")
         {
+            waitingFor = "the Bond world to step";
             var playground = InScene<Bond.Unity.SvLego.BondSvLegoPlayground>(scene).SingleOrDefault();
             return playground != null && playground.Session != null && playground.Session.Frame > 0;
         }
         if (shot.name == "py-bodies")
         {
+            waitingFor = "the py world to step";
             var demo = SceneComponent(scene, "Studio.PyDemo.StudioPyDemo");
             return demo != null && (long)demo.GetType().GetProperty("Tick").GetValue(demo) > 0 &&
                 (int)demo.GetType().GetProperty("BodyCount").GetValue(demo) > 0;
         }
-        return subScenes.Length != 0;
+        waitingFor = "the mannequin's animated skin palette";
+        var world = World.DefaultGameObjectInjectionWorld;
+        if (subScenes.Length == 0 || world == null || !world.IsCreated)
+            return false;
+        var palette = world.GetExistingSystemManaged<SA.SkinningSystem>()?.SkinMatrixBuffer;
+        if (palette == null || palette.count < 2)
+            return false;
+        using var rigs = world.EntityManager.CreateEntityQuery(ComponentType.ReadOnly<SA.Rig>(), ComponentType.ReadOnly<SA.ClipState>());
+        return !rigs.IsEmptyIgnoreFilter;
     }
 
     static IEnumerable<T> InScene<T>(Scene scene) where T : Component =>

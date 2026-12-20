@@ -433,10 +433,15 @@ compile_batch() {
 tests() { with_batch_editor test_batch; }
 
 test_batch() {
-  local results
+  local exe=$1 results script_assemblies="$ROOT/Library/ScriptAssemblies"
+  local -a timeline_menus=("$ROOT/Assets/Tl Generated/Editor/"*_TlMenu.cs)
   check_sample_sources || return 1
   results=$(mktemp -d "$OUT/tests.XXXXXX") || return 1
-  run_tests "$1" "$results"
+  if [ ! -s "$script_assemblies/Studio.Editor.dll" ] || [ ! -s "$script_assemblies/Assembly-CSharp-Editor.dll" ] ||
+    [ ! -f "${timeline_menus[0]:-}" ]; then
+    compile_scripts "$exe" "$results/prepare.log" "Prepare Timeline menus for tests" || return 1
+  fi
+  run_tests "$exe" "$results"
 }
 
 run_tests() {

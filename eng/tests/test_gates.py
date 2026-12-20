@@ -32,6 +32,10 @@ if "-executeMethod" in args:
 with open(os.environ["UNITY_CALLS"], "a") as calls:
     calls.write(phase + "\\n")
 log = arg("-logFile")
+project = arg("-projectPath")
+studio_assembly = project / "Library/ScriptAssemblies/Studio.Editor.dll"
+timeline_menu_assembly = studio_assembly.with_name("Assembly-CSharp-Editor.dll")
+timeline_menu = project / "Assets/Tl Generated/Editor/Example_TlMenu.cs"
 if phase in {"import", "build", "open"}:
     if phase == os.environ.get("DEMO_EARLY"):
         log.write_text("Unity started")
@@ -59,12 +63,23 @@ if phase == "compile":
             signal.pause()
     if scenario == "warn":
         log.write_text("Assets/Studio/Demo.cs(1,2): warning CS1000: warning\\n")
+    generated = scenario == "menus-loop" or (scenario == "menus" and not log.name.endswith("-menus.log"))
     with log.open("a") as file:
-        if scenario == "menus-loop" or (scenario == "menus" and not log.name.endswith("-menus.log")):
+        if generated:
             file.write("STUDIO_COMPILE Generated Timeline menu scripts.\\n")
         file.write("STUDIO_COMPILE Loaded the Studio Editor assembly in Unity 7000.0.0a22\\n")
+    if scenario == "menus":
+        timeline_menu.parent.mkdir(parents=True, exist_ok=True)
+        timeline_menu.write_text("generated track menu")
+        if not generated:
+            studio_assembly.parent.mkdir(parents=True, exist_ok=True)
+            studio_assembly.write_text("compiled Studio Editor")
+            timeline_menu_assembly.write_text("compiled track menu")
     sys.exit(1 if scenario == "fail" else 0)
 
+if os.environ.get("REQUIRE_SETTLED_MENUS") and not (timeline_menu_assembly.is_file() and timeline_menu.is_file()):
+    log.write_text("Reloading scripts after generating Timeline menus")
+    sys.exit(0)
 scenario = os.environ.get("TEST_SCENARIO", "pass")
 if scenario != "no-log":
     log.write_text("Assets/Studio/Demo.cs(1,2): error CS1000: compile error\\n" if scenario == "error-log" else "Unity test output\\n")
@@ -256,6 +271,34 @@ class GateTests(unittest.TestCase):
         self.calls.unlink()
         result = self.studio("ci", COMPILE_SCENARIO="menus-loop")
         self.assertNotEqual(result.returncode, 0)
+        self.assertIn("changed on both compile passes", result.stdout)
+        self.assertEqual(self.calls.read_text().splitlines(), ["compile", "compile"])
+
+    def test_standalone_tests_prepare_timeline_menus_on_first_run_only(self):
+        settings = {"COMPILE_SCENARIO": "menus", "REQUIRE_SETTLED_MENUS": "1", "S_TEST_PLATFORM": "PlayMode"}
+        cache = self.project / "Library/Bee"
+        cache.mkdir(parents=True)
+        sentinel = cache / "existing-cache"
+        sentinel.write_text("keep")
+        result = self.studio("t", **settings)
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(self.calls.read_text().splitlines(), ["compile", "compile", "tests"])
+        run, = self.logs.glob("tests.*")
+        self.assertTrue((run / "prepare-menus.log").is_file())
+        result = self.studio("t", **settings)
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(self.calls.read_text().splitlines(), ["compile", "compile", "tests", "tests"])
+        self.assertEqual(sentinel.read_text(), "keep")
+
+        (self.project / "Library/ScriptAssemblies/Assembly-CSharp-Editor.dll").unlink()
+        result = self.studio("t", **settings)
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(self.calls.read_text().splitlines(),
+                         ["compile", "compile", "tests", "tests", "compile", "compile", "tests"])
+
+    def test_standalone_tests_stop_when_timeline_menus_do_not_settle(self):
+        result = self.studio("t", COMPILE_SCENARIO="menus-loop")
+        self.assertNotEqual(result.returncode, 0, result.stdout)
         self.assertIn("changed on both compile passes", result.stdout)
         self.assertEqual(self.calls.read_text().splitlines(), ["compile", "compile"])
 

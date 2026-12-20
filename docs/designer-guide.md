@@ -29,7 +29,7 @@ For more mechanics, [push a prop](#push-your-own-prop-with-a-force-clip), [conne
 2. Stop Play. Open the **Motion Demo Objects** SubScene, select **Sphere**, and open **Window > Sequencing > Timeline**. Its Playable Director opens `Breathe.playable`. Select the clip on the **Scale** track and change **To** from `(1.5, 1.5, 1.5)` to `(2, 2, 2)`. Play again. The sphere reaches a larger peak at the same point in its loop.
 3. Stop and set **To** to `(1, 1, 1)`, the same as **From**. Play again. The sphere keeps a constant size and its colour still cycles. Restore `(1.5, 1.5, 1.5)` to reset. The sample builder regenerates its timelines and materials.
 
-The Motion pack supplies **Move**, **Scale**, **Spin** and **Tint**. Its Unity adapter applies those clips to the entity's transform and URP colour. Check Tint in the Game view during Play. A developer supplies a new clip kind and its consumer when a mechanic needs to write a new kind of gameplay value. [Motion demo at the Studio pin](https://github.com/IAFahim/tl.unity/tree/2b343ea1d71601ea4f0410305690503394a7357b/com.tl.unity/Samples~/MotionDemo)
+The Motion pack supplies **Move**, **Step**, **Scale**, **Spin** and **Tint**. Its Unity adapter applies those clips to the entity's transform and URP colour. Check Tint in the Game view during Play. A developer supplies a new clip kind and its consumer when a mechanic needs to write a new kind of gameplay value. [Motion demo at the Studio pin](https://github.com/IAFahim/tl.unity/tree/450ea0cfdb3284493f381133946dc3e1353d370a/com.tl.unity/Samples~/MotionDemo)
 
 ## tl.unity · Bind and start a gameplay timeline
 
@@ -37,7 +37,7 @@ The Motion pack supplies **Move**, **Scale**, **Spin** and **Tint**. Its Unity a
 2. Stop Play. In the **Hello Objects** SubScene, select **Player**. On its **Playable Director**, check that **Playable** is `Teleport.playable` and **Play On Awake** is on. Open the Timeline window, select **Jump and stay** and set **Distance** to `3`. Play again. The jumps now end at `3`, `11` and `3` because the second jump adds eight and then returns.
 3. Stop and untick **Play On Awake** on the Director, then replay. The automatic jumps stop. Restore **Play On Awake** and **Distance** `5`. **Tl Hello > Rebuild Scene…** regenerates the two scenes and reuses the timeline and material. **Tl Hello > Reset Hello Tl Assets…** restores the timeline and material defaults. If the readout stays on the loading message with **Play On Awake** enabled, check the SubScene and look for baking errors in the Console.
 
-The Director is the authoring input for ECS playback. Sample code consumes **Teleport** and writes the transform. Use an existing input bridge such as [Bond's timeline playground](#combined-gameplay--scatter-a-crowd-with-a-button), or have a developer connect your game's trigger to tl playback. [Hello Tl sample at the Studio pin](https://github.com/IAFahim/tl.unity/tree/2b343ea1d71601ea4f0410305690503394a7357b/com.tl.unity/Samples~/HelloTl)
+The Director is the authoring input for ECS playback. Sample code consumes **Teleport** and writes the transform. Use an existing input bridge such as [Bond's timeline playground](#combined-gameplay--scatter-a-crowd-with-a-button), or have a developer connect your game's trigger to tl playback. [Hello Tl sample at the Studio pin](https://github.com/IAFahim/tl.unity/tree/450ea0cfdb3284493f381133946dc3e1353d370a/com.tl.unity/Samples~/HelloTl)
 
 ## tl.unity.ui · Animate a progress bar
 
@@ -73,6 +73,8 @@ Gi gives the sensor a value or direction. A follower, guard or AI decision needs
 2. With **Designer** selected as issuer, put `WHEN input HitButton THEN boost_power 35 for 180 frames` in the Rules box. Click **Check**, then **Arm rule**. Press **Press JumpButton** first and watch Power. Then press **Press HitButton**. The trace shows a rule fire and the unit gets `35` more Power for 180 simulation frames.
 3. Use **Reset**, change `35` to `10` in the rule, **Check** and **Arm rule** again. Select **beast** and use the same buttons. The Hit button grants the smaller boost and the Jump button leaves Power at its baseline. **Revoke** removes an armed rule. **Reset** starts the session and its live rules over.
 4. To keep the rule text ready for the next run, stop Play and select the `BondSvLegoWorld` settings asset with **Bond > Edit Lego Cast Settings**. Set **Starter Rule** under **HUD starts with**. This fills the editor box at startup, where you can check and arm it again.
+
+For a reactive buff, **Reset** and arm `WHEN value Health drops THEN boost_power 20 for 60 frames`. Damage a unit until Health actually decreases. Look for the boost and its expiry in the trace. Damage that only reduces Shield leaves the Health condition false. Keep the two rules separate while tuning so you can tell which one fired.
 
 Use **Bond > Bond Studio** to check sentence rules in Edit mode. A developer adds new verbs, conditions backed by new data, or ports to other systems. [Bond Lego authoring guide](https://github.com/IAFahim/bond/blob/main/unity/BondPlayground/Assets/BondSvPlayground/Designer%20Guide.md)
 
@@ -123,6 +125,14 @@ For your own Humanoid rig, use a valid Humanoid Avatar and assign the clip throu
 
 **Py Body** and **Py Demo** are Studio authoring components. The standalone py package exposes the physics library and optional ECS adapters. A developer integrates game-specific characters, vehicles, joints, contact events or a separate py host. [Studio body authoring](../Assets/Studio/Py/StudioPyBody.cs) · [py Unity integration](https://github.com/IAFahim/py/blob/main/docs/UNITY.md)
 
+### Drive a car and tune a jump in an ECS SubScene
+
+1. In **Package Manager > py > Samples**, import **Playground**. The sample needs Entities, Entities Graphics, Input System and URP. Choose **py Playground > Build Scene**. Press Play and focus the Game view. Move with **WASD** and jump with **Space**. Drive the car with the **arrow keys** and use **Right Shift** for the handbrake.
+2. Stop Play. Open the sample's `Settings/Player.asset`, note **Jump Speed**, then set it to half its original value. Play again, wait for the character to settle and jump. The character should leave the ground more slowly and reach a lower peak. Set **Jump Speed** back to its original value in Edit mode.
+3. Use `Settings/Car.asset` for steering and suspension, `Settings/Controls.inputactions` for input and `Settings/World.asset` for global gravity. Save edits before entering Play. The visible wheels are decorative. Judge steering from the chassis path. If the world does not step, check that just one active **py World Authoring** exists in the loaded SubScenes.
+
+[Playground assets and input](https://github.com/IAFahim/py/tree/main/unity/com.iafahim.py/Samples~/Playground)
+
 ## needle-cs · Turn a typed order into an action
 
 1. Open `libs/needle-cs/unity/NeedleDemo` as a separate project in Unity Hub. For the model and optional voice files, run `bash tools/fetch.sh` from `libs/needle-cs`. In the NeedleDemo Editor choose **Tools > Needle > Set Up Demo Files** and select `libs/needle-cs/ref`. The typed demo needs `needle3.cact` in the project's `Assets/StreamingAssets`.
@@ -141,6 +151,10 @@ An input edge on an sv unit fires a Bond rule. The rule starts a tl timeline and
 4. For a variation, change the Aura clip's **Gain** or duration or use the already assigned **Pull Hard** timeline in the rule. **Tl Also Plays** on the Leader in `Bond/Influence Bond Objects` lists the extra timelines, and **Bond Unit** binds that entity to `leader` on the scene's world settings asset. Quote a name with spaces, as in `play_tl "Pull Hard"`.
 
 This playground requires the Bond build with named timelines. If its menu is absent, check Package Manager and the Console for errors resolving the Studio packages. A developer connects a different input source, writes a new follower response, or attaches physics, animation and Needle to this mechanic. [Influence playground designer guide](https://github.com/IAFahim/bond/blob/main/unity/BondPlayground/Assets/BondInfluencePlayground/Designer%20Guide.md)
+
+### Add a relative step to a timeline
+
+In a copy of the Leader's movement timeline, choose **+ > Motion > Step** and **Add Tl Clip** on that track. Set **By** to `(0, 0, -2)`, make **Ease** linear from `(0, 0)` to `(1, 1)` and set **Duration** to one second. Play through the clip. The Leader steps two units along negative Z relative to its movement. A **Move** clip sets an absolute position first. **Step** adds its offset to that path. Replay with **By** set to `(0, 0, 0)` to isolate the original route. Restore the original timeline when finished.
 
 ## Push your own prop with a Force clip
 
@@ -161,7 +175,7 @@ Use a UI package with [Stats and Bag views](https://github.com/IAFahim/tl.unity.
 3. Play and compare the HUD with the sample readout. The first Stats hit takes health from `100` to `88` at about one second. Set its **Amount** in `Duel.playable` to `0` in Edit mode and replay. Health stays at `100` until the second hit. In Inventory, the `Pickup Coin` marker in `Loot Run.playable` raises **Coin** to `10` at seven seconds. Set that marker's **Count** to `3` and replay for a count of `3`. Restore **Amount** `12` or **Count** `10` when done.
 4. If the view component is absent, check its optional pack and the `tl.unity.ui` pin. If the sample's readout changes and your HUD stays blank, confirm the panel's **Data Source**, the binding path and **To Target** mode. Use a scene with one eligible entity for this recipe. Selecting a particular entity in a multi-player scene needs a game-side **Target** assignment.
 
-[Ready views and package requirements](https://github.com/IAFahim/tl.unity.ui/blob/2f5d783b329c6e2ba8ff1d6da2fcf634637a5267/com.tl.unity.ui/README.md#game-data)
+[Ready views and package requirements](https://github.com/IAFahim/tl.unity.ui/blob/d6a366f935cbe74913f9452ff19752dbf5550fc5/com.tl.unity.ui/README.md#game-data)
 
 ## Spawn sv unit templates from a SubScene
 
@@ -180,7 +194,7 @@ These images come from the library checkouts. Each caption identifies the sample
 
 | Example | What to look for | Image |
 |---|---|---|
-| **tl.unity Force** | The blue cube moves right between the first and final frame of the dedicated Force sample. | [Local start](../libs/tl.unity/docs/design/phase4/force-demo-start.png), [local end](../libs/tl.unity/docs/design/phase4/force-demo-end.png) · [GitHub start](https://github.com/IAFahim/tl.unity/blob/2b343ea1d71601ea4f0410305690503394a7357b/docs/design/phase4/force-demo-start.png), [GitHub end](https://github.com/IAFahim/tl.unity/blob/2b343ea1d71601ea4f0410305690503394a7357b/docs/design/phase4/force-demo-end.png) |
+| **tl.unity Force** | The blue cube moves right between the first and final frame of the dedicated Force sample. | [Local start](../libs/tl.unity/docs/design/phase4/force-demo-start.png), [local end](../libs/tl.unity/docs/design/phase4/force-demo-end.png) · [GitHub start](https://github.com/IAFahim/tl.unity/blob/450ea0cfdb3284493f381133946dc3e1353d370a/docs/design/phase4/force-demo-start.png), [GitHub end](https://github.com/IAFahim/tl.unity/blob/450ea0cfdb3284493f381133946dc3e1353d370a/docs/design/phase4/force-demo-end.png) |
 | **tl.unity.ui Animate clip** | In the Hello screen, the Inspector shows **From**, **To**, **Ease** and **Hold** while previewing opacity. **Progress fills** uses the same fields with **Property** set to **Value**. | [Local](../libs/tl.unity.ui/docs/images/unity-clip-and-scrub.png) · [GitHub](https://github.com/IAFahim/tl.unity.ui/blob/9b1ca9dbdcedfaf1365bac0bb8bc48d2abf0af81/docs/images/unity-clip-and-scrub.png) |
 | **UI data binding** | The sv Weave notes use a separate tl.unity.ui HUD to show the **Data Source Path** picker listing Health, MaxHealth and HealthFraction. | [Local](../libs/sv/docs/consult/weave-params-ui-builder-picker.png) · [GitHub](https://github.com/IAFahim/sv/blob/0fa09a65fedf8c67bc5faac1337028c6fa862422/docs/consult/weave-params-ui-builder-picker.png) |
 | **Gi heatmap** | A GPU test image shows negative, partial and saturated cell values in the heatmap palette. | [Local](../libs/grid-influence/docs/images/gi-heatmap.png) · [GitHub](https://github.com/IAFahim/grid-influence/blob/343cfdc1bd53c67631697a37f6226d6fbc33b6dd/docs/images/gi-heatmap.png) |
@@ -193,13 +207,18 @@ These images come from the library checkouts. Each caption identifies the sample
 In a Studio checkout with initialized libraries and demos built by `./s d`, use the pinned licensed Unity Editor, a Vulkan driver that works under Xvfb, Python 3.9 or later, `xvfb-run`, `Xvfb`, `xauth` and `libX11.so.6`.
 
 ```sh
+python3 eng/capture-designer.py --target scenes /tmp/studio-scenes --unity /path/to/Editor/Unity
 python3 eng/capture-designer.py /tmp/studio-shots --unity /path/to/Editor/Unity
 python3 eng/capture-designer.py --target needle /tmp/needle-shots --unity /path/to/Editor/Unity
 ```
 
 Use a new destination outside the checkout. The command copies the built scenes and local packages into a temporary project, adds its Editor helper there, opens a dedicated Xvfb display and cleans up the temporary project. It uses Studio's default Enter Play Mode settings and honors `STUDIO_UNITY_LOCK`. It uses the existing Unity license and package caches.
 
-`manifest.json` lists the Walk Program, Motion clip, UI clip and Gi Crowd Profile Inspectors and the Showcase, Bond Lego, py and Clip Switcher Game views. Each completed row has a matching PNG. Use `editor.log` and `launcher.log` to diagnose a nonzero exit. A timed-out or missing capture is a failure. Review the frames before publishing. The capture rejects flat frames and the launcher checks the PNG size, structure and pixel rows, and a visual review confirms the Inspector fields or Game view are legible. The second command opens an isolated NeedleDemo project and captures the controller on NeedleDemoRig in Edit mode. It excludes models and StreamingAssets, so this screenshot cannot verify inference or voice commands. A Linux queue branch whose final name starts with `capture-` runs both capture commands. The Studio view requires a successful demo build. Find the images in the `screenshots` and `needle` folders of that run's artifact.
+The **scenes** command uses a graphics-enabled batch Editor. It runs Showcase, Motion Matching, Bond Lego, Py Demo and Clip Switcher in Play mode. It waits for scene streaming, reads the Game camera and combines the live UI Toolkit panel when available. See `manifest.json` for the scene, camera, UI status and elapsed game time. A Linux queue branch starting with `unity-queue/linux/render-` requests this capture in the `scenes` artifact folder.
+
+The two interactive commands require a runner account that has completed Editor setup, including review of the Editor Software Terms. The installer can check with `unity terms status`. If Unity opens a consent dialog, leave it to the person installing the Editor.
+
+For the Studio desktop capture, `manifest.json` lists the Walk Program, Motion clip, UI clip and Gi Crowd Profile Inspectors and the Showcase, Bond Lego, py and Clip Switcher Game views. Each completed row has a matching PNG. Use `editor.log` and `launcher.log` to diagnose a nonzero exit. A timed-out or missing capture is a failure. Review the frames before publishing. The capture rejects flat frames and the launcher checks the PNG size, structure and pixel rows, and a visual review confirms the Inspector fields or Game view are legible. The Needle command opens an isolated NeedleDemo project and captures the controller on NeedleDemoRig in Edit mode. It excludes models and StreamingAssets, so this screenshot cannot verify inference or voice commands. A Linux queue branch whose final name starts with `capture-` runs both capture commands. The Studio view requires a successful demo build. Find the images in the `screenshots` and `needle` folders of that run's artifact.
 
 ## Source checks
 

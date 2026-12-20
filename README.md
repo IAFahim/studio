@@ -99,6 +99,8 @@ Type `./s` alone for a menu. One letter is enough, and small typos are fine.
 | `n` | run standalone checks for libraries with .NET targets (needs .NET SDK 10.0.404 or a later 10.0.4xx, and Python 3, about 35 minutes, longer on the first run) |
 | `q` | quit the menu |
 
+On a fresh checkout with the libraries initialized, `./s t` compiles the generated Timeline menus before running tests. It reuses the existing Unity compilation cache on repeat runs.
+
 ## What is inside
 
 | Library | Folder | What it gives you |
