@@ -1,0 +1,52 @@
+name: Upload reviewed preview assets
+on:
+  push:
+    branches: [codex/31-release-second]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    if: github.repository == 'IAFahim/studio' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && !github.event.deleted
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      GH_REPO: IAFahim/studio
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Fetch and verify the reviewed media
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api /repos/IAFahim/studio/actions/artifacts/17365720641/zip > source.zip
+          echo "edcfcd22bc5925888219785cff887f1f148c896653c57cf8dd0bf787b6af7a89  source.zip" | sha256sum -c -
+          unzip -p source.zip 'previews/studio - Studio Showcase.jpg' > studio-showcase-v2.jpg
+          echo "d001b5e3b8812106b2c21d27405775a4dd544a831e42b11b672be493be0c4d74  studio-showcase-v2.jpg" | sha256sum -c -
+          unzip -p source.zip 'previews/studio - Studio Showcase.png' > studio-showcase-v2.png
+          echo "1da74c4707ecb96a70e3dc83574933dfbc43b53c9f2ef5c5f6983c28ce383b81  studio-showcase-v2.png" | sha256sum -c -
+          unzip -p source.zip 'previews/py - Py Demo.jpg' > py-demo-v2.jpg
+          echo "a924e2f22e1e1c3ef0b273b0ede10352ba071cde0ba73a68c924e79f002effb3  py-demo-v2.jpg" | sha256sum -c -
+          unzip -p source.zip 'previews/py - Py Demo.png' > py-demo-v2.png
+          echo "9e11ea1e1272fb7334b6dd56b2f2b78ff5e6f2164d6a8ea3afdd39946ebdf788  py-demo-v2.png" | sha256sum -c -
+          unzip -p source.zip 'previews/more demos - BondPlayground.jpg' > bondplayground-v2.jpg
+          echo "de66422024cf510a048641448ffb920f23ac8c9c8b5553db9df9f6255cfa2f57  bondplayground-v2.jpg" | sha256sum -c -
+          unzip -p source.zip 'previews/more demos - BondPlayground.png' > bondplayground-v2.png
+          echo "2aca1c90968c4e5f31e560937b9d18f8a2deec030ee84ac2e10a0d57e1bbff2b  bondplayground-v2.png" | sha256sum -c -
+          unzip -p source.zip 'previews/more demos - Influence Playground.jpg' > influence-playground-v2.jpg
+          echo "5893154372ce132326b1fea82b372c34d55eafcacfff125296bd56509040ec40  influence-playground-v2.jpg" | sha256sum -c -
+          unzip -p source.zip 'previews/more demos - Influence Playground.png' > influence-playground-v2.png
+          echo "817d738e494762eea829094a3348f92db9bb9dbb2fef6f7fbea5235f6180bc9d  influence-playground-v2.png" | sha256sum -c -
+          unzip -p source.zip 'previews/more demos - Motion Matching Demo.jpg' > motion-matching-demo-v2.jpg
+          echo "d03adb45d4d1ef1d8ab82cfbd09084e254d0e49d5f2dedbc3677ae3c72f54ae9  motion-matching-demo-v2.jpg" | sha256sum -c -
+          unzip -p source.zip 'previews/more demos - Motion Matching Demo.png' > motion-matching-demo-v2.png
+          echo "701d03cc426f59f3965633eae6b8b25a9f76f8582d0a9c4112b652a776a31bbd  motion-matching-demo-v2.png" | sha256sum -c -
+      - name: Add only new release assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! gh release view media --json isPrerelease >/dev/null 2>&1; then
+            gh release create media --target 66f8f60632026e287a854d032b29ba409cb9df9b --prerelease --latest=false --title "Studio demo media" --notes "Silent previews and stills for the Studio demo browser. This pre-release contains media only."
+          fi
+          test "$(gh release view media --json isPrerelease --jq .isPrerelease)" = true
+          gh release upload media studio-showcase-v2.jpg studio-showcase-v2.png py-demo-v2.jpg py-demo-v2.png bondplayground-v2.jpg bondplayground-v2.png influence-playground-v2.jpg influence-playground-v2.png motion-matching-demo-v2.jpg motion-matching-demo-v2.png
+          gh release view media --json assets --jq '.assets[] | [.name, .size, .digest] | @tsv'
