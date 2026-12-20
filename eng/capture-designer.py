@@ -23,7 +23,7 @@ CAPTURE_NAMES = {
                "bond-rules", "py-bodies", "humanoid-clip-switcher"},
     "needle": {"needle-controller"},
     "needle-order": {"needle-hold", "needle-move"},
-    "scenes": {"showcase", "motion-matching", "bond-rules", "py-bodies", "humanoid-clip-switcher"},
+    "scenes": {"gi-crowd", "gi-hidden", "gi-stealth", "sa-crowd"},
 }
 
 

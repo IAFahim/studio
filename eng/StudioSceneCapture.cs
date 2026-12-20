@@ -16,7 +16,7 @@ public sealed class StudioSceneCapture
 {
     const int Width = 1920;
     const int Height = 1080;
-    const double SceneTimeout = 120;
+    const double SceneTimeout = 45;
     const double ExitTimeout = 20;
 
     [Serializable]
@@ -50,11 +50,10 @@ public sealed class StudioSceneCapture
         public int height = Height;
         public Shot[] captures =
         {
-            new Shot("showcase", "Assets/Showcase/Studio Showcase.unity"),
-            new Shot("motion-matching", "Assets/Motion Matching Demo/Motion Matching Demo.unity"),
-            new Shot("bond-rules", "Assets/BondSvPlayground/BondSvPlayground.unity"),
-            new Shot("py-bodies", "Assets/PyDemo/Py Demo.unity"),
-            new Shot("humanoid-clip-switcher", "Clip Switcher.unity")
+            new Shot("gi-crowd", "Assets/Samples/Gi Entities/0.2.0/Crowd/Crowd.unity"),
+            new Shot("gi-hidden", "Assets/Samples/Gi Entities/0.2.0/Crowd/Crowd.unity"),
+            new Shot("gi-stealth", "Assets/Samples/Gi Entities/0.2.0/Stealth/Stealth.unity"),
+            new Shot("sa-crowd", "Showcase.unity")
         };
     }
 
@@ -108,6 +107,11 @@ public sealed class StudioSceneCapture
     void Start()
     {
         WriteManifest();
+        EditorApplication.delayCall += BeginAfterStartup;
+    }
+
+    void BeginAfterStartup()
+    {
         EditorApplication.update += Tick;
         Application.logMessageReceived += RecordSceneError;
     }
@@ -216,10 +220,10 @@ public sealed class StudioSceneCapture
     {
         if (!shot.scene.StartsWith("Assets/", StringComparison.Ordinal))
         {
-            const string folder = "Assets/Samples/SA Timeline Clips";
+            const string folder = "Assets/Samples";
             var paths = AssetDatabase.IsValidFolder(folder)
                 ? AssetDatabase.FindAssets("t:Scene", new[] { folder }).Select(AssetDatabase.GUIDToAssetPath)
-                    .Where(path => Path.GetFileName(path) == shot.scene).ToArray()
+                    .Where(path => Path.GetFileName(path) == shot.scene && path.Contains("/Showcase and Crowd/")).ToArray()
                 : Array.Empty<string>();
             if (paths.Length != 1)
                 throw new FileNotFoundException("Expected one generated " + shot.scene + " under " + folder + ". Run ./s d in the scratch project.");
@@ -244,36 +248,48 @@ public sealed class StudioSceneCapture
         waitingFor = "the scene's streamed SubScenes";
         if (subScenes.Length != 0 && !ScenesStreamed(subScenes))
             return false;
-        if (shot.name == "showcase")
-        {
-            waitingFor = "the Showcase leader and followers";
-            var showcase = SceneComponent(scene, "Studio.Showcase.StudioShowcase");
-            var shown = showcase?.GetType().GetProperty("Shown")?.GetValue(showcase);
-            return shown != null && (int)shown.GetType().GetField("LeaderTick").GetValue(shown) > 0 &&
-                (int)shown.GetType().GetField("Followers").GetValue(shown) > 0;
-        }
-        if (shot.name == "bond-rules")
-        {
-            waitingFor = "the Bond world to step";
-            var playground = InScene<Bond.Unity.SvLego.BondSvLegoPlayground>(scene).SingleOrDefault();
-            return playground != null && playground.Session != null && playground.Session.Frame > 0;
-        }
-        if (shot.name == "py-bodies")
-        {
-            waitingFor = "the py world to step";
-            var demo = SceneComponent(scene, "Studio.PyDemo.StudioPyDemo");
-            return demo != null && (long)demo.GetType().GetProperty("Tick").GetValue(demo) > 0 &&
-                (int)demo.GetType().GetProperty("BodyCount").GetValue(demo) > 0;
-        }
-        waitingFor = "the mannequin's animated skin palette";
         var world = World.DefaultGameObjectInjectionWorld;
-        if (subScenes.Length == 0 || world == null || !world.IsCreated)
+        if (world == null || !world.IsCreated)
             return false;
-        var palette = world.GetExistingSystemManaged<SA.SkinningSystem>()?.SkinMatrixBuffer;
-        if (palette == null || palette.count < 2)
+        var manager = world.EntityManager;
+        if (shot.name == "sa-crowd")
+        {
+            using var rigs = manager.CreateEntityQuery(ComponentType.ReadOnly<SA.Rig>(), ComponentType.ReadOnly<SA.ClipState>());
+            var count = rigs.CalculateEntityCount();
+            waitingFor = "all 101 SA rigs, found " + count;
+            return count == 101;
+        }
+        using var fields = manager.CreateEntityQuery(ComponentType.ReadOnly<Gi.Entities.GiFrame>(),
+            ComponentType.ReadOnly<Gi.Entities.Presentation.GiFieldDrawStats>());
+        waitingFor = "the Gi simulation and field draw";
+        if (fields.CalculateEntityCount() != 1)
             return false;
-        using var rigs = world.EntityManager.CreateEntityQuery(ComponentType.ReadOnly<SA.Rig>(), ComponentType.ReadOnly<SA.ClipState>());
-        return !rigs.IsEmptyIgnoreFilter;
+        manager.CompleteAllTrackedJobs();
+        var frame = fields.GetSingleton<Gi.Entities.GiFrame>();
+        if (!frame.Alive || frame.Tick < 2)
+            return false;
+        var draw = fields.GetSingleton<Gi.Entities.Presentation.GiFieldDrawStats>();
+        var wanted = shot.name != "gi-hidden";
+        if (Gi.Entities.GiDebugConfig.DrawEnabled.Data != wanted)
+        {
+            if (!EditorApplication.ExecuteMenuItem("Gi/Toggle Game View Field Draw"))
+                throw new InvalidOperationException("The field draw menu was unavailable.");
+            return false;
+        }
+        var layer = shot.name == "gi-stealth" ? 1 : 0;
+        if (Gi.Entities.GiDebugConfig.DrawLayer.Data != layer)
+        {
+            Gi.Entities.GiDebugConfig.DrawLayer.Data = layer;
+            return false;
+        }
+        waitingFor = "the field layer, tiles=" + draw.DrawnTiles + " sources=" + draw.DrawnSources;
+        if (wanted && (draw.Layer != layer || (draw.DrawnTiles == 0 && draw.DrawnSources == 0)) ||
+            !wanted && (draw.DrawnTiles != 0 || draw.DrawnSources != 0))
+            return false;
+        Debug.Log("GI_VIEW " + shot.name + " tick=" + frame.Tick + " tiles=" + draw.DrawnTiles +
+            " sources=" + draw.DrawnSources + " bindings=" + draw.DrawnBindings + " layer=" + draw.Layer +
+            " shader=" + (Shader.Find("Hidden/Internal-Colored") != null));
+        return true;
     }
 
     static IEnumerable<T> InScene<T>(Scene scene) where T : Component =>
@@ -345,8 +361,14 @@ public sealed class StudioSceneCapture
             var colours = new HashSet<Color32>();
             for (var i = 0; i < pixels.Length && colours.Count < 16; i++)
                 colours.Add(pixels[i]);
-            if (colours.Count < 16)
-                throw new InvalidOperationException("The Game camera returned a nearly uniform image.");
+            var background = pixels.GroupBy(pixel => pixel).Max(group => group.Count());
+            var foreground = pixels.Length - background;
+            Debug.Log("GI_PIXELS " + shot.name + " foreground=" + foreground + " colours=" + colours.Count);
+            if (shot.name == "gi-hidden" ? foreground != 0 : foreground < 100)
+            {
+                File.WriteAllBytes(Path.Combine(output, "rejected-" + shot.name + ".png"), image.EncodeToPNG());
+                throw new InvalidOperationException("Unexpected pixel count for the field visibility setting: " + foreground);
+            }
             if (panelTarget != null)
             {
                 ui = Read(panelTarget, TextureFormat.RGBA32);

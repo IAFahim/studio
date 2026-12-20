@@ -1,0 +1,19 @@
+{
+    "name": "Studio.GiVerification",
+    "references": [
+        "Gi.Entities",
+        "Gi.Entities.Authoring",
+        "Gi.Entities.Editor",
+        "Gi.Entities.Samples.Stealth",
+        "Gi.Entities.Presentation",
+        "SA.Runtime",
+        "Unity.Burst",
+        "Unity.Collections",
+        "Unity.Entities",
+        "Unity.Entities.Hybrid",
+        "Unity.Mathematics",
+        "Unity.Scenes",
+        "Unity.Transforms"
+    ],
+    "includePlatforms": ["Editor"]
+}
