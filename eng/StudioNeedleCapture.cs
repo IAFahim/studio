@@ -47,8 +47,15 @@ public sealed class StudioNeedleCapture
 
     StudioNeedleCapture(string output) => this.output = output;
 
-    public static void Run()
+    public static void Run() => EditorApplication.delayCall += StartAfterSearch;
+
+    static void StartAfterSearch() => EditorApplication.update += OpenWhenReady;
+
+    static void OpenWhenReady()
     {
+        if (EditorApplication.isCompiling || EditorApplication.isUpdating)
+            return;
+        EditorApplication.update -= OpenWhenReady;
         try
         {
             var output = Environment.GetEnvironmentVariable("STUDIO_CAPTURE_OUTPUT");

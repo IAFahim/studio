@@ -24,4 +24,5 @@ MonoBehaviour:
   - Bond/Build Playground Scene
   - Bond/Build Sv Lego Playground
   - Bond/Build Influence Playground
-  version: 1
+  - Bond/Build Timeline Unit Playground
+  version: 2

@@ -108,6 +108,11 @@ public sealed class StudioSceneCapture
     void Start()
     {
         WriteManifest();
+        EditorApplication.delayCall += BeginAfterStartup;
+    }
+
+    void BeginAfterStartup()
+    {
         EditorApplication.update += Tick;
         Application.logMessageReceived += RecordSceneError;
     }
