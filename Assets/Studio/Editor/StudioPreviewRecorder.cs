@@ -10,6 +10,7 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.SceneManagement;
 using Object = UnityEngine.Object;
 
 namespace Studio.Editor
@@ -29,6 +30,10 @@ namespace Studio.Editor
     public sealed class StudioPreviewShot
     {
         public string Preview;
+        public string Field;
+        public string Background;
+        public float Zoom = 1f;
+        public float ShiftX;
         public int Width = 1280;
         public float Start = 1f;
         public float Seconds = 4f;
@@ -72,6 +77,7 @@ namespace Studio.Editor
         readonly List<string> failures = new List<string>();
         Target target;
         StudioPreviewShot shot;
+        StudioPreviewField field;
         bool recording;
         double deadline;
         float startTime;
@@ -79,6 +85,7 @@ namespace Studio.Editor
         int nextFrame;
         readonly Action<RenderTexture, int, Vector2, bool, bool> render = GameRenderer();
         RenderTexture game;
+        AsyncOperation loading;
         Texture2D sheet;
         byte[] screenshotBytes;
         Color32[] firstPixels;
@@ -152,7 +159,7 @@ namespace Studio.Editor
         {
             target = next;
             shot = shots.For(target.Preview);
-            if (shot.Width < StudioPreview.FrameWidth || shot.Seconds <= 0f || shot.Start < 0f ||
+            if (shot.Zoom <= 0f || shot.Width < StudioPreview.FrameWidth || shot.Seconds <= 0f || shot.Start < 0f ||
                 shot.CropWidth <= 0f || shot.CropX < 0f || shot.CropY < 0f ||
                 shot.CropX + shot.CropWidth > 1f || shot.CropY + shot.CropWidth > 1f)
                 throw new InvalidDataException("Invalid shot for " + shot.Preview);
@@ -164,29 +171,43 @@ namespace Studio.Editor
             mostMoving = 0;
             firstPixels = null;
             deadline = EditorApplication.timeSinceStartup + SceneTimeout;
-            EditorSceneManager.OpenScene(target.Scene);
-            game = new RenderTexture(shot.Width, shot.Width * StudioPreview.FrameHeight / StudioPreview.FrameWidth, 24, RenderTextureFormat.ARGB32);
-            if (!game.Create()) throw new InvalidOperationException("Cannot create a preview render texture. Run with graphics enabled.");
-            Application.runInBackground = true;
+            loading = null;
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             EditorApplication.EnterPlaymode();
         }
 
         void Record()
         {
-            if (Time.frameCount == lastGameFrame) return;
+            if (loading == null)
+            {
+                loading = EditorSceneManager.LoadSceneAsyncInPlayMode(target.Scene, new LoadSceneParameters(LoadSceneMode.Single));
+                return;
+            }
+            if (!loading.isDone || Time.frameCount == lastGameFrame) return;
             lastGameFrame = Time.frameCount;
             if (startTime < 0f)
             {
                 if (Camera.main == null || !SubScenesLoaded()) return;
                 Time.captureFramerate = GameFramesPerSecond;
+                game = new RenderTexture(shot.Width, shot.Width * StudioPreview.FrameHeight / StudioPreview.FrameWidth, 24, RenderTextureFormat.ARGB32);
+                if (!game.Create()) throw new InvalidOperationException("Cannot create a preview render texture. Run with graphics enabled.");
                 sheet = new Texture2D(StudioPreview.FrameWidth * StudioPreview.Columns, StudioPreview.FrameHeight * StudioPreview.Rows, TextureFormat.RGB24, false);
-                ConnectInput();
+                Debug.Log($"STUDIO_PREVIEW Drawing {shot.Preview} display {Screen.width}x{Screen.height} camera {Camera.main.pixelWidth}x{Camera.main.pixelHeight} target {game.width}x{game.height}");
+                if (!string.IsNullOrEmpty(shot.Background))
+                {
+                    if (!ColorUtility.TryParseHtmlString(shot.Background, out var color))
+                        throw new InvalidDataException("Invalid background for " + shot.Preview);
+                    Camera.main.clearFlags = CameraClearFlags.SolidColor;
+                    Camera.main.backgroundColor = color;
+                }
+                field = string.IsNullOrEmpty(shot.Field) ? null : new StudioPreviewField(shot.Field);
+                if (shot.Steps.Count > 0) ConnectInput();
                 startTime = Time.time + shot.Start;
                 return;
             }
 
             var time = Time.time - startTime;
-            SendInput(time);
+            if (keyboard != null) SendInput(time);
             if (time < nextFrame * shot.Seconds / StudioPreview.Frames) return;
             DrawFrame(nextFrame++);
             if (nextFrame < StudioPreview.Frames) return;
@@ -220,6 +241,11 @@ namespace Studio.Editor
             recordingInput.hideFlags = HideFlags.HideAndDontSave;
             recordingInput.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
             recordingInput.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            if (projectInput.hideFlags == HideFlags.HideAndDontSave)
+            {
+                projectInput = Object.Instantiate(projectInput);
+                projectInput.hideFlags = HideFlags.HideAndDontSave;
+            }
             InputSystem.settings = recordingInput;
             keyboard = InputSystem.AddDevice<Keyboard>("Studio preview keyboard");
             mouse = InputSystem.AddDevice<Mouse>("Studio preview mouse");
@@ -262,7 +288,45 @@ namespace Studio.Editor
         {
             bool hasPointer = PointerAt(Time.time - startTime, out var place, out var pressed);
             var position = hasPointer ? new Vector2(place.x * game.width, place.y * game.height) : new Vector2(-1, -1);
-            render(game, 0, position, false, true);
+            var active = RenderTexture.active;
+            var camera = Camera.main;
+            var previous = camera.targetTexture;
+            var reframe = shot.Zoom != 1f || shot.ShiftX != 0f;
+            try
+            {
+                camera.targetTexture = game;
+                if (reframe)
+                {
+                    var projection = camera.projectionMatrix;
+                    projection.m00 *= shot.Zoom;
+                    projection.m11 *= shot.Zoom;
+                    if (camera.orthographic) projection.m03 += shot.ShiftX * 2f;
+                    else projection.m02 -= shot.ShiftX * 2f;
+                    camera.projectionMatrix = projection;
+                }
+                field?.Capture(camera, (float)frame / StudioPreview.Frames);
+                camera.Render();
+                if (SystemInfo.graphicsUVStartsAtTop)
+                {
+                    var upright = RenderTexture.GetTemporary(game.width, game.height, 0, game.format);
+                    try
+                    {
+                        Graphics.Blit(game, upright, new Vector2(1f, -1f), Vector2.up);
+                        Graphics.Blit(upright, game);
+                    }
+                    finally
+                    {
+                        RenderTexture.ReleaseTemporary(upright);
+                    }
+                }
+                render(game, 0, position, false, true);
+            }
+            finally
+            {
+                camera.targetTexture = previous;
+                if (reframe) camera.ResetProjectionMatrix();
+                RenderTexture.active = active;
+            }
             if (frame == StudioPreview.Frames / 2) SaveScreenshot(game);
             var pixels = Read(game, StudioPreview.FrameWidth, StudioPreview.FrameHeight);
             var column = frame % StudioPreview.Columns;
@@ -300,23 +364,34 @@ namespace Studio.Editor
 
         Color32[] Read(RenderTexture game, int width, int height)
         {
-            var sharp = RenderTexture.GetTemporary(new RenderTextureDescriptor(game.width, game.height, RenderTextureFormat.ARGB32, 0) { useMipMap = true, autoGenerateMips = false, sRGB = game.sRGB });
-            sharp.filterMode = FilterMode.Trilinear;
-            Graphics.Blit(game, sharp);
-            sharp.GenerateMips();
-            var small = RenderTexture.GetTemporary(new RenderTextureDescriptor(width, height, RenderTextureFormat.ARGB32, 0) { sRGB = game.sRGB });
-            var bottom = SystemInfo.graphicsUVStartsAtTop ? shot.CropY : 1f - shot.CropY - shot.CropWidth;
-            Graphics.Blit(sharp, small, new Vector2(shot.CropWidth, SystemInfo.graphicsUVStartsAtTop ? -shot.CropWidth : shot.CropWidth),
-                new Vector2(shot.CropX, SystemInfo.graphicsUVStartsAtTop ? bottom + shot.CropWidth : bottom));
             var previous = RenderTexture.active;
-            RenderTexture.active = small;
-            var copy = new Texture2D(width, height, TextureFormat.RGB24, false);
-            copy.ReadPixels(new Rect(0, 0, width, height), 0, 0);
-            RenderTexture.active = previous;
-            var pixels = copy.GetPixels32();
-            Object.DestroyImmediate(copy);
-            RenderTexture.ReleaseTemporary(small);
-            RenderTexture.ReleaseTemporary(sharp);
+            var sharp = RenderTexture.GetTemporary(new RenderTextureDescriptor(game.width, game.height, RenderTextureFormat.ARGB32, 0) { useMipMap = true, autoGenerateMips = false, sRGB = game.sRGB });
+            RenderTexture small = null;
+            Texture2D copy = null;
+            Color32[] pixels;
+            try
+            {
+                sharp.filterMode = FilterMode.Trilinear;
+                Graphics.Blit(game, sharp);
+                sharp.GenerateMips();
+                small = RenderTexture.GetTemporary(new RenderTextureDescriptor(width, height, RenderTextureFormat.ARGB32, 0) { sRGB = game.sRGB });
+                var bottom = SystemInfo.graphicsUVStartsAtTop ? shot.CropY : 1f - shot.CropY - shot.CropWidth;
+                Graphics.Blit(sharp, small, new Vector2(shot.CropWidth, SystemInfo.graphicsUVStartsAtTop ? -shot.CropWidth : shot.CropWidth),
+                    new Vector2(shot.CropX, SystemInfo.graphicsUVStartsAtTop ? bottom + shot.CropWidth : bottom));
+                RenderTexture.active = small;
+                copy = new Texture2D(width, height, TextureFormat.RGB24, false);
+                copy.ReadPixels(new Rect(0, 0, width, height), 0, 0);
+                pixels = copy.GetPixels32();
+            }
+            finally
+            {
+                RenderTexture.active = previous;
+                if (copy != null) Object.DestroyImmediate(copy);
+                if (small != null) RenderTexture.ReleaseTemporary(small);
+                RenderTexture.ReleaseTemporary(sharp);
+            }
+
+            field?.Draw(pixels, width, height, shot);
             return pixels;
         }
 
@@ -325,32 +400,41 @@ namespace Studio.Editor
             var width = Mathf.RoundToInt(shot.Width * shot.CropWidth);
             var height = width * StudioPreview.FrameHeight / StudioPreview.FrameWidth;
             var screenshot = new Texture2D(width, height, TextureFormat.RGB24, false);
-            screenshot.SetPixels32(Read(game, width, height));
-            screenshotBytes = screenshot.EncodeToPNG();
-            Object.DestroyImmediate(screenshot);
+            try
+            {
+                screenshot.SetPixels32(Read(game, width, height));
+                screenshotBytes = screenshot.EncodeToPNG();
+            }
+            finally
+            {
+                Object.DestroyImmediate(screenshot);
+            }
         }
 
         void Close()
         {
-            if (sheet != null) Object.DestroyImmediate(sheet);
-            if (game != null)
-            {
-                game.Release();
-                Object.DestroyImmediate(game);
-            }
-            if (keyboard != null) InputSystem.RemoveDevice(keyboard);
-            if (mouse != null) InputSystem.RemoveDevice(mouse);
-            if (recordingInput != null)
-            {
-                InputSystem.settings = projectInput;
-                Object.DestroyImmediate(recordingInput);
-            }
-
-            keyboard = null;
-            mouse = null;
-            Time.captureFramerate = 0;
             recording = false;
-            if (EditorApplication.isPlayingOrWillChangePlaymode) EditorApplication.ExitPlaymode();
+            try
+            {
+                if (sheet != null) Object.DestroyImmediate(sheet);
+                if (game != null)
+                {
+                    game.Release();
+                    Object.DestroyImmediate(game);
+                }
+                if (keyboard != null && keyboard.added) InputSystem.RemoveDevice(keyboard);
+                if (mouse != null && mouse.added) InputSystem.RemoveDevice(mouse);
+                if (recordingInput != null && projectInput != null) InputSystem.settings = projectInput;
+            }
+            finally
+            {
+                keyboard = null;
+                mouse = null;
+                projectInput = null;
+                recordingInput = null;
+                Time.captureFramerate = 0;
+                if (EditorApplication.isPlayingOrWillChangePlaymode) EditorApplication.ExitPlaymode();
+            }
         }
 
         void Finish()
