@@ -98,6 +98,21 @@ class PhoneRunnerTests(unittest.TestCase):
             with patch.object(runner.subprocess, "check_output", return_value="1"):
                 self.assertEqual(runner.check_frame(path, False), "1570x720")
 
+    def test_opaque_blank_right_half_rejects_a_full_width_png(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "phone-Stage.png"
+            for width, height, expected in [(1570, 720, "785x576+785+72"), (720, 1570, "360x1256+360+157")]:
+                with self.subTest(width=width):
+                    path.write_bytes(b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR" + struct.pack(">II", width, height))
+                    with patch.object(runner.subprocess, "check_output", side_effect=["1", "0"]) as magick:
+                        with self.assertRaisesRegex(ValueError, "blank"):
+                            runner.check_frame(path, width < height)
+                        args = magick.call_args.args[0]
+                        self.assertEqual(args[args.index("-crop") + 1], expected)
+                        self.assertIn("%[fx:standard_deviation]", args)
+                    with patch.object(runner.subprocess, "check_output", side_effect=["1", "0.066938"]):
+                        self.assertEqual(runner.check_frame(path, width < height), f"{width}x{height}")
+
     def test_rendering_errors_never_restart_the_app(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

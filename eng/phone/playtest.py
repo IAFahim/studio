@@ -78,6 +78,15 @@ def check_frame(path, portrait):
                                      "-alpha", "extract", "-format", "%[fx:mean]", "info:"], text=True)
     if float(alpha) < 0.95:
         raise ValueError(f"Right side of {path} has mean alpha {alpha}")
+    middle = width // 2
+    margin = height // 10
+    right = f"{width - middle}x{height - 2 * margin}+{middle}+{margin}"
+    deviation = subprocess.check_output([
+        "magick", str(path), "-crop", right, "+repage", "-alpha", "off",
+        "-colorspace", "Gray", "-format", "%[fx:standard_deviation]", "info:"
+    ], text=True)
+    if not 1 / 255 <= float(deviation) <= 1:
+        raise ValueError(f"Right half of {path} is blank (grayscale deviation {deviation})")
     return f"{width}x{height}"
 
 
