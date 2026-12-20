@@ -513,7 +513,15 @@ ci_batch() {
 demos() { with_batch_editor demos_batch; }
 
 demos_batch() {
-  check_license && check_sample_sources && build_demos "$1"
+  check_license && check_sample_sources && build_demos "$1" || return 1
+  mkdir -p "$ROOT/Assets/Editor" || return 1
+  cp "$ROOT/eng/Author.cs" "$ROOT/Assets/Editor/StudioGiAuthor.cs" || return 1
+  cp "$ROOT/eng/GiScan.asmdef" "$ROOT/Assets/Editor/GiScan.asmdef" || return 1
+  batch "$1" -quit -executeMethod StudioGiAuthor.Run -logFile "$OUT/gi-author.log" || return 1
+  local sample="$ROOT/Assets/Samples/Gi Entities/0.2.0/Stealth"
+  mkdir -p "$OUT/gi" || return 1
+  cp "$sample"/StealthProfile.asset "$sample"/StealthSubScene.unity "$OUT/gi/" || return 1
+  S_TEST_PLATFORM=EditMode S_TEST_FILTER='Gi.Entities.Samples.Stealth.Tests' run_tests "$1" "$OUT"
 }
 
 build_demos() {
