@@ -1,6 +1,7 @@
 import importlib.util
 from pathlib import Path
 from types import SimpleNamespace
+import struct
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -35,6 +36,41 @@ class PhoneRunnerTests(unittest.TestCase):
             self.assertEqual(attempts, [(19, True), (19, True)])
             self.assertEqual((root / "android-19.log").read_text(), "2")
             self.assertEqual(next(root.glob("android-19.paused-*.log")).read_text(), "1")
+
+    def replay(self, turns, sizes=None, reverse=True):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            args = SimpleNamespace(offline=True, logs=root, reverse=reverse, shots=root)
+            lines = ["PHONE scenes 32 opening 19 Stage.unity"]
+            for name in turns:
+                size = "720x1570" if name == "Portrait" else "1570x720"
+                lines.append(f"PHONE saved demo-19-{name}.png {size}")
+            (root / "android-19.log").write_text("\n".join(lines))
+            with patch.object(runner, "check_frame", side_effect=sizes or ["720x1570", "1570x720", "1570x720"]), \
+                    patch.object(runner, "adb", side_effect=AssertionError("Offline replay must stay local")):
+                runner.check_demo(19, "Stage.unity", args)
+
+    def test_reverse_requires_portrait_between_landscapes(self):
+        self.replay(["Portrait", "LandscapeLeft", "Portrait", "LandscapeRight"])
+        self.replay(["Portrait", "LandscapeLeft", "Portrait", "LandscapeRight"], reverse=False)
+        with self.assertRaisesRegex(ValueError, "rotation sequence"):
+            self.replay(["Portrait", "Portrait", "LandscapeLeft", "LandscapeRight"])
+
+    def test_landscape_size_must_match_the_current_capture_log(self):
+        with self.assertRaisesRegex(ValueError, "1570x720"):
+            self.replay(["Portrait", "LandscapeLeft"], ["720x1570", "1280x720"], reverse=False)
+
+    def test_transparent_right_side_rejects_a_full_width_png(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "phone-Stage.png"
+            path.write_bytes(b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR" + struct.pack(">II", 1570, 720))
+            with patch.object(runner.subprocess, "check_output", return_value="0") as magick:
+                with self.assertRaisesRegex(ValueError, "Right side"):
+                    runner.check_frame(path, False)
+                args = magick.call_args.args[0]
+                self.assertEqual(args[args.index("-crop") + 1], "392x360+1046+180")
+            with patch.object(runner.subprocess, "check_output", return_value="1"):
+                self.assertEqual(runner.check_frame(path, False), "1570x720")
 
     def test_rendering_errors_never_restart_the_app(self):
         with tempfile.TemporaryDirectory() as folder:

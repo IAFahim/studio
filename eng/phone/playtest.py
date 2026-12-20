@@ -97,20 +97,25 @@ def check_demo(index, scene, args):
         raise RuntimeError(error)
     if not re.search(rf"PHONE scenes \d+ opening {index} {re.escape(scene)}$", lines, re.MULTILINE):
         raise ValueError(f"Could not verify the scene in {log}")
-    sizes = []
-    frames = [("Portrait", "-portrait"), ("LandscapeLeft", "")]
+    captures = re.findall(rf"PHONE saved demo-{index}-(\w+)\.png (\d+x\d+)\b", lines)
+    turns = ["Portrait", "LandscapeLeft"]
     if args.reverse:
-        if lines.count(f"PHONE saved demo-{index}-Portrait.png ") < 2:
-            raise ValueError("Missing return to portrait")
-        frames.append(("LandscapeRight", "-right"))
-    for orientation, suffix in frames:
+        turns.extend(["Portrait", "LandscapeRight"])
+    if [name for name, _ in captures[:len(turns)]] != turns:
+        raise ValueError(f"Unexpected rotation sequence for demo {index}: {captures}")
+    expected = dict(captures)
+    suffixes = {"Portrait": "-portrait", "LandscapeLeft": "", "LandscapeRight": "-right"}
+    sizes = []
+    for orientation in dict.fromkeys(turns):
+        suffix = suffixes[orientation]
         name = f"demo-{index}-{orientation}.png"
-        if f"PHONE saved {name} " not in lines:
-            raise ValueError(f"No capture confirmation for {name}")
         photo = args.shots / f"phone-{Path(scene).stem}{suffix}.png"
         if not args.offline:
             photo.write_bytes(adb("exec-out", "cat", f"/sdcard/Android/data/{PACKAGE}/files/{name}"))
-        sizes.append(check_frame(photo, orientation == "Portrait"))
+        size = check_frame(photo, orientation == "Portrait")
+        if size != expected[orientation]:
+            raise ValueError(f"Size of {name} was {size}, expected {expected[orientation]} from the capture log")
+        sizes.append(size)
     print("PASS", index, Path(scene).stem, *sizes, flush=True)
 
 
