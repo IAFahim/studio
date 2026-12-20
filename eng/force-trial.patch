@@ -1,0 +1,193 @@
+--- a/Assets/Studio/Editor/Studio.Editor.asmdef
++++ b/Assets/Studio/Editor/Studio.Editor.asmdef
+@@ -7,10 +7,13 @@
+     "Studio.PyDemo",
+     "Bond.Unity.SvLego",
+     "Gi.Entities.Authoring",
++    "Tl.Unity",
++    "Tl.Unity.Tracks",
+     "Tl.Unity.UI",
+     "Tl.Unity.Tracks.Editor",
+     "Unity.Scenes",
+-    "Unity.InputSystem"
++    "Unity.InputSystem",
++    "Unity.Transforms"
+   ],
+   "includePlatforms": [
+     "Editor"
+--- a/Assets/Studio/Editor/StudioPreviewRecorder.cs
++++ b/Assets/Studio/Editor/StudioPreviewRecorder.cs
+@@ -1,10 +1,13 @@
+ using System;
+ using System.Collections.Generic;
++using System.Globalization;
+ using System.IO;
+ using System.Linq;
+ using System.Reflection;
++using Tl.Unity;
+ using Unity.Entities;
+ using Unity.Scenes;
++using Unity.Transforms;
+ using UnityEditor;
+ using UnityEditor.SceneManagement;
+ using UnityEngine;
+@@ -65,11 +68,16 @@
+         const int GameFramesPerSecond = 60;
+         const double SceneTimeout = 180;
+         const int LeastMovingPixels = 60;
++        const string ForceDemoName = "tl.unity - Force Demo";
++        const string ForceStrengthProperty = "Data.Strength";
++        const float DefaultForceStrength = 4f;
++        const float DefaultForceDistance = 4.0333f;
+ 
+         struct Target
+         {
+             public string Scene;
+             public string Preview;
++            public float ForceStrength;
+         }
+ 
+         readonly Queue<Target> targets;
+@@ -94,6 +102,8 @@
+         Mouse mouse;
+         InputSettings projectInput;
+         InputSettings recordingInput;
++        string changedClipPath;
++        float originalStrength;
+ 
+         StudioPreviewRecorder(IEnumerable<Target> targets) => this.targets = new Queue<Target>(targets);
+ 
+@@ -107,8 +117,26 @@
+             }
+ 
+             var only = Environment.GetEnvironmentVariable("STUDIO_PREVIEW_ONLY");
+-            var chosen = All().Where(candidate => string.IsNullOrEmpty(only) ||
+-                only.Split(',').Any(part => candidate.Preview.IndexOf(part.Trim(), StringComparison.OrdinalIgnoreCase) >= 0)).ToList();
++            var compareForce = Environment.GetEnvironmentVariable("STUDIO_PREVIEW_FORCE_COMPARE") == "1";
++            var chosen = All().Where(candidate => compareForce
++                ? Path.GetFileNameWithoutExtension(candidate.Preview) == ForceDemoName
++                : string.IsNullOrEmpty(only) ||
++                  only.Split(',').Any(part => candidate.Preview.IndexOf(part.Trim(), StringComparison.OrdinalIgnoreCase) >= 0)).ToList();
++            if (compareForce && chosen.Count == 1)
++            {
++                var baseline = chosen[0];
++                var changed = baseline;
++                baseline.ForceStrength = DefaultForceStrength;
++                changed.ForceStrength = 8f;
++                chosen[0] = baseline;
++                chosen.Add(changed);
++            }
++            else if (compareForce)
++            {
++                Debug.LogError("STUDIO_PREVIEW Expected one built Force Demo scene for the trial.");
++                EditorApplication.Exit(1);
++                return;
++            }
+             if (chosen.Count == 0)
+             {
+                 Debug.LogError("STUDIO_PREVIEW No built demo scene matches. Run ./s d first.");
+@@ -138,6 +166,7 @@
+                 if (!recording)
+                 {
+                     if (EditorApplication.isPlayingOrWillChangePlaymode) return;
++                    RestoreForceStrength();
+                     if (targets.Count == 0) Finish();
+                     else Open(targets.Dequeue());
+                     return;
+@@ -158,6 +187,11 @@
+         {
+             target = next;
+             shot = shots.For(target.Preview);
++            if (target.ForceStrength > 0f)
++            {
++                shot.Start = 0f;
++                shot.Seconds = 2.65f;
++            }
+             if (shot.Zoom <= 0f || shot.Width < StudioPreview.FrameWidth || shot.Seconds <= 0f || shot.Start < 0f ||
+                 shot.CropWidth <= 0f || shot.CropX < 0f || shot.CropY < 0f ||
+                 shot.CropX + shot.CropWidth > 1f || shot.CropY + shot.CropWidth > 1f)
+@@ -172,7 +206,53 @@
+             deadline = EditorApplication.timeSinceStartup + SceneTimeout;
+             loading = null;
+             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
++            if (target.ForceStrength > 0f) PrepareForceStrength();
+             EditorApplication.EnterPlaymode();
++        }
++
++        void PrepareForceStrength()
++        {
++            var pushPath = Path.Combine(Path.GetDirectoryName(target.Scene), "Push.playable").Replace('\\', '/');
++            var clip = AssetDatabase.LoadAllAssetsAtPath(pushPath).OfType<TlClip>().Single();
++            using var serialized = new SerializedObject(clip);
++            var strength = serialized.FindProperty(ForceStrengthProperty);
++            if (strength == null || strength.propertyType != SerializedPropertyType.Float || strength.floatValue != DefaultForceStrength)
++                throw new InvalidOperationException("The trial needs the default Force Demo Push clip at Strength 4.");
++            if (target.ForceStrength == strength.floatValue) return;
++            changedClipPath = pushPath;
++            originalStrength = strength.floatValue;
++            SaveForceStrength(clip, target.ForceStrength);
++        }
++
++        void RestoreForceStrength()
++        {
++            if (changedClipPath == null) return;
++            var path = changedClipPath;
++            changedClipPath = null;
++            var clip = AssetDatabase.LoadAllAssetsAtPath(path).OfType<TlClip>().Single();
++            SaveForceStrength(clip, originalStrength);
++        }
++
++        static void SaveForceStrength(TlClip clip, float value)
++        {
++            var path = AssetDatabase.GetAssetPath(clip);
++            using var serialized = new SerializedObject(clip);
++            serialized.FindProperty(ForceStrengthProperty).floatValue = value;
++            if (!serialized.ApplyModifiedPropertiesWithoutUndo())
++                throw new InvalidOperationException("Could not set the trial Force clip strength.");
++            AssetDatabase.SaveAssetIfDirty(clip);
++            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate | ImportAssetOptions.ForceSynchronousImport);
++        }
++
++        void VerifyForceOutcome()
++        {
++            var entities = World.DefaultGameObjectInjectionWorld.EntityManager;
++            using var query = entities.CreateEntityQuery(ComponentType.ReadOnly<TlTimelineSet>(), ComponentType.ReadOnly<LocalTransform>());
++            var position = entities.GetComponentData<LocalTransform>(query.GetSingletonEntity()).Position.x;
++            var expected = DefaultForceDistance * target.ForceStrength / DefaultForceStrength;
++            if (!float.IsFinite(position) || Mathf.Abs(position - expected) > 0.08f)
++                throw new InvalidOperationException($"Strength {target.ForceStrength} moved the cube to {position:F3} m. Expected {expected:F3} m at the end of Push.");
++            Debug.Log($"STUDIO_PREVIEW Force trial Strength {target.ForceStrength} actual X {position:F3} m, expected {expected:F3} m");
+         }
+ 
+         void Record()
+@@ -212,10 +292,17 @@
+             DrawFrame(nextFrame++);
+             if (nextFrame < StudioPreview.Frames) return;
+             if (mostMoving < LeastMovingPixels) throw new InvalidOperationException("Nothing moved in the preview. Change its shot in " + StudioPreviewShots.AssetPath + ".");
++            var path = target.Preview;
++            if (target.ForceStrength > 0f)
++            {
++                VerifyForceOutcome();
++                var strength = target.ForceStrength.ToString(CultureInfo.InvariantCulture);
++                path = Path.Combine(StudioPreview.Folder, ForceDemoName + " - Strength " + strength + ".jpg");
++            }
+             sheet.Apply(false);
+-            File.WriteAllBytes(target.Preview, sheet.EncodeToJPG(80));
+-            File.WriteAllBytes(Path.Combine(StudioPreview.Folder, shot.Preview + ".png"), screenshotBytes);
+-            Debug.Log("STUDIO_PREVIEW Recorded " + target.Preview + " (" + mostMoving + " pixels moved)");
++            File.WriteAllBytes(path, sheet.EncodeToJPG(80));
++            File.WriteAllBytes(Path.ChangeExtension(path, ".png"), screenshotBytes);
++            Debug.Log("STUDIO_PREVIEW Recorded " + path + " (" + mostMoving + " pixels moved)");
+             Close();
+         }
+ 
+@@ -336,7 +423,8 @@
+                 RenderTexture.active = active;
+             }
+             if (frame < 0) return;
+-            if (frame == StudioPreview.Frames / 2) SaveScreenshot(game);
++            var stillFrame = target.ForceStrength > 0f ? StudioPreview.Frames - 1 : StudioPreview.Frames / 2;
++            if (frame == stillFrame) SaveScreenshot(game);
+             var pixels = Read(game, StudioPreview.FrameWidth, StudioPreview.FrameHeight);
+             var column = frame % StudioPreview.Columns;
+             var row = StudioPreview.Rows - 1 - frame / StudioPreview.Columns;
