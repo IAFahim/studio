@@ -1,0 +1,22 @@
+{
+  "name": "Studio.AnimationLab.Tests",
+  "rootNamespace": "Studio.AnimationLab.Tests",
+  "references": [
+    "Studio.AnimationLab",
+    "SA.Runtime",
+    "SA.IK",
+    "SA.Motion.Unity",
+    "SA.Reactions.Character",
+    "SA.Shape.Unity",
+    "UnityEngine.TestRunner",
+    "UnityEditor.TestRunner",
+    "Unity.Collections",
+    "Unity.Entities",
+    "Unity.Mathematics",
+    "Unity.Transforms"
+  ],
+  "overrideReferences": true,
+  "precompiledReferences": ["nunit.framework.dll", "SA.Animation.dll", "SA.Motion.dll", "SA.Shape.dll", "SA.Humanoid.dll"],
+  "autoReferenced": false,
+  "defineConstraints": ["UNITY_INCLUDE_TESTS"]
+}

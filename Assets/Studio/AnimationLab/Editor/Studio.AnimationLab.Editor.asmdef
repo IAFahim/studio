@@ -1,0 +1,23 @@
+{
+  "name": "Studio.AnimationLab.Editor",
+  "rootNamespace": "Studio.AnimationLab.Editor",
+  "references": [
+    "Studio.AnimationLab",
+    "SA.Runtime",
+    "SA.Editor",
+    "SA.IK",
+    "SA.Motion.Unity",
+    "SA.Reactions",
+    "SA.Reactions.Character",
+    "SA.Shape.Unity",
+    "SA.Shape.Unity.Editor",
+    "Unity.Entities",
+    "Unity.Entities.Hybrid",
+    "Unity.Mathematics",
+    "Unity.Scenes"
+  ],
+  "includePlatforms": ["Editor"],
+  "overrideReferences": true,
+  "precompiledReferences": ["SA.Animation.dll", "SA.Animation.Content.dll", "SA.Motion.dll", "SA.Shape.dll", "SA.Humanoid.dll"],
+  "autoReferenced": false
+}
