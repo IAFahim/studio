@@ -51,6 +51,11 @@ replay** (or **R**) puts every body back and replays your pushes, and the panel 
 the same bits. Every object with a **Py Body** component under the **Py Demo** object is simulated: its shape is sized
 by its scale, and a Mass of 0 makes it static, so you can duplicate, move and retune bodies with no code.
 
+To experiment with physics outside the Editor, open the [Py lab and arcade guide](libs/py/docs/SHOWCASE.md).
+From the Studio checkout run `cd libs/py/tools/Py.Showcase`, `npm ci` and `npm run build` with the .NET 10 SDK and Node.js installed.
+Open `dist/Py-Showcase.html` in Chromium. Scrub through 21 experiments or play ten games with 200 levels each.
+The arcade runs Py locally in WebAssembly. The HTML file works offline.
+
 Each library also has demos of its own. Choose **Studio > Demos**: the Studio window lists them, grouped by library.
 Watch the silent loop just under the title. The captions point out the important moment. **Shows**, **Changes** and **Try it** tell you what to look for and what to change. The buttons below the loop switch between takes and stills. Turn off **Play previews** to pause. The window fetches media for visible cards, keeps downloaded files in `Library/Studio/Previews` and releases textures as you scroll away. Playback pauses while a demo runs. A missing or offline preview shows **No preview**. You can still open the scene. Use **Refresh** to retry.
 
