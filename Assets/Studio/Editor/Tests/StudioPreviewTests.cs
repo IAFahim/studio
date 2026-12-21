@@ -80,6 +80,39 @@ namespace Studio.Editor.Tests
         }
 
         [Test]
+        public void AnimationStageKeepsTheOriginalRecordingAndSampleAccessible()
+        {
+            const string stage = "Assets/Samples/Studio Animation/Showcase.unity";
+            if (!File.Exists(stage)) Assert.Ignore("Run Studio > Set Up All Demos first.");
+            var demos = StudioDemos.All(StudioSettings.LoadOrCreate());
+            var showcase = demos.Single(d => d.Package == "com.sa.unity" && d.Title == "Showcase and Crowd");
+            Assert.That(showcase.Scenes, Is.EqualTo(new[] { stage }));
+            Assert.IsTrue(File.Exists(showcase.SampleScene));
+            Assert.AreNotEqual(stage, showcase.SampleScene);
+            var scenes = demos.SelectMany(d => d.Scenes).ToList();
+            Assert.IsFalse(scenes.Contains("Assets/Phone/Launcher.unity"));
+            if (demos.Any(d => d.Package == "com.sa.unity.reactions" && d.Imported && d.Scenes.Count > 0))
+                Assert.LessOrEqual(scenes.Count(s => Path.GetFileName(s) == "ReactionsDemoUAL.unity"), 1);
+            var window = ScriptableObject.CreateInstance<StudioWindow>();
+            try
+            {
+                window.Rebuild();
+                var card = window.rootVisualElement.Query<VisualElement>("studio-card").ToList()
+                    .Single(c => c.Q<Label>("studio-title").text == showcase.Title);
+                var labels = card.Query<Label>().ToList().Select(label => label.text).ToList();
+                Assert.IsNotNull(card.Q<StudioPreview>());
+                Assert.IsTrue(labels.Any(text => text != null && text.Contains("Move step")));
+                Assert.IsTrue(labels.Any(text => text != null && text.Contains("original sample")));
+                CollectionAssert.IsSubsetOf(new[] { "Open", "Play", "Open sample" },
+                    card.Query<Button>().ToList().Select(button => button.text).ToArray());
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(window);
+            }
+        }
+
+        [Test]
         public void AbsentOrBrokenManifestKeepsPlaceholder()
         {
             Assert.That(StudioManifest.Load(folder), Is.Null);

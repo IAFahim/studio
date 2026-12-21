@@ -84,15 +84,15 @@
       {"At": 1.15, "Pointer": true, "X": 0.045, "Y": 0.682, "Press": true},
       {"At": 1.33, "Pointer": true, "X": 0.045, "Y": 0.682}
     ]},
-    {"Preview": "com.sa.unity - Showcase", "Start": 1.5, "Seconds": 6, "Zoom": 1.65, "ShiftY": 0.23},
+    {"Preview": "com.sa.unity - Showcase", "Start": 1.5, "Seconds": 9},
     {"Preview": "sa-motion - ReactionsDemoUAL", "Seconds": 5, "Steps": [
       {"At": 0.25, "Keys": "Digit2"},
       {"At": 0.4},
       {"At": 2.1, "Keys": "Digit4"},
       {"At": 2.3}
     ]},
-    {"Preview": "more demos - Motion Matching Demo", "Start": 2, "Seconds": 7, "CropX": 0.223, "CropY": 0.223, "CropWidth": 0.555},
-    {"Preview": "sa-motion - Clip Switcher", "Start": 0.6, "Seconds": 8.4, "Zoom": 1.42, "ShiftX": 0.13, "ShiftY": 0.11, "Steps": [
+    {"Preview": "more demos - Motion Matching Demo", "Start": 2, "Seconds": 7},
+    {"Preview": "sa-motion - Clip Switcher", "Start": 0.6, "Seconds": 8.4, "Steps": [
       {"At": 0, "Pointer": true, "X": 0.104, "Y": 0.581},
       {"At": 0.2, "Pointer": true, "X": 0.104, "Y": 0.581, "Press": true},
       {"At": 0.36, "Pointer": true, "X": 0.104, "Y": 0.581},

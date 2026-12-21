@@ -3,7 +3,10 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Security.Cryptography;
+using System.Text;
 using Py.Timeline;
+using Studio.AnimationLab.Editor;
 using Studio.MotionMatching.Editor;
 using UnityEditor;
 using UnityEditor.PackageManager.UI;
@@ -25,12 +28,15 @@ namespace Studio.Editor
         public List<string> Scenes = new List<string>();
         public string Readme;
         public Action OpenTimeline;
+        public string SampleScene;
+        public string PreviousScene;
     }
 
     public static class StudioDemos
     {
         const string BuildAfterReloadKey = "Studio.BuildDemosAfterReload";
         const string MoreDemosLibrary = "more demos";
+        const string PreviousReactions = "Assets/ReactionsDemo/ReactionsDemoUAL.unity";
 
         internal static bool BuildPending => SessionState.GetBool(BuildAfterReloadKey, false);
 
@@ -56,16 +62,21 @@ namespace Studio.Editor
                     if (settings.SamplesNotImported.Contains(Key(package.name, sample.displayName))) continue;
                     var imported = ImportedFolders(sample).FirstOrDefault();
                     var folder = imported == null ? null : AssetFolder(imported);
+                    var scenes = folder == null ? new List<string>() : DemoScenes(new[] { folder });
+                    bool stage = package.name == "com.sa.unity" && sample.displayName == "Showcase and Crowd"
+                        && scenes.Count == 1 && scenes[0] == folder + "/Showcase.unity" && File.Exists(AnimationStageBuilder.Scene);
+                    if (stage) scenes[0] = AnimationStageBuilder.Scene;
                     demos.Add(new StudioDemo
                     {
                         Library = LibraryOf(package),
                         Package = package.name,
                         Title = sample.displayName,
-                        Description = sample.description,
+                        SampleScene = stage ? folder + "/Showcase.unity" : null,
+                        Description = stage ? "Animate a crowd, blend and layer motion, drag a target, plant feet on a step and reshape a moving character." : sample.description,
                         Imported = folder != null,
                         HasBuilder = folder != null && HasBuilderIn(folder, builderTypes),
                         Folder = folder,
-                        Scenes = folder == null ? new List<string>() : DemoScenes(new[] { folder }),
+                        Scenes = scenes,
                         Readme = Readme(imported ?? sample.resolvedPath),
                     });
                 }
@@ -87,7 +98,19 @@ namespace Studio.Editor
                 if (timeline.exists) demo.Scenes.Add(timeline.stage);
                 demos.Add(demo);
             }
-            demos.AddRange(DemosOutsideSamples());
+            var reactions = demos.FirstOrDefault(demo => demo.Package == "com.sa.unity.reactions"
+                && demo.Title == "Reactions Demo" && demo.Imported);
+            foreach (var demo in DemosOutsideSamples())
+            {
+                if (reactions != null && demo.Scenes.Remove(PreviousReactions))
+                {
+                    if (reactions.Scenes.Count == 0) reactions.Scenes.Add(PreviousReactions);
+                    else if (reactions.Scenes.Any(path => path.EndsWith("/ReactionsDemoUAL.unity", StringComparison.Ordinal)))
+                        reactions.PreviousScene = PreviousReactions;
+                    else demo.Scenes.Add(PreviousReactions);
+                }
+                if (demo.Scenes.Count > 0) demos.Add(demo);
+            }
             return demos;
         }
 
@@ -165,12 +188,48 @@ namespace Studio.Editor
             var imported = 0;
             foreach (var sample in EligibleSamples(StudioSettings.LoadOrCreate()))
             {
-                if (sample.isImported || ImportedFolders(sample).Any()) continue;
+                if (sample.isImported || ImportedFolders(sample).Any())
+                {
+                    if (RefreshAnimationControls(sample, result)) imported++;
+                    continue;
+                }
                 if (ImportSample(sample, Sample.ImportOptions.HideImportWindow, result)) imported++;
             }
 
             AssetDatabase.Refresh();
             return imported;
+        }
+
+        static bool RefreshAnimationControls(Sample sample, SetupReport result)
+        {
+            var file = sample.displayName switch
+            {
+                "Reactions Demo" => "ReactionsDemo.cs",
+                "Clip Switcher" => "Scripts/ClipSwitcherPanel.cs",
+                _ => null
+            };
+            if (file == null) return false;
+            var source = Path.Combine(sample.resolvedPath, file);
+            var folder = ImportedFolders(sample).FirstOrDefault();
+            if (folder == null || !File.Exists(source)) return false;
+            var imported = Path.Combine(folder, file);
+            if (!File.Exists(imported)) return false;
+            var existing = File.ReadAllText(imported).Replace("\r\n", "\n");
+            var updated = File.ReadAllText(source).Replace("\r\n", "\n");
+            if (existing == updated) return false;
+            using var digest = SHA256.Create();
+            string hash = BitConverter.ToString(digest.ComputeHash(Encoding.UTF8.GetBytes(existing))).Replace("-", "").ToLowerInvariant();
+            var original = file == "ReactionsDemo.cs"
+                ? hash is "135f42a4ecc8874e0bdfdc0b0f4c1d91ac5224bb9a8efb7b7f2d571d885eac35" or "25989044309f6016301e4dbc12e57eb6942783c59a5ea848fd73cf11a3f7e54d"
+                : hash == "cab7a23d4e5125ad1663fca484106dc65f11564f2045e2144095b13027398e3e";
+            if (!original)
+            {
+                result.Add("Kept local edits in " + sample.displayName + ". Compare " + file + " with the package for the latest controls.");
+                return false;
+            }
+            File.Copy(source, imported, true);
+            result.Add("Updated the unmodified " + sample.displayName + " controls. Kept the scene and settings.");
+            return true;
         }
 
         public static bool Import(string package, string title)
@@ -509,12 +568,24 @@ namespace Studio.Editor
             return menuItems;
         }
 
+        [Serializable]
+        sealed class Manifest
+        {
+            public string[] testables = Array.Empty<string>();
+        }
+
         static IEnumerable<PackageInfo> LibraryPackages()
         {
-            var manifest = File.ReadAllText("Packages/manifest.json");
+            var manifest = JsonUtility.FromJson<Manifest>(File.ReadAllText("Packages/manifest.json"));
+            var order = manifest.testables ?? Array.Empty<string>();
             return PackageInfo.GetAllRegisteredPackages()
                 .Where(package => LibraryOf(package) != null)
-                .OrderBy(package => manifest.IndexOf("\"" + package.name + "\"", StringComparison.Ordinal));
+                .OrderBy(package =>
+                {
+                    int index = Array.IndexOf(order, package.name);
+                    return index < 0 ? int.MaxValue : index;
+                })
+                .ThenBy(package => package.name, StringComparer.Ordinal);
         }
 
         static string LibraryOf(PackageInfo package)
@@ -534,6 +605,7 @@ namespace Studio.Editor
                 if (folder == "Assets/Samples" || folder == "Assets/Studio" || folder == StudioShowcaseBuilder.Folder) continue;
                 if (timelines.Contains(folder)) continue;
                 var scenes = DemoScenes(new[] { folder });
+                scenes.Remove("Assets/Phone/Launcher.unity");
                 if (scenes.Count == 0) continue;
                 var readme = Readme(Path.GetFullPath(folder));
                 yield return new StudioDemo

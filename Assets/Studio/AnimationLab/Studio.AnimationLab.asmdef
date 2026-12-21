@@ -1,0 +1,24 @@
+{
+  "name": "Studio.AnimationLab",
+  "rootNamespace": "Studio.AnimationLab",
+  "references": [
+    "SA.Runtime",
+    "SA.Inbetween.Clips",
+    "SA.IK",
+    "SA.Motion.Unity",
+    "SA.Reactions",
+    "SA.Reactions.Character",
+    "SA.Shape.Unity",
+    "Unity.Burst",
+    "Unity.Collections",
+    "Unity.Entities",
+    "Unity.Entities.Hybrid",
+    "Unity.Entities.Graphics",
+    "Unity.Mathematics",
+    "Unity.Physics",
+    "Unity.Transforms"
+  ],
+  "overrideReferences": true,
+  "precompiledReferences": ["SA.Animation.dll", "SA.Motion.dll", "SA.Shape.dll", "SA.Humanoid.dll"],
+  "autoReferenced": false
+}

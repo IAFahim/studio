@@ -1,0 +1,118 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:Style src="Stage.uss"/>
+    <ui:VisualElement name="stage" class="stage">
+        <ui:VisualElement name="deck" class="deck">
+            <ui:VisualElement class="row header">
+                <ui:Label text="SA" class="monogram"/>
+                <ui:Label text="Animation studio" class="title"/>
+                <ui:Label name="fps" text="– fps" class="fps"/>
+            </ui:VisualElement>
+            <ui:VisualElement class="row tabs">
+                <ui:Button name="crowd" text="Crowd"/>
+                <ui:Button name="motion" text="Motion"/>
+                <ui:Button name="targets" text="IK"/>
+                <ui:Button name="shape" text="Shape"/>
+            </ui:VisualElement>
+            <ui:VisualElement name="crowd-page" class="page">
+                <ui:Label name="counts" text="Loading the characters" class="headline"/>
+                <ui:Label name="rendering" text="Preparing live poses" class="body"/>
+                <ui:VisualElement class="row choices" name="sizes"/>
+                <ui:VisualElement class="row">
+                    <ui:Button name="overview" text="Fit all"/>
+                    <ui:Button name="close" text="Front row"/>
+                    <ui:Button name="street" text="Close up"/>
+                </ui:VisualElement>
+                <ui:Label name="vertices" text="PLAYBACK" class="caption"/>
+                <ui:VisualElement class="row">
+                    <ui:Button name="auto" text="Auto"/>
+                    <ui:Button name="independent" text="GPU"/>
+                    <ui:Button name="burst" text="CPU"/>
+                    <ui:Button name="shared" text="Shared"/>
+                    <ui:Button name="cached" text="Cached"/>
+                </ui:VisualElement>
+                <ui:VisualElement class="row">
+                    <ui:Button name="geometry" text="3D only"/>
+                    <ui:Button name="detail" text="Detail +"/>
+                    <ui:Button name="shadow" text="Shadows"/>
+                    <ui:Button name="all-dance" text="Dance"/>
+                </ui:VisualElement>
+                <ui:Label name="crowd-note" class="note" text="Choose a view to inspect the animation."/>
+            </ui:VisualElement>
+            <ui:VisualElement name="motion-page" class="page hidden">
+                <ui:Label text="Blend and layer" class="headline"/>
+                <ui:Label name="motion-readout" text="Walking" class="body"/>
+                <ui:Slider name="gait" low-value="0" high-value="3" value="1"/>
+                <ui:VisualElement class="row">
+                    <ui:Button name="idle" text="Idle"/>
+                    <ui:Button name="walk" text="Walk"/>
+                    <ui:Button name="run" text="Jog"/>
+                    <ui:Button name="sprint" text="Sprint"/>
+                </ui:VisualElement>
+                <ui:VisualElement class="row">
+                    <ui:Button name="mirror" text="Mirror"/>
+                    <ui:Button name="inertia" text="Inertia"/>
+                    <ui:Button name="dance" text="Dance"/>
+                </ui:VisualElement>
+                <ui:Label text="UPPER BODY" class="caption"/>
+                <ui:VisualElement class="row">
+                    <ui:Button name="talk" text="Talk"/>
+                    <ui:Button name="punch" text="Punch"/>
+                    <ui:Button name="cast" text="Cast"/>
+                    <ui:Button name="flinch" text="Hit"/>
+                </ui:VisualElement>
+                <ui:Label text="Try Mirror and Punch while the feet keep moving." class="note"/>
+            </ui:VisualElement>
+            <ui:VisualElement name="targets-page" class="page hidden">
+                <ui:Label text="Reach and plant" class="headline"/>
+                <ui:Label text="Drag in the scene to move the target." class="body"/>
+                <ui:VisualElement class="row">
+                    <ui:Button name="track" text="Auto"/>
+                    <ui:Button name="look" text="Look"/>
+                    <ui:Button name="reach" text="Reach"/>
+                </ui:VisualElement>
+                <ui:Label name="height" text="STEP HEIGHT" class="caption"/>
+                <ui:Slider name="step" low-value="0.01" high-value="0.08" value="0.08"/>
+                <ui:VisualElement class="row">
+                    <ui:Button name="plant" text="Plant feet"/>
+                    <ui:Button name="move-step" text="Move step"/>
+                    <ui:Button name="feet-view" text="Inspect"/>
+                </ui:VisualElement>
+                <ui:Label name="support" class="note" text="Watch the right sole follow the raised surface."/>
+            </ui:VisualElement>
+            <ui:VisualElement name="shape-page" class="page hidden">
+                <ui:Label text="Live proportions" class="headline"/>
+                <ui:Label text="Change the skeleton while the motion plays." class="body"/>
+                <ui:VisualElement class="leg-controls">
+                    <ui:VisualElement class="leg-column">
+                        <ui:Label name="legs-name" text="BOTH LEGS" class="caption"/>
+                        <ui:Slider name="legs" low-value="-1" high-value="1" value="0"/>
+                    </ui:VisualElement>
+                    <ui:VisualElement name="left-column" class="leg-column">
+                        <ui:Label name="left-name" text="LEFT LEG" class="caption"/>
+                        <ui:Slider name="left-leg" low-value="-1" high-value="1" value="0"/>
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:Label name="arm-name" text="RIGHT ARM" class="caption"/>
+                <ui:Slider name="arm" low-value="-1" high-value="1" value="0"/>
+                <ui:VisualElement class="row">
+                    <ui:Button name="shape-idle" text="Idle"/>
+                    <ui:Button name="shape-walk" text="Walk"/>
+                    <ui:Button name="shape-run" text="Jog"/>
+                    <ui:Button name="shape-file" text=".saclip"/>
+                </ui:VisualElement>
+                <ui:VisualElement class="row">
+                    <ui:Button name="neutral" text="Restore neutral"/>
+                    <ui:Button name="turn" text="Side view"/>
+                </ui:VisualElement>
+                <ui:Label name="shape-note" class="note"/>
+            </ui:VisualElement>
+            <ui:VisualElement class="row transport">
+                <ui:Button name="pause" text="Pause" class="major"/>
+                <ui:Button name="slow" text="Slow"/>
+                <ui:Button name="guide" text="Tour"/>
+                <ui:Button name="reset" text="Reset"/>
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:Label name="status" text="Loading animation data…" class="status"/>
+    </ui:VisualElement>
+</ui:UXML>

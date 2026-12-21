@@ -145,6 +145,9 @@ Use **Bond > Bond Studio** to check sentence rules in Edit mode. A developer add
 
 ### Match locomotion with Layers
 
+During play, choose a gait and compare the contact bars. Turn **Lock** off and back on. Try **Warp left** and
+**Warp right**, then **Centre** and **Auto**. To upgrade an earlier demo, run **Studio > Enable Motion Matching Foot Lock**.
+
 1. Choose **Studio > Build Motion Matching Demo**. Press **Play**. Over the first loop, the mannequin goes from idle to walk, jog and sprint, then slows back down. It animates in place.
 2. In Edit mode select `Assets/Motion Matching Demo/Walk Program.asset`. Expand **Steps** and change the second step's **Speed** from `1.4` to `0`, leaving **Seconds** at `3`. Play again. The opening idle now lasts about five seconds before the jog request. Restore `1.4` and replay to bring back the walk.
 3. `Motion Database.asset` contains the candidate clips. For the demo's in-place clips, **Use Fallback Velocity** and the forward Y value of **Fallback Planar Velocity** supply the speed used for matching. The demo's **Weights** prioritize the requested gait. On an existing demo, choose **Studio > Restore Motion Matching Demo Weights...** to apply that tuning. If the rig still stays at idle, check the database on **Layered Character Authoring** and the Walk Program asset on **Studio Walk Program Authoring**.
@@ -168,9 +171,17 @@ A developer supplies new sources for hits or movement intent. On a layered chara
 
 For game-controlled blends or decisions, use an existing Timeline or Layers driver, or have a developer supply ECS playback commands. [SA character setup and playback](https://github.com/IAFahim/com.sa.unity#setup)
 
-### Change the size of the crowd and remove a gesture
+### Explore Animation Studio
 
-1. In **Studio > Demos**, open **Showcase and Crowd** under **com.sa.unity**. To build it separately after importing that sample, choose **Tools > SA > Build Showcase and Crowd**. Press **Play**. One CPU character stands in front of a grid of 100 GPU characters. Watch one 24-second walk and run cycle.
+Press **Play** on **Showcase and Crowd**. Take the **Tour** or open **IK**, drag the target and try **Inspect > Move step**.
+In **Shape**, choose **.saclip** to play a baked dance, then pause it. Adjust **Both legs** and **Left leg** independently.
+To try your own performance, [assign a baked motion](sa-demos.md#bring-your-own-baked-motion) to the stage.
+In **Crowd**, choose **1k**, then **Auto** to compare CPU and GPU
+animation on the current device. The [animation guide](sa-demos.md) explains all four pages, the counters and settings.
+
+### Change the size of the original sample crowd and remove a gesture
+
+1. In **Studio > Demos**, choose **Open sample** on **Showcase and Crowd** under **com.sa.unity**. To build it separately after importing that sample, choose **Tools > SA > Build Showcase and Crowd**. Press **Play**. One CPU character stands in front of a grid of 100 GPU characters. Watch one 24-second walk and run cycle.
 2. Stop Play. Open **Showcase Characters** in the Hierarchy. On **Crowd**, change **Count** from `100` to `25` and **Spacing** from `1.5` to `2`. Save the SubScene and play again. Look for fewer characters and wider gaps. Restore both settings to reset.
 3. Stop Play. Select `Showcase Character.prefab` and clear **Gesture** on **Showcase Actor Authoring**. Play again and compare seconds 8 through 14 of the hero’s cycle. The upper-body gesture drops out while locomotion continues. Restore `Idle_Talking_Loop` to bring it back. An empty **Gesture Mask** uses the rig’s upper body mask.
 

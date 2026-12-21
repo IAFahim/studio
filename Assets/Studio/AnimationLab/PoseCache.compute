@@ -1,0 +1,71 @@
+#pragma kernel Deform
+#pragma kernel Animate
+#pragma target 4.5
+
+#include "Packages/com.sa.unity/Runtime/Shaders/Pose.hlsl"
+
+struct SourceVertex
+{
+    uint4 positionBones;
+    uint4 normalWeights;
+};
+
+StructuredBuffer<SourceVertex> _Source;
+StructuredBuffer<Affine> _Palette;
+StructuredBuffer<uint> _Address;
+RWStructuredBuffer<uint2> _Surface;
+float3 _Key;
+uint _Stride;
+
+void Contribute(Affine m, SourceVertex v, float weight, inout float3 position, inout float3 normal)
+{
+    position += TransformPoint(m, asfloat(v.positionBones.xyz)) * weight;
+    normal += TransformVector(m, asfloat(v.normalWeights.xyz)) * weight;
+}
+
+[numthreads(64,1,1)]
+void Deform(uint3 id : SV_DispatchThreadID)
+{
+    if (id.x >= _Stride) return;
+    uint start = _Address[id.y];
+    SourceVertex v = _Source[id.x];
+    uint4 shift = uint4(0, 8, 16, 24);
+    uint4 bones = start + ((v.positionBones.w >> shift) & 255u);
+    float4 w = (v.normalWeights.w >> shift) & 255u;
+    w /= max(1.0, dot(w, float4(1, 1, 1, 1)));
+    float3 position = 0;
+    float3 normal = 0;
+    Contribute(_Palette[bones.x], v, w.x, position, normal);
+    if (w.y > 0) Contribute(_Palette[bones.y], v, w.y, position, normal);
+    if (w.z > 0) Contribute(_Palette[bones.z], v, w.z, position, normal);
+    if (w.w > 0) Contribute(_Palette[bones.w], v, w.w, position, normal);
+    normal *= rsqrt(max(dot(normal, normal), 1e-8));
+    float diffuse = saturate(dot(_Key, normal) * .72 + .28);
+    float rim = 1 - abs(normal.z);
+    float light = .24 + diffuse * .87 + rim * rim * .32;
+    uint4 halfs = f32tof16(float4(position, light));
+    _Surface[id.y * _Stride + id.x] = halfs.xz | (halfs.yw << 16);
+}
+
+StructuredBuffer<float4> _Actors;
+RWStructuredBuffer<float4> _Animated;
+float4 _Tracks[5];
+float4 _TimeParams;
+uint _Visible;
+
+[numthreads(64,1,1)]
+void Animate(uint index : SV_DispatchThreadID)
+{
+    if (index >= _Visible) return;
+    float4 placement = _Actors[index];
+    uint key = (uint)placement.w * 747796405u + 2891336453u;
+    key = ((key >> ((key >> 28u) + 4u)) ^ key) * 277803737u;
+    key = (key >> 22u) ^ key;
+    uint clip = _TimeParams.z > .5 ? 4u : key >> 30;
+    float4 track = _Tracks[clip];
+    float offset = float(key & 65535u) / 65536;
+    float rate = 1 + _TimeParams.y * (float((key >> 16) & 16383u) / 8192 - 1);
+    float phase = frac(_TimeParams.x * rate * track.z + offset);
+    placement.w = track.x + min(track.y - .001, phase * track.y);
+    _Animated[index] = placement;
+}

@@ -22,6 +22,8 @@ namespace Studio.InputLab
         readonly bool[] claimed = new bool[9];
         GUIStyle text;
         string counterHint, chainHint, flurryHint, controlsHint;
+        string switchLabel, clearLabel, blockLabel, assistLabel;
+        string deliveryLabel, comboLabel;
         LabState state;
         bool guarding;
         int events;
@@ -41,6 +43,10 @@ namespace Studio.InputLab
             }
             foreach (var check in Session.Program.Checks)
                 if (check.Rule.Id < moves.Length) moves[check.Rule.Id] = check.Name;
+            switchLabel = keys[Switch] + "   Switch";
+            clearLabel = keys[Clear] + "   Clear";
+            blockLabel = keys[StarterMoves.Block] + "   Block";
+            assistLabel = keys[Assist] + "   Show combo";
             chainHint = $"{keys[StarterMoves.Light]}   +   {keys[Heavy]}";
             flurryHint = $"{keys[StarterMoves.Light]}   ×   3";
             counterHint = $"Hold {keys[Guard]}   +   {keys[Heavy]}";
@@ -50,7 +56,6 @@ namespace Studio.InputLab
         static string BindingLabel(InputAction action)
         {
             if (action.bindings.Count == 0) return action.name;
-            // Resolving a live keyboard label can access a missing X display in Linux batch runs.
             return Application.isBatchMode ? action.bindings[0].ToDisplayString() : action.GetBindingDisplayString(0);
         }
 
@@ -79,12 +84,24 @@ namespace Studio.InputLab
             }
         }
 
+        static string PluralSuffix(long count) => count == 1 ? string.Empty : "s";
+
+        void ReadState()
+        {
+            var next = Current;
+            if (deliveryLabel == null || next.LastRecipients != state.LastRecipients || next.Delivered != state.Delivered)
+                deliveryLabel = $"{next.LastRecipients} recipient{PluralSuffix(next.LastRecipients)}      /      {next.Delivered} hit{PluralSuffix(next.Delivered)} delivered";
+            if (comboLabel == null || next.SpecialMoves != state.SpecialMoves)
+                comboLabel = $"{next.SpecialMoves} combo{PluralSuffix(next.SpecialMoves)}";
+            state = next;
+        }
+
         void OnGUI()
         {
             if (!Session || !Session.IsLive || !Settings || !Controls) return;
             var manager = Session.Simulation.EntityManager;
             if (!manager.HasComponent<LabState>(Session.Entity)) return;
-            state = Current;
+            ReadState();
             var clock = manager.GetComponentData<InputClock>(Session.Entity);
             var runtime = manager.GetComponentData<InputRuntime>(Session.Entity);
             ReadHistory(runtime.State);
@@ -131,7 +148,7 @@ namespace Studio.InputLab
             Box(20, 97, 580, 343, Settings.Surface, 17);
             string target = state.Target == 1 ? "Fighter 01" : state.Target == 2 ? "Fighter 02" : $"Squad of {state.SquadSize}";
             Label(43, 109, 330, 41, target, 24, Settings.Ink, true);
-            if (Button(427, 112, 151, 36, keys[Switch] + "   Switch", false)) Tap(Switch);
+            if (Button(427, 112, 151, 36, switchLabel, false)) Tap(Switch);
             Box(39, 165, 542, 184, Settings.Background, 10);
             for (int i = 1; i < 18; i++) Box(40 + 30 * i, 170, 1, 174, Settings.Surface);
             for (int i = 1; i < 6; i++) Box(43, 166 + 30 * i, 533, 1, Settings.Surface);
@@ -161,12 +178,13 @@ namespace Studio.InputLab
             }
             Label(345, 317, 210, 25, $"SQUAD   /   {state.SquadSize}", 13, state.Target == 3 ? Settings.Accent : Settings.Muted, true, TextAnchor.MiddleCenter);
             string move = state.LastMove == 0 ? "Ready" : NameOf(state.LastMove);
-            if (state.BlockUntil > state.LastTick + 1) move = $"Blocked   /   {state.BlockUntil - state.LastTick - 1} ticks";
+            long remaining = state.BlockUntil - state.LastTick - 1;
+            if (remaining > 0) move = $"Blocked   /   {remaining} tick{PluralSuffix(remaining)}";
             else if (state.AssistUntil > state.LastTick + 1) move = "Supplying combo";
             else if (guarding) move = "Guard held";
             Label(43, 360, 360, 38, move, 25, Settings.Accent, true);
-            Label(43, 398, 440, 26, $"{state.LastRecipients} recipients      /      {state.Delivered} hits delivered", 16, Settings.Muted);
-            Label(407, 368, 169, 42, $"{state.SpecialMoves} combos", 17, Settings.Ink, true, TextAnchor.MiddleRight);
+            Label(43, 398, 440, 26, deliveryLabel, 16, Settings.Muted);
+            Label(407, 368, 169, 42, comboLabel, 17, Settings.Ink, true, TextAnchor.MiddleRight);
         }
 
         void DrawHistory()
@@ -197,9 +215,9 @@ namespace Studio.InputLab
             if (Button(x + 22, y + 266, bw, 48, "Light", false)) Tap(StarterMoves.Light);
             if (Button(x + 32 + bw, y + 266, bw, 48, "Heavy", false)) Tap(Heavy);
             if (Button(x + 22, y + 324, bw, 48, guarding ? "Release guard" : "Hold guard", guarding)) Send(Guard, !guarding);
-            if (Button(x + 32 + bw, y + 324, bw, 48, keys[Clear] + "   Clear", false)) Tap(Clear);
-            if (Button(x + 22, y + 382, bw, 48, keys[StarterMoves.Block] + "   Block", false)) Tap(StarterMoves.Block);
-            if (Button(x + 32 + bw, y + 382, bw, 48, keys[Assist] + "   Show combo", true)) Tap(Assist);
+            if (Button(x + 32 + bw, y + 324, bw, 48, clearLabel, false)) Tap(Clear);
+            if (Button(x + 22, y + 382, bw, 48, blockLabel, false)) Tap(StarterMoves.Block);
+            if (Button(x + 32 + bw, y + 382, bw, 48, assistLabel, true)) Tap(Assist);
             string hint = state.Target == 1 ? "Switch twice to select the squad." :
                 state.Target == 2 ? "Switch once to select the squad." : "Try a move with the whole squad.";
             Label(x + 22, y + 446, w - 44, 27, hint, 16, Settings.Ink, true);
