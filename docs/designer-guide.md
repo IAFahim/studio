@@ -192,9 +192,7 @@ For your own Humanoid rig, use a valid Humanoid Avatar and assign the clip throu
 2. Turn **Preview** on in Timeline. Scrub to frame 97 to see Finn shrink through the opening. Move **Fold at 76** to 92 and scrub to frame 200. The flag stays down.
 3. Undo the edit to deliver the letter, then turn Preview off to restore the authored scene.
 
-[See all five Timeline demos and create a physics clip](physics-timeline.md)
-
-![Momentum Relay in Unity with live physics, the Timeline and the clip Inspector](https://github.com/IAFahim/studio/releases/download/media/py-relay-editor-v1.png)
+Explore [all five Timeline demos and the steps to create a physics clip](https://github.com/IAFahim/studio/blob/main/docs/physics-timeline.md). The [Momentum Relay screenshot](https://github.com/IAFahim/studio/releases/download/media/py-relay-editor-v1.png) shows the Scene view, Timeline and clip Inspector together.
 
 ## py · Make a body dynamic or static
 
