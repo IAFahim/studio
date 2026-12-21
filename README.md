@@ -51,17 +51,22 @@ For skeletal animation, choose **Studio > Demos > sa-motion > Clip Switcher**. F
 **Studio > Demos > sa-motion > Reactions Demo** to see a ragdoll character that takes scripted hits, beside one that looks
 at and reaches for moving targets.
 
+To **edit physics without pressing Play**, choose **Studio > Demos**, search for **Puff Post** and click **Build and open**.
+Turn on Timeline **Preview**, then scrub to frame 97. Move **Fold at 76** to frame 92 to make the courier miss the opening.
+The [physics Timeline guide](docs/physics-timeline.md) covers five scenes, 32 blocks, collision presets, preview memory
+and [export to a .NET host](Packages/com.iafahim.py.timeline/Server~/README.md).
+
 For physics, choose **Studio > Build Py Demo** (or **Studio > Demos > py > Py Demo**) and press **Play**. py steps a
 tower and a pyramid of boxes, balls rolling down a ramp, and falling capsules. Click a body to push it. **Rewind and
 replay** (or **R**) puts every body back and replays your pushes, and the panel shows that every replayed tick gives
 the same bits. Every object with a **Py Body** component under the **Py Demo** object is simulated: its shape is sized
 by its scale, and a Mass of 0 makes it static, so you can duplicate, move and retune bodies with no code.
 
-Find a player action in the [Py mechanics guide](https://github.com/IAFahim/py/blob/18fe0beee3999841b6244735127be2c438bdca4c/docs/MECHANICS.md) to open the corresponding C# example.
-The [multiplayer guide](https://github.com/IAFahim/py/blob/18fe0beee3999841b6244735127be2c438bdca4c/docs/MULTIPLAYER.md) covers delayed commands, driver changes and rewind.
-Use the [performance measurements](https://github.com/IAFahim/py/blob/18fe0beee3999841b6244735127be2c438bdca4c/docs/PERF.md) to choose a prediction history size.
+Find a player action in the [Py mechanics guide](https://github.com/IAFahim/py/blob/bcf21f381647232d396c0d6d2cf65a39698abc58/docs/MECHANICS.md) to open the corresponding C# example.
+The [multiplayer guide](https://github.com/IAFahim/py/blob/bcf21f381647232d396c0d6d2cf65a39698abc58/docs/MULTIPLAYER.md) covers delayed commands, driver changes and rewind.
+Use the [performance measurements](https://github.com/IAFahim/py/blob/bcf21f381647232d396c0d6d2cf65a39698abc58/docs/PERF.md) to choose a prediction history size.
 
-To try the [offline Py lab](https://github.com/IAFahim/py/blob/18fe0beee3999841b6244735127be2c438bdca4c/docs/SHOWCASE.md), install the .NET 10 SDK and Node.js.
+To try the [offline Py lab](https://github.com/IAFahim/py/blob/bcf21f381647232d396c0d6d2cf65a39698abc58/docs/SHOWCASE.md), install the .NET 10 SDK and Node.js.
 From the Studio checkout run `cd libs/py/tools/Py.Showcase`, `npm ci` and `npm run build`.
 Open `dist/Py-Showcase.html` in Chromium. Scrub through 21 recorded physics experiments or play the interactive examples.
 The arcade runs Py locally in WebAssembly.

@@ -88,14 +88,14 @@ History defaults to 32 ticks and up to 16 inputs per tick. Monitor `OldestTick` 
 
 ## Reproduce the checks on three PCs
 
-On the Studio machine run the **PyPreviewTests** and **PyTimelineExportTests** suites in the Unity EditMode Test Runner. Close the Editor. From the package directory in Bash, set `UNITY_EDITOR` to the Studio Editor executable. Set `STUDIO_UNITY_LOCK` to the shared lock directory used by Studio on that PC. Run the demo checks sequentially to complete the fixtures in `Library/Py Timeline`.
+On the Studio machine run the **PyPreviewTests**, **PyShapePreviewTests** and **PyTimelineExportTests** suites in the Unity EditMode Test Runner. Close the Editor. From the package directory in Bash, set `UNITY_EDITOR` to the Studio Editor executable. Set `STUDIO_UNITY_LOCK` to the shared lock directory used by Studio on that PC. Run the demo checks sequentially to complete the fixtures in `Library/Py Timeline`.
 
 ```bash
 set -eu
 (
     mkdir "${STUDIO_UNITY_LOCK:?Set the shared Unity lock path}"
     trap 'rmdir "$STUDIO_UNITY_LOCK"' EXIT
-    for demo in Relay Joint Drive Runner
+    for demo in Relay Joint Drive Runner Post
     do
         "$UNITY_EDITOR" -batchmode -nographics -quit -projectPath "$(realpath ../..)" -executeMethod "Py.Timeline.Py${demo}Proof.Run"
     done
@@ -111,7 +111,8 @@ dotnet publish ServerTests~/Py.Timeline.ServerTests.csproj -c Release --no-self-
 mkdir "$bundle/proof"
 fixtures='../../Library/Py Timeline'
 cp "$fixtures"/Arc.{pose,tlib,csv} "$fixtures"/ArcRig.{tlib,pyrig} "$bundle/proof/"
-cp "$fixtures"/{Yard,Hinge,Relay,Joint,Runner,Drive,Slalom,Mixed,Switchback}.{tlib,pyrig,csv} "$bundle/proof/"
+cp "$fixtures"/{Yard,Hinge,Relay,Joint,Runner,Drive,Slalom,Mixed,Switchback,Field,ScaledShapes,OrderChain,Post}.{tlib,pyrig,csv} "$bundle/proof/"
+cp "$fixtures"/Field.signals.csv "$bundle/proof/"
 cp "$fixtures"/{Runner,Drive,Slalom,Switchback}.controller.csv "$bundle/proof/"
 printf '%s\n' "$bundle"
 ```
@@ -126,14 +127,18 @@ run_timeline_check --ticks 120 --benchmark
 run_timeline_check --library proof/Arc.tlib --pose proof/Arc.pose --timeline Arc --expect proof/Arc.csv --ticks 120
 run_timeline_check --rig proof/ArcRig.pyrig --expect proof/Arc.csv --ticks 120 --rollback
 run_timeline_check --rig proof/Yard.pyrig --expect proof/Yard.csv --ticks 120 --rollback
-run_timeline_check --hinge proof/Hinge.pyrig --ticks 120 --rollback
-run_timeline_check --relay proof/Relay.pyrig --ticks 300 --rollback
+run_timeline_check --hinge proof/Hinge.pyrig --expect proof/Hinge.csv --ticks 120 --rollback
+run_timeline_check --relay proof/Relay.pyrig --expect proof/Relay.csv --ticks 300 --rollback
 run_timeline_check --rig proof/Joint.pyrig --expect proof/Joint.csv --ticks 300 --rollback
-run_timeline_check --runner proof/Runner.pyrig --ticks 120 --rollback
-run_timeline_check --drive proof/Drive.pyrig --ticks 240 --rollback
-run_timeline_check --drive proof/Slalom.pyrig --ticks 300 --rollback
-run_timeline_check --rig proof/Mixed.pyrig --expect proof/Mixed.csv --ticks 120 --rollback --four-clients
-run_timeline_check --character proof/Switchback.pyrig --ticks 300 --rollback
+run_timeline_check --runner proof/Runner.pyrig --expect proof/Runner.csv --ticks 120 --rollback
+run_timeline_check --drive proof/Drive.pyrig --expect proof/Drive.csv --ticks 240 --rollback
+run_timeline_check --drive proof/Slalom.pyrig --expect proof/Slalom.csv --ticks 300 --rollback
+run_timeline_check --rig proof/Mixed.pyrig --expect proof/Mixed.csv --ticks 120 --rollback --four-clients --udp-loopback
+run_timeline_check --character proof/Switchback.pyrig --expect proof/Switchback.csv --ticks 300 --rollback
+run_timeline_check --field proof/Field.pyrig --expect proof/Field.csv --ticks 120 --rollback
+run_timeline_check --rig proof/ScaledShapes.pyrig --expect proof/ScaledShapes.csv --ticks 36 --rollback
+run_timeline_check --rig proof/OrderChain.pyrig --expect proof/OrderChain.csv --ticks 60 --rollback
+run_timeline_check --rig proof/Post.pyrig --expect proof/Post.csv --ticks 240 --rollback
 ```
 
-Require all 12 commands to exit successfully. Compare the final digests across PCs, including the separate 480-tick four-client result. Timing varies by machine. Each PC runs its own in-process delay, jitter and loss tests. See [verification details](../ServerTests~/README.md) for controller traces, replay checks and benchmark scope.
+Require all 16 commands to exit successfully. Compare the final digests across PCs, including both 480-tick four-client results. The UDP loopback check sends real datagrams on each machine separately. Timing varies by machine. Each PC runs its own in-process delay, jitter and loss tests. See [verification details](../ServerTests~/README.md) for controller traces, replay checks and benchmark scope.

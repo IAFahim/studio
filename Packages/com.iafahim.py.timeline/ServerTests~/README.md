@@ -48,7 +48,7 @@ Use `BodyCount`, `Name(id)`, `Body(id)`, `Motion(id)`, `JointCount`, `GetJoint(i
 
 ## Compare real Unity runs
 
-The Unity editor tests produce Arc, Yard, Field, Hinge, Runner, Drive and Mixed in the project's `Library/Py Timeline` directory. The scene demo proofs write Relay, Joint, Slalom and Switchback in the same directory. A comparison CSV starts with `tick,digest`. Rows use completed ticks starting at 1 and sixteen hexadecimal digits for the Py world digest. The comparison reports the first mismatch and rejects missing or extra rows.
+The Unity editor tests produce Arc, Yard, Field, Hinge, Runner, Drive, Mixed, ScaledShapes and OrderChain in the project's `Library/Py Timeline` directory. The scene demo proofs write Relay, Joint, Slalom, Switchback and Post in the same directory. A comparison CSV starts with `tick,digest`. Rows use completed ticks starting at 1 and sixteen hexadecimal digits for the Py world digest. The comparison reports the first mismatch and rejects missing or extra rows.
 
 ```sh
 proof='../../Library/Py Timeline'
@@ -61,6 +61,9 @@ dotnet run -c Release --project ServerTests~ -- --drive "$proof/Drive.pyrig"
 dotnet run -c Release --project ServerTests~ -- --drive "$proof/Slalom.pyrig" --ticks 300
 dotnet run -c Release --project ServerTests~ -- --character "$proof/Switchback.pyrig" --ticks 300
 dotnet run -c Release --project ServerTests~ -- --rig "$proof/Mixed.pyrig" --expect "$proof/Mixed.csv"
+dotnet run -c Release --project ServerTests~ -- --rig "$proof/ScaledShapes.pyrig" --ticks 36 --rollback --expect "$proof/ScaledShapes.csv"
+dotnet run -c Release --project ServerTests~ -- --rig "$proof/OrderChain.pyrig" --ticks 60 --rollback --expect "$proof/OrderChain.csv"
+dotnet run -c Release --project ServerTests~ -- --rig "$proof/Post.pyrig" --ticks 240 --rollback --expect "$proof/Post.csv"
 dotnet run -c Release --project ServerTests~ -- --rig "$proof/Joint.pyrig" --ticks 300 --expect "$proof/Joint.csv"
 dotnet run -c Release --project ServerTests~ -- --relay "$proof/Relay.pyrig" --benchmark
 ```

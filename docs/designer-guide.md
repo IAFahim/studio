@@ -186,6 +186,16 @@ For game-controlled blends or decisions, use an existing Timeline or Layers driv
 
 For your own Humanoid rig, use a valid Humanoid Avatar and assign the clip through your controller or SA rig. Generic rigs need compatible clips. To change import settings locally, copy the FBX into `Assets` and adjust that copy in the Import Inspector. Studio's packages point into `libs`, so editing the original there changes the library checkout. [Humanoid Clips assets and import settings](https://github.com/IAFahim/humanoid-clips/tree/main/com.humanoid.clips)
 
+## py · Scrub contacts and shapes in Edit Mode
+
+1. In **Studio > Demos**, search for **Puff Post** and click **Build and open** or **Open**.
+2. Turn **Preview** on in Timeline. Scrub to frame 97 to see Finn shrink through the opening. Move **Fold at 76** to 92 and scrub to frame 200. The flag stays down.
+3. Undo the edit to deliver the letter, then turn Preview off to restore the authored scene.
+
+[See all five Timeline demos and create a physics clip](physics-timeline.md)
+
+![Momentum Relay in Unity with live physics, the Timeline and the clip Inspector](https://github.com/IAFahim/studio/releases/download/media/py-relay-editor-v1.png)
+
 ## py · Make a body dynamic or static
 
 1. Choose **Studio > Build Py Demo** and press **Play**. The capsules fall, boxes settle and balls roll down the ramp. Click a body in the Game view and check the recorded push count. Choose **Rewind and replay (R)**. Once ticks have replayed, the panel should report that they gave the same bits.
