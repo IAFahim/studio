@@ -66,6 +66,266 @@
       ]
     },
     {
+      "sample": "Py Timeline",
+      "scene": "Momentum Relay",
+      "shows": "A rolling ball hits a sensor that launches it and drops a gate.",
+      "changes": "Two independent clips turn one contact into a jump and a clear path.",
+      "tryIt": "Click Open. Scrub to frame 86 and back. Move the Push clip later to delay the launch.",
+      "media": [
+        {
+          "kind": "video",
+          "url": "https://github.com/IAFahim/studio/releases/download/media/py-momentum-relay-v1.jpg",
+          "title": "Watch",
+          "seconds": 4,
+          "captions": [
+            {
+              "start": 0,
+              "end": 0.84,
+              "text": "An impulse starts the ball rolling."
+            },
+            {
+              "start": 0.84,
+              "end": 1.38,
+              "text": "The sensor lifts the ball and lowers the gate."
+            },
+            {
+              "start": 1.38,
+              "end": 1.95,
+              "text": "Momentum carries it across the gap."
+            },
+            {
+              "start": 1.95,
+              "end": 4,
+              "text": "The impact scatters the targets."
+            }
+          ]
+        },
+        {
+          "kind": "image",
+          "url": "https://github.com/IAFahim/studio/releases/download/media/py-relay-editor-v1.png",
+          "title": "In Unity"
+        },
+        {
+          "kind": "image",
+          "url": "https://github.com/IAFahim/studio/releases/download/media/py-relay-delay-v1.png",
+          "title": "Later push"
+        },
+        {
+          "kind": "image",
+          "url": "https://github.com/IAFahim/studio/releases/download/media/py-relay-blocks-v1.png",
+          "title": "Blocks"
+        },
+        {
+          "kind": "image",
+          "url": "https://github.com/IAFahim/studio/releases/download/media/py-relay-blocks-before-v1.png",
+          "title": "Before"
+        },
+        {
+          "kind": "image",
+          "url": "https://github.com/IAFahim/studio/releases/download/media/py-relay-blocks-added-v1.png",
+          "title": "+4 m/s"
+        }
+      ]
+    },
+    {
+      "sample": "Py Joint Timeline",
+      "scene": "Clockwork Cascade",
+      "shows": "A motor winds the pendulum and a servo swings it through ten dominoes.",
+      "changes": "The hinge limit controls whether the bob reaches the first tile.",
+      "tryIt": "Click Open and select the Limits clip. Reduce the upper limit from 41° to 20° and scrub past frame 100.",
+      "media": [
+        {
+          "kind": "video",
+          "url": "https://github.com/IAFahim/studio/releases/download/media/py-clockwork-cascade-v1.jpg",
+          "title": "Watch",
+          "seconds": 4.5,
+          "captions": [
+            {
+              "start": 0,
+              "end": 1.1,
+              "text": "Wind the hinge to its stop."
+            },
+            {
+              "start": 1.1,
+              "end": 1.75,
+              "text": "A servo swings the bob forward."
+            },
+            {
+              "start": 1.75,
+              "end": 3.6,
+              "text": "One hit starts a chain reaction."
+            },
+            {
+              "start": 3.6,
+              "end": 4.5,
+              "text": "Release the bob and reconnect the hinge."
+            }
+          ]
+        },
+        {
+          "kind": "image",
+          "url": "https://github.com/IAFahim/studio/releases/download/media/py-clockwork-editor-v1.png",
+          "title": "In Unity"
+        },
+        {
+          "kind": "image",
+          "url": "https://github.com/IAFahim/studio/releases/download/media/py-clockwork-limits-v1.png",
+          "title": "41° stop"
+        },
+        {
+          "kind": "image",
+          "url": "https://github.com/IAFahim/studio/releases/download/media/py-clockwork-short-v1.png",
+          "title": "20° stop"
+        }
+      ]
+    },
+    {
+      "sample": "Py Drive Timeline",
+      "scene": "Slalom Lab",
+      "shows": "A kart weaves through three gates and stops inside the finish box.",
+      "changes": "Steer, handbrake and brake clips control the line through the cones and where the kart stops.",
+      "tryIt": "Click Open. Reduce Brake pressure from 0.96 to 0.24. Scrub to frame 299 to see the overshoot.",
+      "media": [
+        {
+          "kind": "video",
+          "url": "https://github.com/IAFahim/studio/releases/download/media/py-slalom-lab-v1.jpg",
+          "title": "Watch",
+          "seconds": 5,
+          "captions": [
+            {
+              "start": 0,
+              "end": 1.2,
+              "text": "Throttle gets the kart moving."
+            },
+            {
+              "start": 1.2,
+              "end": 2.68,
+              "text": "Steering lines it up for the middle gate."
+            },
+            {
+              "start": 2.68,
+              "end": 3.63,
+              "text": "The handbrake helps the rear turn."
+            },
+            {
+              "start": 3.63,
+              "end": 5,
+              "text": "Brake pressure sets the stopping distance."
+            }
+          ]
+        },
+        {
+          "kind": "image",
+          "url": "https://github.com/IAFahim/studio/releases/download/media/py-slalom-editor-v1.png",
+          "title": "In Unity"
+        },
+        {
+          "kind": "image",
+          "url": "https://github.com/IAFahim/studio/releases/download/media/py-slalom-park-v1.png",
+          "title": "0.96 brake"
+        },
+        {
+          "kind": "image",
+          "url": "https://github.com/IAFahim/studio/releases/download/media/py-slalom-overshoot-v1.png",
+          "title": "0.24 brake"
+        }
+      ]
+    },
+    {
+      "sample": "Py Runner Timeline",
+      "scene": "Switchback",
+      "shows": "Pip jumps onto a moving ferry, dashes across a gap and ducks under a falling shutter.",
+      "changes": "Moving the jump changes the landing. The ferry, shutter and runner each have a Timeline.",
+      "tryIt": "Move Board at 44 to frame 22 and scrub to 85. Move it back to catch the ferry, then mute Crouch to see the shutter stop Pip.",
+      "media": [
+        {
+          "kind": "video",
+          "url": "https://github.com/IAFahim/studio/releases/download/media/py-switchback-v1.jpg",
+          "title": "Watch",
+          "seconds": 5,
+          "captions": [
+            {
+              "start": 0,
+              "end": 1.5,
+              "text": "Jump to board the ferry"
+            },
+            {
+              "start": 1.5,
+              "end": 2.35,
+              "text": "Ride the ferry uphill"
+            },
+            {
+              "start": 2.35,
+              "end": 3.05,
+              "text": "Jump and dash across the gap"
+            },
+            {
+              "start": 3.05,
+              "end": 5,
+              "text": "Crouch under the shutter to finish"
+            }
+          ]
+        },
+        {
+          "kind": "image",
+          "url": "https://github.com/IAFahim/studio/releases/download/media/py-switchback-editor-v1.png",
+          "title": "Jump at 44"
+        },
+        {
+          "kind": "image",
+          "url": "https://github.com/IAFahim/studio/releases/download/media/py-switchback-early-v1.png",
+          "title": "Jump at 22"
+        }
+      ]
+    },
+    {
+      "sample": "Py Post Timeline",
+      "scene": "Puff Post",
+      "shows": "A flying courier rides a gust, folds to squeeze through a narrow slot and raises the delivery flag.",
+      "changes": "Overlapping the fan starts and stops lift. A Shape clip changes the collider and the visible model together.",
+      "tryIt": "Drag Fold at 76 to frame 92. Scrub to 200 to see the missed delivery. Undo and scrub back to 97 to see how the smaller shape fits.",
+      "media": [
+        {
+          "kind": "video",
+          "url": "https://github.com/IAFahim/studio/releases/download/media/py-post-v1.jpg",
+          "title": "Watch",
+          "seconds": 4,
+          "captions": [
+            {
+              "start": 0,
+              "end": 1.25,
+              "text": "The fan lifts the courier"
+            },
+            {
+              "start": 1.25,
+              "end": 2.08,
+              "text": "Fold to fit through the slot"
+            },
+            {
+              "start": 2.08,
+              "end": 2.94,
+              "text": "Inflate again and coast down"
+            },
+            {
+              "start": 2.94,
+              "end": 4,
+              "text": "Delivery raises the flag"
+            }
+          ]
+        },
+        {
+          "kind": "image",
+          "url": "https://github.com/IAFahim/studio/releases/download/media/py-post-slot-v1.png",
+          "title": "Fold at 76"
+        },
+        {
+          "kind": "image",
+          "url": "https://github.com/IAFahim/studio/releases/download/media/py-post-miss-v1.png",
+          "title": "Fold at 92"
+        }
+      ]
+    },
+    {
       "sample": "Py Demo",
       "scene": "Py Demo",
       "shows": "Boxes, balls and capsules fall onto a ramp.",

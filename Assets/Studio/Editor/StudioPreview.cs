@@ -31,6 +31,7 @@ namespace Studio.Editor
 
         readonly StudioMediaCache cache;
         readonly StudioMedia[] items;
+        readonly IVisualElementScheduledItem timer;
         readonly VisualElement strip = new VisualElement();
         readonly Image image = new Image { scaleMode = ScaleMode.ScaleToFit };
         readonly Label placeholder = new Label("No preview") { name = "studio-placeholder" };
@@ -96,7 +97,19 @@ namespace Studio.Editor
             }
             if (items.Length == 0) return;
             RegisterCallback<DetachFromPanelEvent>(_ => Release());
-            schedule.Execute(Tick).Every(100);
+            timer = schedule.Execute(Tick).Every(100);
+        }
+
+        internal void SetFiltered(bool hidden)
+        {
+            if (timer == null) return;
+            if (!hidden)
+            {
+                timer.Resume();
+                return;
+            }
+            timer.Pause();
+            UpdatePreview(false);
         }
 
         public Texture Sheet => sheet;

@@ -1,0 +1,19 @@
+{
+  "name": "Py.Timeline.Graphics",
+  "rootNamespace": "Py.Timeline",
+  "references": [
+    "Py",
+    "Py.Timeline",
+    "Py.Timeline.Entities",
+    "Tl.Core",
+    "Unity.Burst",
+    "Unity.Collections",
+    "Unity.Entities",
+    "Unity.Entities.Graphics"
+  ],
+  "autoReferenced": true,
+  "defineConstraints": [ "PY_TIMELINE_GRAPHICS" ],
+  "versionDefines": [
+    { "name": "com.unity.entities.graphics", "expression": "6.7.0", "define": "PY_TIMELINE_GRAPHICS" }
+  ]
+}

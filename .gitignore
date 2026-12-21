@@ -33,3 +33,10 @@
 !/Assets/Phone/Editor/*.cs.meta
 !/Assets/Phone/Editor/*.asmdef
 !/Assets/Phone/Editor/*.asmdef.meta
+
+/Packages/com.iafahim.py.timeline/*~/bin/
+/Packages/com.iafahim.py.timeline/*~/obj/
+/Packages/com.iafahim.py.timeline/**/*.gen.props
+/Packages/com.iafahim.py.timeline/**/*.gen.props.meta
+!/Packages/com.iafahim.py.timeline/Server~/Py.Timeline.csproj
+!/Packages/com.iafahim.py.timeline/ServerTests~/*.csproj

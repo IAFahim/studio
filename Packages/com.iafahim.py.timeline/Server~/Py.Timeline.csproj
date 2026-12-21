@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>Py.Timeline</AssemblyName>
+    <RootNamespace>Py.Timeline</RootNamespace>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <IsPackable>false</IsPackable>
+    <NuGetAudit>false</NuGetAudit>
+    <PyRoot Condition="'$(PyRoot)' == ''">$(MSBuildThisFileDirectory)../../../libs/py</PyRoot>
+    <TlRoot Condition="'$(TlRoot)' == ''">$(MSBuildThisFileDirectory)../../../libs/tl</TlRoot>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Runtime/Blocks/*.cs" />
+    <Compile Include="Rig/*.cs" />
+    <ProjectReference Include="$(PyRoot)/src/Py/Py.csproj" />
+    <ProjectReference Include="$(PyRoot)/src/Py.Character/Py.Character.csproj" />
+    <ProjectReference Include="$(PyRoot)/src/Py.Vehicles/Py.Vehicles.csproj" />
+    <ProjectReference Include="$(TlRoot)/src/Tl.Core/Tl.Core.csproj" />
+    <ProjectReference Include="$(TlRoot)/src/Tl.Gen.CSharp/Tl.Gen.CSharp.csproj" ReferenceOutputAssembly="false" OutputItemType="Analyzer" PrivateAssets="all" AdditionalProperties="TargetFramework=netstandard2.0" GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained;PublishAot;PublishTrimmed" />
+  </ItemGroup>
+  <Import Project="$(TlRoot)/src/Tl.Gen.CSharp/build/Tl.Gen.CSharp.targets" />
+</Project>

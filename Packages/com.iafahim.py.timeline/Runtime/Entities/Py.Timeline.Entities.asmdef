@@ -1,0 +1,24 @@
+{
+  "name": "Py.Timeline.Entities",
+  "rootNamespace": "Py.Timeline",
+  "references": [
+    "Py",
+    "Py.Unity",
+    "Py.Unity.Entities",
+    "Py.Unity.Authoring",
+    "Py.Character",
+    "Py.Vehicles",
+    "Py.Timeline",
+    "Tl.Core",
+    "Tl.Unity",
+    "Tl.Unity.Tracks",
+    "Unity.Entities",
+    "Unity.Entities.Hybrid",
+    "Unity.Mathematics",
+    "Unity.Transforms",
+    "Unity.Timeline",
+    "Unity.Burst",
+    "Unity.Collections"
+  ],
+  "allowUnsafeCode": true
+}

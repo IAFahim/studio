@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using Py.Timeline;
 using Studio.MotionMatching.Editor;
 using UnityEditor;
 using UnityEditor.PackageManager.UI;
@@ -23,6 +24,7 @@ namespace Studio.Editor
         public string Folder;
         public List<string> Scenes = new List<string>();
         public string Readme;
+        public Action OpenTimeline;
     }
 
     public static class StudioDemos
@@ -68,8 +70,34 @@ namespace Studio.Editor
                     });
                 }
 
+            foreach (var timeline in Timelines())
+            {
+                var folder = Path.GetDirectoryName(timeline.stage).Replace('\\', '/');
+                var demo = new StudioDemo
+                {
+                    Library = "py",
+                    Title = ObjectNames.NicifyVariableName(Path.GetFileName(folder)),
+                    Description = "Scrub a physics Timeline in Scene view without entering Play mode.",
+                    Imported = true,
+                    HasBuilder = true,
+                    Folder = folder,
+                    Readme = Readme(Path.GetFullPath(folder)),
+                    OpenTimeline = timeline.open
+                };
+                if (timeline.exists) demo.Scenes.Add(timeline.stage);
+                demos.Add(demo);
+            }
             demos.AddRange(DemosOutsideSamples());
             return demos;
+        }
+
+        internal static IEnumerable<(string stage, bool exists, Action build, Action open)> Timelines()
+        {
+            yield return (PyTimelineDemo.Stage, PyTimelineDemo.IsBuilt, PyTimelineDemo.BuildMissing, PyTimelineDemo.Open);
+            yield return (PyJointDemo.Stage, PyJointDemo.IsBuilt, PyJointDemo.BuildMissing, PyJointDemo.Open);
+            yield return (PyDriveDemo.Stage, PyDriveDemo.IsBuilt, PyDriveDemo.BuildMissing, PyDriveDemo.Open);
+            yield return (PyRunnerDemo.Stage, PyRunnerDemo.IsBuilt, PyRunnerDemo.BuildMissing, PyRunnerDemo.Open);
+            yield return (PyPostDemo.Stage, PyPostDemo.IsBuilt, PyPostDemo.BuildMissing, PyPostDemo.Open);
         }
 
         public static void SetUpAll()
@@ -285,6 +313,9 @@ namespace Studio.Editor
                     result.Add("Could not build Input Lab. " + error.Message, true);
                 }
 
+            foreach (var timeline in Timelines())
+                BuildPhysicsTimeline(Path.GetFileNameWithoutExtension(timeline.stage), timeline.exists, timeline.build, result);
+
             if (StudioShowcaseBuilder.IsBuilt)
                 result.Add("Kept the existing Studio Showcase.");
             else
@@ -299,6 +330,24 @@ namespace Studio.Editor
                 }
 
             AssetDatabase.SaveAssets();
+        }
+
+        static void BuildPhysicsTimeline(string name, bool exists, Action build, SetupReport result)
+        {
+            if (exists)
+            {
+                result.Add("Kept the existing " + name + ".");
+                return;
+            }
+            try
+            {
+                build();
+                result.Add("Built " + name + ".");
+            }
+            catch (Exception error)
+            {
+                result.Add("Could not build " + name + ". " + error.Message, true);
+            }
         }
 
         static void RunBuilder(Dictionary<string, MethodInfo> menuItems, string menu, string title, SetupReport result)
@@ -479,9 +528,11 @@ namespace Studio.Editor
 
         static IEnumerable<StudioDemo> DemosOutsideSamples()
         {
+            var timelines = new HashSet<string>(Timelines().Select(t => Path.GetDirectoryName(t.stage).Replace('\\', '/')));
             foreach (var folder in AssetDatabase.GetSubFolders("Assets"))
             {
                 if (folder == "Assets/Samples" || folder == "Assets/Studio" || folder == StudioShowcaseBuilder.Folder) continue;
+                if (timelines.Contains(folder)) continue;
                 var scenes = DemoScenes(new[] { folder });
                 if (scenes.Count == 0) continue;
                 var readme = Readme(Path.GetFullPath(folder));

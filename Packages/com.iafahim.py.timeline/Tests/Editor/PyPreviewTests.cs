@@ -1,0 +1,232 @@
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using NUnit.Framework;
+using Py.Unity;
+using Tl.Generated;
+using Tl.Unity;
+using Tl.Unity.Editor;
+using Unity.Transforms;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.Playables;
+using UnityEngine.Timeline;
+using Float3 = Tl.Mathematics.float3;
+
+namespace Py.Timeline
+{
+    public class PyPreviewTests
+    {
+        readonly List<Object> made = new List<Object>();
+        PyTimelineScene scene;
+        PyBodyAsset ball;
+        PyBodyAsset box;
+        TimelineAsset timeline;
+        PlayableDirector director;
+        TimelineClip impulse;
+
+        T Asset<T>(string name) where T : ScriptableObject
+        {
+            var value = ScriptableObject.CreateInstance<T>();
+            value.name = name;
+            made.Add(value);
+            return value;
+        }
+
+        GameObject Body(string name, PyBodyAsset asset, Vector3 position)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(scene.transform, false);
+            go.transform.localPosition = position;
+            go.AddComponent<PyBodyAuthoring>().Body = asset;
+            return go;
+        }
+
+        TimelineClip Add(TlClipData data, int start, int length)
+        {
+            var track = timeline.CreateTrack<TlTrack>(null, data.MenuName);
+            made.Add(track);
+            track.Template = data.CreateDefault();
+            var clip = track.CreateClip<TlClip>();
+            made.Add(clip.asset);
+            ((TlClip)clip.asset).Data = data;
+            clip.start = start / 60.0;
+            clip.duration = length / 60.0;
+            return clip;
+        }
+
+        [SetUp]
+        public void SetUp()
+        {
+            var root = new GameObject("Preview rig");
+            made.Add(root);
+            scene = root.AddComponent<PyTimelineScene>();
+            var settings = Asset<PyWorldAsset>("Preview settings");
+            settings.Capacity = 64;
+            root.GetComponent<PyWorldAuthoring>().Settings = settings;
+            ball = Asset<PyBodyAsset>("Ball");
+            ball.Shape = PyShapeKind.Sphere;
+            box = Asset<PyBodyAsset>("Box");
+            var actor = Body("Ball", ball, Vector3.up * 2f);
+            actor.AddComponent<PyTimelinePresets>().Presets = new[] { box };
+            director = actor.AddComponent<PlayableDirector>();
+            timeline = Asset<TimelineAsset>("Arc");
+            director.playableAsset = timeline;
+            director.playOnAwake = true;
+            impulse = Add(new Py_Timeline_ImpulseClip_TlData { NewtonSeconds = new Float3(3f, 5f, 0f) }, 6, 4);
+            Add(new Py_Timeline_ForceClip_TlData { Newtons = new Float3(-4f, 0f, 0f) }, 12, 24);
+            Add(new Py_Timeline_ShapeClip_TlData { Preset = 1 }, 20, 30);
+            Add(new Py_Timeline_CollisionClip_TlData { Response = CollisionResponse.RaiseTriggerEvents }, 25, 20);
+            Add(new Py_Timeline_GravityClip_TlData { Factor = 0f }, 40, 20);
+            Add(new Py_Timeline_DampingClip_TlData { Linear = 0.5f, Angular = 0.1f }, 60, 30);
+            Add(new Py_Timeline_AngularImpulseClip_TlData { NewtonMetreSeconds = new Float3(0.1f, 0f, 0.5f) }, 70, 3);
+            Add(new Py_Timeline_VelocityChangeClip_TlData { MetresPerSecond = new Float3(0f, 1f, 0f) }, 110, 10);
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            if (AnimationMode.InAnimationMode()) AnimationMode.StopAnimationMode();
+            TlPreview.Clear();
+            for (int i = made.Count - 1; i >= 0; i--)
+                if (made[i] != null) Object.DestroyImmediate(made[i]);
+            made.Clear();
+        }
+
+        [Test]
+        public void ScrubbingTheDirectorReusesRecordedPosesAndReleasesAllTransforms()
+        {
+            var other = Body("Other", ball, new Vector3(1.4f, 3f, 0f));
+            var rest = other.transform.position;
+            AnimationMode.StartAnimationMode();
+            var late = Scrub(35);
+            var position = director.transform.position;
+            var otherPosition = other.transform.position;
+            Assert.Greater(otherPosition.x, rest.x, "the launched sphere transfers momentum to a second body");
+            Assert.AreEqual(36, late.TotalSteps);
+            Assert.AreEqual(1, late.Frame(35, late.DirectorIndex).Preset);
+            Assert.AreEqual(CollisionResponse.RaiseTriggerEvents, late.Frame(35, late.DirectorIndex).Response);
+            var early = Scrub(4);
+            Assert.AreSame(late, early);
+            Assert.AreEqual(36, early.TotalSteps);
+            Assert.AreEqual(0, director.transform.position.x);
+            Assert.AreEqual(rest.x, other.transform.position.x);
+            Assert.AreEqual(0, early.Frame(4, early.DirectorIndex).Preset);
+            Assert.AreSame(early, Scrub(35));
+            Assert.AreEqual(position, director.transform.position);
+            Assert.AreEqual(otherPosition, other.transform.position);
+            Assert.AreEqual(36, early.TotalSteps);
+            Assert.LessOrEqual(early.AllocatedBytes, scene.HistoryMiB * 1024 * 1024);
+            Assert.IsFalse(PyTimelinePreview.IsSeeking);
+            AnimationMode.StopAnimationMode();
+            TlPreview.Clear();
+            Assert.IsNull(PyTimelinePreview.Current);
+            Assert.AreEqual(Vector3.up * 2f, director.transform.position);
+            Assert.AreEqual(rest, other.transform.position);
+        }
+
+        [Test]
+        public void ChangingTheClipOrBodyAtTheSameTickInvalidatesTheSimulation()
+        {
+            AnimationMode.StartAnimationMode();
+            var first = Scrub(10);
+            Assert.Greater(director.transform.position.x, 0.2f);
+            impulse.start = 0.5;
+            var later = Scrub(10);
+            Assert.AreNotSame(first, later);
+            Assert.AreEqual(0, director.transform.position.x);
+            impulse.start = 0.1;
+            var full = Scrub(10);
+            float distance = director.transform.position.x;
+            Assert.Greater(distance, 0.2f);
+            ball.Mass = 2f;
+            EditorUtility.SetDirty(ball);
+            Assert.AreNotSame(full, Scrub(10));
+            Assert.AreEqual(distance * 0.5f, director.transform.position.x, 0.00001f);
+            AnimationMode.StopAnimationMode();
+            TlPreview.Clear();
+            Assert.AreEqual(Vector3.up * 2f, director.transform.position);
+        }
+
+        [Test]
+        public void CachedSeeksDoNotStepTheSolverAndDoNotAlterTheAuthoredScene()
+        {
+            var rest = director.transform.position;
+            var result = TlPreview.Evaluate(director, 119.0 / 60.0);
+            Assert.AreEqual(119u, result.Tick);
+            Assert.AreEqual(120, result.Steps);
+            var run = PyTimelinePreview.Current;
+            for (int i = 0; i < 50; i++) run.Seek(i, false, false);
+            long before = System.GC.GetAllocatedBytesForCurrentThread();
+            long stamp = System.Diagnostics.Stopwatch.GetTimestamp();
+            int steps = 0;
+            for (int i = 0; i < 10000; i++) steps += run.Seek(i * 13 % 120, false, false).Steps;
+            long elapsed = System.Diagnostics.Stopwatch.GetTimestamp() - stamp;
+            long bytes = System.GC.GetAllocatedBytesForCurrentThread() - before;
+            Debug.Log($"PY_TL poses us={elapsed * 100.0 / System.Diagnostics.Stopwatch.Frequency:F4} gc={bytes} stored={run.AllocatedBytes} steps={steps}");
+            Assert.AreEqual(0, steps);
+            Assert.AreEqual(0, bytes);
+            Assert.AreEqual(120, run.TotalSteps);
+            Assert.AreEqual(rest, director.transform.position);
+        }
+
+        PyPreviewCache Scrub(int tick)
+        {
+            director.time = tick / 60.0;
+            director.Evaluate();
+            for (int i = 0; i <= tick && PyTimelinePreview.IsSeeking; i++) PyTimelinePreview.Continue();
+            Assert.IsNull(PyTimelinePreview.Error);
+            var preview = PyTimelinePreview.Current;
+            Assert.IsNotNull(preview);
+            Assert.AreEqual(tick, preview.Displayed);
+            return preview;
+        }
+
+        [Test]
+        public void ExportedArcUsesRealBakedPhysicsAndRestartsExactly()
+        {
+            const string folder = "Library/Py Timeline";
+            Directory.CreateDirectory(folder);
+            CollectionAssert.AreEqual(new[] { "Arc" }, TlExport.Export(new[] { timeline }, folder + "/Arc.tlib"));
+            PyTimelineExport.Export(scene, director, folder + "/ArcRig.tlib");
+            using var simulation = new PyTimelineSimulation(scene, director);
+            Assert.AreEqual(1, simulation.Actors.Length);
+            var rotation = simulation.Simulation.EntityManager.GetComponentData<LocalTransform>(simulation.Actors[0].Entity).Rotation.value;
+            using (var pose = new BinaryWriter(File.Create(folder + "/Arc.pose")))
+            {
+                pose.Write(rotation.x);
+                pose.Write(rotation.y);
+                pose.Write(rotation.z);
+                pose.Write(rotation.w);
+            }
+            var frames = new PyPreviewFrame[120];
+            var digests = new ulong[120];
+            var csv = new StringBuilder("tick,digest\n");
+            for (int i = 0; i < frames.Length; i++)
+            {
+                digests[i] = simulation.Step(frames, i, true).Digest;
+                csv.Append(i + 1).Append(',').Append(digests[i].ToString("X16")).Append('\n');
+            }
+            File.WriteAllText(folder + "/Arc.csv", csv.ToString());
+            Assert.AreEqual(Vector3.up * 2f, director.transform.position);
+            Assert.Less(frames[0].Position.y, 2f);
+            Assert.AreEqual(0f, frames[5].Velocity.x);
+            Assert.Greater(frames[6].Velocity.x, 2.95f);
+            Assert.Less(frames[7].Velocity.x, 3.01f);
+            Assert.Less(frames[30].Velocity.x, 2.1f);
+            Assert.AreEqual(0, frames[19].Preset);
+            Assert.AreEqual(1, frames[20].Preset);
+            Assert.AreEqual(1, frames[49].Preset);
+            Assert.AreEqual(0, frames[50].Preset);
+            Assert.AreEqual(CollisionResponse.Collide, frames[24].Response);
+            Assert.AreEqual(CollisionResponse.RaiseTriggerEvents, frames[25].Response);
+            Assert.AreEqual(CollisionResponse.Collide, frames[45].Response);
+            Assert.AreEqual(frames[40].Velocity.y, frames[58].Velocity.y, 0.015f);
+            Assert.AreNotEqual(Quaternion.identity, frames[94].Rotation);
+            Assert.Greater(frames[110].Velocity.y, frames[109].Velocity.y);
+            simulation.Restart(scene);
+            for (int i = 0; i < frames.Length; i++)
+                Assert.AreEqual(digests[i], simulation.Step(frames, i, true).Digest, $"Restart at {i}");
+        }
+    }
+}

@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using UnityEditor;
 using UnityEditor.SceneManagement;
+using UnityEditor.UIElements;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -12,6 +13,7 @@ namespace Studio.Editor
     {
         const string SetupActionsKey = "Studio.SetupActions";
         const string SetupFailuresKey = "Studio.SetupFailures";
+        [SerializeField] string searchText = "";
 
         [MenuItem("Studio/Demos", priority = 0)]
         public static void Open()
@@ -65,12 +67,24 @@ namespace Studio.Editor
         public void Rebuild()
         {
             rootVisualElement.Clear();
+            var toolbar = Row();
+            toolbar.style.marginLeft = toolbar.style.marginTop = toolbar.style.marginRight = 8;
+            toolbar.style.flexShrink = 0;
+            toolbar.Add(Heading("Studio", 18));
+            var search = new ToolbarSearchField { name = "studio-search", tooltip = "Find a library, demo or mechanic" };
+            search.style.marginLeft = 12;
+            search.style.flexGrow = 1;
+            search.SetValueWithoutNotify(searchText);
+            toolbar.Add(search);
+            var count = new Label { name = "studio-count" };
+            count.style.marginLeft = 6;
+            toolbar.Add(count);
+            rootVisualElement.Add(toolbar);
             var page = new ScrollView();
             page.style.paddingLeft = page.style.paddingRight = page.style.paddingTop = page.style.paddingBottom = 8f;
             rootVisualElement.Add(page);
 
-            page.Add(Heading("Studio", 20));
-            page.Add(Paragraph("Every library in one project. Open a demo and press Play. Edit a library under libs/ and every demo here runs your change."));
+            page.Add(Paragraph("Search for a library or mechanic. Open a physics Timeline and drag the playhead in Edit mode."));
             var actions = Row();
             actions.Add(EditModeButton("Set Up All Demos", SetUpAllDemos));
             actions.Add(new Button(Rebuild) { text = "Refresh" });
@@ -88,16 +102,16 @@ namespace Studio.Editor
 
             var manifests = StudioManifest.Installed();
             var host = StudioManifest.Load(".");
-            page.Add(Heading("Showcase", 15));
+            page.Add(LibraryLabel("Showcase"));
             page.Add(ShowcaseCard(host));
 
             var demos = StudioDemos.All(StudioSettings.LoadOrCreate());
-            if (demos.All(demo => !demo.Imported))
+            if (demos.All(demo => !demo.Imported || demo.OpenTimeline != null && demo.Scenes.Count == 0))
                 page.Add(new HelpBox("No demo is set up yet. Click Set Up All Demos: it imports every library's samples and builds their scenes. It takes a few minutes.", HelpBoxMessageType.Info));
 
             foreach (var library in demos.GroupBy(demo => demo.Library))
             {
-                page.Add(Heading(library.Key, 15));
+                page.Add(LibraryLabel(library.Key));
                 foreach (var demo in library)
                 {
                     var manifest = host;
@@ -117,13 +131,64 @@ namespace Studio.Editor
                 }
             }
 
-            page.Add(Heading("Needle", 15));
+            page.Add(LibraryLabel("Needle"));
             var needle = StudioManifest.Load("libs/needle-cs/unity/com.needle.inference");
             if (needle?.demos != null)
                 foreach (var entry in needle.demos)
                     if (!string.IsNullOrWhiteSpace(entry?.sample))
                         page.Add(Header(entry.sample, entry, ""));
-            page.Add(Paragraph("Needle runs in a separate Unity project. In Unity Hub, add libs/needle-cs/unity/NeedleDemo."));
+            var needleInfo = Paragraph("Needle runs in a separate Unity project. In Unity Hub, add libs/needle-cs/unity/NeedleDemo.");
+            needleInfo.name = "studio-library-info";
+            page.Add(needleInfo);
+            var noMatch = Paragraph("No demos found. Try a library name or a shorter search.");
+            page.Add(noMatch);
+            void Apply(string text)
+            {
+                searchText = text;
+                int matches = Filter(page, text);
+                count.text = matches == 1 ? "1 demo" : matches + " demos";
+                noMatch.style.display = matches == 0 ? DisplayStyle.Flex : DisplayStyle.None;
+                page.scrollOffset = Vector2.zero;
+            }
+            search.RegisterValueChangedCallback(change => Apply(change.newValue));
+            Apply(searchText);
+        }
+
+        static Label LibraryLabel(string title)
+        {
+            var heading = Heading(title, 15);
+            heading.name = "studio-library";
+            return heading;
+        }
+
+        internal static int Filter(ScrollView page, string query)
+        {
+            var terms = (query ?? "").Split((char[])null, System.StringSplitOptions.RemoveEmptyEntries);
+            int matches = 0;
+            Label library = null;
+            foreach (var child in page.Children())
+            {
+                if (child.name == "studio-library")
+                {
+                    library = (Label)child;
+                    library.style.display = terms.Length == 0 ? DisplayStyle.Flex : DisplayStyle.None;
+                }
+                else if (child.name == "studio-library-info" && library != null)
+                    child.style.display = library.style.display;
+                else if (child.name == "studio-card")
+                {
+                    var words = (library?.text ?? "") + " " + child.userData;
+                    bool show = true;
+                    foreach (var term in terms)
+                        if (words.IndexOf(term, System.StringComparison.OrdinalIgnoreCase) < 0) { show = false; break; }
+                    child.style.display = show ? DisplayStyle.Flex : DisplayStyle.None;
+                    child.Q<StudioPreview>()?.SetFiltered(!show);
+                    if (!show) continue;
+                    if (library != null) library.style.display = DisplayStyle.Flex;
+                    matches++;
+                }
+            }
+            return matches;
         }
 
         static void AddSetupResult(VisualElement page)
@@ -167,7 +232,7 @@ namespace Studio.Editor
 
         VisualElement Card(StudioDemo demo, string scene, StudioCard entry, bool multiple)
         {
-            var title = multiple ? Path.GetFileNameWithoutExtension(scene ?? entry?.scene) : demo.Title;
+            var title = multiple || demo.OpenTimeline != null ? Path.GetFileNameWithoutExtension(scene ?? entry?.scene) : demo.Title;
             var card = Header(string.IsNullOrWhiteSpace(title) ? demo.Title : title, entry, demo.Description);
 
             if (!demo.Imported)
@@ -181,7 +246,16 @@ namespace Studio.Editor
 
             var buttons = Row();
             buttons.style.flexWrap = Wrap.Wrap;
-            if (scene != null)
+            if (demo.OpenTimeline != null)
+            {
+                buttons.Add(EditModeButton(scene == null ? "Build and open" : "Open", () =>
+                {
+                    demo.OpenTimeline();
+                    if (scene == null) Rebuild();
+                }));
+                if (scene != null) buttons.Add(EditModeButton("Play", () => OpenScene(scene, true)));
+            }
+            else if (scene != null)
             {
                 buttons.Add(EditModeButton("Open", () => OpenScene(scene, false)));
                 buttons.Add(EditModeButton("Play", () => OpenScene(scene, true)));
@@ -193,7 +267,7 @@ namespace Studio.Editor
                 }
             }
 
-            if (demo.Scenes.Count == 0)
+            if (demo.Scenes.Count == 0 && demo.OpenTimeline == null)
                 card.Add(Paragraph(demo.HasBuilder ? "No scene yet. Set Up All Demos builds it."
                     : demo.Readme != null ? "This demo has no scene to build. Its README says how to run it."
                     : "This demo has no scene to build. Its files are in " + demo.Folder + "."));
@@ -224,6 +298,7 @@ namespace Studio.Editor
         static VisualElement Header(string title, StudioCard entry, string description)
         {
             var card = new VisualElement { name = "studio-card" };
+            card.userData = $"{title} {description} {entry?.sample} {entry?.scene} {entry?.shows} {entry?.changes} {entry?.tryIt}";
             card.style.maxWidth = StudioPreview.MaxWidth + 13;
             card.style.marginBottom = 18;
             card.style.flexShrink = 0;

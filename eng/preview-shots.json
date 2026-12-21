@@ -39,6 +39,11 @@
       {"At": 4.48, "Keys": "J"},
       {"At": 4.6}
     ]},
+    {"Preview": "py - Momentum Relay", "Width": 1200, "Start": 0, "Seconds": 4},
+    {"Preview": "py - Clockwork Cascade", "Width": 1200, "Start": 0, "Seconds": 4.5},
+    {"Preview": "py - Slalom Lab", "Width": 1200, "Start": 0, "Seconds": 5},
+    {"Preview": "py - Switchback", "Width": 1200, "Start": 0, "Seconds": 5},
+    {"Preview": "py - Puff Post", "Width": 1200, "Start": 0, "Seconds": 4},
     {"Preview": "py - Playground", "Start": 0.8, "Seconds": 3.95, "CropX": 0.225, "CropY": 0.274, "CropWidth": 0.58, "Width": 1800, "Steps": [
       {"At": -0.8, "Keys": "UpArrow W"},
       {"At": 0.7, "Keys": "UpArrow W Space"},
