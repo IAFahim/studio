@@ -37,7 +37,7 @@ namespace Studio.InputLab
             {
                 if (binding.Action >= keys.Length) continue;
                 var action = binding.Source.action;
-                keys[binding.Action] = action.bindings.Count > 0 ? action.GetBindingDisplayString(0) : action.name;
+                keys[binding.Action] = BindingLabel(action);
             }
             foreach (var check in Session.Program.Checks)
                 if (check.Rule.Id < moves.Length) moves[check.Rule.Id] = check.Name;
@@ -45,6 +45,13 @@ namespace Studio.InputLab
             flurryHint = $"{keys[StarterMoves.Light]}   ×   3";
             counterHint = $"Hold {keys[Guard]}   +   {keys[Heavy]}";
             controlsHint = $"{keys[StarterMoves.Light]}  Light       {keys[Heavy]}  Heavy       {keys[Guard]}  Guard";
+        }
+
+        static string BindingLabel(InputAction action)
+        {
+            if (action.bindings.Count == 0) return action.name;
+            // Resolving a live keyboard label can access a missing X display in Linux batch runs.
+            return Application.isBatchMode ? action.bindings[0].ToDisplayString() : action.GetBindingDisplayString(0);
         }
 
         public bool Send(ushort action, bool down)
