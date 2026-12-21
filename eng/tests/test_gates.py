@@ -327,6 +327,24 @@ class GateTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertIn("4 of 5 passed", result.stdout)
 
+    def test_fixture_teardown_failure_is_reported_even_if_every_case_passed(self):
+        xml = self.project / "result.xml"
+        for outcome in ("Failed(Child)", "Passed"):
+            with self.subTest(outcome=outcome):
+                xml.write_text(
+                    f'<test-run result="{outcome}" total="1" passed="1" failed="0" skipped="0" inconclusive="0">'
+                    '<test-suite result="Failed" site="Child" fullname="Example">'
+                    '<test-suite result="Failed" site="TearDown" fullname="Example.InputTests">'
+                    '<failure><message>Settings were destroyed</message></failure>'
+                    '<test-case result="Passed" fullname="Example.InputTests.Hotkey" />'
+                    '</test-suite></test-suite></test-run>'
+                )
+                result = self.run_command(["python3", "eng/unity-test-results.py", str(xml)], self.project)
+                self.assertNotEqual(result.returncode, 0, result.stdout)
+                self.assertIn("Example.InputTests failed during TearDown", result.stdout)
+                self.assertIn("Settings were destroyed", result.stdout)
+                self.assertNotIn("Example failed", result.stdout)
+
     def test_inconclusive_case_is_reported_even_when_summary_says_skipped(self):
         result = self.studio("t", TEST_SCENARIO="inconclusive")
         self.assertNotEqual(result.returncode, 0, result.stdout)

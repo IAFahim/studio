@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using Studio.AnimationLab.Editor;
 using Unity.Entities;
 using Unity.Scenes;
 using UnityEditor;
@@ -214,6 +215,8 @@ namespace Studio.Editor
                 return;
             }
             if (time < nextFrame * shot.Seconds / StudioPreview.Frames) return;
+            if (nextFrame == 0 && target.Scene == AnimationStageBuilder.Scene)
+                AnimationStageBuilder.PlayPreview(shot.Seconds);
             DrawFrame(nextFrame++);
             if (nextFrame < StudioPreview.Frames) return;
             if (mostMoving < LeastMovingPixels) throw new InvalidOperationException("Nothing moved in the preview. Change its shot in " + StudioPreviewShots.AssetPath + ".");

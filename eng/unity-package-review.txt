@@ -1,5 +1,6 @@
 # Cross-library dependencies of the animation, input and UI integration packages.
 com.iafahim.inp.tl -> com.tl.unity
+com.sa.inbetween.sa -> com.sa.unity
 com.sa.unity -> com.sa.motion.unity
 com.sa.unity.ik -> com.sa.unity
 com.sa.unity.layers -> com.sa.unity

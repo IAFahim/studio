@@ -55,8 +55,19 @@ def describe_run(path, required):
     unresolved = [case.get("fullname", "(unnamed)") for case in cases if case.get("result") == "Inconclusive"]
     for name in unresolved[:15]:
         print(f"Inconclusive test: {name}")
+    failed_suites = [suite for suite in result.iter("test-suite") if suite.get("result", "").startswith("Failed")]
+    direct = [suite for suite in failed_suites if suite.get("site") != "Child"]
+    for suite in direct[:15]:
+        name = suite.get("fullname") or suite.get("name") or "(unnamed)"
+        site = suite.get("site")
+        phase = f" during {site}" if site else ""
+        message = (suite.findtext("failure/message") or "").strip().partition("\n")[0]
+        print(f"Test suite {name} failed{phase}" + (f": {message}" if message else ""))
     accepted = {"Passed", "Skipped", "Skipped:Ignored"}
-    return counts["passed"] > 0 and not (missing or failures or unresolved) and result.get("result") in accepted
+    if result.get("result") not in accepted:
+        print(f"NUnit reported {result.get('result', '(missing result)')}")
+        return False
+    return counts["passed"] > 0 and not (missing or failures or failed_suites or unresolved)
 
 
 if __name__ == "__main__":

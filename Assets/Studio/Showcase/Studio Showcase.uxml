@@ -4,7 +4,7 @@
         <ui:VisualElement name="card" class="card" picking-mode="Ignore">
             <ui:Label text="STUDIO" class="kicker" />
             <ui:Label text="Studio Showcase: timelines, influence, crowds, and stats" class="title" />
-            <ui:Label text="Nothing to press. It all runs on its own, and every number here is live." class="lead" />
+            <ui:Label text="The scene runs automatically. Every number updates live." class="lead" />
             <ui:VisualElement class="lib" picking-mode="Ignore">
                 <ui:Label text="tl" class="tag tag-tl" />
                 <ui:VisualElement class="body" picking-mode="Ignore">
@@ -119,7 +119,7 @@
             <ui:VisualElement class="lib dim" picking-mode="Ignore">
                 <ui:Label text="SA" class="tag tag-sa" />
                 <ui:VisualElement class="body" picking-mode="Ignore">
-                    <ui:Label text="For skeletal animation, choose Studio &gt; Demos &gt; sa-motion &gt; Clip Switcher." class="what" />
+                    <ui:Label text="Open Showcase and Crowd for animated crowds, foot placement and live body proportions." class="what" />
                     <ui:VisualElement class="numbers" picking-mode="Ignore">
                     </ui:VisualElement>
                 </ui:VisualElement>

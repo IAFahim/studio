@@ -1,6 +1,23 @@
 {
   "dependencies": {
-    "com.tl.unity": "file:../libs/tl.unity/com.tl.unity",
+    "com.bond.unity": "file:../libs/bond/packages/com.bond.unity",
+    "com.gi.entities": "file:../libs/grid-influence/unity/com.gi.entities",
+    "com.humanoid.clips": "file:../libs/humanoid-clips/com.humanoid.clips",
+    "com.iafahim.inp": "file:../libs/inp/Packages/com.iafahim.inp",
+    "com.iafahim.inp.tl": "file:../libs/inp/Packages/com.iafahim.inp.tl",
+    "com.iafahim.py": "file:../libs/py/unity/com.iafahim.py",
+    "com.sa.inbetween.sa": "file:../libs/sa-inbetween/unity/com.sa.inbetween.sa",
+    "com.sa.inbetween.sa.timeline": "file:../libs/sa-inbetween/unity/com.sa.inbetween.sa.timeline",
+    "com.sa.motion.unity": "file:../libs/sa-motion/packages/com.sa.motion.unity",
+    "com.sa.unity": "file:../libs/com.sa.unity",
+    "com.sa.unity.ik": "file:../libs/sa-motion/packages/com.sa.unity.ik",
+    "com.sa.unity.layers": "file:../libs/sa-motion/packages/com.sa.unity.layers",
+    "com.sa.unity.reactions": "file:../libs/sa-motion/packages/com.sa.unity.reactions",
+    "com.sa.unity.tl": "file:../libs/sa-motion/packages/com.sa.unity.tl",
+    "com.sv.columns": "file:../libs/sv/packages/com.sv.columns",
+    "com.sv.columns.entities": "file:../libs/sv/packages/com.sv.columns.entities",
+    "com.sv.engine": "file:../libs/sv/packages/com.sv.engine",
+    "com.sv.unity.v4": "file:../libs/sv/packages/com.sv.unity.v4",
     "com.tl.pack.clock": "file:../libs/tl/packs/Clock",
     "com.tl.pack.force": "file:../libs/tl/packs/Force",
     "com.tl.pack.influence": "file:../libs/tl/packs/Influence",
@@ -8,22 +25,8 @@
     "com.tl.pack.motion": "file:../libs/tl/packs/Motion",
     "com.tl.pack.stats": "file:../libs/tl/packs/Stats",
     "com.tl.ui": "file:../libs/tl.unity.ui/com.tl.ui",
+    "com.tl.unity": "file:../libs/tl.unity/com.tl.unity",
     "com.tl.unity.ui": "file:../libs/tl.unity.ui/com.tl.unity.ui",
-    "com.sv.engine": "file:../libs/sv/packages/com.sv.engine",
-    "com.sv.unity.v4": "file:../libs/sv/packages/com.sv.unity.v4",
-    "com.sv.columns": "file:../libs/sv/packages/com.sv.columns",
-    "com.sv.columns.entities": "file:../libs/sv/packages/com.sv.columns.entities",
-    "com.gi.entities": "file:../libs/grid-influence/unity/com.gi.entities",
-    "com.sa.motion.unity": "file:../libs/sa-motion/packages/com.sa.motion.unity",
-    "com.sa.unity": "file:../libs/com.sa.unity",
-    "com.sa.unity.ik": "file:../libs/sa-motion/packages/com.sa.unity.ik",
-    "com.sa.unity.reactions": "file:../libs/sa-motion/packages/com.sa.unity.reactions",
-    "com.sa.unity.tl": "file:../libs/sa-motion/packages/com.sa.unity.tl",
-    "com.sa.unity.layers": "file:../libs/sa-motion/packages/com.sa.unity.layers",
-    "com.bond.unity": "file:../libs/bond/packages/com.bond.unity",
-    "com.iafahim.py": "file:../libs/py/unity/com.iafahim.py",
-    "com.iafahim.inp": "file:../libs/inp/Packages/com.iafahim.inp",
-    "com.iafahim.inp.tl": "file:../libs/inp/Packages/com.iafahim.inp.tl",
     "com.unity.ide.rider": "3.1.1",
     "com.unity.ide.visualstudio": "2.0.29",
     "com.unity.inputsystem": "7.0.0",
@@ -70,8 +73,7 @@
     "com.unity.modules.vehicles": "1.0.0",
     "com.unity.modules.video": "1.0.0",
     "com.unity.modules.wind": "1.0.0",
-    "com.unity.modules.xr": "1.0.0",
-    "com.humanoid.clips": "file:../libs/humanoid-clips/com.humanoid.clips"
+    "com.unity.modules.xr": "1.0.0"
   },
   "testables": [
     "com.tl.unity",
@@ -98,6 +100,8 @@
     "com.iafahim.py",
     "com.iafahim.inp",
     "com.iafahim.inp.tl",
-    "com.humanoid.clips"
+    "com.humanoid.clips",
+    "com.sa.inbetween.sa",
+    "com.sa.inbetween.sa.timeline"
   ]
 }

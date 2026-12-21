@@ -1,0 +1,56 @@
+#phone-nav {
+    position: absolute;
+    align-items: flex-end;
+    right: 12px;
+    top: 12px;
+}
+Button {
+    background-color: #223548;
+    color: #eef6ff;
+    padding: 0 12px;
+    margin: 3px 0;
+    border-radius: 12px;
+    height: 64px;
+    border-color: #3b5267;
+    border-width: 1px;
+    font-size: 22px;
+    -unity-font-style: bold;
+}
+#open {
+    height: 56px;
+    min-width: 82px;
+    background-color: #132337;
+    border-color: #60cbbf;
+    color: #9ff5e7;
+}
+#chooser {
+    border-radius: 16px;
+    background-color: #101c2c;
+    border-width: 1px;
+    border-color: #475f75;
+    width: 310px;
+    padding: 14px;
+    margin-top: 6px;
+}
+Label {
+    margin: 5px 6px 14px;
+    font-size: 18px;
+    letter-spacing: 2px;
+    -unity-font-style: bold;
+    color: #91ddd4;
+}
+Button:hover {
+    background-color: #34546c;
+}
+Button.selected, Button:active {
+    background-color: #74dfd2;
+    color: #102532;
+}
+#tour {
+    margin-top: 14px;
+    background-color: #173c44;
+    color: #9ff5e7;
+}
+.closed {
+    display: none;
+}

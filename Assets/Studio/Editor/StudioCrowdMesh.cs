@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using Studio.AnimationLab.Editor;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -15,7 +16,10 @@ namespace Studio.Editor
         {
             foreach (var demo in demos)
                 if (demo.Package == "com.sa.unity" && demo.Title == "Showcase and Crowd" && demo.Imported)
+                {
                     Prepare(demo.Folder);
+                    AnimationStageBuilder.Build();
+                }
         }
 
         static void Prepare(string folder)
