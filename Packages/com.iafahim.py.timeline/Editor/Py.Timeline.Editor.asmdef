@@ -1,0 +1,34 @@
+{
+  "name": "Py.Timeline.Editor",
+  "rootNamespace": "Py.Timeline",
+  "references": [
+    "Py",
+    "Py.Unity",
+    "Py.Unity.Entities",
+    "Py.Unity.Authoring",
+    "Py.Character",
+    "Py.Vehicles",
+    "Py.Timeline",
+    "Tl.Core",
+    "Tl.Unity",
+    "Tl.Unity.Tracks",
+    "Unity.Entities",
+    "Unity.Entities.Hybrid",
+    "Unity.Mathematics",
+    "Unity.Transforms",
+    "Unity.Timeline",
+    "Unity.Burst",
+    "Unity.Collections",
+    "Py.Timeline.Entities",
+    "Tl.Unity.Editor",
+    "Tl.Unity.Tracks.Editor",
+    "Tl.Unity.Bake",
+    "Unity.Timeline.Editor",
+    "Unity.Scenes",
+    "Unity.Scenes.Editor"
+  ],
+  "allowUnsafeCode": true,
+  "includePlatforms": [
+    "Editor"
+  ]
+}

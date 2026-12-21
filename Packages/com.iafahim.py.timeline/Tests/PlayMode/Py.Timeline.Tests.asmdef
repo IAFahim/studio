@@ -1,0 +1,37 @@
+{
+  "name": "Py.Timeline.Tests",
+  "rootNamespace": "Py.Timeline",
+  "references": [
+    "Py",
+    "Py.Unity",
+    "Py.Unity.Entities",
+    "Py.Unity.Authoring",
+    "Py.Character",
+    "Py.Vehicles",
+    "Py.Timeline",
+    "Tl.Core",
+    "Tl.Unity",
+    "Tl.Unity.Tracks",
+    "Unity.Entities",
+    "Unity.Entities.Hybrid",
+    "Unity.Mathematics",
+    "Unity.Transforms",
+    "Unity.Timeline",
+    "Unity.Burst",
+    "Unity.Collections",
+    "Py.Timeline.Entities",
+    "Py.Timeline.Graphics",
+    "Unity.Entities.Graphics",
+    "UnityEngine.TestRunner",
+    "UnityEditor.TestRunner"
+  ],
+  "allowUnsafeCode": true,
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "nunit.framework.dll"
+  ],
+  "autoReferenced": false,
+  "defineConstraints": [
+    "UNITY_INCLUDE_TESTS"
+  ]
+}

@@ -480,7 +480,7 @@ namespace Studio.AnimationLab.Tests
         public IEnumerator SwitchingBetweenBurstAndGpuRetainsThePausedActorsAndTheirMotion()
         {
             if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null || !SystemInfo.supportsComputeShaders)
-                Assert.Ignore("This comparison reads the skin buffer.");
+                Assert.Ignore("Reading the skin buffer needs a compute-capable graphics device.");
             stage.SetCount(100);
             stage.Choose("independent");
             yield return new WaitForSeconds(.4f);
@@ -576,7 +576,7 @@ namespace Studio.AnimationLab.Tests
         [UnityTest]
         public IEnumerator AutoComparesBothLiveEnginesAndSelectingAnotherWorkloadCancelsTheTest()
         {
-            if (stage.Crowd == null) Assert.Ignore("A live engine comparison needs a GPU.");
+            if (stage.Crowd == null) Assert.Ignore("A live engine comparison needs a compute-capable graphics device.");
             using var target = new RenderTarget(stage.Camera);
             stage.SetCount(100);
             stage.Choose("auto");
@@ -704,7 +704,7 @@ namespace Studio.AnimationLab.Tests
         public IEnumerator CachedShaderAdvancesDifferentActorsAndStaysWithinEachTrack()
         {
             if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null || !SystemInfo.supportsComputeShaders)
-                Assert.Ignore("Shader readback needs a compute-capable GPU.");
+                Assert.Ignore("Shader readback needs a compute-capable graphics device.");
             stage.Choose("motion");
             yield return null;
             const int count = 65;

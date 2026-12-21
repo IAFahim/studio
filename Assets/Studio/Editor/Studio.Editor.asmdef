@@ -10,6 +10,7 @@
     "Inp",
     "Inp.Unity",
     "Inp.Unity.Editor",
+    "Py.Timeline.Editor",
     "Bond.Unity.SvLego",
     "Gi.Entities.Authoring",
     "Tl.Unity.UI",

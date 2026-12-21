@@ -36,6 +36,76 @@ namespace Studio.Editor.Tests
         public void RemoveFolder() => Directory.Delete(folder, true);
 
         [Test]
+        public void FindAMechanicAcrossLibrariesAndRestoreTheCatalog()
+        {
+            var page = new ScrollView();
+            var physics = new Label("py") { name = "studio-library" };
+            var runner = new VisualElement { name = "studio-card", userData = "Switchback  Jump onto a ferry" };
+            var joint = new VisualElement { name = "studio-card", userData = "Swing the hinge" };
+            var other = new Label("tl") { name = "studio-library" };
+            var jump = new VisualElement { name = "studio-card", userData = "Jump to marker" };
+            var info = new Label("Info") { name = "studio-library-info" };
+            page.Add(physics);
+            page.Add(runner);
+            page.Add(joint);
+            page.Add(other);
+            page.Add(jump);
+            page.Add(info);
+            Assert.That(StudioWindow.Filter(page, " jump   Py "), Is.EqualTo(1));
+            Assert.That(physics.style.display.value, Is.EqualTo(DisplayStyle.Flex));
+            Assert.That(runner.style.display.value, Is.EqualTo(DisplayStyle.Flex));
+            foreach (var hidden in new VisualElement[] { joint, other, jump, info })
+                Assert.That(hidden.style.display.value, Is.EqualTo(DisplayStyle.None));
+            Assert.That(StudioWindow.Filter(page, "jump"), Is.EqualTo(2));
+            Assert.That(StudioWindow.Filter(page, "missing"), Is.Zero);
+            Assert.That(StudioWindow.Filter(page, string.Empty), Is.EqualTo(3));
+            foreach (var child in page.Children())
+                Assert.That(child.style.display.value, Is.EqualTo(DisplayStyle.Flex));
+        }
+
+        [Test]
+        public void PhysicsTimelinesHaveOneCardAndCanOpenBeforeSetup()
+        {
+            var demos = StudioDemos.All(StudioSettings.LoadOrCreate()).Where(d => d.OpenTimeline != null).ToArray();
+            var manifest = StudioManifest.Load(".");
+            Assert.AreEqual(5, demos.Length);
+            foreach (var demo in demos)
+            {
+                var card = manifest.Find(demo.Title).Single();
+                Assert.AreEqual("py", demo.Library);
+                Assert.IsTrue(card.Playlist().First().IsVideo);
+                Assert.That(card.Playlist().Count(m => m.kind == "image"), Is.GreaterThanOrEqualTo(2));
+                if (demo.Scenes.Count > 0) Assert.AreSame(card, manifest.Match(demo.Title, demo.Scenes.Single()));
+            }
+        }
+
+        [Test]
+        public void CopyOfAPhysicsSceneKeepsItsOwnCardBesideTheOriginal()
+        {
+            var original = StudioDemos.Timelines().FirstOrDefault(t => t.exists);
+            if (!original.exists) Assert.Ignore("Build a physics Timeline demo first.");
+            var copy = AssetDatabase.GenerateUniqueAssetPath(original.stage);
+            Assert.AreNotEqual(original.stage, copy);
+            Assert.IsTrue(AssetDatabase.CopyAsset(original.stage, copy));
+            try
+            {
+                var demos = StudioDemos.All(StudioSettings.LoadOrCreate());
+                var builtIn = demos.Single(d => d.Scenes.Contains(original.stage));
+                Assert.IsNotNull(builtIn.OpenTimeline);
+                CollectionAssert.AreEqual(new[] { original.stage }, builtIn.Scenes);
+                Assert.IsFalse(demos.Any(d => d.Scenes.Contains(original.actors)));
+                var custom = demos.Single(d => d.Scenes.Contains(copy));
+                Assert.IsNull(custom.OpenTimeline);
+                Assert.AreEqual("py", custom.Library);
+                if (custom.Scenes.Count == 1) Assert.AreEqual(Path.GetFileNameWithoutExtension(copy), custom.Title);
+            }
+            finally
+            {
+                AssetDatabase.DeleteAsset(copy);
+            }
+        }
+
+        [Test]
         public void AnimationStageKeepsTheOriginalRecordingAndSampleAccessible()
         {
             const string stage = "Assets/Samples/Studio Animation/Showcase.unity";
