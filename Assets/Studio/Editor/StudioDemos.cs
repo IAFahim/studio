@@ -114,13 +114,13 @@ namespace Studio.Editor
             return demos;
         }
 
-        internal static IEnumerable<(string stage, bool exists, Action build, Action open)> Timelines()
+        internal static IEnumerable<(string stage, string actors, bool exists, Action build, Action open)> Timelines()
         {
-            yield return (PyTimelineDemo.Stage, PyTimelineDemo.IsBuilt, PyTimelineDemo.BuildMissing, PyTimelineDemo.Open);
-            yield return (PyJointDemo.Stage, PyJointDemo.IsBuilt, PyJointDemo.BuildMissing, PyJointDemo.Open);
-            yield return (PyDriveDemo.Stage, PyDriveDemo.IsBuilt, PyDriveDemo.BuildMissing, PyDriveDemo.Open);
-            yield return (PyRunnerDemo.Stage, PyRunnerDemo.IsBuilt, PyRunnerDemo.BuildMissing, PyRunnerDemo.Open);
-            yield return (PyPostDemo.Stage, PyPostDemo.IsBuilt, PyPostDemo.BuildMissing, PyPostDemo.Open);
+            yield return (PyTimelineDemo.Stage, PyTimelineDemo.Actors, PyTimelineDemo.IsBuilt, PyTimelineDemo.BuildMissing, PyTimelineDemo.Open);
+            yield return (PyJointDemo.Stage, PyJointDemo.Actors, PyJointDemo.IsBuilt, PyJointDemo.BuildMissing, PyJointDemo.Open);
+            yield return (PyDriveDemo.Stage, PyDriveDemo.Actors, PyDriveDemo.IsBuilt, PyDriveDemo.BuildMissing, PyDriveDemo.Open);
+            yield return (PyRunnerDemo.Stage, PyRunnerDemo.Actors, PyRunnerDemo.IsBuilt, PyRunnerDemo.BuildMissing, PyRunnerDemo.Open);
+            yield return (PyPostDemo.Stage, PyPostDemo.Actors, PyPostDemo.IsBuilt, PyPostDemo.BuildMissing, PyPostDemo.Open);
         }
 
         public static void SetUpAll()
@@ -599,20 +599,26 @@ namespace Studio.Editor
 
         static IEnumerable<StudioDemo> DemosOutsideSamples()
         {
-            var timelines = new HashSet<string>(Timelines().Select(t => Path.GetDirectoryName(t.stage).Replace('\\', '/')));
+            var timelines = Timelines().ToLookup(t => Path.GetDirectoryName(t.stage).Replace('\\', '/'));
             foreach (var folder in AssetDatabase.GetSubFolders("Assets"))
             {
                 if (folder == "Assets/Samples" || folder == "Assets/Studio" || folder == StudioShowcaseBuilder.Folder) continue;
-                if (timelines.Contains(folder)) continue;
                 var scenes = DemoScenes(new[] { folder });
+                foreach (var timeline in timelines[folder])
+                {
+                    scenes.Remove(timeline.stage);
+                    scenes.Remove(timeline.actors);
+                }
                 scenes.Remove("Assets/Phone/Launcher.unity");
                 if (scenes.Count == 0) continue;
+                var physicsFolder = timelines.Contains(folder);
                 var readme = Readme(Path.GetFullPath(folder));
                 yield return new StudioDemo
                 {
-                    Library = folder == StudioPyDemoBuilder.Folder ? "py" :
+                    Library = physicsFolder || folder == StudioPyDemoBuilder.Folder ? "py" :
                         folder == StudioInputLabBuilder.Folder ? "inp" : MoreDemosLibrary,
-                    Title = ObjectNames.NicifyVariableName(Path.GetFileName(folder)),
+                    Title = physicsFolder && scenes.Count == 1 ? Path.GetFileNameWithoutExtension(scenes[0]) :
+                        ObjectNames.NicifyVariableName(Path.GetFileName(folder)),
                     Description = readme == null ? "" : FirstParagraph(readme),
                     Imported = true,
                     Scenes = scenes,

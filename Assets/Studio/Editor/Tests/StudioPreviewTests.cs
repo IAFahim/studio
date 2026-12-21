@@ -80,6 +80,32 @@ namespace Studio.Editor.Tests
         }
 
         [Test]
+        public void CopyOfAPhysicsSceneKeepsItsOwnCardBesideTheOriginal()
+        {
+            var original = StudioDemos.Timelines().FirstOrDefault(t => t.exists);
+            if (!original.exists) Assert.Ignore("Build a physics Timeline demo first.");
+            var copy = AssetDatabase.GenerateUniqueAssetPath(original.stage);
+            Assert.AreNotEqual(original.stage, copy);
+            Assert.IsTrue(AssetDatabase.CopyAsset(original.stage, copy));
+            try
+            {
+                var demos = StudioDemos.All(StudioSettings.LoadOrCreate());
+                var builtIn = demos.Single(d => d.Scenes.Contains(original.stage));
+                Assert.IsNotNull(builtIn.OpenTimeline);
+                CollectionAssert.AreEqual(new[] { original.stage }, builtIn.Scenes);
+                Assert.IsFalse(demos.Any(d => d.Scenes.Contains(original.actors)));
+                var custom = demos.Single(d => d.Scenes.Contains(copy));
+                Assert.IsNull(custom.OpenTimeline);
+                Assert.AreEqual("py", custom.Library);
+                if (custom.Scenes.Count == 1) Assert.AreEqual(Path.GetFileNameWithoutExtension(copy), custom.Title);
+            }
+            finally
+            {
+                AssetDatabase.DeleteAsset(copy);
+            }
+        }
+
+        [Test]
         public void AnimationStageKeepsTheOriginalRecordingAndSampleAccessible()
         {
             const string stage = "Assets/Samples/Studio Animation/Showcase.unity";
