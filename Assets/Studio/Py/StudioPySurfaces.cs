@@ -5,6 +5,7 @@ using Py.Vehicles;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using Material = UnityEngine.Material;
+using Object = UnityEngine.Object;
 using PyMaterial = Py.Material;
 using PyPose = Py.Pose;
 using PyWorld = Py.World;
