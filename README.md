@@ -74,11 +74,11 @@ crate stays on the floor. **Studio > Build Py Surfaces Demo** puts ice, mud and 
 triangle. Crates and cars start at the same speed and stop in different places, and rubber on ice uses a material pair
 override. The **Grab settings** and **Surface settings** buttons in the Studio window open the assets.
 
-Find a player action in the [Py mechanics guide](https://github.com/IAFahim/py/blob/bcf21f381647232d396c0d6d2cf65a39698abc58/docs/MECHANICS.md) to open the corresponding C# example.
-The [multiplayer guide](https://github.com/IAFahim/py/blob/bcf21f381647232d396c0d6d2cf65a39698abc58/docs/MULTIPLAYER.md) covers delayed commands, driver changes and rewind.
-Use the [performance measurements](https://github.com/IAFahim/py/blob/bcf21f381647232d396c0d6d2cf65a39698abc58/docs/PERF.md) to choose a prediction history size.
+Find a player action in the [Py mechanics guide](https://github.com/IAFahim/py/blob/ca11998432df772aa71c304f4c698a572ff94664/docs/MECHANICS.md) to open the corresponding C# example.
+The [multiplayer guide](https://github.com/IAFahim/py/blob/ca11998432df772aa71c304f4c698a572ff94664/docs/MULTIPLAYER.md) covers delayed commands, driver changes and rewind.
+Use the [performance measurements](https://github.com/IAFahim/py/blob/ca11998432df772aa71c304f4c698a572ff94664/docs/PERF.md) to choose a prediction history size.
 
-To try the [offline Py lab](https://github.com/IAFahim/py/blob/bcf21f381647232d396c0d6d2cf65a39698abc58/docs/SHOWCASE.md), install the .NET 10 SDK and Node.js.
+To try the [offline Py lab](https://github.com/IAFahim/py/blob/ca11998432df772aa71c304f4c698a572ff94664/docs/SHOWCASE.md), install the .NET 10 SDK and Node.js.
 From the Studio checkout run `cd libs/py/tools/Py.Showcase`, `npm ci` and `npm run build`.
 Open `dist/Py-Showcase.html` in Chromium. Scrub through 21 recorded physics experiments or play the interactive examples.
 The arcade runs Py locally in WebAssembly.
