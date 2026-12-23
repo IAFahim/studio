@@ -138,21 +138,13 @@ namespace Studio.Showcase
             if (entities.Exists(data)) entities.SetComponentData(data, shown);
         }
 
-        int LeaderTick(EntityManager entities)
+        unsafe int LeaderTick(EntityManager entities)
         {
-            int count = playbacks.CalculateEntityCount();
-            if (count == 0) return 0;
-            if (count == 1)
-            {
-                var leader = playbacks.GetSingletonBuffer<Playback>(true);
-                return leader.Length > 0 ? leader[0].Tick : 0;
-            }
-
             using var playing = playbacks.ToEntityArray(Allocator.Temp);
             foreach (var entity in playing)
             {
-                var buffer = entities.GetBuffer<Playback>(entity, true);
-                if (buffer.Length > 0) return buffer[0].Tick;
+                global::Tl.Playback leader;
+                if (TimelineTicks.Read(entities, entity, &leader, 1) > 0) return leader.Tick;
             }
 
             return 0;
