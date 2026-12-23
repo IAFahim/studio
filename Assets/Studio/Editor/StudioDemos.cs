@@ -359,6 +359,19 @@ namespace Studio.Editor
                     result.Add("Could not build Py Demo. " + error.Message, true);
                 }
 
+            if (StudioPyGrabBuilder.IsBuilt)
+                result.Add("Kept the existing Py Grab Demo.");
+            else
+                try
+                {
+                    StudioPyGrabBuilder.BuildMissing();
+                    result.Add("Built Py Grab Demo.");
+                }
+                catch (Exception error)
+                {
+                    result.Add("Could not build Py Grab Demo. " + error.Message, true);
+                }
+
             if (StudioInputLabBuilder.IsBuilt)
                 result.Add("Kept the existing Input Lab.");
             else
@@ -615,7 +628,7 @@ namespace Studio.Editor
                 var readme = Readme(Path.GetFullPath(folder));
                 yield return new StudioDemo
                 {
-                    Library = physicsFolder || folder == StudioPyDemoBuilder.Folder ? "py" :
+                    Library = physicsFolder || folder == StudioPyDemoBuilder.Folder || folder == StudioPyGrabBuilder.Folder ? "py" :
                         folder == StudioInputLabBuilder.Folder ? "inp" : MoreDemosLibrary,
                     Title = physicsFolder && scenes.Count == 1 ? Path.GetFileNameWithoutExtension(scenes[0]) :
                         ObjectNames.NicifyVariableName(Path.GetFileName(folder)),

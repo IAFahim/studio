@@ -273,6 +273,8 @@ namespace Studio.Editor
                     buttons.Add(EditModeButton("Open sample", () => OpenScene(demo.SampleScene, false)));
                 if (demo.PreviousScene != null && Path.GetFileName(scene) == Path.GetFileName(demo.PreviousScene))
                     buttons.Add(EditModeButton("Open older scene", () => OpenScene(demo.PreviousScene, false)));
+                if (scene == StudioPyGrabBuilder.ScenePath)
+                    buttons.Add(EditModeButton("Grab settings", () => SelectAsset(StudioPyGrabBuilder.SettingsPath)));
                 if (scene == StudioInputLabBuilder.ScenePath)
                 {
                     buttons.Add(EditModeButton("Moves", () => SelectLabAsset("Moves.asset")));
@@ -297,12 +299,14 @@ namespace Studio.Editor
             return card;
         }
 
-        static void SelectLabAsset(string file)
+        static void SelectLabAsset(string file) => SelectAsset(StudioInputLabBuilder.Folder + "/" + file);
+
+        static void SelectAsset(string path)
         {
-            var asset = AssetDatabase.LoadMainAssetAtPath(StudioInputLabBuilder.Folder + "/" + file);
+            var asset = AssetDatabase.LoadMainAssetAtPath(path);
             if (!asset)
             {
-                Debug.LogError("Input Lab is missing " + file + ". Restore the asset before editing.");
+                Debug.LogError("Missing " + path + ". Restore the asset or rebuild the demo before editing.");
                 return;
             }
             Selection.activeObject = asset;

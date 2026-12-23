@@ -363,6 +363,13 @@
       ]
     },
     {
+      "sample": "Py Grab",
+      "scene": "Py Grab",
+      "shows": "A soft grab drags crates with a spring that has a force cap.",
+      "changes": "Light crates lift and swing toward the pointer. The 150 kg crate is heavier than the 600 N cap, so it stays on the floor.",
+      "tryIt": "Hold the left button on a crate and drag. Open Grab settings, set Max Force and Stiffness to 2,000, then press E and lift the heavy crate."
+    },
+    {
       "sample": "Bond Timeline Unit",
       "scene": "Bond Timeline Unit",
       "shows": "A single command sends a selected unit into retreat.",
