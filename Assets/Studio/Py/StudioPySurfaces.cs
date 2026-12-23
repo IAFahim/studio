@@ -102,6 +102,7 @@ namespace Studio.PyDemo
             AddWall(ref world, new Vector3(0f, 0.5f, Settings.LaneLength + 0.5f), new Vector3(width + 2f, 1f, 1f));
             AddWall(ref world, new Vector3(left - 0.5f, 0.5f, Settings.LaneLength * 0.5f), new Vector3(1f, 1f, Settings.LaneLength));
             AddWall(ref world, new Vector3(-left + 0.5f, 0.5f, Settings.LaneLength * 0.5f), new Vector3(1f, 1f, Settings.LaneLength));
+            AddWall(ref world, new Vector3(0f, 0.5f, -0.5f), new Vector3(width + 2f, 1f, 1f));
 
             var launch = new V3(0f, 0f, Settings.LaunchSpeed);
             crateBodies = new int[lanes * kinds];
@@ -221,7 +222,9 @@ namespace Studio.PyDemo
                 var body = sim.World.AddDynamic(chassis, new PyPose(Q.Identity, ToPy(start)), VehiclePresets.CarMass, new Filter(BodyLayer, ~0u));
                 sim.World.MotionRef(body).CenterOfMass = new PyPose(Q.Identity, VehiclePresets.CarCenterOfMass);
                 sim.World.MotionRef(body).Linear = launch;
-                sim.AddCar(body, VehiclePresets.Car(0, tableStart), wheels);
+                var spec = VehiclePresets.Car(0, tableStart);
+                spec.SwapThrottleAndBrakeInReverse = false;
+                sim.AddCar(body, spec, wheels);
                 sim.Inputs.Ptr[lane] = new VehicleInput { Brake = Settings.CarBrake };
                 carBodies[lane] = body;
 
