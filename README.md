@@ -68,6 +68,12 @@ replay** (or **R**) puts every body back and replays your pushes, and the panel 
 the same bits. Every object with a **Py Body** component under the **Py Demo** object is simulated: its shape is sized
 by its scale, and a Mass of 0 makes it static, so you can duplicate, move and retune bodies with no code.
 
+Two more py demos keep every number in a settings asset. **Studio > Build Py Grab Demo** lets you hold the left mouse
+button on a crate and drag it with a soft spring. The spring has a force cap, so the light crates lift and the 150 kg
+crate stays on the floor. **Studio > Build Py Surfaces Demo** puts ice, mud and grass into one py mesh, one surface per
+triangle. Crates and cars start at the same speed and stop in different places, and rubber on ice uses a material pair
+override. The **Grab settings** and **Surface settings** buttons in the Studio window open the assets.
+
 Find a player action in the [Py mechanics guide](https://github.com/IAFahim/py/blob/bcf21f381647232d396c0d6d2cf65a39698abc58/docs/MECHANICS.md) to open the corresponding C# example.
 The [multiplayer guide](https://github.com/IAFahim/py/blob/bcf21f381647232d396c0d6d2cf65a39698abc58/docs/MULTIPLAYER.md) covers delayed commands, driver changes and rewind.
 Use the [performance measurements](https://github.com/IAFahim/py/blob/bcf21f381647232d396c0d6d2cf65a39698abc58/docs/PERF.md) to choose a prediction history size.
