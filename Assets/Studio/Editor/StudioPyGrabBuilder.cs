@@ -1,13 +1,9 @@
-using System;
 using System.IO;
-using System.Linq;
 using Studio.PyDemo;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
-using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
-using Object = UnityEngine.Object;
 
 namespace Studio.Editor
 {
@@ -18,8 +14,6 @@ namespace Studio.Editor
         public const string SettingsPath = Folder + "/Grab Settings.asset";
         public const string BuildMenu = "Studio/Build Py Grab Demo";
         const string RebuildMenu = "Studio/Rebuild Py Grab Demo...";
-        const string ReadmePath = Folder + "/README.md";
-        const string ActionsPath = "Assets/InputSystem_Actions.inputactions";
 
         const string Readme =
             "# Py Grab\n\n" +
@@ -70,63 +64,21 @@ namespace Studio.Editor
 
         static void BuildScene()
         {
-            if (!AssetDatabase.IsValidFolder(Folder)) AssetDatabase.CreateFolder("Assets", Path.GetFileName(Folder));
-            if (!File.Exists(ReadmePath))
+            StudioDemoAssets.MakeFolder(Folder, Readme);
+            var settings = StudioDemoAssets.LoadOrCreate<StudioPyGrabSettings>(SettingsPath, "Py Grab", fresh =>
             {
-                File.WriteAllText(ReadmePath, Readme);
-                AssetDatabase.ImportAsset(ReadmePath);
-            }
-
-            var settings = LoadOrCreateSettings();
-            var scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
-            Camera view = null;
-            foreach (var root in scene.GetRootGameObjects())
-                if (root.TryGetComponent<Camera>(out var camera)) view = camera;
+                fresh.CrateMaterial = StudioDemoAssets.LoadOrCreateMaterial(Folder, "Crate", Color.white);
+                fresh.FloorMaterial = StudioDemoAssets.LoadOrCreateMaterial(Folder, "Floor", new Color(0.32f, 0.34f, 0.38f));
+                fresh.Point = StudioDemoAssets.ActionReference("UI", "Point");
+                fresh.Press = StudioDemoAssets.ActionReference("UI", "Click");
+                fresh.PutBack = StudioDemoAssets.ActionReference("Player", "Interact");
+            });
+            var view = StudioDemoAssets.NewScene(out var scene);
             var demo = new GameObject("Py Grab").AddComponent<StudioPyGrab>();
             demo.Settings = settings;
             demo.View = view;
             demo.PlaceCamera();
-            if (!EditorSceneManager.SaveScene(scene, ScenePath))
-                throw new InvalidOperationException("Could not save " + ScenePath + ".");
-        }
-
-        static StudioPyGrabSettings LoadOrCreateSettings()
-        {
-            var settings = AssetDatabase.LoadAssetAtPath<StudioPyGrabSettings>(SettingsPath);
-            if (settings != null) return settings;
-            if (File.Exists(SettingsPath))
-                throw new InvalidOperationException(SettingsPath + " is not a Py Grab settings asset. Move it away, then build again.");
-            settings = ScriptableObject.CreateInstance<StudioPyGrabSettings>();
-            settings.CrateMaterial = LoadOrCreateMaterial("Crate", Color.white);
-            settings.FloorMaterial = LoadOrCreateMaterial("Floor", new Color(0.32f, 0.34f, 0.38f));
-            var actions = AssetDatabase.LoadAllAssetsAtPath(ActionsPath).OfType<InputActionReference>().ToArray();
-            settings.Point = Action(actions, "UI", "Point");
-            settings.Press = Action(actions, "UI", "Click");
-            settings.PutBack = Action(actions, "Player", "Interact");
-            AssetDatabase.CreateAsset(settings, SettingsPath);
-            AssetDatabase.SaveAssets();
-            return settings;
-        }
-
-        internal static InputActionReference Action(InputActionReference[] actions, string map, string name)
-        {
-            var found = actions.FirstOrDefault(reference => reference.action != null
-                && reference.action.actionMap != null && reference.action.actionMap.name == map && reference.action.name == name);
-            if (found == null)
-                throw new InvalidOperationException("Missing " + map + "/" + name + " in " + ActionsPath + ". Restore the action, then build again.");
-            return found;
-        }
-
-        static Material LoadOrCreateMaterial(string name, Color color)
-        {
-            var path = Folder + "/" + name + ".mat";
-            var existing = AssetDatabase.LoadAssetAtPath<Material>(path);
-            if (existing != null) return existing;
-            var probe = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            var material = new Material(probe.GetComponent<MeshRenderer>().sharedMaterial) { name = name, color = color };
-            Object.DestroyImmediate(probe);
-            AssetDatabase.CreateAsset(material, path);
-            return material;
+            StudioDemoAssets.Save(scene, ScenePath);
         }
     }
 }
