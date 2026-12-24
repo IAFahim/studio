@@ -223,6 +223,18 @@ Explore [all five Timeline demos and the steps to create a physics clip](https:/
 
 [Playground assets and input](https://github.com/IAFahim/py/tree/main/unity/com.iafahim.py/Samples~/Playground)
 
+## py · Lift crates with a soft grab
+
+1. Choose **Studio > Build Py Grab Demo** and press **Play**. Hold the left mouse button on a crate and drag it. The light crates lift and swing toward the pointer. The heavy crate slides but stays on the floor, and the panel says why: its weight is above the grab's force cap.
+2. Stop Play. In the Studio window, open **Studio > Demos > py > Py Grab** and press **Grab settings**. Set **Max Force** and **Stiffness** to `2000`. Press **Play** and drag the heavy crate. It lifts now.
+3. Under **Crates**, change a crate's **Mass**, **Size** or **Position**, or add a crate. Press **Put crates back (E)** in Play mode to rebuild the crates from the asset.
+
+## py · Give each surface its own grip
+
+1. Choose **Studio > Build Py Surfaces Demo** and press **Play**. Three lanes of one py mesh hold ice, mud and grass. A wood crate, a rubber crate and a braking car start down each lane at the same speed. The wood crate slides furthest on ice, and the car on ice stops last. The panel lists how far each one went.
+2. Stop Play and press **Surface settings** on the Studio window card. Rubber on ice is an entry under **Pairs**. Delete it, then press **Play** or **Launch again (Space)**. The rubber crate now slides on the ice as well.
+3. Change a surface's **Friction** or **Tyre Grip**, or add a fourth surface. Every lane is rebuilt from the asset when the demo launches.
+
 ## needle-cs · Turn a typed order into an action
 
 1. Open `libs/needle-cs/unity/NeedleDemo` as a separate project in Unity Hub. For the model and optional voice files, run `bash tools/fetch.sh` from `libs/needle-cs`. In the NeedleDemo Editor choose **Tools > Needle > Set Up Demo Files** and select `libs/needle-cs/ref`. The typed demo needs `needle3.cact` in the project's `Assets/StreamingAssets`.

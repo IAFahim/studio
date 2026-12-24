@@ -97,6 +97,13 @@ run_gate() {
   fi
 
   : > "$out/new-meta.txt"
+  git -C "$project" ls-files -z --others --exclude-standard -- '*.meta' > "$out/meta-list"
+  while IFS= read -r -d '' file; do
+    [ ! -L "$project/$file" ] || fail "Generated metadata is a symlink: $file"
+    mkdir -p "$out/meta/$(dirname "$file")"
+    cp "$project/$file" "$out/meta/$file"
+    printf '%s\n' "$file" >> "$out/new-meta.txt"
+  done < "$out/meta-list"
   for path in "${!pins[@]}"; do
     git -C "$project/$path" ls-files -z --others --exclude-standard -- '*.meta' > "$out/meta-list"
     while IFS= read -r -d '' file; do

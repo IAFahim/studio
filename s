@@ -479,6 +479,8 @@ run_tests() {
         Inp.UnityHost.Tests.StarterTests.StarterCreatesLinkedAssetsAndKeepsDesignerEdits
         Studio.MotionMatching.Tests.StudioWalkProgramTests.SeveralWholeCyclesPreserveTheCurrentStepsElapsedTime
         Studio.MotionMatching.Tests.StudioWalkProgramTests.ACorruptClockRecoversOnTheNextUpdate
+        Studio.Editor.Tests.StudioPyDemoListTests.PyGrabAndPySurfacesAreListedUnderPyWithTheirCards
+        Studio.Editor.Tests.StudioBondElementsListTests.SetUpAllDemosBuildsTheElementsPlaygroundAndTheWindowShowsItsCard
       )
     elif [ "$mode" = PlayMode ] && [ "$require_showcase" = 1 ]; then
       required=(
@@ -488,6 +490,9 @@ run_tests() {
         Studio.Showcase.Tests.MotionMatchingPlaybackTests.TheMotionMatchingDemoPlaysEveryRequestedGait
         Studio.Showcase.Tests.StudioShowcaseTests.EveryLibraryRunsTogether
         Studio.Showcase.Tests.StudioShowcaseTests.ThePanelDrawsTheLiveNumbers
+        Studio.Showcase.Tests.StudioPyGrabTests.TheBuiltSceneGrabsWithItsSettingsAsset
+        Studio.Showcase.Tests.StudioPySurfacesTests.TheBuiltSceneRunsWithItsSettingsAsset
+        Studio.Showcase.Tests.StudioBondElementsTests.TheBuiltPlaygroundSpreadsFireAndKeepsTheSoakedCrateWet
         Bond.Unity.Sv.Tl.Tests.PlayMode.BondTimelineUnitPlayModeTests.ARulePlaysTheDesignersTimelineInTheRealSceneAndRewindPutsItBack
       )
     fi
@@ -713,10 +718,11 @@ needle_reference() {
   bash tools/fetch.sh && "${python[@]}" -m venv "$venv" || return 1
   venv_python="$venv/bin/python"
   if [ -x "$venv/Scripts/python.exe" ]; then venv_python="$venv/Scripts/python.exe"; fi
-  "$venv_python" -m pip install -q numpy sentencepiece soxr &&
+  "$venv_python" -m pip install -q numpy sentencepiece soxr onnxruntime &&
     "$venv_python" tools/golden.py 40 &&
     "$venv_python" tools/golden_confidence.py &&
-    "$venv_python" tools/golden_whistle.py
+    "$venv_python" tools/golden_whistle.py &&
+    "$venv_python" tools/golden_tts.py
 }
 
 net() {
@@ -737,7 +743,8 @@ net() {
   net_step sa-motion sa-motion bash eng/verify.sh --no-unity
   net_step py py sh -c 'dotnet build py.slnx -c Release && dotnet test py.slnx -c Release --no-build && dotnet test tests/Py.Tests -c Release -p:PyNetStandard=true'
   net_step inp inp sh -c 'dotnet build inp.slnx -c Release -warnaserror -p:NuGetAudit=false && dotnet test inp.slnx -c Release --no-build && dotnet run --project samples/Standalone -c Release --no-build && dotnet run --project samples/Studio -c Release -p:NuGetAudit=false'
-  if [ ! -f "$ROOT/libs/needle-cs/ref/golden/whistle/test/meta.json" ] || [ ! -f "$ROOT/libs/needle-cs/ref/golden/golden.json" ]; then
+  if [ ! -f "$ROOT/libs/needle-cs/ref/golden/whistle/test/meta.json" ] || [ ! -f "$ROOT/libs/needle-cs/ref/golden/golden.json" ] ||
+    [ ! -f "$ROOT/libs/needle-cs/ref/golden/tts/golden.json" ]; then
     echo "    needle-cs makes its reference answers once with Python (15-25 minutes)"
     net_step needle-cs-ref needle-cs needle_reference "$OUT/needle-venv"
   fi

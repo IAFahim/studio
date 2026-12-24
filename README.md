@@ -68,11 +68,17 @@ replay** (or **R**) puts every body back and replays your pushes, and the panel 
 the same bits. Every object with a **Py Body** component under the **Py Demo** object is simulated: its shape is sized
 by its scale, and a Mass of 0 makes it static, so you can duplicate, move and retune bodies with no code.
 
-Find a player action in the [Py mechanics guide](https://github.com/IAFahim/py/blob/bcf21f381647232d396c0d6d2cf65a39698abc58/docs/MECHANICS.md) to open the corresponding C# example.
-The [multiplayer guide](https://github.com/IAFahim/py/blob/bcf21f381647232d396c0d6d2cf65a39698abc58/docs/MULTIPLAYER.md) covers delayed commands, driver changes and rewind.
-Use the [performance measurements](https://github.com/IAFahim/py/blob/bcf21f381647232d396c0d6d2cf65a39698abc58/docs/PERF.md) to choose a prediction history size.
+Two more py demos keep every number in a settings asset. **Studio > Build Py Grab Demo** lets you hold the left mouse
+button on a crate and drag it with a soft spring. The spring has a force cap, so the light crates lift and the 150 kg
+crate stays on the floor. **Studio > Build Py Surfaces Demo** puts ice, mud and grass into one py mesh, one surface per
+triangle. Crates and cars start at the same speed and stop in different places, and rubber on ice uses a material pair
+override. The **Grab settings** and **Surface settings** buttons in the Studio window open the assets.
 
-To try the [offline Py lab](https://github.com/IAFahim/py/blob/bcf21f381647232d396c0d6d2cf65a39698abc58/docs/SHOWCASE.md), install the .NET 10 SDK and Node.js.
+Find a player action in the [Py mechanics guide](https://github.com/IAFahim/py/blob/85a004db48b5b10860ac6f32a6ef968c2a28006f/docs/MECHANICS.md) to open the corresponding C# example.
+The [multiplayer guide](https://github.com/IAFahim/py/blob/85a004db48b5b10860ac6f32a6ef968c2a28006f/docs/MULTIPLAYER.md) covers delayed commands, driver changes and rewind.
+Use the [performance measurements](https://github.com/IAFahim/py/blob/85a004db48b5b10860ac6f32a6ef968c2a28006f/docs/PERF.md) to choose a prediction history size.
+
+To try the [offline Py lab](https://github.com/IAFahim/py/blob/85a004db48b5b10860ac6f32a6ef968c2a28006f/docs/SHOWCASE.md), install the .NET 10 SDK and Node.js.
 From the Studio checkout run `cd libs/py/tools/Py.Showcase`, `npm ci` and `npm run build`.
 Open `dist/Py-Showcase.html` in Chromium. Scrub through 21 recorded physics experiments or play the interactive examples.
 The arcade runs Py locally in WebAssembly.
@@ -91,6 +97,14 @@ For the Gi samples, `Field` marks live simulation data on the recording. Read sh
 **Reset Sample...** on an imported sample to replace it with the package version. To regenerate the Showcase,
 choose **Studio > Rebuild Showcase...** and save the scene when you want to keep the changes.
 Run custom builders listed in **Studio > Settings > More Builders** from their own menus in Unity.
+
+Set Up All Demos also runs **Bond > Elements > Build Elements Playground**, which saves `Assets/BondElements`. In the
+playground a torch lights the field and the fire spreads with the wind, so the crate downwind burns before the closer
+crate upwind. When the dry grass has burned out, the wet shore tiles survive and the soaked crate is still wet. A
+strike charges the fence posts and the wet pond tiles. Every value lives in the materials, tuning and world assets
+next to the scene, and the
+[elements guide](https://github.com/IAFahim/bond/blob/d014d45addeda21301d21b240a75880620767e81/docs/ELEMENTS.md)
+explains each one.
 
 When upgrading an older checkout, **Studio > Set Up All Demos** can refresh known, unmodified copies of the
 Clip Switcher and Reactions control scripts. It preserves edited copies. Run it in the Editor before the CLI

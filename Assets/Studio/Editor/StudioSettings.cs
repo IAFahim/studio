@@ -7,8 +7,9 @@ namespace Studio.Editor
     public sealed class StudioSettings : ScriptableObject
     {
         public const string AssetPath = "Assets/Studio/Studio Settings.asset";
-        const int CurrentVersion = 2;
+        const int CurrentVersion = 3;
         internal const string TimelineUnitBuilder = "Bond/Build Timeline Unit Playground";
+        internal const string ElementsBuilder = "Bond/Elements/Build Elements Playground";
         const string UalReactionsBuilder = "Tools/SA/Build Reactions Demo (UAL)";
 
         [Tooltip("Samples that Set Up All Demos does not import, written as package name / sample name. Leave out samples that build players, and tl's own Demo hub, because this window is the hub.")]
@@ -34,6 +35,7 @@ namespace Studio.Editor
             "Bond/Build Sv Lego Playground",
             "Bond/Build Influence Playground",
             TimelineUnitBuilder,
+            ElementsBuilder,
         };
 
         [SerializeField, HideInInspector] int version;
@@ -59,6 +61,7 @@ namespace Studio.Editor
             if (version >= CurrentVersion) return;
             if (version < 1) MenuItemsNeverRun.Remove(UalReactionsBuilder);
             if (!MoreBuilders.Contains(TimelineUnitBuilder)) MoreBuilders.Add(TimelineUnitBuilder);
+            if (!MoreBuilders.Contains(ElementsBuilder)) MoreBuilders.Add(ElementsBuilder);
             version = CurrentVersion;
             EditorUtility.SetDirty(this);
             AssetDatabase.SaveAssetIfDirty(this);

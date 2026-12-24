@@ -2,7 +2,9 @@
   "name": "Studio.PyDemo",
   "rootNamespace": "Studio.PyDemo",
   "references": [
-    "Py"
+    "Py",
+    "Py.Vehicles",
+    "Unity.InputSystem"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],

@@ -363,6 +363,20 @@
       ]
     },
     {
+      "sample": "Py Grab",
+      "scene": "Py Grab",
+      "shows": "A soft grab drags crates with a spring that has a force cap.",
+      "changes": "Light crates lift and swing toward the pointer. The 150 kg crate is heavier than the 600 N cap, so it stays on the floor.",
+      "tryIt": "Hold the left button on a crate and drag. Open Grab settings, set Max Force and Stiffness to 2,000, then press E and lift the heavy crate."
+    },
+    {
+      "sample": "Py Surfaces",
+      "scene": "Py Surfaces",
+      "shows": "One py mesh with ice, mud and grass lanes, where each triangle names its surface.",
+      "changes": "Crates and cars start at the same speed. Wood slides far on ice and stops quickly in mud. Rubber on ice uses a pair override, so it stops fast. The cars brake worst on ice because their tyres keep less grip there.",
+      "tryIt": "Press Space to launch everything again. Open Surface settings, delete the Ice and Rubber entry under Pairs, then press Space: the rubber crate slides on the ice as well."
+    },
+    {
       "sample": "Bond Timeline Unit",
       "scene": "Bond Timeline Unit",
       "shows": "A single command sends a selected unit into retreat.",
@@ -515,6 +529,13 @@
           "title": "Still"
         }
       ]
+    },
+    {
+      "sample": "Bond Elements",
+      "scene": "ElementsPlayground",
+      "shows": "Fire, frost, water and charge as bond rules over sv, Gi fields and py bodies, all on the fixed tick.",
+      "changes": "A torch lights the field and the crate downwind burns before the closer one upwind. The fire thaws the frosty crate, and a strike charges the fence posts and the wet pond tiles.",
+      "tryIt": "Press Play and watch the fire spread from the torch, then the strike reach the fence and the pond. The elements guide in bond's docs explains each tuning value."
     },
     {
       "sample": "Motion Matching Demo",

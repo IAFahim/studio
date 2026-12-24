@@ -359,6 +359,32 @@ namespace Studio.Editor
                     result.Add("Could not build Py Demo. " + error.Message, true);
                 }
 
+            if (StudioPyGrabBuilder.IsBuilt)
+                result.Add("Kept the existing Py Grab Demo.");
+            else
+                try
+                {
+                    StudioPyGrabBuilder.BuildMissing();
+                    result.Add("Built Py Grab Demo.");
+                }
+                catch (Exception error)
+                {
+                    result.Add("Could not build Py Grab Demo. " + error.Message, true);
+                }
+
+            if (StudioPySurfacesBuilder.IsBuilt)
+                result.Add("Kept the existing Py Surfaces Demo.");
+            else
+                try
+                {
+                    StudioPySurfacesBuilder.BuildMissing();
+                    result.Add("Built Py Surfaces Demo.");
+                }
+                catch (Exception error)
+                {
+                    result.Add("Could not build Py Surfaces Demo. " + error.Message, true);
+                }
+
             if (StudioInputLabBuilder.IsBuilt)
                 result.Add("Kept the existing Input Lab.");
             else
@@ -430,6 +456,8 @@ namespace Studio.Editor
                     return new[] { "Assets/BondPlayground/BondPlayground.unity", "Assets/BondPlayground/BondShowcaseTimeline.playable" };
                 case StudioShowcaseBuilder.SvBuildMenu:
                     return new[] { "Assets/BondSvPlayground/BondSvPlayground.unity", "Assets/BondSvPlaygroundWords/BondSvPlaygroundWords.unity" };
+                case StudioSettings.ElementsBuilder:
+                    return new[] { "Assets/BondElements/ElementsPlayground.unity" };
                 case StudioSettings.TimelineUnitBuilder:
                     return new[]
                     {
@@ -615,7 +643,7 @@ namespace Studio.Editor
                 var readme = Readme(Path.GetFullPath(folder));
                 yield return new StudioDemo
                 {
-                    Library = physicsFolder || folder == StudioPyDemoBuilder.Folder ? "py" :
+                    Library = physicsFolder || folder == StudioPyDemoBuilder.Folder || folder == StudioPyGrabBuilder.Folder || folder == StudioPySurfacesBuilder.Folder ? "py" :
                         folder == StudioInputLabBuilder.Folder ? "inp" : MoreDemosLibrary,
                     Title = physicsFolder && scenes.Count == 1 ? Path.GetFileNameWithoutExtension(scenes[0]) :
                         ObjectNames.NicifyVariableName(Path.GetFileName(folder)),

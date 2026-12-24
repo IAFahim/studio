@@ -12,6 +12,10 @@
     "Inp.Unity",
     "Unity.InputSystem",
     "Bond.Unity.InfluencePlayground",
+    "Bond.Unity.Elements",
+    "Bond.Core",
+    "Sv.Columns",
+    "Py",
     "Tl.Unity.UI",
     "Unity.Entities",
     "Unity.Collections",
@@ -25,7 +29,8 @@
   "precompiledReferences": [
     "nunit.framework.dll",
     "SA.Animation.dll",
-    "SA.Motion.dll"
+    "SA.Motion.dll",
+    "Gi.dll"
   ],
   "autoReferenced": false,
   "defineConstraints": [
