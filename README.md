@@ -98,6 +98,13 @@ For the Gi samples, `Field` marks live simulation data on the recording. Read sh
 choose **Studio > Rebuild Showcase...** and save the scene when you want to keep the changes.
 Run custom builders listed in **Studio > Settings > More Builders** from their own menus in Unity.
 
+Set Up All Demos also runs **Bond > Elements > Build Elements Playground**, which saves `Assets/BondElements`. In the
+playground a torch lights the field and the fire spreads with the wind, so the crate downwind burns before the closer
+crate upwind. The soaked crate stays wet and does not burn, and a strike charges the fence posts and the wet pond
+tiles. Every value lives in the materials, tuning and world assets next to the scene, and the
+[elements guide](https://github.com/IAFahim/bond/blob/6c3a9291f0ba864a58b842897880c0f29c106e3a/docs/ELEMENTS.md)
+explains each one.
+
 When upgrading an older checkout, **Studio > Set Up All Demos** can refresh known, unmodified copies of the
 Clip Switcher and Reactions control scripts. It preserves edited copies. Run it in the Editor before the CLI
 checks if those scripts came from an older package.

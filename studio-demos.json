@@ -531,6 +531,13 @@
       ]
     },
     {
+      "sample": "Bond Elements",
+      "scene": "ElementsPlayground",
+      "shows": "Fire, frost, water and charge as bond rules over sv, Gi fields and py bodies, all on the fixed tick.",
+      "changes": "A torch lights the field and the crate downwind burns before the closer one upwind. The fire thaws the frosty crate, and a strike charges the fence posts and the wet pond tiles.",
+      "tryIt": "Press Play and watch the fire spread from the torch, then the strike reach the fence and the pond. The elements guide in bond's docs explains each tuning value."
+    },
+    {
       "sample": "Motion Matching Demo",
       "scene": "Motion Matching Demo",
       "shows": "A character changes speed from a standstill to a run.",

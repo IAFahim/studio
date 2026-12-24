@@ -456,6 +456,8 @@ namespace Studio.Editor
                     return new[] { "Assets/BondPlayground/BondPlayground.unity", "Assets/BondPlayground/BondShowcaseTimeline.playable" };
                 case StudioShowcaseBuilder.SvBuildMenu:
                     return new[] { "Assets/BondSvPlayground/BondSvPlayground.unity", "Assets/BondSvPlaygroundWords/BondSvPlaygroundWords.unity" };
+                case StudioSettings.ElementsBuilder:
+                    return new[] { "Assets/BondElements/ElementsPlayground.unity" };
                 case StudioSettings.TimelineUnitBuilder:
                     return new[]
                     {
