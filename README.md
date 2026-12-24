@@ -68,11 +68,11 @@ replay** (or **R**) puts every body back and replays your pushes, and the panel 
 the same bits. Every object with a **Py Body** component under the **Py Demo** object is simulated: its shape is sized
 by its scale, and a Mass of 0 makes it static, so you can duplicate, move and retune bodies with no code.
 
-Find a player action in the [Py mechanics guide](https://github.com/IAFahim/py/blob/bcf21f381647232d396c0d6d2cf65a39698abc58/docs/MECHANICS.md) to open the corresponding C# example.
-The [multiplayer guide](https://github.com/IAFahim/py/blob/bcf21f381647232d396c0d6d2cf65a39698abc58/docs/MULTIPLAYER.md) covers delayed commands, driver changes and rewind.
-Use the [performance measurements](https://github.com/IAFahim/py/blob/bcf21f381647232d396c0d6d2cf65a39698abc58/docs/PERF.md) to choose a prediction history size.
+Find a player action in the [Py mechanics guide](https://github.com/IAFahim/py/blob/0161e3f88b00315c3aa3796ac654d02aa666d23c/docs/MECHANICS.md) to open the corresponding C# example.
+The [multiplayer guide](https://github.com/IAFahim/py/blob/0161e3f88b00315c3aa3796ac654d02aa666d23c/docs/MULTIPLAYER.md) covers delayed commands, driver changes and rewind.
+Use the [performance measurements](https://github.com/IAFahim/py/blob/0161e3f88b00315c3aa3796ac654d02aa666d23c/docs/PERF.md) to choose a prediction history size.
 
-To try the [offline Py lab](https://github.com/IAFahim/py/blob/bcf21f381647232d396c0d6d2cf65a39698abc58/docs/SHOWCASE.md), install the .NET 10 SDK and Node.js.
+To try the [offline Py lab](https://github.com/IAFahim/py/blob/0161e3f88b00315c3aa3796ac654d02aa666d23c/docs/SHOWCASE.md), install the .NET 10 SDK and Node.js.
 From the Studio checkout run `cd libs/py/tools/Py.Showcase`, `npm ci` and `npm run build`.
 Open `dist/Py-Showcase.html` in Chromium. Scrub through 21 recorded physics experiments or play the interactive examples.
 The arcade runs Py locally in WebAssembly.
