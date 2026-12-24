@@ -74,11 +74,11 @@ crate stays on the floor. **Studio > Build Py Surfaces Demo** puts ice, mud and 
 triangle. Crates and cars start at the same speed and stop in different places, and rubber on ice uses a material pair
 override. The **Grab settings** and **Surface settings** buttons in the Studio window open the assets.
 
-Find a player action in the [Py mechanics guide](https://github.com/IAFahim/py/blob/d0484be53d6e66e3688b0ce1315f7bbc699c27f4/docs/MECHANICS.md) to open the corresponding C# example.
-The [multiplayer guide](https://github.com/IAFahim/py/blob/d0484be53d6e66e3688b0ce1315f7bbc699c27f4/docs/MULTIPLAYER.md) covers delayed commands, driver changes and rewind.
-Use the [performance measurements](https://github.com/IAFahim/py/blob/d0484be53d6e66e3688b0ce1315f7bbc699c27f4/docs/PERF.md) to choose a prediction history size.
+Find a player action in the [Py mechanics guide](https://github.com/IAFahim/py/blob/85a004db48b5b10860ac6f32a6ef968c2a28006f/docs/MECHANICS.md) to open the corresponding C# example.
+The [multiplayer guide](https://github.com/IAFahim/py/blob/85a004db48b5b10860ac6f32a6ef968c2a28006f/docs/MULTIPLAYER.md) covers delayed commands, driver changes and rewind.
+Use the [performance measurements](https://github.com/IAFahim/py/blob/85a004db48b5b10860ac6f32a6ef968c2a28006f/docs/PERF.md) to choose a prediction history size.
 
-To try the [offline Py lab](https://github.com/IAFahim/py/blob/d0484be53d6e66e3688b0ce1315f7bbc699c27f4/docs/SHOWCASE.md), install the .NET 10 SDK and Node.js.
+To try the [offline Py lab](https://github.com/IAFahim/py/blob/85a004db48b5b10860ac6f32a6ef968c2a28006f/docs/SHOWCASE.md), install the .NET 10 SDK and Node.js.
 From the Studio checkout run `cd libs/py/tools/Py.Showcase`, `npm ci` and `npm run build`.
 Open `dist/Py-Showcase.html` in Chromium. Scrub through 21 recorded physics experiments or play the interactive examples.
 The arcade runs Py locally in WebAssembly.
@@ -100,9 +100,10 @@ Run custom builders listed in **Studio > Settings > More Builders** from their o
 
 Set Up All Demos also runs **Bond > Elements > Build Elements Playground**, which saves `Assets/BondElements`. In the
 playground a torch lights the field and the fire spreads with the wind, so the crate downwind burns before the closer
-crate upwind. The soaked crate stays wet and does not burn, and a strike charges the fence posts and the wet pond
-tiles. Every value lives in the materials, tuning and world assets next to the scene, and the
-[elements guide](https://github.com/IAFahim/bond/blob/6c3a9291f0ba864a58b842897880c0f29c106e3a/docs/ELEMENTS.md)
+crate upwind. When the dry grass has burned out, the wet shore tiles survive and the soaked crate is still wet. A
+strike charges the fence posts and the wet pond tiles. Every value lives in the materials, tuning and world assets
+next to the scene, and the
+[elements guide](https://github.com/IAFahim/bond/blob/84b1708c4b75563687655654c9b39dd9c27d5c0c/docs/ELEMENTS.md)
 explains each one.
 
 When upgrading an older checkout, **Studio > Set Up All Demos** can refresh known, unmodified copies of the
