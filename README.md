@@ -103,7 +103,7 @@ playground a torch lights the field and the fire spreads with the wind, so the c
 crate upwind. When the dry grass has burned out, the wet shore tiles survive and the soaked crate is still wet. A
 strike charges the fence posts and the wet pond tiles. Every value lives in the materials, tuning and world assets
 next to the scene, and the
-[elements guide](https://github.com/IAFahim/bond/blob/84b1708c4b75563687655654c9b39dd9c27d5c0c/docs/ELEMENTS.md)
+[elements guide](https://github.com/IAFahim/bond/blob/843f7752a50f30505b2e894f3b61b8a2b90b3b39/docs/ELEMENTS.md)
 explains each one.
 
 When upgrading an older checkout, **Studio > Set Up All Demos** can refresh known, unmodified copies of the
