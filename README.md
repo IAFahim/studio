@@ -12,6 +12,30 @@ Most games need the same things, like health, animation, physics, menus and crow
 - **Change them.** Type a new number in Unity and see what happens. You don't have to write any code, and if you break a demo, you can reset it.
 - **Use the libraries in your own game.** Each one has its own page that shows how to add it.
 
+## Contents
+
+This page is all of Studio's documentation. Start at the top if you're new, or jump to what you need.
+
+- [Start here, without code](#designers-start-here-no-code)
+- [The libraries](#the-libraries)
+- [The demos](#the-demos)
+  - [Studio Showcase](#studio-showcase) and [five physics scenes](#five-physics-scenes)
+  - [Timelines](#tlunity-timelines), [menus and screens](#tlunityui-menus-and-screens), [health and damage](#sv-health-and-damage), [crowds and guards](#grid-influence-crowds-and-guards)
+  - [Game rules](#bond-game-rules), [character animation](#character-animation), [physics](#py-physics), [buttons and combos](#inp-buttons-and-combos), [typed orders](#needle-cs-typed-orders)
+- [Something not working?](#something-not-working)
+- [Change a demo](#change-a-demo)
+- [Build your own scene](#build-your-own-scene)
+  - [A physics scene](#build-a-physics-scene), [a crowd that runs away](#make-a-crowd-run-away), [four smaller things](#four-smaller-things-to-build)
+- [Use the libraries without Unity](#use-the-libraries-without-unity)
+  - [Export a demo's settings as JSON](#export-a-demos-settings-as-json), [a guard that blocks two hits](#a-guard-that-blocks-two-hits), [a physics scene on a server](#run-a-physics-scene-on-a-server)
+- [Put the demos on your phone](#put-the-demos-on-your-phone)
+- [How fast it is](#how-fast-it-is)
+- [All the commands](#all-the-commands)
+- [Work on Studio's code](#work-on-studios-code)
+  - [Where each library lives](#where-each-library-lives), [add a library to the Editor tools](#add-a-library-to-the-editor-tools), [update an older checkout](#update-an-older-checkout)
+  - [Change a library](#change-a-library), [test your change](#test-your-change), [make new pictures](#make-new-pictures)
+- [What's been tested, and what hasn't](#whats-been-tested-and-what-hasnt)
+
 ## Designers: start here (no code)
 
 You need a Windows or Linux PC. The first time takes a while, because Unity is big and has a lot to load.
@@ -56,7 +80,7 @@ The tl and SA libraries each include several packages. Click a name to see its i
 
 ## The demos
 
-To take settings from a demo into your own code, see [Export JSON](docs/export-guide.md).
+To take settings from a demo into your own code, see [Export a demo's settings as JSON](#export-a-demos-settings-as-json).
 
 Open **Studio > Demos** and search by library or mechanic. Click **Import** to copy a package sample into the project. If its scene needs building, use **Set Up All Demos** first.
 
@@ -65,6 +89,17 @@ Open **Studio > Demos** and search by library or mechanic. Click **Import** to c
 3. To make the open scenes your new starting point, choose **Keep scenes...** and confirm. Cancel keeps the return point.
 
 Studio remembers one return point across script reloads and Play mode in this Editor session. If you change the scene list by hand, put it back or choose **Keep scenes...**. If a scene is missing, restore it with its original `.meta` file. Save edits before switching. Selection, Undo history and file contents are outside the return point.
+
+<details>
+<summary><b>A button is grey, or Unload demo doesn't work</b></summary>
+
+- **Set Up All Demos and the build commands are grey.** Studio switches them off while a demo is open or playing, so a build can't replace the scene you're in. Click **Unload demo** or **Keep scenes...** first.
+- **Rebuild Showcase... asks before it switches.** If you cancel, the demo you're in stays open.
+- **Unload demo says the scenes changed.** Put the list of open scenes back as it was, or choose **Keep scenes...** to stay where you are.
+- **You had an untitled scene open and saved it.** Unity can then see it as a different scene, so Studio can't go back to it. Choose **Keep scenes...** and open your own scenes yourself.
+- **A build failed.** Studio tries to bring your scenes back. If it leaves changed scenes open, save them before you do anything else.
+
+</details>
 
 These are all of them. A blue name opens that demo's own page. If you want to change one, see [Change a demo](#change-a-demo).
 
@@ -226,15 +261,7 @@ For anything else, [open an issue](https://github.com/IAFahim/studio/issues) and
 
 ---
 
-**That's all you need to play.** Everything below is for later, when you want to do more. Click a line with a small arrow to open it.
-
-- [Change a demo](#change-a-demo)
-- [Build your own scene](#build-your-own-scene)
-- [Use the libraries without Unity](#use-the-libraries-without-unity)
-- [Put the demos on your phone](#put-the-demos-on-your-phone)
-- [How fast it is](#how-fast-it-is), and [all the commands](#all-the-commands)
-- [Work on Studio's code](#work-on-studios-code)
-- [What's been tested, and what hasn't](#whats-been-tested-and-what-hasnt)
+**That's all you need to play.** Everything below is for later, when you want to do more. Click a line with a small arrow to open it. The [contents](#contents) list every part.
 
 ## Change a demo
 
@@ -246,6 +273,14 @@ These are the Unity words you'll meet below:
 - **Hierarchy:** the list of objects in the scene.
 - **Inspector:** the panel with the settings of whatever you've selected.
 - **Timeline:** a window that shows what happens when. Each block on it is a **clip**, and the **playhead** is the line that marks the current time. Open it with **Window > Sequencing > Timeline**.
+
+You can open a demo from its card, or build it again from the library's own menu:
+
+- **tl:** **Tl Hello > Build Scene**, and **Tl > Samples** for the others
+- **tl.unity.ui:** **Tl UI > Samples > Build Basics** and the rest of that menu
+- **SA:** **Tools > SA > Build Showcase and Crowd**, **Build Clip Switcher** and **Build Reactions Demo (UAL)**
+- **bond:** the **Bond** menu
+- **py and inp:** the **Studio** menu
 
 If something goes wrong, **Reset Sample...** on the demo's card makes an imported demo new again. It replaces the whole folder, so first copy anything you want to keep.
 
@@ -276,27 +311,39 @@ Turn **Preview** off when you're done, and everything goes back to where it was.
 
 To stop it jumping at all, untick **Play On Awake** on its **Playable Director**.
 
+If the text on screen stays on its loading message, check that **Play On Awake** is ticked, that the SubScene is loaded, and that the Console has no baking errors. **Tl Hello > Rebuild Scene…** makes the scenes again and keeps your timeline. **Tl Hello > Reset Hello Tl Assets…** resets the timeline too.
+
 **A bigger sphere** (Motion Demo)
 1. In the **Motion Demo Objects** SubScene, select **Sphere** and open its timeline.
 2. Click the clip on the **Scale** track and change **To** from `(1.5, 1.5, 1.5)` to `(2, 2, 2)`.
 3. Play. The sphere grows more, at the same moment as before. With `(1, 1, 1)` it only changes colour.
+
+The colour comes from a **Tint** clip, and you only see it in the Game view while the demo plays.
 
 **Harder hits** (Events Demo)
 1. In **Events Demo Objects**, select **Knight** and open the **Combo** timeline.
 2. Each **Strike** clip takes 6 health. Change the **Amount** of one to `20`.
 3. Play, and one of the hits takes a big bite out of the dummy's health. Before the change, 15 hits in ten seconds left it with 10.
 
+Restart Play to give the dummy its health back.
+
+![A yellow spark and a squashed training dummy at the moment a Strike clip hits](docs/images/tl-strike.png)
+
 **A double spin** (Crowd Demo)
 1. Open `Scenes/Dancer.prefab` in the demo's folder and select **Spin** on its **Dance** timeline.
 2. Change **Turns** from `1` to `2`.
 3. Play. Every dancer now turns twice in the same half second.
 
+![A hundred thousand dancers in the Crowd Demo, each a little behind the next](docs/images/tl-crowd.png)
+
 **One more step** (any timeline that moves something)
 1. Choose **+ > Motion > Step**, then **Add Tl Clip** on the new track.
-2. Set **By** to `(0, 0, -2)` and the length to one second.
+2. Set **By** to `(0, 0, -2)` and the length to one second. Make **Ease** a straight line from `(0, 0)` to `(1, 1)`.
 3. Play. **Move** says where an object should be, and **Step** adds a bit on top.
 
 You can use **Move**, **Step**, **Scale**, **Spin** and **Tint** clips on any object. If you need a clip that does something new, a programmer writes it once and then you can use it everywhere.
+
+In your own game, something has to start the timeline. A bond rule can do that, as in [Make a crowd run away](#make-a-crowd-run-away), or a programmer can connect it to your game.
 
 </details>
 
@@ -306,6 +353,10 @@ You can use **Move**, **Step**, **Scale**, **Spin** and **Tint** clips on any ob
 1. Open **Basics**. In the **Basics Objects** SubScene, select **UI Sequence**.
 2. In the Timeline window, click **Progress fills**. Leave **Property** on **Value** and keep **Hold** ticked.
 3. Change **To** from `1` to `0.5` and play. The bar fills to half and stays there.
+
+With **To** at `0` the bar stays empty, and the rest of the screen still plays. Building the demo again keeps your timeline, so change the number back yourself when you're done.
+
+You arrange a screen in UI Builder and time it in the Timeline window. A programmer connects a bar to a new number from your game.
 
 If the screen is blank, select **UI** in the main scene and check that its **Panel Renderer** has Panel Settings and `Basics.uxml`. If only the bar is missing, check that `progress` is in the layout and in **Target Names** on **Tl UI Timelines**. **Window > Tl UI > Monitor** shows what's connected while the demo runs.
 
@@ -320,10 +371,12 @@ If the screen is blank, select **UI** in the main scene and check that its **Pan
 3. Set the namespace to `Hello.Sv`, set the output to the demo's `Generated` folder and click **Regenerate**. Wait for Unity to finish.
 4. Play. The knight now keeps all 100 health. Without a shield it would drop to 70. The hero still ends at 25, and the heal brings it back to 75.
 
+If the knight still ends at 85, check that the output folder is right and that the Console has no errors.
+
 **A slower fight** (Arena)
 1. Open **Arena Fighters** in the Hierarchy and select **Fire Caster**.
 2. Double **Hit Interval** and save the SubScene.
-3. Play. The dummy lasts longer, but it still falls on the twentieth hit.
+3. Play. The dummy lasts longer, but it still falls on the twentieth hit. **Replay** starts the round again.
 
 </details>
 
@@ -334,12 +387,20 @@ If the screen is blank, select **UI** in the main scene and check that its **Pan
 1. Play, then open **Gi > Field Window** and pick a layer.
 2. Move the mouse over a square to see how warm it is and which way the heat slopes. The crowd turns where the slope turns.
 
+![The Crowd demo with its heat drawn as orange tiles and a small line for every walker](docs/images/gi-crowd.png)
+
 **A guard who can't hear well** (Stealth)
 1. Open **StealthSubScene** and select a guard. Change **Sweep Rate** from `40` to `0`, and the guard only looks in one direction.
 2. Make **Hearing** lower than `26` and save the SubScene.
 3. Play, and see how close you can run. If one guard sees you, they all turn towards you, whatever they heard.
 
-In the Studio Showcase, **Gi > Toggle Game View Field Draw** hides or shows the coloured squares.
+While you move, compare the **Noise** and **Sight** layers in **Gi > Field Window**. You can walk with the arrow keys too.
+
+![The Stealth demo from above, with a ring around each source of noise](docs/images/gi-stealth.png)
+
+**Hide the coloured squares.** Choose **Gi > Toggle Game View Field Draw**, and choose it again to bring them back. It works in every scene until you close Unity, so switch it off when you want a clean view or when you measure speed. The Game view has its own layer setting, `gi.draw.layer`, and picking a layer in the Field Window doesn't change it.
+
+![The Studio Showcase with the squares hidden, so you only see the crowd and the panel](docs/images/showcase.png)
 
 </details>
 
@@ -349,7 +410,7 @@ In the Studio Showcase, **Gi > Toggle Game View Field Draw** hides or shows the 
 ![The Sv playground: units on the left, the rule box on the right](docs/images/bond-rules.png)
 
 **A button that gives power** (**Bond > Build Sv Lego Playground**)
-1. Play and choose **beast** in the Units list. Click **Run** if the demo is paused.
+1. Play and choose **beast** in the Units list. Click **Run** if the demo is paused, and leave **Designer** chosen as the issuer.
 2. Paste this into the **Rules** box, click **Check** and then **Arm rule**:
 
    ```text
@@ -359,7 +420,7 @@ In the Studio Showcase, **Gi > Toggle Game View Field Draw** hides or shows the 
 3. Click **Press HitButton**. Power goes up by 35 for 180 frames. **Press JumpButton** does nothing, because the rule isn't about that button.
 4. **Revoke** removes a rule, and **Reset** starts the demo again. To have a rule ready every time, put it in **Starter Rule** with **Bond > Edit Lego Cast Settings**.
 
-**A unit that gets angry.** Click **Reset** and arm this rule: `WHEN value Health drops THEN boost_power 20 for 60 frames`. Then hit the beast. If the hit only touches its shield, nothing happens.
+**A unit that gets angry.** Click **Reset** and arm this rule: `WHEN value Health drops THEN boost_power 20 for 60 frames`. Then hit the beast. If the hit only touches its shield, nothing happens. The trace on screen shows when a rule fires, so try one rule at a time.
 
 **A unit that runs away** (**Bond > Build Timeline Unit Playground**)
 1. Choose **beast** and arm this rule:
@@ -370,11 +431,11 @@ In the Studio Showcase, **Gi > Toggle Game View Field Draw** hides or shows the 
 
 2. Press **HitButton** while the beast is healthy, and it stays where it is. Hit it until it has less than half its health and press again. Now it runs six metres.
 3. To bring it back, choose **Return** and press **play_tl**.
-4. For a shorter run, stop Play, open `Assets/BondTimelineUnit/Retreat.playable` and change the **Move** clip's **To** Z from `6` to `3`.
+4. For a shorter run, stop Play, open `Assets/BondTimelineUnit/Retreat.playable` and change the **Move** clip's **To** Z from `6` to `3`. Set it back to `6` before you use **Return**, which starts from there.
 
 **A torch that can't light the grass** (**Bond > Elements > Build Elements Playground**). In `Assets/BondElements`, set **ElementsTuning > Heat Stamp > Radius** to `0`. The torch still burns, but the fire doesn't spread. Set it back to `2` afterwards.
 
-**Bond > Bond Studio** checks a rule for you without pressing Play.
+**Bond > Bond Studio** checks a rule for you without pressing Play. If you need a new verb or a condition about something new, a programmer adds it.
 
 </details>
 
@@ -390,7 +451,9 @@ Press **Play** on the **Showcase and Crowd** card. **Tour** shows you all four p
 | **IK** | Drag anywhere to move the target. Choose **Inspect**, then **Move step**. | The hand and eyes follow the target, and the foot stays on the moving step. |
 | **Shape** | Choose **.saclip** for a dance. Pause, then change **Left leg** and **Both legs**. | The dance still fits when the legs get longer or shorter. **Restore neutral** undoes it. |
 
-**Open sample** on the card opens the simpler original scene. Select **Crowd** there and change **Count** from `100` to `25` and **Spacing** from `1.5` to `2`. To stop the hero waving between seconds 8 and 14, clear **Gesture** on `Showcase Character.prefab`.
+**Open sample** on the card opens the simpler original scene. Select **Crowd** there and change **Count** from `100` to `25` and **Spacing** from `1.5` to `2`. To stop the hero waving between seconds 8 and 14, clear **Gesture** on `Showcase Character.prefab`. To bring the wave back, choose `Idle_Talking_Loop` again. If **Gesture Mask** is empty, the gesture uses the upper body.
+
+![The original scene, with the hero in front of a grid of 100 characters](docs/images/sa-crowd.png)
 
 **Use your own dance**
 1. Choose **Studio > Build Animation Studio**. This also makes the dance that comes with it, `Assets/Samples/Studio Animation/Dance.saclip`.
@@ -409,6 +472,10 @@ Press **Play** on the **Showcase and Crowd** card. **Tour** shows you all four p
 2. To save a different blend, stop Play, open `Clip Switcher.playable` and change **Blend Seconds** on a clip.
 3. To use another move, drag a clip from **Packages > Humanoid Clips > Models** into **Clip**. **Tools > SA > Reset Clip Switcher Assets…** puts everything back.
 
+**Play timeline** starts the sequence again. If a move is missing from the list, check **Choices** on **Clip Switcher Panel** and **Animation packs** on the character.
+
+![The Clip Switcher with its list of moves and the Blend seconds slider above it](docs/images/humanoid-clip-switcher.png)
+
 **A pause before the jog** (Motion Matching Demo, **Studio > Build Motion Matching Demo**)
 1. Select `Assets/Motion Matching Demo/Walk Program.asset` and open **Steps**.
 2. Change the **Speed** of the second step from `1.4` to `0` and play. The mannequin now stands still for about five seconds before it jogs.
@@ -416,15 +483,27 @@ Press **Play** on the **Showcase and Crowd** card. **Tour** shows you all four p
 
 If you built this demo a while ago, **Studio > Enable Motion Matching Foot Lock** adds foot locking, and **Studio > Restore Motion Matching Demo Weights...** updates its settings.
 
+The moves it can choose from are in `Motion Database.asset`. They're made to stay in one place, so **Use Fallback Velocity** and the forward value (Y) of **Fallback Planar Velocity** tell the demo how fast each one is. If the mannequin never leaves its idle pose, check the database on **Layered Character Authoring** and the Walk Program on **Studio Walk Program Authoring**.
+
+![The mannequin starting to walk after it stood still](docs/images/motion-matching.png)
+
 **A head that keeps still** (Reactions Demo)
 1. Open the **Subscene** and select **UAL Inertial Head Target**.
 2. Change **Range** from `(0.6, 0.1, 0)` to `(0, 0, 0)` and play. The head stays still while the hand keeps following its target.
 
+If the head doesn't follow a target that does move, check **Head Target** on the character's **IK Authoring**.
+
+A character with layers also listens to **Motion Control**, **Event Marker** and **Motion Warp** clips on a timeline. **Look At Weight** clips need IK with a head target, and **Reaction Drive** clips need a ragdoll.
+
 **Your own character**
 1. Select a humanoid model, for example `UAL1_Standard.fbx` in **Packages > Humanoid Clips > Models**, and choose **Tools > SA > Set Up Character**. This makes a prefab, a ready-to-use character, in `Assets/SA/Characters`.
-2. On the prefab's **Rig Authoring**, set **Start animation** to `Walk_Loop`. If the list is empty, add the model under **Animation packs**.
-3. Drag the prefab into a SubScene, save, put the camera in front of it and press **Play**.
+2. On the prefab's **Rig Authoring**, set **Start animation** to `Walk_Loop`. If the list is empty, add the model under **Animation packs**. Leave **In place by default** on.
+3. Drag the prefab into a SubScene, save, put the camera in front of it, for example at `(0, 1.1, -4)`, and press **Play**.
 4. To slow it down, open **Advanced (optional) > Time Scale**. `0.5` is half speed and `0` freezes it.
+
+If the character doesn't show up, check that the SubScene is loaded, and read the setup report for a missing skin, avatar or move.
+
+`UAL1_Standard.fbx` and `UAL2_Standard.fbx` have the moves and a male mannequin, and `Mannequin_F.fbx` is a female one. Click a move in the Project window to preview it. A model of your own needs a valid Humanoid avatar. To change how a model is imported, copy its FBX into `Assets` and change the copy, because the original belongs to the library.
 
 </details>
 
@@ -435,12 +514,18 @@ If you built this demo a while ago, **Studio > Enable Motion Matching Foot Lock*
 1. Select **Py Demo > Capsules > Capsule 0** and change **Mass** from `1.5` to `0`.
 2. Play. The other capsules fall, but this one stays in the air, because an object with no mass never moves.
 
+Press **R** to rewind, and the panel tells you whether the second run came out exactly the same. If clicking does nothing, check that **Show Panel** is ticked on **Py Demo**, and click a moving object that isn't under the panel.
+
+![Blue balls rolling down the ramp and green capsules falling from the columns](docs/images/py-bodies.png)
+
 To add something new, duplicate any object under **Py Demo**, then move it, resize it, and change its **Friction** and its **Restitution**, which is how much it bounces. **Studio > Rebuild Py Demo...** makes a fresh scene and throws your changes away.
 
 **Lift the heavy crate** (Py Grab, **Studio > Build Py Grab Demo**)
 1. Hold the left mouse button on a crate and drag it. The heavy one slides but won't lift.
 2. Stop Play and press **Grab settings** on the card. Set **Max Force** and **Stiffness** to `2000`.
 3. Play again, and now it lifts. Press **E** to put the crates back.
+
+Under **Crates** in the same settings, you can change a crate's **Mass**, **Size** or **Position**, or add another one.
 
 **Make rubber slide on ice** (Py Surfaces, **Studio > Build Py Surfaces Demo**)
 1. Play. Wood slides furthest on ice. Rubber doesn't, because there's a special rule for rubber on ice.
@@ -450,8 +535,12 @@ To add something new, duplicate any object under **Py Demo**, then move it, resi
 You can also change **Friction** and **Tyre Grip**, or add a fourth surface. The lanes are rebuilt for you.
 
 **Lower jumps** (Playground)
-1. In **Package Manager > py > Samples**, import **Playground**. Then choose **py Playground > Build Scene**.
+1. In **Package Manager > py > Samples**, import **Playground**. It needs Entities, Entities Graphics, the Input System and URP. Then choose **py Playground > Build Scene**.
 2. Open `Settings/Player.asset` and halve **Jump Speed**. Steering and suspension are in `Settings/Car.asset`, and gravity is in `Settings/World.asset`.
+
+Right Shift is the handbrake, and you can change the keys in `Settings/Controls.inputactions`. The wheels you see are only for show, so judge the steering by where the car goes. If nothing moves, check that there's exactly one **py World Authoring** in the loaded SubScenes.
+
+**Py Body** and **Py Demo** belong to Studio. To use py in your own project, follow [py's Unity guide](https://github.com/IAFahim/py/blob/main/docs/UNITY.md).
 
 py also has a [tour you can run in a terminal](https://github.com/IAFahim/py/blob/main/docs/TOUR.md), and a [page for your browser](https://github.com/IAFahim/py/blob/main/docs/SHOWCASE.md) with 21 experiments and 16 small games that you build yourself.
 
@@ -470,9 +559,11 @@ py also has a [tour you can run in a terminal](https://github.com/IAFahim/py/blo
 | Clear | X | D-pad down | It forgets your last presses. J, clear, K is just a Heavy. |
 | Block | B | D-pad left | A countdown starts, and attacks do nothing until it ends. |
 
+In the history, mint presses can still be used and grey ones are gone. The **Guard** button on the screen stays down until you press it again.
+
 - **A harder combo:** press **Moves** on the card, open **Checks > Rising strike > Sequence** and change **Maximum gap in ticks** on the second step from `30` to `4`. Then press **P**. Its two presses are 14 ticks apart, which is now too slow, so you only get a Heavy.
-- **A smaller squad:** press **Lab settings** and change **Squad Size** from `100` to `12`.
-- **Other buttons:** press **Controls**.
+- **A smaller squad:** press **Lab settings** and change **Squad Size** from `100` to `12`. Press **C** twice and then **P**, and the counter shows 24 hits, two for each fighter.
+- **Other buttons:** press **Controls**. Building the demo again keeps your changes.
 - **Your own scene:** choose **GameObject > inp > Input session**. This makes a player, a session and some files to start from in `Assets/Input Starter`. To allow a move only during part of a timeline, put an **Input/Window** clip there and give it the same Window ID as the rule. [inp's Unity guide](https://github.com/IAFahim/inp/blob/main/docs/unity.md) and [timeline guide](https://github.com/IAFahim/inp/blob/main/docs/timeline.md) explain more.
 
 </details>
@@ -481,16 +572,33 @@ py also has a [tour you can run in a terminal](https://github.com/IAFahim/py/blo
 <summary><b>needle-cs:</b> set it up, then give an order</summary>
 
 1. In Unity Hub, add the project `libs/needle-cs/unity/NeedleDemo`.
-2. In a terminal, go to `libs/needle-cs` and run `bash tools/fetch.sh`. This downloads the AI and the voices.
+2. In a terminal, go to `libs/needle-cs` and run `bash tools/fetch.sh`. This downloads the AI and the voices. The demo looks for the AI in the project's `Assets/StreamingAssets`, in a file called `needle3.cact`.
 3. In NeedleDemo, choose **Tools > Needle > Set Up Demo Files** and pick `libs/needle-cs/ref`.
 4. Choose **Tools > Needle > Open Playground Scene**. Select **NeedleDemoRig** and turn off **Auto Demo**, so that the demo waits for your order.
 5. Play, and send `move to 10, 8`. The panel shows how the AI understood you.
 
-To see that understanding and moving are separate, stop Play, change **Move Speed** from `7.5` to `0` and send the order again. The AI still understands it, but nobody walks.
+To see that understanding and moving are separate, stop Play, change **Move Speed** from `7.5` to `0` and send the order again. The AI still understands it, but nobody walks. **Reset Arena** puts the squad back where it started.
 
-For voices, import **Needle Inference > Samples > Speak** in Package Manager and choose **Tools > Needle > Open Speak Scene**.
+![With the speed at zero, the squad stays in the middle of the arena after accepting the order](docs/images/needle-hold.png)
+
+For voices, import **Needle Inference > Samples > Speak** in Package Manager and choose **Tools > Needle > Open Speak Scene**. If it asks for a folder, pick the `ref` folder you downloaded. You can queue the same sentence with another voice to hear the difference, and **Stop** clears the queue.
+
+To connect the AI to your own scene, import the **Designer Agent** sample and set its **Model**, **Tool Set** and **Agent**. Then press **Add Missing Tool and Argument Bindings** on **Needle Agent**. This keeps what you've already connected, and **Edit > Undo** takes the new ones away. **Refuse Below** sets how sure the AI has to be before it does something. In the Playground that setting is called **Min Confidence**.
 
 If you can't type in the text box, look for a message about a missing model, and check that **Model File** has the name of the file you downloaded.
+
+</details>
+
+<details>
+<summary><b>More pictures from the libraries</b></summary>
+
+- **tl.unity, a push:** the blue cube at the [start](https://github.com/IAFahim/tl/blob/main/unity/docs/design/phase4/force-demo-start.png) and at the [end](https://github.com/IAFahim/tl/blob/main/unity/docs/design/phase4/force-demo-end.png) of the Force Demo.
+- **tl.unity.ui, a clip:** [the Inspector](https://github.com/IAFahim/tl/blob/main/unity/ui/docs/images/unity-clip-and-scrub.png) with **From**, **To**, **Ease** and **Hold**. The progress bar uses the same fields.
+- **Connecting a screen to data:** [the list in UI Builder](https://github.com/IAFahim/sv/blob/0fa09a65fedf8c67bc5faac1337028c6fa862422/docs/consult/weave-params-ui-builder-picker.png) with Health, MaxHealth and HealthFraction.
+- **grid-influence, the heat colours:** [a test image](https://github.com/IAFahim/grid-influence/blob/343cfdc1bd53c67631697a37f6226d6fbc33b6dd/docs/images/gi-heatmap.png) with cold, warm and full squares.
+- **sa, a fall:** [six frames](https://github.com/IAFahim/sa/blob/main/docs/demo/reactions-demo.png) of Robot Kyle falling and getting up again.
+- **com.sa.unity, one walk on five bodies:** [three frames](https://github.com/IAFahim/sa/blob/main/packages/com.sa.unity/Documentation~/body-shape-walk.png) of the same walk.
+- **humanoid-clips, two moves:** [the same mannequin](https://github.com/IAFahim/humanoid-clips/blob/f725b973780310160a4543e8eac26c29a43ae3cd/docs/clip-switcher-gpu.png) in two clips of the Clip Switcher.
 
 </details>
 
@@ -583,6 +691,8 @@ This one uses almost every library. You press a button, a bond rule notices, the
 - Try `play_tl "Pull Hard"` in the rule. Names with a space need quote marks. **Tl Also Plays** on the Leader lists the timelines a rule can use.
 - To see the heat, open **Gi > Field Window**. **Pull** comes from the Leader, and **Steer** is what the crowd follows.
 - **Rewind** and **Back** take the rules and timelines back in time, but not the crowd. To reset the crowd too, stop and press **Play** again.
+- To change which timelines the Leader can play, open `Bond/Influence Bond Objects` and look at **Tl Also Plays**. **Bond Unit** is what makes that object the `leader` in the list.
+- If the menu isn't there, look in Package Manager and the Console for packages that didn't load.
 
 </details>
 
@@ -593,10 +703,14 @@ This one uses almost every library. You press a button, a bond rule notices, the
 
 1. Put a cube at the origin, `(0, 0, 0)`, in a SubScene. Make a timeline with **Create > Tl > Timeline** and set **When it ends** to **Stop**.
 2. Put the timeline on the cube's **Playable Director** and tick **Play On Awake**.
-3. In the Timeline window choose **+ > Force > Force**, then **Add Tl Clip**. Set the start to 0 s, the duration to 2 s, the direction to `(1, 0, 0)`, the strength to `2`, and a flat falloff at `1`.
+3. In the Timeline window choose **+ > Force > Force**, then **Add Tl Clip**. Set **Start** to `0`, **Duration** to `2` seconds, **Direction** to `(1, 0, 0)` and **Strength** to `2`. Make **Falloff** a flat line at `1`.
 4. Play. The cube slides about four metres and stops.
 
 This push goes through walls. If your object has to bump into things, build a physics scene instead.
+
+If **Force** isn't in the menu, check that `com.tl.pack.force` is in Package Manager. If the cube doesn't move, check that the SubScene is loaded, that the right timeline is on the **Playable Director**, and that **Play On Awake** is ticked.
+
+![The Force Demo, where the push fades and the cube stops just past the four metre line](docs/images/tl-force.png)
 
 </details>
 
@@ -608,6 +722,10 @@ This push goes through walls. If your object has to bump into things, build a ph
 3. In a SubScene, add an empty object with **Gi Profile Authoring**, and a cube at the origin with **Gi Emitter Authoring**. Choose the profile, `Smell` and your stamp. Set **Gain** to `8`.
 4. Add a sphere at `(5, 0, 0)` with **Gi Sensor Authoring**. Tick **Gradient** and click **Fix bindings**.
 5. Play. **Gi > Field Window** shows the smell. In **Window > Entities > Hierarchy**, the sphere's **Gi Sensor Gradient** points at the cube. If you move the cube to the other side, it points that way instead.
+
+With **Gain** at `0` the smell stops, and the sphere feels nothing. If the field stays empty, check that the profile is on **Gi Profile Authoring** in a loaded SubScene, and that the Inspector shows no binding errors.
+
+The sphere only feels where the smell comes from. To make something walk there, use a follower like the one in the Crowd demo.
 
 </details>
 
@@ -621,6 +739,11 @@ This push goes through walls. If your object has to bump into things, build a ph
 
 This works when there's one hero in the scene. If there are more, your game has to say which one to show.
 
+- **Leave Show First Found on.** It finds the one hero for you.
+- **UI Builder doesn't know the names?** Set the root's data source type to `TlUi.Packs.TlUiStats, Tl.Unity.UI.Pack.Stats` for Stats, or `TlUi.Packs.TlUiBag, Tl.Unity.UI.Pack.Inventory` for Inventory. The progress bar's **High Value** is `1`.
+- **Try it with other numbers.** Set **Amount** of the first hit in `Duel.playable` to `0`, and health stays at 100 until the second hit. Set **Count** of `Pickup Coin` in `Loot Run.playable` to `3`, and you get 3 coins.
+- **The demo's own text changes, but your screen stays blank?** Check **Data Source** on the panel, the name you bound, and that the binding is **To Target**.
+
 </details>
 
 <details>
@@ -631,6 +754,8 @@ This works when there's one hero in the scene. If there are more, your game has 
 3. Play. In **Window > Entities > Hierarchy**, both cubes now have an `SvSlot`.
 
 If you mistype a name, like `heroo`, the Console tells you and lists the names it knows: hero, knight, goblin and dragon.
+
+If **Pack** doesn't list `Hello.Sv`, open **Window > sv > Pack Authoring**, load the demo's `Pack` folder and click **Regenerate** with the namespace `Hello.Sv`. Use only one **Sv World Authoring**. It makes the characters and counts the frames, and your game decides what happens to their health.
 
 </details>
 
@@ -660,7 +785,164 @@ Most of the code is plain C#, so it also runs without Unity, for example on a ga
 
 To try one library, follow its own README. To test them together, run `./s n`, which takes about 35 minutes. It needs Python 3 and .NET SDK 10.0.404 or a later 10.0.4xx, and leaves out com.sa.unity and humanoid-clips.
 
-`./s n` also runs the [optional TL and SV example](eng/Binding.Tests/README.md). To check which hits the guard clip blocks, run `dotnet test eng/Binding.Tests -c Release -m:1`.
+### Export a demo's settings as JSON
+
+JSON is a plain text format that almost any program can read. An export takes what you set up in Unity, like how many people are in a crowd or how hard a ball is pushed, and writes it to files that your own code can load.
+
+1. In **Studio > Demos**, click **Open** on a demo's card. Don't press Play.
+2. Select the object or the file that has the settings. The list below says which one.
+3. Choose **Studio > Export JSON...**, find its row and click **Export...**.
+4. Pick a folder outside the project. Studio makes a new folder inside it, for example `com.gi.entities`. Use a fresh folder each time, because Studio won't write over an older export.
+
+If the button says **Unavailable**, check what you've selected and click **Refresh**.
+
+<details>
+<summary><b>Everything you can export, and what to select</b></summary>
+
+The small name under each row is the folder it goes into. Every library also has its own command, which works in a project without Studio. Where the table shows no menu, open the menu on the component or file in the Inspector. Some of these commands ask for a file, others for an empty folder.
+
+| What | Select this | The library's own command | Files |
+|---|---|---|---|
+| **Gi influence field**<br>`com.gi.entities` | A **Gi Profile** file, or an object with **Gi Profile Authoring** in an open scene | **Gi > Export JSON Folder** | `gi.json`, and `samples.json` if the scene has a crowd |
+| **Py Physics Timeline**<br>`com.iafahim.py.timeline` | The object with **Py Timeline Scene**. One timeline below it needs **Play On Awake**. | **Export Physics Timeline JSON...** | `py.rig.json`, `tl.project.json` and a file for each timeline |
+| **Py physics scene**<br>`com.iafahim.py` | The one object with **py World Authoring** in the scene | **Tools > py > Export scene JSON** | `physics.json` with the objects, joints and world settings |
+| **Tl timelines and scene**<br>`com.tl.unity.timeline` | Timeline files, or objects that play timelines. Select nothing to take the open scenes. | **Tl > Export** or **Tl > Export Scene JSON** | `tl.project.json` and a file for each timeline. A scene adds `export.scene.json` and sometimes `export.ui.json`. |
+| **sv pack and starting scenario**<br>`com.sv.unity.v4` | Load a pack in **Window > sv > Pack Authoring**. Then select nothing for the pack alone, or an **Sv World Authoring** object that uses the same pack. | **Export pack JSON** or **Export pack + selected world JSON**, in that window | `values.sv.json`, `rules.sv.json`, `cards.sv.json` and `templates.sv.json`. A world adds `initial.scenario.json`. |
+| **sv Columns pack and starting entities**<br>`com.sv.columns.entities` | A **Columns World Authoring** object. Every entity needs its own name. | **Export Columns JSON** | `pack.json`, and `initial.json` with the characters |
+| **Input program**<br>`com.iafahim.inp` | An **Input Program** file, and an **Input Bindings** file if you have one | **Tools > inp > Export input JSON** | `input.json` |
+| **SA rig and animation settings**<br>`com.sa.unity` | An object with **Rig Authoring**. Every clip needs its own name. | **Tools > SA > Export Rig JSON...** | `rig.json` with bones, clips, masks and settings |
+| **Humanoid Clips catalog**<br>`com.humanoid.clips` | `UAL1_Standard.fbx`, `UAL2_Standard.fbx` or a clip from one of them | **Tools > Humanoid Clips > Export Catalog...** | `humanoid-clips.json` with the name, length and speed of every clip |
+| **Needle Agent**<br>`com.needle.inference` | A **Needle Agent** file with its model and tools set. Needle has to be installed. | **Needle > Export Agent JSON...** | `agent.json`. The model itself isn't in it. |
+| **Bond Playground**<br>`com.bond.unity.playground` | A **Bond Playground Config** file | **Export Bond JSON...** | `playground.json` |
+| **Bond Lego World**<br>`com.bond.unity.lego-world` | A **Bond Sv Lego World Settings** file | **Export Bond JSON...** | `lego-world.json` |
+| **Bond Armed Rules**<br>`com.bond.unity.armed-rules` | The **Bond Sv Lego Playground** object, while the demo plays and has rules of your own | **Export armed rules JSON...** | `rules.bond.json` |
+| **Bond Elements Stage**<br>`com.bond.unity.elements` | The **Bond Elements Stage** object, with all its settings filled in | **Export Bond JSON...** | `stage.json` |
+
+Models, pictures and the AI's weights aren't part of an export, so your program needs those separately. It also has to connect the names in the files, such as an input action or an object's path, to things of its own.
+
+</details>
+
+<details>
+<summary><b>Try it with a crowd</b></summary>
+
+You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
+
+1. Open grid-influence's [Crowd demo](https://github.com/IAFahim/grid-influence/blob/main/unity/com.gi.entities/README.md#samples) and its SubScene, and select the object with **Gi Profile Authoring**.
+2. Export **Gi influence field** into `/tmp/crowd`.
+3. In Studio's folder, run:
+
+   ```sh
+   dotnet run --project libs/grid-influence/samples/profile -c Release -- "/tmp/crowd/com.gi.entities"
+   ```
+
+This [small program](https://github.com/IAFahim/grid-influence/blob/main/samples/profile/Program.cs) builds the same heat map without Unity and prints the hottest square of each layer. In our export, `CrowdGoalLayer` reached 360 in square (27, 30). It also prints the crowd's settings, 4,000 walkers with seed 7. Making the walkers and moving them is up to your own program.
+
+To see the heat change when something is added and taken away, run the library's tests:
+
+```sh
+dotnet test libs/grid-influence/unity/tests/Gi.Entities.Columns.Tests -c Release -m:1 --filter FullyQualifiedName~ProfileExportTests
+```
+
+- **Only the heat map:** select the **Gi Profile** file instead of the object. You get `gi.json` without the crowd.
+- **Limits of the small program:** version 1 of the files, 16 MiB a file and 1 GiB of memory for the map.
+- **Searching near the edge:** in your own code, `World.TrySenseNearest` tells you whether the map covers the whole circle you asked about. If it returns `false`, there may still be a match in the part it could see. If it returns `true` with `short.MinValue`, there was nothing to find.
+
+</details>
+
+<details>
+<summary><b>Try it with a physics scene</b></summary>
+
+1. Open **Momentum Relay** and its **Relay Bodies** SubScene, and select **Momentum Relay** inside it. Switch off the Timeline window's **Preview**.
+2. Export **Py Physics Timeline** into `/tmp/relay`.
+3. In Studio's folder, run:
+
+   ```sh
+   dotnet run --project Packages/com.iafahim.py.timeline/ServerTests~ -c Release -- --json "/tmp/relay/com.iafahim.py.timeline"
+   ```
+
+It rebuilds the scene from the files, runs one step and prints how fast everything moves. Our Relay had 11 objects at 60 steps a second. In the files you can follow the striker from `py.rig.json` to its timeline `01   Roll`. The first push starts at step 18 and has a strength of 4.9.
+
+To see what a change in the numbers does, run the same program without a Unity export:
+
+```sh
+dotnet run --project Packages/com.iafahim.py.timeline/ServerTests~ -c Release -- --json-proof
+```
+
+A push of 6 moves a 2 kg ball at 3 metres a second, and a 3 kg ball at 2.
+
+</details>
+
+<details>
+<summary><b>What's in the files of a physics scene</b></summary>
+
+- **`tl.project.json`** lists the timelines and says how many steps there are in a second. Each timeline has a file of its own with its tracks, clips and values, such as `NewtonSeconds` for a push.
+- **`py.rig.json`** has the scene: gravity, the objects, their shapes and mass, the joints, the cars and the rules that start a timeline.
+
+If you write your own reader, these help:
+
+- Objects are named by their path in the Hierarchy. Two objects can't have the same path, and a name can't contain a slash. If you rename or move an object, its name in the file changes too.
+- An object's `mode` is a number: 0 stands still, 1 moves freely, 2 follows its timeline, 3 is a character and 4 is a car.
+- Positions are X, Y, Z. Rotations are quaternions in the order X, Y, Z, W.
+- Keep every list in its order, because the order decides which object goes first.
+- A car's table has the engine's power first, then the forward gears, then the reverse gears, each with its count.
+- If something refers to nothing, it says `null`. A signal has no timeline, so its timeline is `null` too.
+- Files are version 5 or 6. Version 6 can also stop a timeline and send a signal.
+- Give every timeline its own name that also works as a file name. `py.rig` and `tl.project` are taken.
+
+The files hold the start of the scene and the physics tracks. Pictures, live input, what a signal does and the loop that keeps the game going are up to your program. [`JsonProof.cs`](Packages/com.iafahim.py.timeline/ServerTests~/JsonProof.cs) shows how to read them, with a scene of one ball as its smallest example. Only open exports you trust.
+
+For `.tlib` and `.pyrig` files, which are ready for a server, see [Run a physics scene on a server](#run-a-physics-scene-on-a-server).
+
+</details>
+
+<details>
+<summary><b>What an export keeps, and what it doesn't</b></summary>
+
+An export keeps the settings its format knows about, in the same order and with the same names. If you read the files back, you get the same settings.
+
+It doesn't keep the whole scene. The Crowd export, for example, has the number of walkers and the seed, but not where each walker is right now. So two scenes that look different can give the same files. If you rename an object that something else refers to, export again.
+
+</details>
+
+### A guard that blocks two hits
+
+This small example joins two libraries in plain C#. tl says when something happens, and sv keeps track of health. Two characters take 10 damage on every step, and a **Guard** clip protects the player on steps 2 and 3.
+
+```sh
+dotnet test eng/Binding.Tests -c Release -m:1
+```
+
+| Health after step | 0 | 1 | 2 | 3 | 4 | 5 |
+|---|---:|---:|---:|---:|---:|---:|
+| Player, starts at 80 | 70 | 60 | **60** | **60** | 50 | 40 |
+| Ally, starts at 100 | 90 | 80 | 70 | 60 | 50 | 40 |
+
+`./s n` runs this too.
+
+<details>
+<summary><b>How it works, and how to build it in Unity</b></summary>
+
+The example reads two sets of files, one for each library. Neither library knows about the other. The test joins them by name: the timeline that belongs to `Player` protects the character called `Player`.
+
+- **From tl:** [`tl.project.json`](eng/Binding.Tests/tl.project.json), [`guard.json`](eng/Binding.Tests/guard.json) with the clip, and [`export.scene.json`](eng/Binding.Tests/export.scene.json), which says who plays it.
+- **From sv:** [`pack.json`](eng/Binding.Tests/pack.json) with the rules, and [`initial.json`](eng/Binding.Tests/initial.json) with the two characters and the player's 80 health.
+- **In the code:** [`Immunity.cs`](eng/Binding.Tests/Immunity.cs) says what the clip does, and [`ImmunityTests.cs`](eng/Binding.Tests/ImmunityTests.cs) runs the six steps. On each step it first moves the timeline on, then tells sv who's protected, and then sends the hits.
+
+The clip starts on step 2 and lasts two steps, so it covers steps 2 and 3 and nothing after them. The tests also try other values. If the guard starts one step earlier and belongs to the ally, the player ends at 20 and the ally at 60. A wrong name, a missing timeline or a missing rule stops the test with an error.
+
+To make the same files in Unity:
+
+1. Make a timeline called `guard` and play it from an object called `Player`. Tick **Play On Awake**.
+2. At 60 steps a second, add an `Immunity` track with a **Combat/Immunity** clip called `Guard`. Start it at frame 2, make it 2 frames long and set **Channel Mask** to 1.
+3. Add a Columns world with a capacity of 64 and give it `pack.json`.
+4. Put **Columns Entity** on `Player` and `Ally`. Set both templates to Hero, connect both to the world, and set the player's Health to 80.
+5. Export both libraries into two empty folders.
+
+To check that Unity writes exactly these files, open **Window > General > Test Runner** and run [`GuardBindingTests`](Assets/Studio/Editor/Tests/TimelineSv/GuardBindingTests.cs) in Edit Mode. It uses a temporary scene and puts your selection back afterwards.
+
+The example has one timeline, one start and two characters. Nothing else changes the damage.
+
+</details>
 
 ### Run a physics scene on a server
 
@@ -947,7 +1229,7 @@ You'll mostly need `./s g` to set everything up and `./s o` to open it again. Ty
 | `./s t` | Runs all the Unity tests. Needs Python 3. |
 | `./s n` | Tests the libraries that run without Unity. |
 | `./s p` | Records the short previews on the cards. |
-| `./s check` | Checks the local package paths, dependencies and shared sources offline with Python 3 and Git. |
+| `./s check` | Checks the local package paths, dependencies and shared sources offline with Python 3 and Git. It also checks that this README is the only documentation. |
 | `./s pins` | Checks that every library matches its pinned commit and has no local edits. Needs Python 3. |
 | `./s ci` | Compiles, builds the demos and runs all the tests. |
 | `./s graphics` | Does the same, then runs the tests that need a graphics card. |
@@ -962,7 +1244,7 @@ This part is for programmers who want to change Studio or one of the libraries.
 
 ### Where each library lives
 
-Run `./s i` from Studio’s root to fetch the pinned versions. Studio includes the export window. Pick a library’s [standalone menu](docs/export-guide.md#find-a-writer) to export without it.
+Run `./s i` from Studio’s root to fetch the pinned versions. Studio includes the export window. To export without it, use the [library’s own command](#export-a-demos-settings-as-json).
 
 In your own Unity project, follow the [library’s installation steps](#the-libraries) for its dependencies. In Package Manager choose **Install package from disk** and select `package.json` inside the library’s Unity package. To add **Studio > Export JSON...**, install [`Packages/com.iafahim.studio.editor/package.json`](Packages/com.iafahim.studio.editor/package.json) the same way.
 
@@ -982,19 +1264,31 @@ Begin in `libs/<repository>/`. The next two paths start there. The final two sta
 
 Optional connections have their own packages or assemblies. Input’s TL package is `Packages/com.iafahim.inp.tl`. SA Layers enables `packages/com.sa.unity.layers/Runtime/Timeline` with `packages/com.sa.unity.tl` version 0.1.3 or later. The two sv packages above put their TL assemblies in `Tl/`. Bond groups integrations under `Runtime/`, including `SvTl/`.
 
-Studio's [Py Timeline](Packages/com.iafahim.py.timeline/README.md) package connects Py and TL. Its [standalone reader](Packages/com.iafahim.py.timeline/ServerTests~/JsonProof.cs) lives beside the Unity code.
+Studio's [Py Timeline](Packages/com.iafahim.py.timeline) package connects Py and TL. Its [standalone reader](Packages/com.iafahim.py.timeline/ServerTests~/JsonProof.cs) lives beside the Unity code.
 
-The [shared export window](Packages/com.iafahim.studio.editor/Editor/JsonExportWindow.cs) and its adapters compile for the Editor only. [StudioExportTests](Assets/Studio/Editor/Tests/StudioPreviewTests.cs) checks that player code neither includes nor references these tools. Clicking **Export...** writes the files. Your program chooses what to load and when to step each library. Studio adds no per-frame export or shared simulation to player builds. [Try Gi and Py](docs/export-guide.md#two-exports-to-try) with .NET 10.
+The [shared export window](Packages/com.iafahim.studio.editor/Editor/JsonExportWindow.cs) and its adapters compile for the Editor only. [StudioExportTests](Assets/Studio/Editor/Tests/StudioPreviewTests.cs) checks that player code neither includes nor references these tools. Clicking **Export...** writes the files. Your program chooses what to load and when to step each library. Studio adds no per-frame export or shared simulation to player builds. [Try a crowd and a physics scene](#export-a-demos-settings-as-json) with .NET 10.
 
 ### Add a library to the Editor tools
 
 **Studio > Demos** uses the installed packages' `samples` entries in `package.json`. Add a scene to a sample and describe it in the package's `studio-demos.json` for its preview and instructions. The [manifest reader](Assets/Studio/Editor/StudioManifest.cs) matches the sample and scene. Another Editor window can use [DemoScenes](Packages/com.iafahim.studio.editor/Editor/DemoScenes.cs) directly.
 
-See [Export JSON and return from a demo](docs/export-guide.md) for the selection and files each writer needs, the standalone menus and examples you can run with .NET 10.
+[Export a demo's settings as JSON](#export-a-demos-settings-as-json) lists what to select for each writer, the files it makes and two examples.
 
 To opt in, put a public, sealed, stateless [`Studio.Authoring.IJsonExport`](Packages/com.iafahim.studio.editor/Editor/IJsonExport.cs) adapter with a public parameterless constructor in `Editor/Studio/`. Give its assembly definition **Editor** as its only platform, disable **Auto Referenced** and reference `Studio.Authoring.Editor` and your library's Editor assembly. Define `STUDIO_AUTHORING` for `com.iafahim.studio.editor` version `0.1.0` or later and require that symbol in **Define Constraints**.
 
 Use a unique lowercase package ID for `Id`, a readable `DisplayName` and a quick read-only `CanExport`. In `Write(directory)`, recheck the input and call the standalone writer to produce at least one UTF-8 `.json` file in the supplied empty folder. Use stable keys for external objects. Report missing bindings with an exception. Keep dialogs, asset changes and saving out of the writer.
+
+<details>
+<summary><b>How Studio keeps your exports and scenes safe</b></summary>
+
+- **Every exporter has its own ID.** An [ID](Packages/com.iafahim.studio.editor/Editor/JsonExportCatalog.cs) is lowercase, with letters, digits and hyphens between dots. If two exporters use the same one, Studio lists neither.
+- **An export is complete or it isn't there.** Studio [writes to a temporary folder](Packages/com.iafahim.studio.editor/Editor/JsonPublisher.cs) next to the one you chose and checks that every JSON file can be read. Only then does it give the folder its real name. If something fails, it deletes the temporary folder. It never replaces an existing folder, and it doesn't accept links to other places. If Unity crashes halfway, a folder that starts with `.studio-` can stay behind.
+- **It stays quick.** Studio looks for exporters once and remembers them. **Refresh** asks each one again whether it can export what you've selected, and some have to look through the open scenes for that.
+- **You get your own scenes back.** Before the first demo opens, [DemoScenes](Packages/com.iafahim.studio.editor/Editor/DemoScenes.cs) writes down which scenes were open, which were loaded and which was active. It keeps that list while you go from demo to demo, and checks it again after **Unload demo**.
+
+If you change any of this, run **StudioExportTests**, **JsonExportCatalogTests** and **DemoSceneTests** in Edit Mode.
+
+</details>
 
 ### Update an older checkout
 
@@ -1041,7 +1335,7 @@ The folders directly under `libs/` are real git repositories, and Unity uses the
 | `Assets/Studio/Py` | Py Demo, Py Grab and Py Surfaces. |
 | `Assets/Studio/Editor` | The Studio window, the demo builders and the preview recorder. |
 | `Assets/Phone` | The Android app's launcher. |
-| `Packages/com.iafahim.studio.editor` | The Editor window and interface for [JSON export](docs/export-guide.md). |
+| `Packages/com.iafahim.studio.editor` | The Editor window and interface for [JSON export](#export-a-demos-settings-as-json). |
 | `Packages/com.iafahim.py.timeline` | The physics stories, the Physics Blocks window and the server version. |
 | `eng/` | Scripts for tests, phones, screenshots and the offline guide. |
 | `s` | The `./s` command. |
@@ -1062,6 +1356,7 @@ Run `./s c` to check that everything compiles, and `./s t` to run the Unity test
 |---|---|
 | that it compiles | `./s c` |
 | everything in Unity | `./s t` |
+| that this README is still the only documentation | `python3 eng/check-docs.py` |
 | only some tests | `S_TEST_FILTER='Inp.UnityHost.Tests' ./s t` |
 | only one kind of test | `S_TEST_PLATFORM=PlayMode ./s t` |
 | compile, demos and tests in one go | `./s pins && ./s check && ./s ci` |
@@ -1112,6 +1407,25 @@ The Linux test runner has no access to a graphics card. Its software renderer fa
 
 </details>
 
+<details>
+<summary><b>Where the numbers in the steps come from</b></summary>
+
+When a step on this page says what you'll see, like "the cube lands at 3", that comes from the demo's code and tests. If you change one of these, change the step too.
+
+| Look in | For |
+|---|---|
+| `MotionDemoTests.cs` and `HelloTlBuilder.cs` | How big the sphere gets, and where the cube lands. |
+| `BasicsTests.cs` and `HelloSvTests.cs` | The progress bar, and the health and shields in Hello sv. |
+| `GiSenseTests.cs` and `BondInfluenceBondTests.cs` | What the sphere smells, and how the Leader, the rule and the scatter fit together. |
+| `ClipSwitcherTests.cs`, `StudioWalkProgramTests.cs` and `RigAuthoringEditor.cs` | Changing moves, the walk's timing, and the character settings. |
+| `StudioPyDemoTests.cs` and `NeedlePlaygroundController.cs` | The physics rewind, and how Needle moves the squad. |
+
+`Studio.Showcase.Tests.MotionMatchingPlaybackTests` checks that the Motion Matching Demo really plays all four speeds and moves the mannequin's skin. It needs a graphics card, so build the demos first. Run it again with `-force-vulkan` if you're looking for a Vulkan problem.
+
+The pictures from the running demos came from tests on GitHub: [Events, Crowd and Force](https://github.com/IAFahim/studio/actions/runs/50581254726), [Motion Matching and Py Demo on Linux](https://github.com/IAFahim/studio/actions/runs/50583970621) and [on Windows](https://github.com/IAFahim/studio/actions/runs/50584766911), [the SA crowd](https://github.com/IAFahim/studio/actions/runs/50585898889), [the Showcase with its squares](https://github.com/IAFahim/studio/actions/runs/50595279540) and [without](https://github.com/IAFahim/studio/actions/runs/50590368413), [Crowd and Stealth](https://github.com/IAFahim/studio/actions/runs/50593403900), and [Needle](https://github.com/IAFahim/studio/actions/runs/50587885780).
+
+</details>
+
 ### Make new pictures
 
 <details>
@@ -1153,28 +1467,38 @@ A `video` is one big picture with 40 frames, five across and eight down, each 40
 <details>
 <summary><b>Take new screenshots of the scenes</b></summary>
 
-You need Unity with a licence, the demos built, and a new folder outside this one for the pictures.
+You need Unity with a licence, the demos built with `./s d`, Python 3.9 or later, and a new folder outside this one for the pictures. On Linux you also need `xvfb-run`, `Xvfb`, `xauth` and `libX11.so.6`.
 
 ```sh
 python3 eng/capture-designer.py --target scenes /tmp/studio-scenes --unity /path/to/Editor/Unity
+python3 eng/capture-designer.py /tmp/studio-shots --unity /path/to/Editor/Unity
+python3 eng/capture-designer.py --target needle /tmp/needle-shots --unity /path/to/Editor/Unity
 ```
 
-Leave out `--target scenes` to take pictures of the Unity Editor itself. `--target needle` takes pictures of Needle. `--target needle-order` checks that the squad really walks to `10, 8`, and for that you first run `bash tools/fetch.sh` in `libs/needle-cs`.
+The first line plays the Showcase, Motion Matching, Sv playground, Py Demo and Clip Switcher and takes a picture of each. The second takes pictures of the Unity Editor itself, and the third of Needle. On Windows, use PowerShell, which finds Unity by itself in Program Files:
 
-On Windows, type `py -3` instead of `python3`. On Linux you need `xvfb-run` and `xauth`. The file `manifest.json` in the new folder says what worked. Look at every picture before you use it.
+```powershell
+py -3 eng/capture-designer.py --target scenes "$env:TEMP/studio-scenes"
+```
+
+- **It works on a copy.** The script copies the project to a temporary folder and cleans up afterwards. It waits for the lock in `STUDIO_UNITY_LOCK`.
+- **Check the result.** `manifest.json` in the new folder says which pictures worked, and with which graphics card. If one is missing or timed out, the run failed, and `editor.log` and `launcher.log` say why. Look at every picture before you use it.
+- **Check that the squad really walks.** Run `bash tools/fetch.sh` in `libs/needle-cs`, then use `--target needle-order` and a new folder. Compare the positions in `manifest.json` with the two arena pictures on this page. It doesn't test the voices.
+- **Unity asks about its terms.** The person who installed Unity has to read and accept them. `unity terms status` shows whether they have.
+- **On GitHub:** the `render-` and `capture-` branches in [Test your change](#test-your-change) take the same pictures.
 
 </details>
 
 <details>
-<summary><b>Make a guide that works offline</b></summary>
+<summary><b>Save this page to read offline</b></summary>
 
-This puts the step-by-step recipes into one HTML file, with the pictures inside, for someone without internet. You need Python 3.10 or later and `md2html` from [MD4C](https://github.com/mity/md4c).
+This turns this README into one HTML file with the pictures inside, for someone without internet. You need Python 3.10 or later and `md2html` from [MD4C](https://github.com/mity/md4c).
 
 ```sh
 python3 eng/guide/build-guide.py
 ```
 
-It writes `Logs/studio-designer-guide.html`. The recipes come from [`docs/designer-guide.md`](docs/designer-guide.md), so if you change a recipe here, change it there too.
+It writes `Logs/studio-readme.html`. The first time, it downloads the demo pictures and keeps them in `Logs/guide-media`.
 
 </details>
 

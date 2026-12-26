@@ -770,6 +770,7 @@ check() (
   cd "$ROOT" || return 1
   local -a python=(python3)
   select_python
+  "${python[@]}" eng/check-docs.py || return 1
   "${python[@]}" eng/audit-unity-packages.py --check-reviewed eng/unity-package-review.txt --libraries $LIBS || return 1
   local lib
   for lib in tl sv grid-influence sa bond needle-cs; do
