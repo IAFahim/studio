@@ -984,7 +984,7 @@ Optional connections have their own packages or assemblies. Input’s TL package
 
 Studio's [Py Timeline](Packages/com.iafahim.py.timeline/README.md) package connects Py and TL. Its [standalone reader](Packages/com.iafahim.py.timeline/ServerTests~/JsonProof.cs) lives beside the Unity code.
 
-The [shared export window](Packages/com.iafahim.studio.editor/Editor/JsonExportWindow.cs) and its adapters compile for the Editor only. Clicking **Export...** writes the files. Your program chooses what to load and when to step each library. Studio adds no per-frame export or shared simulation to player builds. [Try Gi and Py](docs/export-guide.md#two-exports-to-try) with .NET 10.
+The [shared export window](Packages/com.iafahim.studio.editor/Editor/JsonExportWindow.cs) and its adapters compile for the Editor only. [StudioExportTests](Assets/Studio/Editor/Tests/StudioPreviewTests.cs) checks that player code neither includes nor references these tools. Clicking **Export...** writes the files. Your program chooses what to load and when to step each library. Studio adds no per-frame export or shared simulation to player builds. [Try Gi and Py](docs/export-guide.md#two-exports-to-try) with .NET 10.
 
 ### Add a library to the Editor tools
 
@@ -1091,8 +1091,8 @@ The Unity tests run on the owner's own PCs, because they need a licence, so only
 
 | Branch | What runs |
 |---|---|
-| `unity-queue/linux/test-TASK` | all the tests, on Linux |
-| `unity-queue/windows/graphics-TASK` | all the tests, then the graphics ones, on the RTX 3060 PC |
+| `unity-queue/linux/test-TASK` | the Unity tests without graphics on Linux |
+| `unity-queue/windows/graphics-TASK` | the Unity tests without graphics, then the graphics tests on the RTX 3060 |
 | `unity-queue/linux/render-TASK` or `unity-queue/windows/render-TASK` | the tests, then pictures of five demos |
 | `unity-queue/linux/capture-TASK` | the tests, then screenshots of the Unity Editor and Needle |
 
@@ -1106,7 +1106,9 @@ Or start it by hand from `main`:
 gh workflow run studio-unity.yml --repo IAFahim/studio --ref main -f commit=STUDIO_SHA -f runner=Linux
 ```
 
-When it's finished, you get the library versions, the logs, the test results and any new `.meta` files. Commit those `.meta` files, and never write them by hand. Unity runs code from the commit, so read the change before you start the tests. The Linux PC has no working Vulkan, so its graphics run always reports skipped tests.
+When it's finished, you get the library versions, the logs, the test results and any new `.meta` files. Commit those `.meta` files, and never write them by hand. Unity runs code from the commit, so read the change before you start the tests.
+
+The Linux test runner has no access to a graphics card. Its software renderer failed a graphics test. We checked Vulkan on a separate Linux PC with a Radeon 740M.
 
 </details>
 
@@ -1185,11 +1187,14 @@ Nobody has followed every step on this page from top to bottom yet. If one is wr
 <details>
 <summary><b>The exact results</b></summary>
 
-- **Linux:** on 26 December 2026, [2,843 Unity tests passed and none failed](https://github.com/IAFahim/studio/actions/runs/51883843528), with the library versions pinned for that run.
-- **Windows:** on 24 December 2026, [2,782 passed and none failed](https://github.com/IAFahim/studio/actions/runs/51542847902), with slightly older library versions.
-- **Skipped:** about 180 tests on each. Some need a graphics card, some need parts that don't fit in this project, and some only run when you ask for them.
+On 26 December 2026 we tested Studio commit `e71c3ec`.
+
+- [Linux without graphics](https://github.com/IAFahim/studio/actions/runs/51945011053) passed 2,936 tests and skipped 184.
+- [Windows without graphics](https://github.com/IAFahim/studio/actions/runs/51945011057) passed 2,939 tests and skipped 181.
+- **Graphics** tests passed on Linux with a Radeon 740M using Vulkan and on Windows with an RTX 3060 using Direct3D 11. On each, all 81 Edit Mode and 18 Play Mode tests passed. They covered 98 skipped tests and repeated one earlier pass.
+- **Timeline** skipped 38 tests because Studio has more timeline kinds than TL allows. All 38 [passed in TL’s own project](https://github.com/IAFahim/tl/actions/runs/51934380613).
+
 - **The same result on both:** a bond recording of 300 frames ended on the same number on Windows and on Linux.
 - **Phone:** it was an Android phone with Vulkan.
-- **Also not tested:** the graphics tests on Linux with Vulkan.
 
 </details>
