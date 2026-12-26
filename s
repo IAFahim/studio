@@ -580,6 +580,7 @@ clean_install() {
   local exe=$1 studio=$ROOT log="$OUT/install.log" failed=0 code
   ROOT="$studio/Builds/CleanInstall"
   rm -rf "$studio/Builds/CleanInstall" && mkdir -p "$ROOT/ProjectSettings" "$ROOT/Packages" || return 1
+  mkdir "$ROOT/eng" && cp "$studio/eng/unity-test-results.py" "$ROOT/eng/" || return 1
   cp -R "$studio/eng/frent/clean/Assets" "$ROOT/" && cp "$studio/ProjectSettings/ProjectVersion.txt" "$ROOT/ProjectSettings/" || return 1
   printf '{ "dependencies": { "com.frent.native": "%s", "com.unity.test-framework": "1.9.0" }, "testables": [ "com.frent.native" ] }\n' \
     "$(cat "$studio/eng/frent/link")" > "$ROOT/Packages/manifest.json"
