@@ -10,6 +10,7 @@ static class RollbackProof
     {
         VerifyCheckpoints(library, scene, ticks);
         Corrections(library, scene);
+        LostPredecessor(library, scene);
         UnreliableDelivery(library, scene);
         if (benchmark) Measure(library, scene);
     }
@@ -150,6 +151,47 @@ static class RollbackProof
         Require(replica.Apply(accepted, inputs) == RigCorrection.Stale && replica.OldestTick == replica.Tick - 11, "Expired input reentered the ring.");
         Require(replica.ExpiredCorrections == 0, "Corrections were left queued after replay.");
         Console.WriteLine($"Late input corrected a 12-tick ring. Reordered frames {queued}, packet {size} bytes, expired and duplicate updates rejected.");
+    }
+
+    static void LostPredecessor(byte[] library, byte[] scene)
+    {
+        using var server = new RigRollback(library, scene, 77, true, 2);
+        using var queued = new RigRollback(library, scene, 77, false, 2);
+        using var delayed = new RigRollback(library, scene, 77, false, 2);
+        using var timely = new RigRollback(library, scene, 77, false, 2);
+        for (int i = 0; i < 2; i++)
+        {
+            server.Advance();
+            queued.Advance();
+            delayed.Advance();
+            timely.Advance();
+        }
+        var old = server.Frame(2);
+        var inputs = new[] { Command(server.Simulation) };
+        var first = server.Revise(1, inputs);
+        var second = server.Frame(2);
+        var packet = new byte[server.MaxPacketBytes];
+        int size = server.WriteFrame(2, packet);
+        var next = packet.AsSpan(0, size);
+        Require(queued.Apply(next) == RigCorrection.Queued && queued.Apply(next) == RigCorrection.Duplicate, "Expected pending duplicate.");
+        Require(timely.Apply(next) == RigCorrection.Queued && timely.Apply(first, inputs) == RigCorrection.Applied &&
+            timely.State == server.State, "In-window replay failed.");
+        server.Advance();
+        queued.Advance();
+        delayed.Advance();
+        timely.Advance();
+        Require(queued.Apply(first, inputs) == RigCorrection.Stale, "Tick one survived eviction.");
+        var retry = queued.Apply(next);
+        var late = delayed.Apply(next);
+        Console.WriteLine($"Queued retry {retry}, first late delivery {late}, expired {queued.ExpiredCorrections}, divergent {queued.State != server.State}.");
+        Require(queued.State != server.State && queued.ExpiredCorrections == 1, "Missing predecessor went unnoticed on advance.");
+        Require(retry == RigCorrection.NeedsCheckpoint && late == RigCorrection.NeedsCheckpoint, "Expected checkpoint request.");
+        Require(queued.Apply(old, default) == RigCorrection.Stale && queued.Apply(second with { State = 0 }, default) == RigCorrection.Conflict,
+            "Lost revision ordering at the history boundary.");
+        Require(timely.Apply(next) == RigCorrection.Duplicate && timely.Apply(old, default) == RigCorrection.Stale &&
+            timely.State == server.State && timely.ExpiredCorrections == 0, "Confirmed history requested recovery.");
+        queued.Advance();
+        Require(queued.ExpiredCorrections == 1, "Counted the same loss twice.");
     }
 
     static unsafe void UnreliableDelivery(byte[] library, byte[] scene)
