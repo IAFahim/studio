@@ -350,7 +350,7 @@ namespace Studio.Frent.Probe
             for (int i = 0; i < count; i++)
                 world.CreateEntity(default(T1), default(T2));
             NativeQuery query = world.Query().With<T1>().With<T2>().Build();
-            int chunks = query.CalculateChunkCountWithoutFiltering();
+            int chunks = query.UpdateChunkCache();
             LoopRun* runs = (LoopRun*)UnsafeUtility.Malloc(sizeof(LoopRun) * chunks, 16, Allocator.Persistent);
             int* managed = (int*)UnsafeUtility.Malloc(sizeof(int), 16, Allocator.Persistent);
             *managed = 0;

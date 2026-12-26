@@ -569,7 +569,6 @@ ci_batch() {
     batch "$exe" -quit -executeMethod Studio.Editor.StudioDemos.MeasureLoops -logFile "$OUT/loops-editor.log" || failed=1
     grep -E 'FRENT_PROBE|Exception|error' "$OUT/loops-editor.log" | head -80
     frent_player "$exe" IL2CPP || failed=1
-    lscpu | head -30
     return "$failed"
   fi
   run_tests "$exe" "$OUT" || failed=1
