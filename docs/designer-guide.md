@@ -34,7 +34,7 @@ The coloured tiles show the field that steers the crowd. Choose **Gi > Toggle Ga
 
 The [Studio graphics run](https://github.com/IAFahim/studio/actions/runs/50581254726) captured the Events, Crowd and Force frames in Unity 7000.0.0a22 using software OpenGL. All six selected graphics tests passed. Two physics tests in that run were fixed and passed in the [Windows integration run](https://github.com/IAFahim/studio/actions/runs/50583211580).
 
-The Motion Matching and Py Demo camera views came from the [Linux](https://github.com/IAFahim/studio/actions/runs/50583970621) and [Windows](https://github.com/IAFahim/studio/actions/runs/50584766911) runs. The [SA Crowd camera](https://github.com/IAFahim/studio/actions/runs/50585898889) waited for all 101 rigs to load. The [field overlay capture](https://github.com/IAFahim/studio/actions/runs/50595279540) shows the current default in Showcase. The [earlier Linux panel capture](https://github.com/IAFahim/studio/actions/runs/50590368413) shows the unobstructed crowd, Bond and Clip Switcher labels. These frames show the game cameras and available UI Toolkit panels. See [verification](verification.md) for the scope of each check.
+The Motion Matching and Py Demo camera views came from the [Linux](https://github.com/IAFahim/studio/actions/runs/50583970621) and [Windows](https://github.com/IAFahim/studio/actions/runs/50584766911) runs. The [SA Crowd camera](https://github.com/IAFahim/studio/actions/runs/50585898889) waited for all 101 rigs to load. The [field overlay capture](https://github.com/IAFahim/studio/actions/runs/50595279540) shows the current default in Showcase. The [earlier Linux panel capture](https://github.com/IAFahim/studio/actions/runs/50590368413) shows the unobstructed crowd, Bond and Clip Switcher labels. These frames show the game cameras and available UI Toolkit panels. See [verification](../README.md#whats-been-tested-and-what-hasnt) for the scope of each check.
 
 [Existing library images](#existing-library-images) show examples of the Timeline Inspector, fields and character playback.
 
@@ -175,9 +175,9 @@ For game-controlled blends or decisions, use an existing Timeline or Layers driv
 
 Press **Play** on **Showcase and Crowd**. Take the **Tour** or open **IK**, drag the target and try **Inspect > Move step**.
 In **Shape**, choose **.saclip** to play a baked dance, then pause it. Adjust **Both legs** and **Left leg** independently.
-To try your own performance, [assign a baked motion](sa-demos.md#bring-your-own-baked-motion) to the stage.
+To try your own performance, [assign a baked motion](../README.md#change-a-demo) to the stage.
 In **Crowd**, choose **1k**, then **Auto** to compare CPU and GPU
-animation on the current device. The [animation guide](sa-demos.md) explains all four pages, the counters and settings.
+animation on the current device. The [animation guide](../README.md#change-a-demo) explains all four pages, the counters and settings.
 
 ### Change the size of the original sample crowd and remove a gesture
 
@@ -203,7 +203,7 @@ For your own Humanoid rig, use a valid Humanoid Avatar and assign the clip throu
 2. Turn **Preview** on in Timeline. Scrub to frame 97 to see Finn shrink through the opening. Move **Fold at 76** to 92 and scrub to frame 200. The flag stays down.
 3. Undo the edit to deliver the letter, then turn Preview off to restore the authored scene.
 
-Explore [all five Timeline demos and the steps to create a physics clip](https://github.com/IAFahim/studio/blob/main/docs/physics-timeline.md). The [Momentum Relay screenshot](https://github.com/IAFahim/studio/releases/download/media/py-relay-editor-v1.png) shows the Scene view, Timeline and clip Inspector together.
+Explore [all five Timeline demos and the steps to create a physics clip](https://github.com/IAFahim/studio/blob/main/README.md#five-physics-scenes). The [Momentum Relay screenshot](https://github.com/IAFahim/studio/releases/download/media/py-relay-editor-v1.png) shows the Scene view, Timeline and clip Inspector together.
 
 ## py · Make a body dynamic or static
 
