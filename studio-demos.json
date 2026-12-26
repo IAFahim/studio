@@ -363,6 +363,31 @@
       ]
     },
     {
+      "sample": "Stunt Dummies",
+      "scene": "Stunt Dummies",
+      "shows": "A striped cannon faces a spinning arm, a swinging ball and a square safety net at the fair.",
+      "changes": "Each dummy earns 250 points for clipping the arm and 100 for bouncing on the net.",
+      "tryIt": "Click to fire, drag up and right to aim or press 5 for a volley. Use the arrows to change the spin, hold Space to slow time and click the rookie to throw a ball.",
+      "media": [
+        {
+          "kind": "video",
+          "url": "https://github.com/IAFahim/studio/releases/download/media/py-stunt-dummies-v1.jpg",
+          "title": "Watch",
+          "seconds": 4,
+          "captions": [
+            { "start": 0, "end": 0.8, "text": "Fire" },
+            { "start": 0.8, "end": 2.3, "text": "Mind the arm" },
+            { "start": 2.3, "end": 4, "text": "Caught" }
+          ]
+        },
+        {
+          "kind": "image",
+          "url": "https://github.com/IAFahim/studio/releases/download/media/py-stunt-dummies-v1.png",
+          "title": "Still"
+        }
+      ]
+    },
+    {
       "sample": "Smash Yard",
       "scene": "Smash Yard",
       "shows": "Two brick walls, a sheet of glass and a pyramid of crates fill a sunny demolition yard.",
