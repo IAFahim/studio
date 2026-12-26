@@ -560,6 +560,13 @@ ci_batch() {
   mkdir -p "$ROOT/Assets/Studio/FrentSamples" && cp -R "$package/Samples~/." "$ROOT/Assets/Studio/FrentSamples/" || return 1
   compile_batch "$exe" || return 1
   if [ -n "${S_TEST_FILTER:-}${S_TEST_PLATFORM:-}" ]; then run_tests "$exe" "$OUT"; return; fi
+  if [ "$(cat "$ROOT/eng/frent/mode" 2>/dev/null)" = loops ]; then
+    batch "$exe" -quit -executeMethod Studio.Editor.StudioDemos.MeasureLoops -logFile "$OUT/loops-editor.log" || failed=1
+    grep -E 'FRENT_PROBE|Exception|error' "$OUT/loops-editor.log" | head -80
+    frent_player "$exe" IL2CPP || failed=1
+    lscpu | head -30
+    return "$failed"
+  fi
   run_tests "$exe" "$OUT" || failed=1
   frent_failures "$OUT"
   for backend in IL2CPP CoreCLR; do frent_player "$exe" "$backend" || failed=1; done
@@ -589,7 +596,7 @@ frent_player() {
     return 1
   fi
   grep -E 'FRENT_BUILD|[Bb]urst error|error BC' "$log" | sort -u | head -20
-  timeout --kill-after=10s 180 "$player" -batchmode -nographics -logFile "$run"
+  timeout --kill-after=10s 400 "$player" -batchmode -nographics -logFile "$run"
   code=$?
   grep -E 'FRENT_PROBE|Exception|Crash|SIGSEGV' "$run" | head -80
   if [ "$code" != 0 ] || ! grep -q 'FRENT_PROBE done' "$run" || grep -q 'FRENT_PROBE FAIL' "$run"; then

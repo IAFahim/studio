@@ -82,9 +82,9 @@ namespace Studio.Frent.Probe
 
     public sealed class FrentProbe : MonoBehaviour
     {
-        static int failures;
+        int failures;
 
-        static void Check(string name, bool ok, string detail = "")
+        void Check(string name, bool ok, string detail = "")
         {
             if (!ok)
                 failures++;
@@ -107,11 +107,12 @@ namespace Studio.Frent.Probe
                     Check("scenario " + pages, false, e.ToString().Replace("\n", " | "));
                 }
             }
+            LoopShapes.Run("player");
             Debug.Log("FRENT_PROBE done failures=" + failures);
             Application.Quit(failures == 0 ? 0 : 3);
         }
 
-        static void Scenario(FrentHugePages pages)
+        void Scenario(FrentHugePages pages)
         {
             string tag = " [huge pages " + pages + "]";
             FrentUnityAllocator allocator = new FrentUnityAllocator(pages);
