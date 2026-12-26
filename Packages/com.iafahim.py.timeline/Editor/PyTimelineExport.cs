@@ -25,7 +25,7 @@ namespace Py.Timeline
         {
             var scene = (PyTimelineScene)command.context;
             var owner = scene.GetComponentsInChildren<PlayableDirector>().FirstOrDefault(d =>
-                d.isActiveAndEnabled && d.playOnAwake && (d.GetComponent<PyBodyAuthoring>() || d.GetComponent<PyContactCueAuthoring>() || d.GetComponent<PyCharacterAuthoring>() || d.GetComponent<PyVehicleAuthoring>()));
+                d.isActiveAndEnabled && d.playOnAwake && PyTimelineSimulation.HasPhysics(d));
             if (!owner)
             {
                 EditorUtility.DisplayDialog("Export Physics Timeline", "Enable Play On Awake on a child Timeline director.", "OK");
@@ -229,20 +229,23 @@ namespace Py.Timeline
         {
             var bound = new HashSet<Transform>(actors.Select(actor => actor.Transform));
             foreach (var item in scene.GetComponentsInChildren<Behaviour>())
-                if ((item is PyBodyAuthoring || item is PyCharacterAuthoring || item is PyVehicleAuthoring || item is PyContactCueAuthoring || item is PlayableDirector) && !bound.Contains(item.transform))
+                if ((item is PyBodyAuthoring || item is PyCharacterAuthoring || item is PyVehicleAuthoring || item is PyContactCueAuthoring) && !bound.Contains(item.transform))
                     throw new InvalidOperationException("No baked body on " + item.name + ".");
+            var byTransform = actors.ToDictionary(actor => actor.Transform);
+            foreach (var director in scene.GetComponentsInChildren<PlayableDirector>())
+            {
+                var t = director.transform;
+                if (!(director.playableAsset is TimelineAsset root))
+                    throw new InvalidOperationException("Assign a Tl Timeline on " + t.name + ".");
+                CheckTimeline(entities, byTransform, director, root);
+                if (t.TryGetComponent<TlAlsoPlays>(out var also))
+                    foreach (var timeline in also.Timelines.Concat(also.PlayOnAwake))
+                        CheckTimeline(entities, byTransform, director, timeline);
+            }
             foreach (var actor in actors)
             {
                 var e = actor.Entity;
                 var t = actor.Transform;
-                if (t.TryGetComponent<PlayableDirector>(out var director))
-                {
-                    if (!entities.HasBuffer<TlTimelineSet>(e) || !(director.playableAsset is TimelineAsset root))
-                        throw new InvalidOperationException("Assign a Tl Timeline on " + t.name + ".");
-                    CheckTimeline(entities, actor, root);
-                    if (t.TryGetComponent<TlAlsoPlays>(out var also))
-                        foreach (var timeline in also.Timelines.Concat(also.PlayOnAwake)) CheckTimeline(entities, actor, timeline);
-                }
                 if (!t.TryGetComponent<PyContactCueAuthoring>(out var source)) continue;
                 if (!entities.HasBuffer<PyContactCue>(e) || entities.GetBuffer<PyContactCue>(e).Length != source.Rules.Length)
                     throw new InvalidOperationException("The contact rules on " + t.name + " failed to bake.");
@@ -267,7 +270,7 @@ namespace Py.Timeline
                             ? target == e || (cue.Policy.RequireOther && target != cue.OnlyOther)
                             : target != (cue.Policy.Receiver == PyContactReceiver.Self ? e : cue.Target)) continue;
                         if (!entities.HasBuffer<TimelineRequest>(target)) continue;
-                        CheckTimeline(entities, receiver, source.Rules[i].Timeline);
+                        CheckTimeline(entities, byTransform, receiver.Transform.GetComponent<PlayableDirector>(), source.Rules[i].Timeline);
                         found = true;
                     }
                     if (!found) throw new InvalidOperationException("Add a receiving Timeline director for rule " + (i + 1) + " on " + t.name + ".");
@@ -275,13 +278,15 @@ namespace Py.Timeline
             }
         }
 
-        static void CheckTimeline(EntityManager entities, PyTimelineSimulation.Actor actor, TimelineAsset timeline)
+        static void CheckTimeline(EntityManager entities, Dictionary<Transform, PyTimelineSimulation.Actor> actors,
+            PlayableDirector director, TimelineAsset timeline)
         {
+            if (!director) throw new InvalidOperationException("Add a Timeline director to the contact receiver.");
             var seen = new HashSet<TimelineAsset>();
             var chains = new List<TlClipChain>();
             while (true)
             {
-                if (!timeline) throw new InvalidOperationException("Assign each Timeline on " + actor.Transform.name + ".");
+                if (!timeline) throw new InvalidOperationException("Assign each Timeline on " + director.name + ".");
                 if (!seen.Add(timeline)) return;
                 bool any = false;
                 if (TlDirectorTimelines.AllMarkers(timeline).Any())
@@ -290,6 +295,9 @@ namespace Py.Timeline
                 {
                     if (track == timeline.markerTrack || track.mutedInHierarchy) continue;
                     if (!(track is TlTrack tl)) throw new InvalidOperationException("Unsupported track " + track.name + " on " + timeline.name + ".");
+                    var receiver = PyPhysicsBlocks.Receiver(director, tl);
+                    if (!actors.TryGetValue(receiver.transform, out var actor) || !entities.HasBuffer<TlTimelineSet>(actor.Entity))
+                        throw new InvalidOperationException($"Assign a baked physics Target for {track.name} on {director.name}.");
                     foreach (var clip in track.GetClips())
                     {
                         if (!(clip.asset is TlClip asset) || asset.Data == null || tl.Template == null || tl.Template.ClipType != asset.Data.ClipType)

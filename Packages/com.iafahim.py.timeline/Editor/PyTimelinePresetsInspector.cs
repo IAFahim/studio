@@ -58,10 +58,18 @@ namespace Py.Timeline
             var slots = palette.Presets ?? Array.Empty<PyBodyAsset>();
             for (int i = 0; i < slots.Length; i++)
                 if (!slots[i]) yield return $"Preset {i + 1} is empty. Assign a py Body asset before baking.";
+            var scene = palette.GetComponentInParent<PyTimelineScene>();
+            var directors = scene ? scene.GetComponentsInChildren<PlayableDirector>(true) : palette.GetComponents<PlayableDirector>();
+            foreach (var director in directors)
+                foreach (var issue in CheckTracks(palette, slots, director)) yield return issue;
+        }
+
+        static IEnumerable<string> CheckTracks(PyTimelinePresets palette, PyBodyAsset[] slots, PlayableDirector director)
+        {
             var pending = new Queue<TimelineAsset>();
             var seen = new HashSet<TimelineAsset>();
-            if (palette.TryGetComponent<PlayableDirector>(out var director)) pending.Enqueue(director.playableAsset as TimelineAsset);
-            if (palette.TryGetComponent<TlAlsoPlays>(out var extra))
+            pending.Enqueue(director.playableAsset as TimelineAsset);
+            if (director.TryGetComponent<TlAlsoPlays>(out var extra))
             {
                 if (extra.Timelines != null)
                     foreach (var timeline in extra.Timelines) pending.Enqueue(timeline);
@@ -78,11 +86,13 @@ namespace Py.Timeline
                     foreach (var next in TlDirectorTimelines.Targets(marker.Data)) pending.Enqueue(next);
                 foreach (var track in timeline.GetOutputTracks())
                 {
-                    if (!(track is TlTrack) || track.mutedInHierarchy) continue;
+                    if (!(track is TlTrack tl) || track.mutedInHierarchy) continue;
+                    bool receives = PyPhysicsBlocks.TargetOf(director, tl) == palette.gameObject;
                     foreach (var clip in track.GetClips())
                     {
                         if (!(clip.asset is TlClip source) || source.Data == null) continue;
                         foreach (var next in TlDirectorTimelines.Targets(source.Data)) pending.Enqueue(next);
+                        if (!receives) continue;
                         int id;
                         switch (source.Data)
                         {

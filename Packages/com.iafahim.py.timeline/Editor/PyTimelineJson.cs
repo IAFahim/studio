@@ -18,8 +18,7 @@ namespace Py.Timeline
     {
         static PlayableDirector Owner(PyTimelineScene scene) =>
             scene.GetComponentsInChildren<PlayableDirector>().FirstOrDefault(d =>
-                d.isActiveAndEnabled && d.playOnAwake && (d.GetComponent<PyBodyAuthoring>() || d.GetComponent<PyContactCueAuthoring>() ||
-                    d.GetComponent<PyCharacterAuthoring>() || d.GetComponent<PyVehicleAuthoring>()));
+                d.isActiveAndEnabled && d.playOnAwake && PyTimelineSimulation.HasPhysics(d));
 
         static bool Active(PyTimelineScene scene) =>
             scene && scene.isActiveAndEnabled && scene.gameObject.scene.IsValid();
@@ -50,6 +49,24 @@ namespace Py.Timeline
             }
         }
 
+        static List<string> ExportTracks(PlayableDirector[] directors, TimelineAsset[] roots, string stage)
+        {
+            foreach (var director in directors)
+            {
+                if (!(director.playableAsset is TimelineAsset timeline)) continue;
+                foreach (var track in timeline.GetOutputTracks())
+                {
+                    if (!(track is TlTrack tl) || tl.mutedInHierarchy || PyPhysicsBlocks.TargetOf(director, tl) == director.gameObject) continue;
+                    var export = typeof(TlExport).GetMethod(nameof(TlExport.ExportJson),
+                        new[] { typeof(IReadOnlyList<PlayableDirector>), typeof(string) });
+                    if (export == null)
+                        throw new InvalidOperationException("Update Tl Unity to export per-track Targets to JSON.");
+                    return export.CreateDelegate<Func<IReadOnlyList<PlayableDirector>, string, List<string>>>()(directors, stage);
+                }
+            }
+            return TlExport.ExportJson(roots, stage);
+        }
+
         public static void Write(PyTimelineScene scene, string directory)
         {
             if (!Active(scene))
@@ -73,11 +90,12 @@ namespace Py.Timeline
             var written = new List<string>();
             try
             {
-                var roots = scene.GetComponentsInChildren<PlayableDirector>().Select(d => d.playableAsset as TimelineAsset)
+                var directors = scene.GetComponentsInChildren<PlayableDirector>();
+                var roots = directors.Select(d => d.playableAsset as TimelineAsset)
                     .Concat(scene.GetComponentsInChildren<TlAlsoPlays>().SelectMany(a => a.Timelines.Concat(a.PlayOnAwake)))
                     .Concat(scene.GetComponentsInChildren<PyContactCueAuthoring>().SelectMany(c => c.Rules.Select(rule => rule.Timeline)))
                     .Where(asset => asset).Distinct().ToArray();
-                var names = TlExport.ExportJson(roots, stage);
+                var names = ExportTracks(directors, roots, stage);
                 using var world = new TimelineWorld(pair.Library);
                 if (names.Count != world.SystemView.TimelineCount || names.Any(name => world.Find(name) == 0))
                     throw new InvalidDataException("Use unique Timeline names matching the baked library.");

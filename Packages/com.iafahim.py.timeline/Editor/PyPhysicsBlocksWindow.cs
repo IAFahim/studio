@@ -1,5 +1,6 @@
 using System;
 using Py.Unity;
+using Tl.Unity;
 using Tl.Unity.Editor;
 using UnityEditor;
 using UnityEditor.Timeline;
@@ -12,6 +13,8 @@ namespace Py.Timeline
     public sealed class PyPhysicsBlocksWindow : EditorWindow
     {
         [SerializeField] PlayableDirector actor;
+        [SerializeField] GameObject target;
+        TlTrack selectedTrack;
         [SerializeField] bool follow = true;
         [SerializeField] int start;
         [SerializeField] int length = 10;
@@ -44,13 +47,20 @@ namespace Py.Timeline
         void Assign(PlayableDirector next)
         {
             actor = next;
+            selectedTrack = null;
+            ChooseTarget(next ? next.gameObject : null);
+            start = actor ? Mathf.Max(0, TlPreview.TickOf(actor)) : 0;
+        }
+
+        void ChooseTarget(GameObject next)
+        {
+            target = next;
             error = null;
             preset = 0;
-            if (actor && actor.TryGetComponent<PyTimelinePresets>(out var palette) && palette.Presets != null)
+            if (target && target.TryGetComponent<PyTimelinePresets>(out var palette) && palette.Presets != null)
                 for (int i = 0; i < palette.Presets.Length; i++)
                     if (palette.Presets[i]) { preset = i + 1; break; }
             selected = null;
-            start = actor ? Mathf.Max(0, TlPreview.TickOf(actor)) : 0;
             scroll = default;
             Repaint();
         }
@@ -66,9 +76,20 @@ namespace Py.Timeline
 
         void OnSelectionChange()
         {
+            if (actor && TimelineEditor.inspectedDirector == actor && Selection.activeObject is TlTrack row &&
+                row != selectedTrack && row.timelineAsset == actor.playableAsset)
+            {
+                selectedTrack = row;
+                ChooseTarget(PyPhysicsBlocks.TargetOf(actor, row));
+                return;
+            }
+            selectedTrack = null;
             if (!Selection.activeGameObject) return;
             var next = Selection.activeGameObject.GetComponent<PlayableDirector>();
-            if (next && next != actor && next.GetComponentInParent<PyTimelineScene>()) Assign(next);
+            if (!next || next == actor || !next.GetComponentInParent<PyTimelineScene>()) return;
+            if (actor && TimelineEditor.inspectedDirector == actor &&
+                next.GetComponentInParent<PyTimelineScene>() == actor.GetComponentInParent<PyTimelineScene>()) return;
+            Assign(next);
         }
 
         static string Section(PyBlockGroup group) => group switch
@@ -86,7 +107,7 @@ namespace Py.Timeline
         {
             using (new EditorGUILayout.HorizontalScope(EditorStyles.toolbar))
             {
-                GUILayout.Label("Actor", GUILayout.Width(35));
+                GUILayout.Label("Director", GUILayout.Width(55));
                 var next = (PlayableDirector)EditorGUILayout.ObjectField(actor, typeof(PlayableDirector), true);
                 if (next != actor) Assign(next);
                 using (new EditorGUI.DisabledScope(!actor))
@@ -95,7 +116,7 @@ namespace Py.Timeline
             }
             if (!actor || !(actor.playableAsset is TimelineAsset timeline) || !actor.GetComponentInParent<PyTimelineScene>())
             {
-                EditorGUILayout.HelpBox("Select a py actor with a Timeline, or choose a primitive, Character or Vehicle to create one.", MessageType.Info);
+                EditorGUILayout.HelpBox("Choose a director with a Timeline or select a physics object to create one.", MessageType.Info);
                 if (GUILayout.Button("Create Physics Timeline from selection"))
                     EditorApplication.ExecuteMenuItem("Studio/py/Create Physics Timeline");
                 return;
@@ -112,6 +133,13 @@ namespace Py.Timeline
                     GUILayout.Label((start / (double)TlProjectSettings.instance.TicksPerSecond).ToString("0.00") + " s", GUILayout.Width(65));
                 }
             }
+            var receiver = (GameObject)EditorGUILayout.ObjectField("Target", target, typeof(GameObject), true);
+            if (receiver != target) ChooseTarget(receiver);
+            if (!target || target.GetComponentInParent<PyTimelineScene>() != actor.GetComponentInParent<PyTimelineScene>())
+            {
+                EditorGUILayout.HelpBox("Drag a physics object from this py Timeline Scene to Target.", MessageType.Info);
+                return;
+            }
             search = EditorGUILayout.TextField(search, EditorStyles.toolbarSearchField);
             PyPhysicsBlock choice = null;
             string section = null;
@@ -120,7 +148,7 @@ namespace Py.Timeline
                 scroll = view.scrollPosition;
                 foreach (var item in PyPhysicsBlocks.All)
                 {
-                    if (!PyPhysicsBlocks.Compatible(actor, item)) continue;
+                    if (!PyPhysicsBlocks.Supports(target, item)) continue;
                     var heading = Section(item.Group);
                     if (search.Length != 0 && item.Menu.IndexOf(search, StringComparison.OrdinalIgnoreCase) < 0 &&
                         heading.IndexOf(search, StringComparison.OrdinalIgnoreCase) < 0 &&
@@ -168,7 +196,7 @@ namespace Py.Timeline
                     if (GUILayout.Button("Default", EditorStyles.miniButton, GUILayout.Width(59))) length = choice.Length;
                 }
                 if (choice.Group == PyBlockGroup.Presets) Presets(choice);
-                string problem = PyPhysicsBlocks.Check(actor, choice, start, length, preset);
+                string problem = PyPhysicsBlocks.Check(actor, target, choice, start, length, preset);
                 if (problem != null || !string.IsNullOrEmpty(error))
                     EditorGUILayout.HelpBox(problem ?? error, MessageType.Warning);
                 using (new EditorGUI.DisabledScope(problem != null))
@@ -182,9 +210,9 @@ namespace Py.Timeline
             }
         }
 
-        internal void SelectPreset(PlayableDirector director, int slot)
+        internal void SelectPreset(GameObject receiver, int slot)
         {
-            if (actor != director) return;
+            if (target != receiver) return;
             preset = slot;
             error = null;
             Repaint();
@@ -192,22 +220,22 @@ namespace Py.Timeline
 
         void Presets(PyPhysicsBlock choice)
         {
-            var palette = actor.GetComponent<PyTimelinePresets>();
+            var palette = target.GetComponent<PyTimelinePresets>();
             var items = palette && palette.Presets != null ? palette.Presets : Array.Empty<PyBodyAsset>();
             var names = new string[items.Length + 1];
             names[0] = "0   Original";
             for (int i = 0; i < items.Length; i++)
                 names[i + 1] = $"{i + 1}   " + (items[i] ? items[i].name : "Unassigned");
             preset = EditorGUILayout.Popup("Preset", Mathf.Clamp(preset, 0, items.Length), names);
-            var source = preset == 0 ? actor.GetComponent<PyBodyAuthoring>().Body : items[preset - 1];
+            var source = preset == 0 ? target.GetComponent<PyBodyAuthoring>().Body : items[preset - 1];
             using (new EditorGUILayout.HorizontalScope())
             {
                 using (new EditorGUI.DisabledScope(!source || EditorApplication.isPlayingOrWillChangePlaymode))
                     if (GUILayout.Button(new GUIContent("New preset…", "Copy the selected preset into a new Body asset.")))
-                        PyPresetCreator.Open(this, actor, source, choice);
+                        PyPresetCreator.Open(this, target, source, choice);
                 using (new EditorGUI.DisabledScope(!source))
                     if (GUILayout.Button("Edit asset")) Selection.activeObject = source;
-                if (GUILayout.Button("Select actor")) Selection.activeGameObject = actor.gameObject;
+                if (GUILayout.Button("Select actor")) Selection.activeGameObject = target;
             }
             if (items.Length == 0)
                 EditorGUILayout.HelpBox("Slot 0 restores the original body. Choose New preset to create a variation.", MessageType.Info);
@@ -216,7 +244,7 @@ namespace Py.Timeline
         void Insert(PyPhysicsBlock choice)
         {
             if (TimelineEditor.inspectedDirector != actor) TimelineEditor.GetOrCreateWindow().SetTimeline(actor);
-            if (!PyPhysicsBlocks.TryAdd(actor, choice, start, length, preset, out _, out error, selectClip: true)) return;
+            if (!PyPhysicsBlocks.TryAdd(actor, target, choice, start, length, preset, out _, out error, selectClip: true)) return;
             TimelineEditor.Refresh(RefreshReason.ContentsAddedOrRemoved);
             if (actor.playableGraph.IsValid()) actor.RebuildGraph();
             if (AnimationMode.InAnimationMode()) PyTimelinePreview.Refresh(actor);

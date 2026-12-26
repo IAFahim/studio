@@ -1,6 +1,8 @@
 using System;
 using Py.Unity;
 using Unity.Entities;
+using Unity.Collections;
+using Tl.Unity;
 using UnityEngine;
 using UnityEngine.Playables;
 
@@ -117,6 +119,36 @@ namespace Py.Timeline
         public int ActiveShape;
         public bool Initialized;
         public bool InvalidPreset;
+    }
+
+    [WorldSystemFilter(WorldSystemFilterFlags.BakingSystem)]
+    [UpdateInGroup(typeof(BakingSystemGroup), OrderLast = true)]
+    public partial struct PyRemoteOptionsBakingSystem : ISystem
+    {
+        EntityQuery receivers;
+
+        public void OnCreate(ref SystemState state)
+        {
+            receivers = state.GetEntityQuery(new EntityQueryDesc
+            {
+                All = new[] { ComponentType.ReadOnly<TlTimelineSet>(), ComponentType.ReadOnly<BodyOptions>(),
+                    ComponentType.ReadOnly<PyBodyDefinition>() },
+                None = new[] { ComponentType.ReadOnly<PyTimelineBinding>() },
+                Options = EntityQueryOptions.IncludePrefab | EntityQueryOptions.IncludeDisabledEntities
+            });
+            state.RequireForUpdate(receivers);
+        }
+
+        public void OnUpdate(ref SystemState state)
+        {
+            var manager = state.EntityManager;
+            using var bodies = receivers.ToEntityArray(Allocator.Temp);
+            foreach (var body in bodies)
+            {
+                manager.AddComponent<PyTimelineBinding>(body);
+                manager.AddBuffer<PyTimelinePreset>(body);
+            }
+        }
     }
 
     public sealed class PyTimelinePresetBaker : Baker<PyBodyAuthoring>

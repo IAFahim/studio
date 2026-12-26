@@ -35,7 +35,7 @@ namespace Py.Timeline
                 EditorGUILayout.HelpBox("Select a child with a py Body, Character or Vehicle. Choose GameObject > py > Create Physics Timeline.", MessageType.Info);
                 return;
             }
-            EditorGUILayout.HelpBox("Open a body's Timeline and turn on Preview. Drag the playhead to see collisions. Move a clip to change when it takes effect. Turn off Preview to restore all bodies.", MessageType.Info);
+            EditorGUILayout.HelpBox("Open a Timeline and turn on Preview. Drag a physics object to Target on each track. Scrub to see collisions. Turn off Preview to restore all bodies.", MessageType.Info);
             foreach (var director in directors)
             {
                 if (!director.playableAsset) continue;

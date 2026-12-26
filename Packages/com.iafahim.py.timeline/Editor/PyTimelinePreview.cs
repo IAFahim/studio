@@ -72,8 +72,7 @@ namespace Py.Timeline
             if (evaluating || EditorApplication.isPlayingOrWillChangePlaymode) return false;
             var scene = director.GetComponentInParent<PyTimelineScene>();
             if (scene == null || !scene.isActiveAndEnabled || !scene.Preview ||
-                !(director.TryGetComponent<PyBodyAuthoring>(out _) || director.TryGetComponent<PyCharacterAuthoring>(out _) ||
-                    director.TryGetComponent<PyVehicleAuthoring>(out _)))
+                !PyTimelineSimulation.HasPhysics(director))
             {
                 if (current?.Director == director) Clear();
                 return false;

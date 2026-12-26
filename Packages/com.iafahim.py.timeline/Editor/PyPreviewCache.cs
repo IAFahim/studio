@@ -138,6 +138,7 @@ namespace Py.Timeline
         readonly int stride;
         readonly int[] visualActors;
         readonly PlayableAsset asset;
+        readonly List<(PlayableDirector Owner, TlTrack Track, Object Target)> routes = new();
         readonly bool simpleTimeline;
         public readonly PyTimelineScene Scene;
         public readonly PlayableDirector Director;
@@ -169,6 +170,7 @@ namespace Py.Timeline
             {
                 if (resumed != null && previous.CanTransferTo(run))
                 {
+                    routes = previous.routes;
                     simpleTimeline = previous.simpleTimeline;
                     wheels = previous.wheels;
                     visualActors = previous.visualActors;
@@ -243,6 +245,9 @@ namespace Py.Timeline
                     else if (component is PlayableDirector owner)
                     {
                         observed.Add(owner);
+                        if (owner.playableAsset is TimelineAsset root)
+                            foreach (var track in root.GetOutputTracks())
+                                if (track is TlTrack tl) routes.Add((owner, tl, owner.GetGenericBinding(tl)));
                         Collect(owner.playableAsset as TimelineAsset, observed, entries);
                     }
                     else if (component is TlAlsoPlays also)
@@ -377,6 +382,9 @@ namespace Py.Timeline
             {
                 if (disposed || Director == null || Scene == null || asset != Director.playableAsset) return true;
                 foreach (var input in inputs) if (input.Stale) return true;
+                foreach (var route in routes)
+                    if (!route.Owner || !route.Track || route.Owner.GetGenericBinding(route.Track) != route.Target ||
+                        (!ReferenceEquals(route.Target, null) && !route.Target)) return true;
                 foreach (var clip in clips) if (clip.Stale) return true;
                 foreach (var node in hierarchy) if (node.Changed(bindings)) return true;
                 return false;
@@ -439,7 +447,8 @@ namespace Py.Timeline
             }
             Displayed = Math.Min(tick, LastSimulated);
             if (show) Write();
-            var result = show ? Local(DirectorIndex, Frame(Displayed, DirectorIndex)) : DirectorPose(Displayed);
+            var result = run.Actors[DirectorIndex].Transform != Director.transform ? Stationary(Director.transform) :
+                show ? Local(DirectorIndex, Frame(Displayed, DirectorIndex)) : DirectorPose(Displayed);
             result.Ran = true;
             result.Tick = (uint)Displayed;
             result.Steps = run.Ticks - before;
@@ -464,6 +473,15 @@ namespace Py.Timeline
 
         TlPreview.Result DirectorPose(int tick) => SampleLocal(Director.transform, DirectorIndex, directorParents,
             run.Actors.Length, poses[Page(tick)], Offset(tick) * stride);
+
+        static TlPreview.Result Stationary(Transform target)
+        {
+            return new TlPreview.Result
+            {
+                Position = target.localPosition, Rotation = target.localRotation,
+                LocalScale = target.localScale, Scale = target.localScale.x
+            };
+        }
 
         static TlPreview.Result SampleLocal(Transform target, int index, (Transform Target, int Slot)[] parents,
             int actorCount, PyPreviewFrame[] frames, int first)
@@ -520,7 +538,8 @@ namespace Py.Timeline
         {
             if (!invalidated && director == Director && Scene == scene && tick >= FirstAvailable && tick <= LastSimulated && !Stale)
             {
-                var cached = DirectorPose(tick);
+                var cached = run.Actors[DirectorIndex].Transform == Director.transform
+                    ? DirectorPose(tick) : Stationary(Director.transform);
                 cached.Ran = true;
                 cached.Tick = (uint)tick;
                 return cached;
@@ -541,7 +560,9 @@ namespace Py.Timeline
                 foreach (var parent in parents)
                     if (parent.Slot >= count)
                         buffer[parent.Slot] = hubs[parent.Slot - count].Sample(sample.Simulation.EntityManager, sample.Actors);
-                var result = SampleLocal(director.transform, sample.DirectorIndex, parents, count, buffer, 0);
+                var result = sample.Actors[sample.DirectorIndex].Transform == director.transform
+                    ? SampleLocal(director.transform, sample.DirectorIndex, parents, count, buffer, 0)
+                    : Stationary(director.transform);
                 result.Ran = true;
                 result.Tick = (uint)tick;
                 result.Steps = sample.Ticks;

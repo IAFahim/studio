@@ -127,6 +127,29 @@ namespace Py.Timeline
         }
 
         [Test]
+        public void SplitImpulseExportsTheReceivingActorInTheRigAndJson()
+        {
+            var receiver = Child("Remote", new Vector3(10f, 2f, 0f));
+            receiver.AddComponent<PyBodyAuthoring>().Body = director.GetComponent<PyBodyAuthoring>().Body;
+            director.SetGenericBinding(action.GetOutputTrack(0), receiver);
+            Directory.CreateDirectory(Folder);
+            string path = Folder + "Split-" + Guid.NewGuid().ToString("N") + ".tlib";
+            try
+            {
+                PyTimelineExport.Export(scene, director, path);
+                using var world = new TimelineWorld(File.ReadAllBytes(path));
+                Assert.AreNotEqual(0, world.Find("Launch__tl_actor100"));
+                Assert.AreNotEqual(0, world.Find("Launch__tl_root011"));
+                CheckJson(scene, "Remote", "Launch__tl_actor100", "Launch__tl_root011");
+            }
+            finally
+            {
+                File.Delete(path);
+                File.Delete(Path.ChangeExtension(path, ".pyrig"));
+            }
+        }
+
+        [Test]
         public void JsonResolvesActorsAndClipsAndPreservesTheDestination()
         {
             var folder = Path.Combine(Path.GetTempPath(), "py-json-" + Guid.NewGuid().ToString("N"));

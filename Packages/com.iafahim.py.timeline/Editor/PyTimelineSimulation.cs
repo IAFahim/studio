@@ -130,6 +130,17 @@ namespace Py.Timeline
         readonly List<PyPreviewShape> shapes = new List<PyPreviewShape>();
         Actor[] actors;
         public Actor[] Actors => actors;
+        internal static bool HasPhysics(PlayableDirector owner)
+        {
+            if (owner.TryGetComponent<PyBodyAuthoring>(out _) || owner.TryGetComponent<PyCharacterAuthoring>(out _) ||
+                owner.TryGetComponent<PyVehicleAuthoring>(out _) || owner.TryGetComponent<PyContactCueAuthoring>(out _)) return true;
+            if (!(owner.playableAsset is TimelineAsset timeline)) return false;
+            foreach (var track in timeline.GetOutputTracks())
+                if (track is TlTrack tl && tl.Template != null && tl.Template.ClipType.Assembly == typeof(MovementClip).Assembly)
+                    return true;
+            return false;
+        }
+
         public int DirectorIndex { get; private set; }
         public int Ticks { get; private set; }
         public int TotalSteps { get; private set; }
@@ -144,6 +155,7 @@ namespace Py.Timeline
                 throw new ArgumentException("The Timeline director must be under the py Timeline Scene.");
             if (!scene.TryGetComponent<PyWorldAuthoring>(out var settings) || settings.Settings == null)
                 throw new InvalidOperationException("Assign py World Settings on the Timeline Scene before previewing.");
+            CheckReceivers(scene);
             try
             {
                 blobs = new BlobAssetStore(128);
@@ -158,9 +170,32 @@ namespace Py.Timeline
             }
         }
 
+        static void CheckReceivers(PyTimelineScene scene)
+        {
+            var owners = new Dictionary<GameObject, PlayableDirector>();
+            foreach (var owner in scene.GetComponentsInChildren<PlayableDirector>())
+            {
+                if (!owner.isActiveAndEnabled || !(owner.playableAsset is TimelineAsset timeline)) continue;
+                foreach (var track in timeline.GetOutputTracks())
+                {
+                    if (!(track is TlTrack tl) || tl.mutedInHierarchy || tl.Template == null ||
+                        tl.Template.ClipType.Assembly != typeof(MovementClip).Assembly) continue;
+                    var target = PyPhysicsBlocks.Receiver(owner, tl);
+                    if (owners.TryGetValue(target, out var previous) && previous != owner)
+                        throw new InvalidOperationException($"Use one director for {target.name}. Both {previous.name} and {owner.name} drive it.");
+                    owners[target] = owner;
+                }
+            }
+        }
+
         internal PyTimelineSimulation Repack(PyTimelineScene scene, TimelineAsset timeline, bool reuseSystems)
         {
             if (rate != TlProjectSettings.instance.TicksPerSecond) return null;
+            foreach (var owner in scene.GetComponentsInChildren<PlayableDirector>())
+                if (owner.playableAsset is TimelineAsset root)
+                    foreach (var track in root.GetOutputTracks())
+                        if (track is TlTrack tl && (owner.GetGenericBinding(tl) || PyPhysicsBlocks.TargetOf(owner, tl) != owner.gameObject))
+                            return null;
             var entities = world.EntityManager;
             var set = entities.GetBuffer<TlTimelineSet>(actors[DirectorIndex].Entity, true);
             var asset = TlTimelinePacker.AssetOf(timeline);
@@ -345,11 +380,36 @@ namespace Py.Timeline
                 });
             }
             actors = targets.ToArray();
-            if (DirectorIndex < 0) throw new InvalidOperationException("The Timeline director needs a baked py body, character or vehicle.");
+            if (director.playableAsset is TimelineAsset timeline)
+            {
+                int first = -1;
+                foreach (var track in timeline.GetOutputTracks())
+                {
+                    if (!(track is TlTrack tl) || tl.mutedInHierarchy || tl.Template == null ||
+                        tl.Template.ClipType.Assembly != typeof(MovementClip).Assembly) continue;
+                    var receiver = PyPhysicsBlocks.Receiver(director, tl);
+                    int index = targets.FindIndex(actor => actor.Transform == receiver.transform);
+                    if (index < 0 && receiver.TryGetComponent<PyJointAuthoring>(out var joint))
+                    {
+                        if (!joint.BodyA || !joint.BodyB)
+                            throw new InvalidOperationException($"Assign Body A and Body B on {joint.name}.");
+                        if (first < 0) first = targets.FindIndex(actor => actor.Transform == joint.BodyA.transform);
+                        continue;
+                    }
+                    if (index < 0 || !entities.HasBuffer<TlTimelineSet>(actors[index].Entity))
+                        throw new InvalidOperationException($"Check the baked physics Target {receiver.name} on {tl.name}.");
+                    if (first < 0 || receiver == director.gameObject) first = index;
+                    var entity = actors[index].Entity;
+                    if (!entities.HasComponent<TlPlayOnAwake>(entity))
+                        entities.AddComponentData(entity, new TlPlayOnAwake { Slot = 0 });
+                }
+                if (first >= 0) DirectorIndex = first;
+            }
+            if (DirectorIndex < 0) throw new InvalidOperationException("Choose a physics Target on a Timeline track.");
             var owner = actors[DirectorIndex].Entity;
-            if (!entities.HasBuffer<TlTimelineSet>(owner))
+            if (actors[DirectorIndex].Transform == director.transform && !entities.HasBuffer<TlTimelineSet>(owner))
                 throw new InvalidOperationException("Add a Tl track and at least one clip to this Timeline.");
-            if (!entities.HasComponent<TlPlayOnAwake>(owner))
+            if (actors[DirectorIndex].Transform == director.transform && !entities.HasComponent<TlPlayOnAwake>(owner))
                 entities.AddComponentData(owner, new TlPlayOnAwake { Slot = 0 });
             shapes.Clear();
             Ticks = 0;

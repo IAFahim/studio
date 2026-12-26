@@ -92,6 +92,53 @@ namespace Py.Timeline
         }
 
         [Test]
+        public void RebindingAnImpulseRebuildsThePreviewWithoutMovingTheDirector()
+        {
+            var a = Body("A", ball, new Vector3(10, 2, 0));
+            var b = Body("B", ball, new Vector3(-10, 2, 0));
+            var track = impulse.GetParentTrack();
+            director.SetGenericBinding(track, a);
+            using var cache = new PyPreviewCache(scene, director);
+            cache.Seek(15, false, false);
+            float X(PyPreviewCache preview, Transform actor)
+            {
+                int index = System.Array.FindIndex(preview.Actors, item => item.Transform == actor);
+                Assert.GreaterOrEqual(index, 0);
+                return preview.Frame(15, index).Position.x;
+            }
+            Assert.Greater(X(cache, a.transform), 10f);
+            Assert.AreEqual(-10f, X(cache, b.transform));
+            Assert.AreEqual(0f, X(cache, director.transform));
+            director.SetGenericBinding(track, b);
+            Assert.IsTrue(cache.Stale);
+            using var changed = new PyPreviewCache(scene, director);
+            changed.Seek(15, false, false);
+            Assert.AreEqual(10f, X(changed, a.transform));
+            Assert.Greater(X(changed, b.transform), -10f);
+            Assert.AreEqual(0f, X(changed, director.transform));
+            Assert.AreEqual(Vector3.up * 2f, director.transform.position);
+        }
+
+        [Test]
+        public void DirectorWithoutBodyKeepsItsPoseWhileTheTargetMoves()
+        {
+            var walk = Spawn("Walk");
+            walk.transform.SetParent(scene.transform, false);
+            walk.transform.localPosition = Vector3.right * 6;
+            var runner = director.gameObject;
+            Object.DestroyImmediate(director);
+            director = walk.AddComponent<PlayableDirector>();
+            director.playableAsset = timeline;
+            director.playOnAwake = true;
+            foreach (var track in timeline.GetOutputTracks()) director.SetGenericBinding(track, runner);
+            using var cache = new PyPreviewCache(scene, director);
+            var pose = cache.Seek(15, false, false);
+            Assert.AreEqual(walk.transform.localPosition, pose.Position);
+            Assert.AreSame(runner.transform, cache.Actors[cache.DirectorIndex].Transform);
+            Assert.Greater(cache.Frame(15, cache.DirectorIndex).Position.x, 0f);
+        }
+
+        [Test]
         public void ScrubbingTheDirectorReusesRecordedPosesAndReleasesAllTransforms()
         {
             var other = Body("Other", ball, new Vector3(1.4f, 3f, 0f));
