@@ -276,6 +276,8 @@ namespace Py.Timeline
             Rows(row, "presets", Shape);
             Rows(row, "contacts", cue =>
             {
+                if (version == 5 && (cue.ContainsKey("action") || cue.ContainsKey("signalId")))
+                    throw new InvalidDataException($"Contact on {key} uses action or signalId. Use version 6 and set both fields on every contact.");
                 Timeline(cue);
                 Reference(cue, "onlyOther");
                 Reference(cue, "target");
