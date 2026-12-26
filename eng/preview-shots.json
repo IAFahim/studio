@@ -25,9 +25,9 @@
       {"At": 1.75, "Pointer": true, "X": 0.555, "Y": 0.328, "Press": true},
       {"At": 2.7, "Pointer": true, "X": 0.442, "Y": 0.38, "Press": true},
       {"At": 3.1, "Pointer": true, "X": 0.442, "Y": 0.38},
-      {"At": 3.65, "Pointer": true, "X": 0.635, "Y": 0.52},
-      {"At": 3.85, "Pointer": true, "X": 0.635, "Y": 0.52, "Press": true},
-      {"At": 4.7, "Pointer": true, "X": 0.635, "Y": 0.328, "Press": true},
+      {"At": 3.65, "Pointer": true, "X": 0.66, "Y": 0.52},
+      {"At": 3.85, "Pointer": true, "X": 0.66, "Y": 0.52, "Press": true},
+      {"At": 4.7, "Pointer": true, "X": 0.66, "Y": 0.328, "Press": true},
       {"At": 5.6, "Pointer": true, "X": 0.55, "Y": 0.36, "Press": true},
       {"At": 5.85, "Pointer": true, "X": 0.55, "Y": 0.36}
     ]},

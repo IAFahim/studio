@@ -371,7 +371,7 @@
       "media": [
         {
           "kind": "video",
-          "url": "https://github.com/IAFahim/studio/releases/download/media/py-grab-v1.jpg",
+          "url": "https://github.com/IAFahim/studio/releases/download/media/py-grab-v2.jpg",
           "title": "Watch",
           "seconds": 6,
           "captions": [
@@ -389,7 +389,7 @@
         },
         {
           "kind": "image",
-          "url": "https://github.com/IAFahim/studio/releases/download/media/py-grab-v1.png",
+          "url": "https://github.com/IAFahim/studio/releases/download/media/py-grab-v2.png",
           "title": "Still"
         }
       ]
