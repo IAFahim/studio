@@ -14,7 +14,13 @@ namespace Studio.PyDemo
         SmashYardView scene;
         float clock;
         GUIStyle label;
+        InputAction point;
+        InputAction press;
+        InputAction blast;
         bool replaying;
+        string heading;
+        YardTool shownTool;
+        bool showingReplay;
 
         void Start() => Begin();
 
@@ -41,6 +47,10 @@ namespace Studio.PyDemo
             Yard = new SmashSimulation(Settings.Physics);
             scene = new SmashYardView(transform, Settings, Yard);
             Yard.Impact += scene.Break;
+            point = Settings.Point?.action?.Clone();
+            press = Settings.Press?.action?.Clone();
+            blast = Settings.Blast?.action?.Clone();
+            if (isActiveAndEnabled) EnableControls();
             Selected = YardTool.Boulder;
             Repair();
         }
@@ -94,11 +104,23 @@ namespace Studio.PyDemo
             scene.Animate(View, Time.deltaTime);
         }
 
-        static InputAction Read(InputActionReference reference)
+        void OnEnable()
         {
-            var action = reference ? reference.action : null;
-            if (action != null && !action.enabled) action.Enable();
-            return action;
+            if (Yard != null) EnableControls();
+        }
+
+        void EnableControls()
+        {
+            point?.Enable();
+            press?.Enable();
+            blast?.Enable();
+        }
+
+        void OnDisable()
+        {
+            point?.Disable();
+            press?.Disable();
+            blast?.Disable();
         }
 
         void ReadControls()
@@ -112,9 +134,6 @@ namespace Studio.PyDemo
                 if (keyboard[Settings.Repair].wasPressedThisFrame) { Repair(); return; }
                 if (keyboard[Settings.Replay].wasPressedThisFrame) { Replay(); return; }
             }
-            var point = Read(Settings.Point);
-            var press = Read(Settings.Press);
-            var blast = Read(Settings.Blast);
             bool explode = blast != null && blast.WasPressedThisFrame();
             if (point == null || !(explode || press != null && press.WasPressedThisFrame())) return;
             var ray = View.ScreenPointToRay(point.ReadValue<Vector2>());
@@ -129,15 +148,24 @@ namespace Studio.PyDemo
             label ??= new GUIStyle(GUI.skin.box) { alignment = TextAnchor.MiddleCenter, richText = true };
             label.fontSize = Mathf.Clamp(Screen.width / 64, 10, 24);
             float height = label.fontSize * 1.8f;
-            string tool = Selected == YardTool.Boulder ? "BOULDER" : Selected == YardTool.Grenade ? "GRENADE" : "ARROW";
-            GUI.Box(new Rect(0, 0, Screen.width, height), "<b>SMASH YARD    /    <color=#FFCE52>" + tool +
-                "</color></b>      " + (replaying ? "REPLAY" : "Click to fire"), label);
+            var shown = replaying ? Yard.LastTool : Selected;
+            if (heading == null || shownTool != shown || showingReplay != replaying)
+            {
+                shownTool = shown;
+                showingReplay = replaying;
+                heading = "<b>SMASH YARD    /    <color=#FFCE52>" + shown.ToString().ToUpperInvariant() +
+                    "</color></b>      " + (replaying ? "REPLAY" : "Click to fire");
+            }
+            GUI.Box(new Rect(0, 0, Screen.width, height), heading, label);
             GUI.Box(new Rect(0, Screen.height - height, Screen.width, height),
                 "1  Boulder     2  Grenade     3  Arrow       Space  Blast       R  Repair       T  Replay", label);
         }
 
         void OnDestroy()
         {
+            point?.Dispose();
+            press?.Dispose();
+            blast?.Dispose();
             scene?.Dispose();
             Yard?.Dispose();
             Yard = null;

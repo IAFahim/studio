@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using Py;
 using UnityEngine;
-using Material = UnityEngine.Material;
 using Object = UnityEngine.Object;
 
 namespace Studio.PyDemo
@@ -11,6 +10,7 @@ namespace Studio.PyDemo
         readonly StudioSmashYardSettings style;
         readonly SmashSimulation yard;
         readonly Transform root;
+        readonly MaterialPropertyBlock paint = new MaterialPropertyBlock();
         readonly List<Object> assets = new List<Object>();
         readonly Transform[] intact = new Transform[3];
         readonly Transform[] crates = new Transform[6];
@@ -75,7 +75,6 @@ namespace Studio.PyDemo
         {
             var renderer = item.GetComponent<MeshRenderer>();
             renderer.sharedMaterial = style.Paint;
-            var paint = new MaterialPropertyBlock();
             paint.SetColor("_BaseColor", color);
             paint.SetColor("_Color", color);
             renderer.SetPropertyBlock(paint);
@@ -252,7 +251,7 @@ namespace Studio.PyDemo
         public void Break(V3 point, float impulse)
         {
             center = Position(point);
-            force = Mathf.Clamp01(impulse / 600f);
+            force = Mathf.Clamp(impulse / 600f, 0.2f, 1f);
             age = 0;
             speaker.PlayOneShot(center.x > 2.5f ? chime : crash, style.Volume * force);
         }
@@ -284,7 +283,7 @@ namespace Studio.PyDemo
 
         public void Dispose()
         {
-            Object.Destroy(root.gameObject);
+            if (root) Object.Destroy(root.gameObject);
             foreach (var asset in assets) Object.Destroy(asset);
         }
     }

@@ -42,6 +42,7 @@ namespace Studio.PyDemo
         public bool CanReplay { get; private set; }
         public YardTool LastTool { get; private set; }
         public V3 Target { get; private set; }
+
         public int AnchoredBricks(int wall)
         {
             var item = Walls[wall];

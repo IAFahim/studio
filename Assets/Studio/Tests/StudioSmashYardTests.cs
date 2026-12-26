@@ -84,6 +84,31 @@ namespace Studio.Showcase.Tests
             Assert.That(yard.Digest, Is.EqualTo(digest));
         }
 
+        [Test]
+        public void ABlastAtTheCratesDrivesThemIntoTheWindow()
+        {
+            using var yard = new SmashSimulation(new YardPhysics());
+            int outside = yard.Crates[2];
+            var start = yard.World.BodyRef(outside).Pose.pos;
+            var point = yard.Aim(new V3(start.x, start.y + 6f, -20f), new V3(0f, -0.287348f, 0.957826f));
+            Assert.That(point.z, Is.EqualTo(-0.48f).Within(0.01f));
+            yard.Throw(YardTool.Blast, point);
+            Advance(yard, 30);
+            Assert.That(yard.World.BodyRef(outside).Pose.pos.z, Is.GreaterThan(start.z + 0.2f));
+            Assert.That(yard.Walls[0].IsIntact, Is.True);
+            Assert.That(yard.Walls[1].IsIntact, Is.True);
+            Assert.That(yard.Walls[2].IsIntact, Is.False);
+        }
+
+        [Test]
+        public void AStrongerWallStopsTheSameBoulder()
+        {
+            using var yard = new SmashSimulation(new YardPhysics { Threshold = 30000f });
+            yard.Throw(YardTool.Boulder, new V3(0, 1.5f, -0.25f));
+            Advance(yard, 120);
+            Assert.That(yard.Walls[1].IsIntact, Is.True);
+        }
+
 #if UNITY_EDITOR
         [UnityTest]
         public IEnumerator TheSceneCanCloseMidFlightAndLoadAgain()
