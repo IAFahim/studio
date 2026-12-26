@@ -41,6 +41,28 @@ using JobHandle = Unity.Jobs.JobHandle;
 [assembly: RegisterGenericJobType(typeof(ForEachJob<RealFloorRow, LoopH1, LoopG1>))]
 [assembly: RegisterGenericJobType(typeof(ForEachJob<RealFlag, Pos, LoopH1>))]
 [assembly: RegisterGenericJobType(typeof(ForEachJob<RealFlagRow, Pos, LoopH1>))]
+[assembly: RegisterGenericJobType(typeof(ForEachJob<RealCopy, Pos, LoopH1>))]
+[assembly: RegisterGenericJobType(typeof(ForEachJob<RealCopyRow, Pos, LoopH1>))]
+[assembly: RegisterGenericJobType(typeof(ForEachJob<RealSum2, Pos, LoopH1>))]
+[assembly: RegisterGenericJobType(typeof(ForEachJob<RealSum2Row, Pos, LoopH1>))]
+[assembly: RegisterGenericJobType(typeof(ForEachJob<RealLenSq, Pos, LoopH1>))]
+[assembly: RegisterGenericJobType(typeof(ForEachJob<RealLenSqRow, Pos, LoopH1>))]
+[assembly: RegisterGenericJobType(typeof(ForEachJob<RealDamage, Pos, LoopH1>))]
+[assembly: RegisterGenericJobType(typeof(ForEachJob<RealDamageRow, Pos, LoopH1>))]
+[assembly: RegisterGenericJobType(typeof(ForEachJob<RealNear, Pos, LoopH1>))]
+[assembly: RegisterGenericJobType(typeof(ForEachJob<RealNearRow, Pos, LoopH1>))]
+[assembly: RegisterGenericJobType(typeof(ForEachJob<RealHeight, Pos, LoopH1>))]
+[assembly: RegisterGenericJobType(typeof(ForEachJob<RealHeightRow, Pos, LoopH1>))]
+[assembly: RegisterGenericJobType(typeof(ForEachJob<RealSwizzle, Pos, Vel>))]
+[assembly: RegisterGenericJobType(typeof(ForEachJob<RealSwizzleRow, Pos, Vel>))]
+[assembly: RegisterGenericJobType(typeof(ForEachJob<RealStop, Pos, Vel>))]
+[assembly: RegisterGenericJobType(typeof(ForEachJob<RealStopRow, Pos, Vel>))]
+[assembly: RegisterGenericJobType(typeof(ForEachJob<RealFade, Tint, LoopH1>))]
+[assembly: RegisterGenericJobType(typeof(ForEachJob<RealFadeRow, Tint, LoopH1>))]
+[assembly: RegisterGenericJobType(typeof(ForEachJob<RealCross, Pos, Vel>))]
+[assembly: RegisterGenericJobType(typeof(ForEachJob<RealCrossRow, Pos, Vel>))]
+[assembly: RegisterGenericJobType(typeof(ForEachJob<RealTurn, Pos, Vel>))]
+[assembly: RegisterGenericJobType(typeof(ForEachJob<RealTurnRow, Pos, Vel>))]
 [assembly: RegisterGenericJobType(typeof(ForEachJob<RealColor, Tint, Tint2>))]
 [assembly: RegisterGenericJobType(typeof(ForEachJob<RealColorRow, Tint, Tint2>))]
 [assembly: RegisterGenericJobType(typeof(ForEachJob<RealVector, OldPos, OldVel>))]
@@ -281,6 +303,171 @@ namespace Studio.Frent.Probe
         [BurstDiscard] static void Keep() { }
     }
 
+    public struct RealCopy : IForEach<Pos, LoopH1>
+    {
+        public float Dt;
+        public float3 Target;
+        public void Execute(ref Pos p, ref LoopH1 v) { v.Value = p.Value.x; }
+    }
+
+    public struct RealCopyRow : IForEach<Pos, LoopH1>
+    {
+        public float Dt;
+        public float3 Target;
+        public void Execute(ref Pos p, ref LoopH1 v) { Keep(); v.Value = p.Value.x; }
+        [BurstDiscard] static void Keep() { }
+    }
+
+    public struct RealSum2 : IForEach<Pos, LoopH1>
+    {
+        public float Dt;
+        public float3 Target;
+        public void Execute(ref Pos p, ref LoopH1 v) { v.Value = p.Value.x + p.Value.y; }
+    }
+
+    public struct RealSum2Row : IForEach<Pos, LoopH1>
+    {
+        public float Dt;
+        public float3 Target;
+        public void Execute(ref Pos p, ref LoopH1 v) { Keep(); v.Value = p.Value.x + p.Value.y; }
+        [BurstDiscard] static void Keep() { }
+    }
+
+    public struct RealLenSq : IForEach<Pos, LoopH1>
+    {
+        public float Dt;
+        public float3 Target;
+        public void Execute(ref Pos p, ref LoopH1 v) { v.Value = math.lengthsq(p.Value); }
+    }
+
+    public struct RealLenSqRow : IForEach<Pos, LoopH1>
+    {
+        public float Dt;
+        public float3 Target;
+        public void Execute(ref Pos p, ref LoopH1 v) { Keep(); v.Value = math.lengthsq(p.Value); }
+        [BurstDiscard] static void Keep() { }
+    }
+
+    public struct RealDamage : IForEach<Pos, LoopH1>
+    {
+        public float Dt;
+        public float3 Target;
+        public void Execute(ref Pos p, ref LoopH1 v) { if (p.Value.y < 0.5f) v.Value -= Dt; }
+    }
+
+    public struct RealDamageRow : IForEach<Pos, LoopH1>
+    {
+        public float Dt;
+        public float3 Target;
+        public void Execute(ref Pos p, ref LoopH1 v) { Keep(); if (p.Value.y < 0.5f) v.Value -= Dt; }
+        [BurstDiscard] static void Keep() { }
+    }
+
+    public struct RealNear : IForEach<Pos, LoopH1>
+    {
+        public float Dt;
+        public float3 Target;
+        public void Execute(ref Pos p, ref LoopH1 v) { if (math.distancesq(p.Value, Target) < 1f) v.Value += Dt; }
+    }
+
+    public struct RealNearRow : IForEach<Pos, LoopH1>
+    {
+        public float Dt;
+        public float3 Target;
+        public void Execute(ref Pos p, ref LoopH1 v) { Keep(); if (math.distancesq(p.Value, Target) < 1f) v.Value += Dt; }
+        [BurstDiscard] static void Keep() { }
+    }
+
+    public struct RealHeight : IForEach<Pos, LoopH1>
+    {
+        public float Dt;
+        public float3 Target;
+        public void Execute(ref Pos p, ref LoopH1 v) { p.Value.y = v.Value; }
+    }
+
+    public struct RealHeightRow : IForEach<Pos, LoopH1>
+    {
+        public float Dt;
+        public float3 Target;
+        public void Execute(ref Pos p, ref LoopH1 v) { Keep(); p.Value.y = v.Value; }
+        [BurstDiscard] static void Keep() { }
+    }
+
+    public struct RealSwizzle : IForEach<Pos, Vel>
+    {
+        public float Dt;
+        public float3 Target;
+        public void Execute(ref Pos p, ref Vel v) { p.Value = v.Value.zxy; }
+    }
+
+    public struct RealSwizzleRow : IForEach<Pos, Vel>
+    {
+        public float Dt;
+        public float3 Target;
+        public void Execute(ref Pos p, ref Vel v) { Keep(); p.Value = v.Value.zxy; }
+        [BurstDiscard] static void Keep() { }
+    }
+
+    public struct RealStop : IForEach<Pos, Vel>
+    {
+        public float Dt;
+        public float3 Target;
+        public void Execute(ref Pos p, ref Vel v) { if (p.Value.y < 0.5f) v.Value = float3.zero; }
+    }
+
+    public struct RealStopRow : IForEach<Pos, Vel>
+    {
+        public float Dt;
+        public float3 Target;
+        public void Execute(ref Pos p, ref Vel v) { Keep(); if (p.Value.y < 0.5f) v.Value = float3.zero; }
+        [BurstDiscard] static void Keep() { }
+    }
+
+    public struct RealFade : IForEach<Tint, LoopH1>
+    {
+        public float Dt;
+        public float3 Target;
+        public void Execute(ref Tint p, ref LoopH1 v) { if (v.Value < 1f) p.Value.w = v.Value; }
+    }
+
+    public struct RealFadeRow : IForEach<Tint, LoopH1>
+    {
+        public float Dt;
+        public float3 Target;
+        public void Execute(ref Tint p, ref LoopH1 v) { Keep(); if (v.Value < 1f) p.Value.w = v.Value; }
+        [BurstDiscard] static void Keep() { }
+    }
+
+    public struct RealCross : IForEach<Pos, Vel>
+    {
+        public float Dt;
+        public float3 Target;
+        public void Execute(ref Pos p, ref Vel v) { v.Value += math.cross(p.Value, v.Value) * Dt; }
+    }
+
+    public struct RealCrossRow : IForEach<Pos, Vel>
+    {
+        public float Dt;
+        public float3 Target;
+        public void Execute(ref Pos p, ref Vel v) { Keep(); v.Value += math.cross(p.Value, v.Value) * Dt; }
+        [BurstDiscard] static void Keep() { }
+    }
+
+    public struct RealTurn : IForEach<Pos, Vel>
+    {
+        public float Dt;
+        public float3 Target;
+        public void Execute(ref Pos p, ref Vel v) { if (math.dot(p.Value, v.Value) > 0f) v.Value = -v.Value; }
+    }
+
+    public struct RealTurnRow : IForEach<Pos, Vel>
+    {
+        public float Dt;
+        public float3 Target;
+        public void Execute(ref Pos p, ref Vel v) { Keep(); if (math.dot(p.Value, v.Value) > 0f) v.Value = -v.Value; }
+        [BurstDiscard] static void Keep() { }
+    }
+
     public struct RealColor : IForEach<Tint, Tint2>
     {
         public float Dt;
@@ -427,6 +614,17 @@ namespace Studio.Frent.Probe
                 Pair<RealHealthRow, RealHealth, LoopH1, LoopG1>("Health", new RealHealthRow { Dt = 0.001f, Target = 2f }, new RealHealth { Dt = 0.001f, Target = 2f }, count, true);
                 Pair<RealFloorRow, RealFloor, LoopH1, LoopG1>("Floor", new RealFloorRow { Dt = 0.001f, Target = 2f }, new RealFloor { Dt = 0.001f, Target = 2f }, count, true);
                 Pair<RealFlagRow, RealFlag, Pos, LoopH1>("Flag", new RealFlagRow { Dt = 0.001f, Target = 2f }, new RealFlag { Dt = 0.001f, Target = 2f }, count, true);
+                Pair<RealCopyRow, RealCopy, Pos, LoopH1>("Copy", new RealCopyRow { Dt = 0.001f, Target = 2f }, new RealCopy { Dt = 0.001f, Target = 2f }, count, true);
+                Pair<RealSum2Row, RealSum2, Pos, LoopH1>("Sum2", new RealSum2Row { Dt = 0.001f, Target = 2f }, new RealSum2 { Dt = 0.001f, Target = 2f }, count, true);
+                Pair<RealLenSqRow, RealLenSq, Pos, LoopH1>("LenSq", new RealLenSqRow { Dt = 0.001f, Target = 2f }, new RealLenSq { Dt = 0.001f, Target = 2f }, count, true);
+                Pair<RealDamageRow, RealDamage, Pos, LoopH1>("Damage", new RealDamageRow { Dt = 0.001f, Target = 2f }, new RealDamage { Dt = 0.001f, Target = 2f }, count, true);
+                Pair<RealNearRow, RealNear, Pos, LoopH1>("Near", new RealNearRow { Dt = 0.001f, Target = 2f }, new RealNear { Dt = 0.001f, Target = 2f }, count, true);
+                Pair<RealHeightRow, RealHeight, Pos, LoopH1>("Height", new RealHeightRow { Dt = 0.001f, Target = 2f }, new RealHeight { Dt = 0.001f, Target = 2f }, count, true);
+                Pair<RealSwizzleRow, RealSwizzle, Pos, Vel>("Swizzle", new RealSwizzleRow { Dt = 0.001f, Target = 2f }, new RealSwizzle { Dt = 0.001f, Target = 2f }, count, true);
+                Pair<RealStopRow, RealStop, Pos, Vel>("Stop", new RealStopRow { Dt = 0.001f, Target = 2f }, new RealStop { Dt = 0.001f, Target = 2f }, count, true);
+                Pair<RealFadeRow, RealFade, Tint, LoopH1>("Fade", new RealFadeRow { Dt = 0.001f, Target = 2f }, new RealFade { Dt = 0.001f, Target = 2f }, count, true);
+                Pair<RealCrossRow, RealCross, Pos, Vel>("Cross", new RealCrossRow { Dt = 0.001f, Target = 2f }, new RealCross { Dt = 0.001f, Target = 2f }, count, true);
+                Pair<RealTurnRow, RealTurn, Pos, Vel>("Turn", new RealTurnRow { Dt = 0.001f, Target = 2f }, new RealTurn { Dt = 0.001f, Target = 2f }, count, true);
                 Pair<RealColorRow, RealColor, Tint, Tint2>("Color", new RealColorRow { Dt = 0.001f, Target = 2f }, new RealColor { Dt = 0.001f, Target = 2f }, count, true);
                 Pair<RealVectorRow, RealVector, OldPos, OldVel>("Vector", new RealVectorRow { Dt = 0.001f, Target = 2f }, new RealVector { Dt = 0.001f, Target = 2f }, count, true);
                 Pair<RealCellsRow, RealCells, Cell, Step>("Cells", new RealCellsRow { Dt = 0.001f, Target = 2f }, new RealCells { Dt = 0.001f, Target = 2f }, count, true);
