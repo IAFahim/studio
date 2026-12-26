@@ -388,6 +388,31 @@
       ]
     },
     {
+      "sample": "Raft Rapids",
+      "scene": "Raft Rapids",
+      "shows": "Five cedar logs carry a red sail past floating crates in a sandstone canyon.",
+      "changes": "Wind fills the sail and a hard hit on the rock snaps the raft apart.",
+      "tryIt": "Press Space to raise the sail, steer with A and D, click a crate to tow it, press G to mend the raft and hold W at the beach to drive the cart.",
+      "media": [
+        {
+          "kind": "video",
+          "url": "https://github.com/IAFahim/studio/releases/download/media/py-raft-rapids-v1.jpg",
+          "title": "Watch",
+          "seconds": 5,
+          "captions": [
+            { "start": 0, "end": 0.5, "text": "The river carries you" },
+            { "start": 0.5, "end": 3.2, "text": "Sail up" },
+            { "start": 3.2, "end": 5, "text": "Hold on!" }
+          ]
+        },
+        {
+          "kind": "image",
+          "url": "https://github.com/IAFahim/studio/releases/download/media/py-raft-rapids-v1.png",
+          "title": "Still"
+        }
+      ]
+    },
+    {
       "sample": "Py Grab",
       "scene": "Py Grab",
       "shows": "A soft grab drags crates with a spring that has a force cap.",

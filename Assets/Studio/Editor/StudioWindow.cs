@@ -291,6 +291,8 @@ namespace Studio.Editor
                     buttons.Add(EditModeButton("Grab settings", () => SelectAsset(StudioPyGrabBuilder.SettingsPath)));
                 if (scene == StudioSmashYardBuilder.ScenePath)
                     buttons.Add(EditModeButton("Yard settings", () => SelectAsset(StudioSmashYardBuilder.SettingsPath)));
+                if (scene == StudioRaftRapidsBuilder.ScenePath)
+                    buttons.Add(EditModeButton("River settings", () => SelectAsset(StudioRaftRapidsBuilder.SettingsPath)));
                 if (scene == StudioPySurfacesBuilder.ScenePath)
                     buttons.Add(EditModeButton("Surface settings", () => SelectAsset(StudioPySurfacesBuilder.SettingsPath)));
                 if (scene == StudioInputLabBuilder.ScenePath)

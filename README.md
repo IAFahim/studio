@@ -50,7 +50,7 @@ The tl and SA libraries each include several packages. Click a name to see its i
 | [**sa**](https://github.com/IAFahim/sa) | Lets characters look, reach, plant their feet and take a hit. | [3 demos](#character-animation) |
 | [**SA Inbetween**](https://github.com/IAFahim/sa/tree/main/inbetween) | Creates the movement between two poses. | [A first try, step by step](https://github.com/IAFahim/sa/blob/main/inbetween/docs/designer-guide.md) |
 | [**humanoid-clips**](https://github.com/IAFahim/humanoid-clips) | 84 ready-made moves and two mannequins, made by Quaternius and free to use (CC0). | [What's in it](https://github.com/IAFahim/humanoid-clips/blob/main/com.humanoid.clips/README.md) |
-| [**py**](https://github.com/IAFahim/py) | Physics that comes out exactly the same every time, so you can rewind it. | [5 scenes](#five-physics-scenes) and [4 more](#py-physics) |
+| [**py**](https://github.com/IAFahim/py) | Physics that comes out exactly the same every time, so you can rewind it. | [5 scenes](#five-physics-scenes) and [5 more](#py-physics) |
 | [**inp**](https://github.com/IAFahim/inp) | Reads buttons and combos, for one fighter or a hundred at once. | [Input Lab](#inp-buttons-and-combos) |
 | [**needle-cs**](https://github.com/IAFahim/needle-cs) | A small AI on your own computer. You type an order, and the characters follow it. | [2 demos](#needle-cs-typed-orders) |
 
@@ -188,6 +188,7 @@ You don't have to press Play for these. Click **Build and open** on the card and
 </tr>
 <tr>
 <td valign="top" width="50%"><img src="https://github.com/IAFahim/studio/releases/download/media/py-smash-yard-v2.png" width="380" alt="A boulder punches through a brick target beside a blue window and a stack of crates"><br><b>Smash Yard</b><br>Knock a hole in a wall, then replay the throw and watch the same bricks fly.</td>
+<td valign="top" width="50%"><img src="https://github.com/IAFahim/studio/releases/download/media/py-raft-rapids-v1.png" width="380" alt="A red sail on a log raft approaching a rock in a sandstone canyon"><br><b>Raft Rapids</b><br>Catch the wind, tow a crate and put the raft back together after a crash.</td>
 </tr>
 </table>
 
@@ -447,6 +448,17 @@ To add something new, duplicate any object under **Py Demo**, then move it, resi
 4. Press **R** to rebuild the yard. Press **1** to pick the boulder again.
 
 To change how the walls break, stop Play and choose **Yard settings** on the card. Under **Physics**, raise **Threshold** from `300` to `30000` and aim at the same bullseye. The wall can now withstand the boulder. **Studio > Rebuild Smash Yard...** keeps the settings in `Assets/Smash Yard/Yard Settings.asset`.
+
+**Sail through the canyon** (Raft Rapids, **Studio > Build Raft Rapids**)
+
+Five logs float side by side in the current. Watch the crates bob while the anvil sinks. Press **Space** to hoist the sail. The wind pulls the raft through the four corners of the cloth. Press **Space** again to lower it.
+
+1. Click a crate to tie a rope to it. Click another crate to move the rope.
+2. Let the raft hit the rock. Once the middle log clears it, press **G** to gather the logs and glue them together again.
+3. Hold **W** when the camera turns to the cart on the beach. Each of its four wheels has a motor.
+4. Press **R** to start again. Hold **D** for the first second to push the stern left. Try **A** on the next run and watch which logs hit the rock.
+
+Stop Play and choose **River settings** on the card. Under **Physics**, set **Current** to `0` and leave the sail down to see the logs float in place. Raise the sail to let the wind do the work. Restore **Current** to `1.5` and raise **Break Impulse** to make the logs harder to split. **Studio > Rebuild Raft Rapids...** keeps your changes in `Assets/Raft Rapids/River Settings.asset`.
 
 **Lift the heavy crate** (Py Grab, **Studio > Build Py Grab Demo**)
 1. Hold the left mouse button on a crate and drag it. The heavy one slides but won't lift.
@@ -1049,7 +1061,7 @@ The folders directly under `libs/` are real git repositories, and Unity uses the
 | `Assets/Studio/AnimationLab` | Animation Studio. |
 | `Assets/Studio/InputLab` | Input Lab. |
 | `Assets/Studio/MotionMatching` | The Motion Matching Demo. |
-| `Assets/Studio/Py` | Py Demo, Py Grab, Py Surfaces and Smash Yard. |
+| `Assets/Studio/Py` | Py Demo, Py Grab, Py Surfaces, Smash Yard and Raft Rapids. |
 | `Assets/Studio/Editor` | The Studio window, the demo builders and the preview recorder. |
 | `Assets/Phone` | The Android app's launcher. |
 | `Packages/com.iafahim.studio.editor` | The Editor window and interface for [JSON export](docs/export-guide.md). |
