@@ -81,6 +81,19 @@ namespace Studio.Editor.Tests
         }
 
         [Test]
+        public void LaggyRaceAppearsOnThePyShelf()
+        {
+            var scene = StudioLaggyRaceBuilder.ScenePath;
+            var card = StudioManifest.Load(".").Match("Laggy Race", scene);
+            Assert.That(card, Is.Not.Null);
+            if (!StudioLaggyRaceBuilder.IsBuilt) return;
+            var demo = StudioDemos.All(StudioSettings.LoadOrCreate()).Single(d => d.Scenes.Contains(scene));
+            Assert.That(demo.Library, Is.EqualTo("py"));
+            Assert.That(demo.Title, Is.EqualTo("Laggy Race"));
+            Assert.That(demo.Description, Is.Not.Empty);
+        }
+
+        [Test]
         public void PyGrabAndPySurfacesAreListedUnderPyWithTheirCards()
         {
             if (!StudioPyGrabBuilder.IsBuilt || !StudioPySurfacesBuilder.IsBuilt)

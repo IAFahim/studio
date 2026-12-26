@@ -1,0 +1,262 @@
+using System;
+using Py;
+using Py.Vehicles;
+
+namespace Studio.PyDemo
+{
+    [Serializable]
+    public sealed class RaceCourse
+    {
+        public float Radius = 36;
+        public float RoadWidth = 14;
+        public float MudWidth = 2;
+        public float GrassGrip = 0.7f;
+        public float MudGrip = 0.55f;
+        public float LaneReach = 7.25f;
+        public float Speed = 17;
+        public float RivalSpeed = 14;
+        public float LookAhead = 10;
+        public float SteeringGain = 1.4f;
+        public int Seed = 6047;
+        public int JitterTicks = 2;
+
+        public bool Valid => Radius >= 25 && Radius <= 70 && RoadWidth >= 10 && RoadWidth <= 22 &&
+            MudWidth >= 0.5f && MudWidth <= 4 && LaneReach >= 0 && LaneReach <= RoadWidth &&
+            GrassGrip > 0 && GrassGrip <= 1 && MudGrip > 0 && MudGrip <= 1 &&
+            Speed >= 8 && Speed <= 20 && RivalSpeed >= 8 && RivalSpeed <= 20 &&
+            LookAhead >= 5 && LookAhead <= 12 && SteeringGain >= 1 && SteeringGain <= 3 &&
+            JitterTicks >= 0 && JitterTicks <= 4 && Seed > 0;
+
+        public static V3 Point(float radius, float angle) =>
+            new V3(-radius * MathF.Cos(angle), 0, radius * MathF.Sin(angle));
+
+        public Gate[] Gates()
+        {
+            var gates = new Gate[12];
+            for (int i = 0; i < gates.Length; i++)
+            {
+                float angle = i * (2 * MathF.PI / gates.Length);
+                gates[i] = new Gate(new Pose(new Q(0, MathF.Sin(angle / 2), 0, MathF.Cos(angle / 2)),
+                    Point(Radius, angle)), RoadWidth + MudWidth, 4);
+            }
+            return gates;
+        }
+
+        public VehicleInput Drive(Pose pose, float lane, float pedal, float speed)
+        {
+            float angle = MathF.Atan2(pose.pos.z, -pose.pos.x);
+            float safeWidth = RoadWidth / 2 - Math.Clamp((speed - 7) * 0.33f, -1, RoadWidth / 3);
+            lane = Math.Clamp(lane, -safeWidth, safeWidth);
+            var target = Point(Radius - lane, angle + LookAhead / Radius);
+            var local = pose.InverseApply(target);
+            float radius = MathF.Sqrt(pose.pos.x * pose.pos.x + pose.pos.z * pose.pos.z);
+            float distance = MathF.Abs(radius - Radius);
+            float limit = MathF.Sqrt(Radius * 9) - MathF.Max(0, distance - RoadWidth / 4) * 2;
+            if (speed > Math.Max(6, limit)) pedal = Math.Min(pedal, -0.32f);
+            return new VehicleInput
+            {
+                Steering = Math.Clamp(SteeringGain * MathF.Atan2(local.x, local.z), -0.55f, 0.65f),
+                Throttle = Math.Clamp(pedal, 0, 1),
+                Brake = Math.Clamp(-pedal, 0, 1)
+            };
+        }
+
+        public const int Sectors = 96;
+
+        public unsafe VehicleSim Build()
+        {
+            var world = World.Create(18);
+            var sim = default(VehicleSim);
+            try
+            {
+                var grass = world.AddMaterial(Material.Default);
+                var mud = world.AddMaterial(Material.Default);
+                var road = world.AddMaterial(Material.Default);
+                float inner = Radius - RoadWidth / 2;
+                float outer = Radius + RoadWidth / 2;
+                float[] radii = { 0.1f, inner - MudWidth, inner, outer, Radius * 3 };
+                ushort[] surfaces = { grass, mud, road, grass };
+                var points = new V3[Sectors * radii.Length];
+                var indices = new int[Sectors * surfaces.Length * 6];
+                var materials = new ushort[indices.Length / 3];
+                int next = 0;
+                for (int i = 0; i < Sectors; i++)
+                {
+                    for (int j = 0; j < radii.Length; j++)
+                        points[i * radii.Length + j] = Point(radii[j], i * (2 * MathF.PI / Sectors));
+                    for (int j = 0; j < surfaces.Length; j++)
+                    {
+                        int a = i * radii.Length + j;
+                        int b = ((i + 1) % Sectors) * radii.Length + j;
+                        materials[next / 3] = surfaces[j];
+                        materials[next / 3 + 1] = surfaces[j];
+                        indices[next++] = a;
+                        indices[next++] = a + 1;
+                        indices[next++] = b + 1;
+                        indices[next++] = a;
+                        indices[next++] = b + 1;
+                        indices[next++] = b;
+                    }
+                }
+                world.AddStatic(world.Shapes.AddMesh(points, indices, materials), Pose.Identity, new Filter(1, ~0u));
+                int body = world.Shapes.AddBox(V3.Zero, VehiclePresets.CarSize * 0.5f, Q.Identity);
+                sim = VehicleSim.Create(world, 2, LaggyRace.Delta);
+                sim.SurfaceGrip.Resize(sim.World.Materials.Length);
+                sim.SurfaceGrip.Ptr[grass] = GrassGrip;
+                sim.SurfaceGrip.Ptr[mud] = MudGrip;
+                sim.SurfaceGrip.Ptr[road] = 1;
+                Span<float> gears = stackalloc float[VehiclePresets.CarTableLength];
+                VehiclePresets.WriteCarTable(gears, 0);
+                int table = sim.AddTable(gears);
+                Span<WheelSpec> wheels = stackalloc WheelSpec[VehiclePresets.CarWheelCount];
+                VehiclePresets.WriteCarWheels(wheels, 0, true, false);
+                for (int i = 0; i < wheels.Length; i++) wheels[i].Filter = new Filter(1, 1);
+                for (int car = 0; car < 2; car++)
+                {
+                    var start = new V3(-Radius + (car == 0 ? -2 : 2), 0.75f, -3);
+                    int id = sim.World.AddDynamic(body, new Pose(Q.Identity, start), VehiclePresets.CarMass, new Filter(2, 1));
+                    ref var motion = ref sim.World.MotionRef(id);
+                    motion.CenterOfMass = new Pose(Q.Identity, VehiclePresets.CarCenterOfMass);
+                    motion.LinearDamping = motion.AngularDamping = 0;
+                    var spec = VehiclePresets.Car(0, table);
+                    spec.SwapThrottleAndBrakeInReverse = false;
+                    spec.SpeedLimit = car == 0 ? Speed : RivalSpeed;
+                    sim.AddCar(id, spec, wheels);
+                }
+                sim.World.UpdateBroadphase();
+                return sim;
+            }
+            catch
+            {
+                if (sim.BodyIds.IsCreated) sim.Dispose();
+                else world.Dispose();
+                throw;
+            }
+        }
+    }
+
+    public sealed unsafe class LaggyRace : IDisposable
+    {
+        public const float Delta = 1f / 60;
+        public const int Laps = 3;
+        readonly RaceCourse course;
+        readonly Gate[] gates;
+        readonly RaceProgress[] progress = new RaceProgress[2];
+        readonly V3[] positions = new V3[2];
+        readonly int[] order = new int[2];
+        VehicleNetServer server;
+        VehicleNetClient client;
+        NetLink upstream;
+        NetLink downstream;
+        Buf<byte> packet;
+        public bool Predict = true;
+        public bool Disposed { get; private set; }
+        public long Tick => server.Tick;
+        public long PredictedTick => client.Tick;
+        public long ReceivedTick => client.Applied;
+        public long Lost => upstream.Lost + downstream.Lost;
+        public long Replayed => client.ResimTicks;
+        public long Packets => server.EntityPackets;
+        public long Bytes => server.EntityBytes;
+        public long OriginalBytes => server.FullBytes;
+        public int Lap => Math.Clamp(progress[0].Lap, 1, Laps);
+        public int Place => order[0] == 0 ? 1 : 2;
+        public bool Finished => Race.Finished(progress[0], Laps);
+        public long FinishTick => Finished ? progress[0].LastTick : 0;
+        public Pose Ghost => server.Sim.CarPose(0);
+        public Pose Player => Predict ? client.Rendered : Confirmed;
+        public Pose Confirmed { get; private set; }
+        public Pose Rival { get; private set; }
+        public float Gap => M.Distance(Player.pos, Ghost.pos);
+        public float Correction { get; private set; }
+        public float Grip => server.Sim.Contacts.Ptr[0].Grip;
+        public float Speed => server.Sim.Telemetry.Ptr[0].RelativeForwardSpeed;
+        public ulong ServerDigest => server.Sim.Digest();
+        public ulong ClientDigest => client.Sim.Digest();
+
+        public LaggyRace(RaceCourse course)
+        {
+            if (course == null || !course.Valid) throw new ArgumentException("Check the track and driving ranges in Race Settings.");
+            this.course = course;
+            gates = course.Gates();
+            try
+            {
+                var settings = VehicleNetSettings.Production(128 * 1024, Delta, course.Radius * 4, 1200);
+                server = VehicleNetServer.Create(course.Build(), settings, new int[] { 0 });
+                client = VehicleNetClient.Create(course.Build(), settings, 0);
+                int size = Math.Max(server.MaxSnapshotPacket, client.MaxInputPacket);
+                packet = new Buf<byte>(size);
+                packet.Resize(size);
+                var link = NetLinkSettings.Lossless(0, size, settings.History);
+                link.Seed = (uint)course.Seed;
+                upstream = NetLink.Create(link);
+                link.Seed ^= 0x9e3779b9u;
+                downstream = NetLink.Create(link);
+                positions[0] = Ghost.pos;
+                Rival = server.Sim.CarPose(1);
+                positions[1] = Rival.pos;
+                int join = server.WriteSnapshot(0, packet.Ptr, size);
+                if (join <= 0 || !client.Receive(packet.Ptr, join)) throw new InvalidOperationException("Could not join the grid.");
+                client.Step(default);
+                Confirmed = Ghost;
+            }
+            catch
+            {
+                Dispose();
+                throw;
+            }
+        }
+
+        public static int DelayTicks(int ms) => (int)MathF.Round(Math.Clamp(ms, 0, 300) * 0.06f);
+
+        public void Step(float steer, float pedal, int delayMs, int lossPercent)
+        {
+            if (Disposed) throw new ObjectDisposedException(nameof(LaggyRace));
+            if (Finished) return;
+            int delay = DelayTicks(delayMs);
+            upstream.Settings.Latency = downstream.Settings.Latency = delay;
+            upstream.Settings.Jitter = downstream.Settings.Jitter = Math.Min(delay, course.JitterTicks);
+            upstream.Settings.Loss = downstream.Settings.Loss = Math.Clamp(lossPercent, 0, 30) * 0.01f;
+            long time = Tick;
+            int length;
+            while ((length = upstream.Receive(time, packet.Ptr, packet.Length)) >= 0)
+                server.Receive(0, packet.Ptr, length);
+            server.Sim.Inputs.Ptr[1] = course.Drive(server.Sim.CarPose(1), 2, 1, server.Sim.Telemetry.Ptr[1].RelativeForwardSpeed);
+            if (!server.Step()) throw new InvalidOperationException("Py could not record the race.");
+            for (int car = 0; car < positions.Length; car++)
+            {
+                var current = server.Sim.CarPose(car).pos;
+                Race.Advance(gates, ref progress[car], positions[car], current, Tick, Laps);
+                positions[car] = current;
+            }
+            Race.Rank(gates, progress, positions, Laps, order);
+            if (server.SendTick(Tick))
+            {
+                length = server.WriteSnapshot(0, packet.Ptr, packet.Length);
+                if (length <= 0) throw new InvalidOperationException("Py could not encode the race snapshot.");
+                downstream.Send(time, packet.Ptr, length);
+            }
+            while ((length = downstream.Receive(time, packet.Ptr, packet.Length)) >= 0)
+                client.Receive(packet.Ptr, length);
+            var wheel = course.Drive(client.Rendered, Math.Clamp(steer, -1, 1) * course.LaneReach, pedal, client.Sim.Telemetry.Ptr[0].RelativeForwardSpeed);
+            client.Step(wheel);
+            if (client.PoseAt(0, client.Applied, 0, out var received)) Confirmed = received;
+            if (client.RemotePose(1, out var remote)) Rival = remote;
+            Correction = client.LastResimTicks > 0 ? client.LastError : 0;
+            length = client.WriteInput(packet.Ptr, packet.Length);
+            if (length <= 0) throw new InvalidOperationException("Py could not encode the steering input.");
+            upstream.Send(time, packet.Ptr, length);
+        }
+
+        public void Dispose()
+        {
+            if (Disposed) return;
+            Disposed = true;
+            upstream.Dispose();
+            downstream.Dispose();
+            packet.Dispose();
+            client.Dispose();
+            server.Dispose();
+        }
+    }
+}

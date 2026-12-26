@@ -63,6 +63,13 @@
       {"At": 3.55, "Keys": "R"},
       {"At": 3.75, "Keys": ""}
     ]},
+    {"Preview": "py - Laggy Race", "Width": 1600, "Start": 1.8, "Seconds": 5, "Steps": [
+      {"At": 0, "Keys": "UpArrow"},
+      {"At": 1.35, "Keys": "UpArrow L"},
+      {"At": 1.55, "Keys": "UpArrow"},
+      {"At": 2.6, "Keys": "UpArrow LeftArrow"},
+      {"At": 3.05, "Keys": "UpArrow"}
+    ]},
     {"Preview": "py - Pip's Island", "Width": 1600, "Start": 0.1, "Seconds": 8, "Steps": [
       {"At": 0, "Keys": "Digit2"},
       {"At": 0.3, "Keys": ""}
