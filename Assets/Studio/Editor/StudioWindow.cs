@@ -298,6 +298,8 @@ namespace Studio.Editor
                 if (scene == StudioPinballBuilder.ScenePath)
                     buttons.Add(EditModeButton("Pinball settings", () => SelectAsset(StudioPinballBuilder.SettingsPath)));
 
+                if (scene == StudioStampedeBuilder.ScenePath)
+                    buttons.Add(EditModeButton("Park settings", () => SelectAsset(StudioStampedeBuilder.SettingsPath)));
                 if (scene == StudioSmashYardBuilder.ScenePath)
                     buttons.Add(EditModeButton("Yard settings", () => SelectAsset(StudioSmashYardBuilder.SettingsPath)));
                 if (scene == StudioRaftRapidsBuilder.ScenePath)
