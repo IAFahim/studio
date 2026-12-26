@@ -816,10 +816,13 @@ It prints `Applied`, and both cars have now steered at tick 9. A tick is one ste
 |---|---|
 | `Applied` | Carry on. |
 | `Queued` | Send the earlier ticks again, and it catches up. |
+| `NeedsCheckpoint` | The preceding tick has left history and the local state differs. Rebuild the replica from the last agreed state. |
 | `Future` | Try again when the player gets to that tick. |
 | `Duplicate`, `Stale` | Ignore it. |
 | `Conflict`, `WrongSession`, `WrongRig`, `Invalid` | Reject it, and check who sent it. |
 | `Diverged` | Don't trust this copy any more. Look at `DivergentTick` and replay from a tick you both agree on. |
+
+Check `ExpiredCorrections` after every replica `Advance`, even when no packet arrives. It increases as soon as a queued update loses its preceding tick. Treat an increase like `NeedsCheckpoint`. Start a fresh replica with the same files and session and replay the server’s inputs from tick one through the latest tick. Compare state digests before resuming. A checkpoint belongs to its own rig. Keep enough input history for this replay, or restart together in a new session.
 
 You still have to add the network, the logins and the rules about who may move what. The checksum finds damaged packets, but it doesn't stop cheaters. Keep a list of all inputs for players who join late.
 

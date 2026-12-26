@@ -21,13 +21,16 @@ namespace Py.Timeline
                 d.isActiveAndEnabled && d.playOnAwake && (d.GetComponent<PyBodyAuthoring>() || d.GetComponent<PyContactCueAuthoring>() ||
                     d.GetComponent<PyCharacterAuthoring>() || d.GetComponent<PyVehicleAuthoring>()));
 
+        static bool Active(PyTimelineScene scene) =>
+            scene && scene.isActiveAndEnabled && scene.gameObject.scene.IsValid();
+
         public static bool CanExport => Selection.gameObjects.Length == 1 && Selection.activeGameObject &&
-            Selection.activeGameObject.GetComponent<PyTimelineScene>() &&
+            Selection.activeGameObject.TryGetComponent<PyTimelineScene>(out var scene) && Active(scene) && Owner(scene) &&
             !EditorApplication.isPlayingOrWillChangePlaymode && !AnimationMode.InAnimationMode();
 
         public static void Write(string directory)
         {
-            if (!CanExport) throw new InvalidOperationException("Select a Py Timeline Scene in Edit Mode and stop preview.");
+            if (!CanExport) throw new InvalidOperationException("Stop preview in Edit Mode and select an active Py Timeline Scene with Play On Awake enabled on a physics director.");
             Write(Selection.activeGameObject.GetComponent<PyTimelineScene>(), directory);
         }
 
@@ -49,7 +52,7 @@ namespace Py.Timeline
 
         public static void Write(PyTimelineScene scene, string directory)
         {
-            if (!scene || !scene.isActiveAndEnabled || !scene.gameObject.scene.IsValid())
+            if (!Active(scene))
                 throw new ArgumentException("Choose an active Py Timeline Scene in an open scene.");
             if (!Path.IsPathFullyQualified(directory) || !Directory.Exists(directory) || Directory.EnumerateFileSystemEntries(directory).Any())
                 throw new ArgumentException("Choose an existing empty folder with an absolute path.");
