@@ -16,6 +16,8 @@ namespace Studio.PyDemo
         bool nudge;
         bool multi;
         bool tap;
+        bool leftTap;
+        bool rightTap;
         GUIStyle label;
         readonly GUIContent controls = new GUIContent();
         readonly GUIContent heading = new GUIContent();
@@ -55,15 +57,22 @@ namespace Studio.PyDemo
             cabinet.Draw();
         }
 
-        void OnDisable()
+        void OnDisable() => ClearPresses();
+
+        void ClearPresses()
         {
-            nudge = multi = tap = false;
+            nudge = multi = tap = leftTap = rightTap = false;
         }
 
         void Update()
         {
             if (Table == null) return;
             Fit();
+            Advance(Time.deltaTime);
+        }
+
+        internal void Advance(float elapsed)
+        {
             var keys = Keyboard.current;
             bool held = keys != null && keys[Settings.Launch].isPressed;
             bool left = keys != null && keys[Settings.Left].isPressed;
@@ -71,17 +80,19 @@ namespace Studio.PyDemo
             if (keys != null)
             {
                 tap |= keys[Settings.Launch].wasPressedThisFrame;
+                leftTap |= keys[Settings.Left].wasPressedThisFrame;
+                rightTap |= keys[Settings.Right].wasPressedThisFrame;
                 nudge |= keys[Settings.Nudge].wasPressedThisFrame;
                 multi |= keys[Settings.Multiball].wasPressedThisFrame;
             }
             float delta = Table.World.FixedDelta;
-            remainder = Mathf.Min(remainder + Time.deltaTime, Settings.MaxSteps * delta);
+            remainder = Mathf.Min(remainder + elapsed, Settings.MaxSteps * delta);
             int ticks = (int)(remainder / delta);
             remainder -= ticks * delta;
             for (int i = 0; i < ticks; i++)
             {
-                Table.Step(held || tap, left, right, nudge, multi);
-                nudge = multi = tap = false;
+                Table.Step(held || tap, left || leftTap, right || rightTap, nudge, multi);
+                ClearPresses();
                 score = Mathf.MoveTowards(score, Table.Score, Settings.PointsPerSecond * delta);
             }
             if (ticks > 0) cabinet.Draw();
