@@ -138,7 +138,7 @@ namespace Py.Timeline
         readonly int stride;
         readonly int[] visualActors;
         readonly PlayableAsset asset;
-        readonly List<(PlayableDirector Owner, TlTrack Track, Object Target)> routes = new();
+        readonly List<(PlayableDirector Owner, TlTrack Track, GameObject Target)> routes = new();
         readonly bool simpleTimeline;
         public readonly PyTimelineScene Scene;
         public readonly PlayableDirector Director;
@@ -247,7 +247,7 @@ namespace Py.Timeline
                         observed.Add(owner);
                         if (owner.playableAsset is TimelineAsset root)
                             foreach (var track in root.GetOutputTracks())
-                                if (track is TlTrack tl) routes.Add((owner, tl, owner.GetGenericBinding(tl)));
+                                if (track is TlTrack tl) routes.Add((owner, tl, PyPhysicsBlocks.TargetOf(owner, tl)));
                         Collect(owner.playableAsset as TimelineAsset, observed, entries);
                     }
                     else if (component is TlAlsoPlays also)
@@ -383,7 +383,7 @@ namespace Py.Timeline
                 if (disposed || Director == null || Scene == null || asset != Director.playableAsset) return true;
                 foreach (var input in inputs) if (input.Stale) return true;
                 foreach (var route in routes)
-                    if (!route.Owner || !route.Track || route.Owner.GetGenericBinding(route.Track) != route.Target ||
+                    if (!route.Owner || !route.Track || PyPhysicsBlocks.TargetOf(route.Owner, route.Track) != route.Target ||
                         (!ReferenceEquals(route.Target, null) && !route.Target)) return true;
                 foreach (var clip in clips) if (clip.Stale) return true;
                 foreach (var node in hierarchy) if (node.Changed(bindings)) return true;

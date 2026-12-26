@@ -10,6 +10,7 @@ using Unity.Transforms;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Playables;
+using UnityEngine.TestTools;
 using UnityEngine.Timeline;
 using Float3 = Tl.Mathematics.float3;
 
@@ -154,18 +155,17 @@ namespace Py.Timeline
         [TestCase(true)]
         public void MovementRejectsVehicleInputBeforeBaking(bool explicitTarget)
         {
-            director.playableAsset = timeline = Asset<TimelineAsset>("Vehicle movement");
+            timeline = Asset<TimelineAsset>("Vehicle movement");
             var track = Add(new Py_Timeline_MovementClip_TlData { Forward = 1f }, 0, 60).GetParentTrack();
-            var car = explicitTarget ? Spawn("Car") : director.gameObject;
-            if (explicitTarget)
-            {
-                car.transform.SetParent(scene.transform, false);
-                director.SetGenericBinding(track, car);
-            }
+            var car = Spawn("Car");
+            car.transform.SetParent(scene.transform, false);
             car.AddComponent<PyVehicleAuthoring>().Vehicle = Asset<PyVehicleAsset>("Vehicle");
+            var driver = explicitTarget ? director : car.AddComponent<PlayableDirector>();
+            driver.playableAsset = timeline;
+            if (explicitTarget) driver.SetGenericBinding(track, car);
             var error = Assert.Throws<System.InvalidOperationException>(() =>
             {
-                using var sample = new PyPreviewCache(scene, director);
+                using var sample = new PyPreviewCache(scene, driver);
             });
             StringAssert.Contains(car.name, error.Message);
             StringAssert.Contains("Physics/Movement", error.Message);
@@ -178,7 +178,7 @@ namespace Py.Timeline
         {
             var track = impulse.GetParentTrack();
             var other = Body("Remote", ball, Vector3.right * 12);
-            void Reject(string diagnostic)
+            string Reject(string diagnostic)
             {
                 var error = Assert.Throws<System.InvalidOperationException>(() =>
                 {
@@ -186,6 +186,7 @@ namespace Py.Timeline
                 });
                 StringAssert.Contains(diagnostic, error.Message);
                 StringAssert.Contains(track.name, error.Message);
+                return error.Message;
             }
             director.SetGenericBinding(track, other);
             other.SetActive(false);
@@ -208,6 +209,18 @@ namespace Py.Timeline
             using var restored = new PyPreviewCache(scene, director);
             restored.Seek(15, false, false);
             Assert.Greater(restored.Frame(15, restored.DirectorIndex).Position.x, 0f);
+            Assert.IsFalse(restored.Stale);
+            director.SetGenericBinding(track, null);
+            Assert.IsTrue(restored.Stale);
+            var problem = Reject("active Target");
+            LogAssert.Expect(LogType.Warning, "Py Timeline preview stopped. " + problem);
+            TlPreview.Evaluate(director, 15.0 / 60.0);
+            Assert.IsNull(PyTimelinePreview.Current);
+            Assert.AreEqual(problem, PyTimelinePreview.Error);
+            director.ClearGenericBinding(track);
+            TlPreview.Evaluate(director, 15.0 / 60.0);
+            Assert.IsNotNull(PyTimelinePreview.Current, PyTimelinePreview.Error);
+            Assert.Greater(PyTimelinePreview.Current.Frame(15, PyTimelinePreview.Current.DirectorIndex).Position.x, 0f);
         }
 
         [Test]

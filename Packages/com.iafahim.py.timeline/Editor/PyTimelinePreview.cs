@@ -27,7 +27,7 @@ namespace Py.Timeline
             foreach (var track in timeline.GetOutputTracks())
             {
                 if (!(track is TlTrack tl)) continue;
-                var receiver = owner.GetGenericBinding(tl) as GameObject;
+                var receiver = PyPhysicsBlocks.TargetOf(owner, tl);
                 value = HashCode.Combine(value, receiver ? receiver.GetEntityId().GetHashCode() : 0,
                     receiver && receiver.activeInHierarchy, receiver ? receiver.GetComponentCount() : 0,
                     EditorUtility.GetDirtyCount(tl));
