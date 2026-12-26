@@ -87,6 +87,8 @@ namespace Studio.Frent.Probe
             world.Dispose();
             ScheduleCost();
 
+            try { MainThreadProbe.Run(expected, Check); }
+            catch (Exception e) { Check("Burst code on the main thread", false, e.ToString().Replace("\n", " | ")); }
             try { TogetherProbe.Run(expected, Check); }
             catch (Exception e) { Check("Frent inside an ECS world", false, e.ToString().Replace("\n", " | ")); }
             return failures;

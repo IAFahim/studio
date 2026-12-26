@@ -21,21 +21,27 @@ namespace Studio.Frent.Probe
         void Execute(ref SeenOnEcs s) => s.By = Seen[s.Frent].By == 2 ? Who.Runs() : 0;
     }
 
-    [DisableAutoCreation]
+    [DisableAutoCreation, BurstCompile]
     public partial struct FrentSideSystem : ISystem
     {
         NativeQuery all;
+        public int RanAs;
         public void OnCreate(ref SystemState state) => all = state.World.GetOrCreateFrentWorld().Query().With<Seen>().Build();
+        [BurstCompile]
         public void OnUpdate(ref SystemState state)
         {
+            RanAs = Who.Runs();
             SystemAPI.GetSingletonRW<FrentWorldSingleton>();
+            var commands = SystemAPI.GetSingleton<EndSimulationFrentCommandBufferSystem.Singleton>().CreateCommandBuffer();
+            commands.AddComponent(commands.CreateEntity(all.World.EmptyArchetype), new Extra());
             state.Dependency = new SeeEach().ScheduleParallel(all, state.Dependency);
         }
     }
 
-    [DisableAutoCreation]
+    [DisableAutoCreation, BurstCompile]
     public partial struct EcsSideSystem : ISystem
     {
+        [BurstCompile]
         public void OnUpdate(ref SystemState state)
         {
             NativeWorld world = SystemAPI.GetSingleton<FrentWorldSingleton>().World;
@@ -57,6 +63,17 @@ namespace Studio.Frent.Probe
         }
     }
 
+    [DisableAutoCreation, BurstCompile]
+    public partial struct EcsOneBurstSystem : ISystem
+    {
+        [BurstCompile]
+        public void OnUpdate(ref SystemState state)
+        {
+            state.Dependency = new EcsOne().Schedule(state.Dependency);
+            state.Dependency.Complete();
+        }
+    }
+
     /// <summary>A Frent world inside an ECS world, with a system of each library per frame.</summary>
     public static class TogetherProbe
     {
@@ -68,7 +85,8 @@ namespace Studio.Frent.Probe
             ecs.CreateSystemManaged<InitializationSystemGroup>();
             var simulation = ecs.CreateSystemManaged<SimulationSystemGroup>();
             NativeWorld world = ecs.GetOrCreateFrentWorld();
-            simulation.AddSystemToUpdateList(ecs.CreateSystem<FrentSideSystem>());
+            SystemHandle frentSide = ecs.CreateSystem<FrentSideSystem>();
+            simulation.AddSystemToUpdateList(frentSide);
             simulation.AddSystemToUpdateList(ecs.CreateSystem<EcsSideSystem>());
             for (int i = 0; i < Count; i++)
                 ecs.EntityManager.AddComponentData(ecs.EntityManager.CreateEntity(), new SeenOnEcs { Frent = world.CreateEntity(new Seen()) });
@@ -83,18 +101,22 @@ namespace Studio.Frent.Probe
                 foreach (SeenOnEcs s in seen)
                     right += s.By == expected ? 1 : 0;
             check("Frent inside an ECS world", expected == 2 ? right == Count : right == 0, right + " of " + Count + " read by Unity's job after Frent's");
+            int ranAs = ecs.Unmanaged.GetUnsafeSystemRef<FrentSideSystem>(frentSide).RanAs;
+            int commands = world.Query().With<Extra>().Build().CalculateEntityCount();
+            check("a [BurstCompile] ISystem.OnUpdate that starts a Frent job", ranAs == expected && commands == 3,
+                (ranAs == 2 ? "as Burst code" : "as managed code") + ", " + commands + " of 3 entities made through its command buffer");
             ecs.Dispose();
             foreach (FrentWorldInfo info in FrentWorlds.All)
                 if (info.Name == "Together")
                     check("Frent world disposed with its ECS world", false, "still listed");
         }
 
-        public static string ScheduleCost()
+        public static string ScheduleCost(bool burst = false)
         {
             var ecs = new World("Cost");
             for (int i = 0; i < 4; i++)
                 ecs.EntityManager.CreateEntity(typeof(SeenOnEcs));
-            SystemHandle system = ecs.CreateSystem<EcsOneSystem>();
+            SystemHandle system = burst ? ecs.CreateSystem<EcsOneBurstSystem>() : ecs.CreateSystem<EcsOneSystem>();
             string cost = VerbProbe.Best(() => system.Update(ecs.Unmanaged));
             ecs.Dispose();
             return cost;
