@@ -4,6 +4,7 @@ using Studio.PyDemo;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 
 namespace Studio.Editor
@@ -44,6 +45,7 @@ namespace Studio.Editor
         public static void Open(bool play)
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode) return;
+            if (IsBuilt) ConnectButtons(AssetDatabase.LoadAssetAtPath<StudioStampedeSettings>(SettingsPath));
             if (SceneManager.GetActiveScene().path != ScenePath)
             {
                 if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
@@ -58,17 +60,35 @@ namespace Studio.Editor
             if (!IsBuilt) BuildScene();
         }
 
+        static void ConnectButtons(StudioStampedeSettings settings)
+        {
+            if (!settings) return;
+            bool changed = Connect(ref settings.Point, "UI", "Point");
+            changed |= Connect(ref settings.Press, "UI", "Click");
+            changed |= Connect(ref settings.Jump, "Stampede", "Jump");
+            changed |= Connect(ref settings.Rest, "Stampede", "Rest");
+            if (!changed) return;
+            EditorUtility.SetDirty(settings);
+            AssetDatabase.SaveAssetIfDirty(settings);
+        }
+
+        static bool Connect(ref InputActionReference button, string map, string name)
+        {
+            if (button && button.action != null) return false;
+            button = StudioDemoAssets.ActionReference(map, name);
+            return true;
+        }
+
         static void BuildScene()
         {
             StudioDemoAssets.MakeFolder(Folder, Readme);
             var settings = StudioDemoAssets.LoadOrCreate<StudioStampedeSettings>(SettingsPath, "Stampede", fresh =>
             {
                 fresh.Paint = StudioDemoAssets.LoadOrCreateMaterial(Folder, "Park Paint", Color.white);
-                fresh.Point = StudioDemoAssets.ActionReference("UI", "Point");
-                fresh.Press = StudioDemoAssets.ActionReference("UI", "Click");
                 fresh.Paint.enableInstancing = true;
                 EditorUtility.SetDirty(fresh.Paint);
             });
+            ConnectButtons(settings);
             var view = StudioDemoAssets.NewScene(out var scene);
             var demo = new GameObject("Stampede").AddComponent<StudioStampede>();
             demo.Settings = settings;

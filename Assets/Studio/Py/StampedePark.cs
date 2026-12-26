@@ -139,7 +139,7 @@ namespace Studio.PyDemo
         void Scoop(Transform parent,float x,float y,float z,float size,Color color) =>
             Part(parent,PrimitiveType.Sphere,x,y,z,size,size,size,color);
 
-        public void Draw(StampedeRun run, Vector3 target, Camera camera)
+        public void Draw(StampedeRun run, Vector3 target)
         {
             van.position = target;
             var pose = run.Bench;
@@ -159,24 +159,24 @@ namespace Studio.PyDemo
                     poses[count++] = Matrix4x4.TRS(new Vector3(p.x,p.y,p.z),turn,Vector3.one);
                     if (count == poses.Length || i + colors.Length >= run.Count)
                     {
-                        Batch(camera,coat,colors[group],count);
-                        Batch(camera,details,dark,count);
+                        Batch(coat,colors[group],count);
+                        Batch(details,dark,count);
                         for (int k = 0; k < count; k++)
                         {
                             var point = poses[k].GetColumn(3);
                             point.y = Mathf.Min(point.y,0.015f);
                             poses[k] = Matrix4x4.Translate(point);
                         }
-                        Batch(camera,shade,shadow,count);
+                        Batch(shade,shadow,count);
                         count = 0;
                     }
                 }
             }
         }
 
-        void Batch(Camera camera, Mesh mesh, Material material, int count)
+        void Batch(Mesh mesh, Material material, int count)
         {
-            var draw = new RenderParams(material) { camera = camera, shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false };
+            var draw = new RenderParams(material) { shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false };
             Graphics.RenderMeshInstanced(draw,mesh,0,poses,count);
         }
 

@@ -98,8 +98,9 @@ namespace Studio.PyDemo
                 var way = goal - at;
                 way.y = 0;
                 float distance = M.Length(way);
-                bool hurdle = at.x > -10.6f && at.x < -3.4f && at.z < LogLine - 0.85f &&
-                    at.z > LogLine - 3.2f && way.z > 0;
+                float gap = MathF.Abs(at.z - LogLine);
+                bool hurdle = distance > 4 && gap > 0.85f && gap < 3.2f && at.x > -10.6f && at.x < -3.4f &&
+                    at.z < LogLine != goal.z < LogLine;
                 int every = !rest || jump || hurdle || distance < Park.Near ? 1 : distance < Park.Far ? 2 : 4;
                 crowd.SetUpdateEvery(i, every);
                 if (every > 1) Resting++;

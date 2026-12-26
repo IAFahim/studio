@@ -506,7 +506,7 @@ Press **Play** and watch the camera pull back from the ice cream truck. Each lit
 2. Drag the slider and release it to start a new chase with 100 to 10,000 Pips.
 3. Press **L** and watch **ms / step**. This is the average time for 15 physics steps, in milliseconds per step. Pips at least 30 metres from the truck take turns every other step. At 60 metres they move every fourth step. Press **L** again to update everyone on every step.
 
-To compare timings from the same starting positions, start Play twice with the same crowd size and press **L** at the start of the second run. For a closer look, stop Play and choose **Park settings** on the card. Under **Park**, set **Fans** to `100` or change **Near** and **Far** in metres. **Workers** divides the crowd into groups. Unity jobs move those groups in parallel, then py applies pushes in Pip order. **Studio > Rebuild Stampede...** keeps `Assets/Stampede/Park Settings.asset`.
+To compare timings from the same starting positions, start Play twice with the same crowd size and press **L** at the start of the second run. For a closer look, stop Play and choose **Park settings** on the card. Under **Park**, set **Fans** to `100` or change **Near** and **Far** in metres. **Workers** divides the crowd into groups. Unity jobs move those groups in parallel, then py applies pushes in Pip order. To change a button, open the **Stampede** map in [InputSystem_Actions](Assets/InputSystem_Actions.inputactions), edit its binding and save. On a gamepad, the bottom face button jumps and the top face button rests the far runners. **Studio > Rebuild Stampede...** keeps `Assets/Stampede/Park Settings.asset`.
 
 **Sail through the canyon** (Raft Rapids, **Studio > Build Raft Rapids**)
 
