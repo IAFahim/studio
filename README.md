@@ -56,7 +56,7 @@ Want to write code with one of them? Its own README has the install line and the
 
 In Unity, choose **Studio > Demos**. Every demo has a card with a looping preview, a line on what it shows and something to try. Press **Play** on a card to run it, or **Open** to look inside first.
 
-In the tables below, click a picture to open that demo's own page.
+Below, a blue name opens that demo's own page, and so does the picture above it.
 
 > **How to change a demo.** Stop Play first. If the object sits in a SubScene, tick the SubScene's checkbox in the Hierarchy to open it, and save it when you're done. Made a mess? **Reset Sample...** on the card puts an imported demo back to new. It replaces the whole folder, so copy anything you want to keep.
 
