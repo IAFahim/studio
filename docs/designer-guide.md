@@ -175,9 +175,9 @@ For game-controlled blends or decisions, use an existing Timeline or Layers driv
 
 Press **Play** on **Showcase and Crowd**. Take the **Tour** or open **IK**, drag the target and try **Inspect > Move step**.
 In **Shape**, choose **.saclip** to play a baked dance, then pause it. Adjust **Both legs** and **Left leg** independently.
-To try your own performance, [assign a baked motion](../README.md#animation-from-one-hero-to-a-crowd) to the stage.
+To try your own performance, [assign a baked motion](../README.md#change-a-demo) to the stage.
 In **Crowd**, choose **1k**, then **Auto** to compare CPU and GPU
-animation on the current device. The [animation guide](../README.md#animation-from-one-hero-to-a-crowd) explains all four pages, the counters and settings.
+animation on the current device. The [animation guide](../README.md#change-a-demo) explains all four pages, the counters and settings.
 
 ### Change the size of the original sample crowd and remove a gesture
 
@@ -203,7 +203,7 @@ For your own Humanoid rig, use a valid Humanoid Avatar and assign the clip throu
 2. Turn **Preview** on in Timeline. Scrub to frame 97 to see Finn shrink through the opening. Move **Fold at 76** to 92 and scrub to frame 200. The flag stays down.
 3. Undo the edit to deliver the letter, then turn Preview off to restore the authored scene.
 
-Explore [all five Timeline demos and the steps to create a physics clip](https://github.com/IAFahim/studio/blob/main/README.md#five-little-physics-stories). The [Momentum Relay screenshot](https://github.com/IAFahim/studio/releases/download/media/py-relay-editor-v1.png) shows the Scene view, Timeline and clip Inspector together.
+Explore [all five Timeline demos and the steps to create a physics clip](https://github.com/IAFahim/studio/blob/main/README.md#five-physics-scenes). The [Momentum Relay screenshot](https://github.com/IAFahim/studio/releases/download/media/py-relay-editor-v1.png) shows the Scene view, Timeline and clip Inspector together.
 
 ## py · Make a body dynamic or static
 

@@ -3,7 +3,7 @@
 ## Start here (mandatory)
 
 1. `git -C <clone of IAFahim/unity-cli-skill> pull --ff-only`, then read `skills/unity-cli-field-notes/SKILL.md` top to bottom. Owner rules 1-23 apply here.
-2. Read this file and `README.md`. The README is the only documentation for people: it holds everything, in plain words, with pictures and working links. Don't add other docs beside it. Code samples of a library belong in that library's own README, and Studio's README links there. Before you change a library under `libs/`, read that library's own `AGENTS.md`: its rules and gates apply to the change.
+2. Read this file and `README.md`. The README is the only documentation for people: it holds everything, in plain words, with pictures and working links. Write it for someone who has never seen Studio: say what a thing is before you say how it works, use full sentences, and fold the parts people only look up, near the bottom. Don't add other docs beside it. Code samples of a library belong in that library's own README, and Studio's README links there. Before you change a library under `libs/`, read that library's own `AGENTS.md`: its rules and gates apply to the change.
 
 Hard rules that bite here:
 

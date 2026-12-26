@@ -1,456 +1,509 @@
 # Studio
 
+Studio is a Unity project full of small demos you can play and change. There are more than 40, and they show what thirteen libraries for making games can do.
+
 ![Finn the courier lands on the far pier and a green tick pops up. The scene is Puff Post, one of the demos in Studio.](https://github.com/IAFahim/studio/releases/download/media/py-post-delivery-v1.png)
 
-**Thirteen small game libraries, one Unity project, and a Play button.**
+*This is Puff Post, one of the physics demos. Finn the courier floats up on a fan, shrinks to fit through the gate, and lands on the other pier with the mail.*
 
-Studio is where the libraries meet. A crowd follows a leader around a field. A pendulum knocks over ten dominoes. Finn up there delivers the mail, but only if he shrinks in time to fit through the slot. Open a demo, press Play, change one number, and see what breaks.
+Most games need the same things, like health, animation, physics, menus and crowds. Each library does one of those jobs, so you don't have to build it from zero. Studio is where you can try them before you use them:
 
-You don't need to write any code to play with it.
-
-**Jump to:** [Start here](#designers-start-here-no-code) · [The libraries](#meet-the-libraries) · [The demos](#play-the-demos) · [Make your own](#make-something-of-your-own) · [No Unity?](#no-unity-no-problem) · [On a phone](#put-it-on-your-phone) · [How fast?](#how-fast-is-it) · [Commands](#the-s-command) · [Stuck?](#stuck) · [Work on Studio](#work-on-studio)
+- **Play the demos.** Open one, press Play, and watch it or take control.
+- **Change them.** Type a new number in Unity and see what happens. You don't have to write any code, and if you break a demo, you can reset it.
+- **Use the libraries in your own game.** Each one has its own page that shows how to add it.
 
 ## Designers: start here (no code)
 
-1. Install [git](https://git-scm.com/install/). On Windows, pick Git for Windows. It comes with **Git Bash**, the window you'll type in.
-2. Open Git Bash on Windows, or a terminal on Linux, and paste this line.
+You need a Windows or Linux PC. The first time takes a while, because Unity is big and has a lot to load.
+
+1. Install [git](https://git-scm.com/install/). On Windows, choose Git for Windows.
+2. Open a terminal. On Windows, use **Git Bash**, which came with git. Paste this line and press Enter:
 
    ```sh
    git clone https://github.com/IAFahim/studio.git && cd studio && ./s g
    ```
 
-3. Wait for Unity to open, then press **Play**.
+3. When Unity opens, press **Play**.
 
-That one line downloads every library, finds Unity (or installs it), builds the demos and opens the **Studio Showcase**. The first time takes a while, because Unity has a lot to import. Next time, `./s o` opens it straight away.
+That line downloads Studio and the libraries, finds Unity or installs it, builds the demos and opens the first one. Next time, type `./s o` in the `studio` folder and it opens straight away.
 
-Good to know:
+It may stop to ask for something:
 
-- **No Unity yet?** The command shows you one more line to paste, which gets Unity's command line tool. Then run `./s g` again. Studio uses Unity **7000.0.0a22**.
-- **Unity asks you to sign in.** Do that in Unity Hub, turn on your licence, and read Unity's terms when it shows them. Those steps are yours, so the command never does them for you.
-- **You like Unity Hub better?** Run `./s i` in the `studio` folder. In the Hub choose **Add project from disk** and pick `studio`. Then choose **Studio > Set Up All Demos** in Unity.
-- **Everything here is public.** You don't need a GitHub account to download it.
+- **Unity's command line tool is missing.** Paste the line it shows you, then run `./s g` again.
+- **Unity wants you to sign in.** Sign in with Unity Hub, turn on your licence and read Unity's terms. Only you can do that part.
 
-## Meet the libraries
+If you'd rather use Unity Hub, run `./s i` first. Then choose **Add project from disk** in the Hub, pick the `studio` folder, and in Unity choose **Studio > Set Up All Demos**. Studio uses Unity **7000.0.0a22**.
 
-Each library does one job and lives in its own repository. Click a name to read about it, or click its demos to see it move.
+## The libraries
 
-| Library | What it does | See it move |
+Click a name to open that library's own page, with its install steps and code examples.
+
+| Library | What it does | Demos |
 |---|---|---|
-| [**tl**](https://github.com/IAFahim/tl) | Timelines that run your game. Drop a clip, and at that moment the player jumps, gets hit or heals. They play backwards too. | [Small programs](https://github.com/IAFahim/tl/blob/main/demos/README.md) · [3 minute film](https://github.com/IAFahim/tl/blob/main/demos/film/release.mp4) |
-| [**tl.unity**](https://github.com/IAFahim/tl.unity) | The same timelines, inside Unity's own Timeline window. | [9 demos](#tlunity-timelines-that-do-things) |
-| [**tl.unity.ui**](https://github.com/IAFahim/tl.unity.ui) | Screens that move: menus, health bars, bags and hands of cards. | [5 demos](#tlunityui-screens-that-move) |
-| [**sv**](https://github.com/IAFahim/sv) | The numbers of your game: health, shields, stats, and the rules between them. | [2 demos](#sv-health-shields-and-hits) |
-| [**grid-influence**](https://github.com/IAFahim/grid-influence) (Gi) | An invisible heat map. Things leave heat behind, and crowds and guards feel it. | [4 demos](#grid-influence-heat-maps-that-crowds-can-feel) |
-| [**bond**](https://github.com/IAFahim/bond) | Rules in plain sentences, like "When HitButton is pressed, then play_tl Scatter." It also joins the other libraries together. | [5 demos](#bond-rules-you-can-read-out-loud) |
-| [**com.sa.unity**](https://github.com/IAFahim/com.sa.unity) (SA) | Character animation, for one hero or a crowd of thousands. | [Animation Studio](#animation-from-one-hero-to-a-crowd) |
-| [**sa-motion**](https://github.com/IAFahim/sa-motion) | Makes characters react. They blend between moves, look, reach, plant a foot and take a hit. | [3 demos](#animation-from-one-hero-to-a-crowd) |
-| [**sa-inbetween**](https://github.com/IAFahim/sa-inbetween) | Give it two poses, and it makes the movement between them. | [First bridge, step by step](https://github.com/IAFahim/sa-inbetween/blob/main/docs/designer-guide.md) |
-| [**humanoid-clips**](https://github.com/IAFahim/humanoid-clips) | 84 ready-made moves and two mannequins to wear them. Made by Quaternius, free to use (CC0). | [What's in the box](https://github.com/IAFahim/humanoid-clips/blob/main/com.humanoid.clips/README.md) |
-| [**py**](https://github.com/IAFahim/py) | Physics that gives exactly the same answer every time, so you can rewind it. | [5 little stories](#five-little-physics-stories) · [4 more](#py-physics-you-can-rewind) |
-| [**inp**](https://github.com/IAFahim/inp) | Buttons and combos. One controller can drive one fighter or a hundred. | [Input Lab](#inp-one-controller-a-hundred-fighters) |
-| [**needle-cs**](https://github.com/IAFahim/needle-cs) | A small AI that runs on your own computer. Type an order, and the squad does it. | [2 demos](#needle-cs-tell-the-squad-what-to-do) |
+| [**tl**](https://github.com/IAFahim/tl) | Makes things happen at the right moment, like a jump or a hit, and can play them backwards. | [Small programs](https://github.com/IAFahim/tl/blob/main/demos/README.md) and a [3 minute film](https://github.com/IAFahim/tl/blob/main/demos/film/release.mp4) |
+| [**tl.unity**](https://github.com/IAFahim/tl.unity) | Puts tl in Unity's Timeline window. | [9 demos](#tlunity-timelines) |
+| [**tl.unity.ui**](https://github.com/IAFahim/tl.unity.ui) | Animates menus, health bars and other screens. | [5 demos](#tlunityui-menus-and-screens) |
+| [**sv**](https://github.com/IAFahim/sv) | Keeps track of health, shields and stats. | [2 demos](#sv-health-and-damage) |
+| [**grid-influence**](https://github.com/IAFahim/grid-influence) | Lays an invisible heat map over your level, for crowds to follow and guards to hear with. Its menu is called **Gi**. | [4 demos](#grid-influence-crowds-and-guards) |
+| [**bond**](https://github.com/IAFahim/bond) | Lets you write game rules as sentences, and connects the other libraries. | [5 demos](#bond-game-rules) |
+| [**com.sa.unity**](https://github.com/IAFahim/com.sa.unity) | Animates characters, from one hero to thousands. Its menu is called **SA**. | [Animation Studio](#character-animation) |
+| [**sa-motion**](https://github.com/IAFahim/sa-motion) | Lets characters look, reach, plant their feet and take a hit. | [3 demos](#character-animation) |
+| [**sa-inbetween**](https://github.com/IAFahim/sa-inbetween) | Creates the movement between two poses. | [A first try, step by step](https://github.com/IAFahim/sa-inbetween/blob/main/docs/designer-guide.md) |
+| [**humanoid-clips**](https://github.com/IAFahim/humanoid-clips) | 84 ready-made moves and two mannequins, made by Quaternius and free to use (CC0). | [What's in it](https://github.com/IAFahim/humanoid-clips/blob/main/com.humanoid.clips/README.md) |
+| [**py**](https://github.com/IAFahim/py) | Physics that comes out exactly the same every time, so you can rewind it. | [5 scenes](#five-physics-scenes) and [4 more](#py-physics) |
+| [**inp**](https://github.com/IAFahim/inp) | Reads buttons and combos, for one fighter or a hundred at once. | [Input Lab](#inp-buttons-and-combos) |
+| [**needle-cs**](https://github.com/IAFahim/needle-cs) | A small AI on your own computer. You type an order, and the characters follow it. | [2 demos](#needle-cs-typed-orders) |
 
-Want to write code with one of them? Its own README has the install line and the code samples.
+## The demos
 
-## Play the demos
+In Unity, open **Studio > Demos**. Every demo has a card there with a short preview. Press **Play** to run it, or **Open** to look at its scene first.
 
-In Unity, choose **Studio > Demos**. Every demo has a card with a looping preview, a line on what it shows and something to try. Press **Play** on a card to run it, or **Open** to look inside first.
+These are all of them. A blue name opens that demo's own page. If you want to change one, see [Change a demo](#change-a-demo).
 
-Below, a blue name opens that demo's own page, and so does the picture above it.
-
-> **How to change a demo.** Stop Play first. If the object sits in a SubScene, tick the SubScene's checkbox in the Hierarchy to open it, and save it when you're done. Made a mess? **Reset Sample...** on the card puts an imported demo back to new. It replaces the whole folder, so copy anything you want to keep.
-
-### Start with the Studio Showcase
+### Studio Showcase
 
 ![The Studio Showcase: a panel of live numbers on the left, and a crowd following a leader over coloured tiles on the right](docs/images/showcase-field.png)
 
-It opens by itself after `./s g`. There's nothing to press. Every number on the panel is live, and five libraries are at work at once:
+This one opens first and runs by itself, so you can just watch. The Leader walks in a square and warms up the floor, and 600 followers feel that heat and crowd around. On the left, one unit takes hits until its health is low, and then it heals. Five libraries are working together here: tl, grid-influence, bond, sv and tl.unity.ui.
 
-| Watch | Who does it |
-|---|---|
-| The orange Leader walks a square. | tl |
-| The Leader spreads heat over the floor. | Gi |
-| 600 followers feel the heat and crowd around it. | bond |
-| One unit gets hit until its health runs low, then heals. When health is low and the shield is gone, its Power jumps. | sv, with a bond rule |
-| The panel draws all the numbers. | tl.unity.ui |
+### Five physics scenes
 
-To hide the coloured tiles, choose **Gi > Toggle Game View Field Draw**. Choose it again to bring them back.
-
-### Five little physics stories
-
-These run without pressing Play. Click **Build and open** on the card, turn on **Preview** in the Timeline window, and drag the playhead. The physics runs forwards and backwards under your mouse. Built with [py](https://github.com/IAFahim/py) and [tl](https://github.com/IAFahim/tl).
+You don't have to press Play for these. Click **Build and open** on the card and turn on **Preview** in the Timeline window. Then drag the line that marks the time, and the scene runs forwards or backwards with your mouse. They're made with [py](https://github.com/IAFahim/py) and [tl](https://github.com/IAFahim/tl).
 
 <table>
 <tr>
-<td valign="top" width="50%"><img src="https://github.com/IAFahim/studio/releases/download/media/py-post-v1.png" width="380" alt="Finn the courier shrinks to fit through a gate over the sea"><br><b>Puff Post</b><br>Finn rides the fan, shrinks to fit through the slot, and delivers the mail.<br><br><b>Break it:</b> Move <b>Fold at 76</b> to frame 92, then scrub to 200. Finn is too big, and the mail never arrives.</td>
-<td valign="top" width="50%"><img src="https://github.com/IAFahim/studio/releases/download/media/py-clockwork-cascade-v1.png" width="380" alt="A clockwork pendulum knocking over the first of ten dominoes"><br><b>Clockwork Cascade</b><br>A motor winds up a pendulum, then lets it go at ten dominoes.<br><br><b>Break it:</b> Pick the clip on the <b>Limits</b> track and lower the maximum from 41° to 20°. The swing falls short.</td>
+<td valign="top" width="50%"><img src="https://github.com/IAFahim/studio/releases/download/media/py-post-v1.png" width="380" alt="Finn the courier shrinks to fit through a gate over the sea"><br><b>Puff Post</b><br>Finn floats up, shrinks through the gate and delivers the mail.</td>
+<td valign="top" width="50%"><img src="https://github.com/IAFahim/studio/releases/download/media/py-clockwork-cascade-v1.png" width="380" alt="A clockwork pendulum knocking over the first of ten dominoes"><br><b>Clockwork Cascade</b><br>A pendulum swings into ten dominoes.</td>
 </tr>
 <tr>
-<td valign="top" width="50%"><img src="https://github.com/IAFahim/studio/releases/download/media/py-momentum-relay-v1.png" width="380" alt="A red ball flying towards a stack of purple blocks"><br><b>Momentum Relay</b><br>A ball rolls over a sensor. The sensor launches it and drops a gate out of its way.<br><br><b>Break it:</b> Drag <b>Push toward the sensor</b> later. The ball arrives late, and so does everything after it.</td>
-<td valign="top" width="50%"><img src="https://github.com/IAFahim/studio/releases/download/media/py-switchback-v1.png" width="380" alt="Pip jumping towards a moving ferry in front of orange mountains"><br><b>Switchback</b><br>Pip jumps on a ferry, dashes over a gap and ducks under a shutter.<br><br><b>Break it:</b> Move <b>Board at 44</b> to frame 22 and scrub to 85. Pip misses the ferry.</td>
+<td valign="top" width="50%"><img src="https://github.com/IAFahim/studio/releases/download/media/py-momentum-relay-v1.png" width="380" alt="A red ball flying towards a stack of purple blocks"><br><b>Momentum Relay</b><br>A ball rolls over a sensor, which launches it and opens a gate.</td>
+<td valign="top" width="50%"><img src="https://github.com/IAFahim/studio/releases/download/media/py-switchback-v1.png" width="380" alt="Pip jumping towards a moving ferry in front of orange mountains"><br><b>Switchback</b><br>Pip jumps onto a moving ferry, dashes and ducks.</td>
 </tr>
 <tr>
-<td valign="top" width="50%"><img src="https://github.com/IAFahim/studio/releases/download/media/py-slalom-lab-v1.png" width="380" alt="A red kart weaving between cones on a track"><br><b>Slalom Lab</b><br>A kart weaves through three gates and stops in the box.<br><br><b>Break it:</b> Select <b>Park inside the box</b> and lower <b>Pressure</b> from 0.96 to 0.24. Scrub to 299, and there it goes, out of the box.</td>
+<td valign="top" width="50%"><img src="https://github.com/IAFahim/studio/releases/download/media/py-slalom-lab-v1.png" width="380" alt="A red kart weaving between cones on a track"><br><b>Slalom Lab</b><br>A kart steers through three gates and parks.</td>
 </tr>
 </table>
 
-Undo puts the story right again. Turn **Preview** off when you're done, and everything goes back to where it stood. Press **Play** to check it in the real game loop.
-
-Pictures for comparing: Puff Post [on time](https://github.com/IAFahim/studio/releases/download/media/py-post-delivery-v1.png) and [too late](https://github.com/IAFahim/studio/releases/download/media/py-post-miss-v1.png), Clockwork at [41°](https://github.com/IAFahim/studio/releases/download/media/py-clockwork-limits-v1.png) and [20°](https://github.com/IAFahim/studio/releases/download/media/py-clockwork-short-v1.png), Slalom [parked](https://github.com/IAFahim/studio/releases/download/media/py-slalom-park-v1.png) and [past the box](https://github.com/IAFahim/studio/releases/download/media/py-slalom-overshoot-v1.png), Switchback [on the ferry](https://github.com/IAFahim/studio/releases/download/media/py-switchback-editor-v1.png) and [in the gap](https://github.com/IAFahim/studio/releases/download/media/py-switchback-early-v1.png).
-
-Want to build your own? See [Build a physics scene](#build-a-physics-scene).
-
-### tl.unity: timelines that do things
+### tl.unity: timelines
 
 <table>
 <tr>
-<td valign="top" width="33%"><a href="https://github.com/IAFahim/tl.unity/blob/main/com.tl.unity/Samples~/HelloTl/README.md"><img src="https://github.com/IAFahim/tl.unity/releases/download/media/hello-v2.png" width="270" alt="A blue cube standing on a grey floor at X 5"></a><br><b><a href="https://github.com/IAFahim/tl.unity/blob/main/com.tl.unity/Samples~/HelloTl/README.md">Hello Tl</a></b><br>A cube learns to jump. Start here.</td>
-<td valign="top" width="33%"><a href="https://github.com/IAFahim/tl.unity/blob/main/com.tl.unity/Samples~/MotionDemo/README.md"><img src="https://github.com/IAFahim/tl.unity/releases/download/media/motion-demo-v2.png" width="270" alt="A red ball, a blue cube and a green capsule on a floor"></a><br><b><a href="https://github.com/IAFahim/tl.unity/blob/main/com.tl.unity/Samples~/MotionDemo/README.md">Motion Demo</a></b><br>Slide, grow, change colour, spin. All on a loop.</td>
-<td valign="top" width="33%"><a href="https://github.com/IAFahim/tl.unity/blob/main/com.tl.unity/Samples~/ManyAtOnce/README.md"><img src="https://github.com/IAFahim/tl.unity/releases/download/media/many-at-once-v2.png" width="270" alt="An orange platform floating above the floor"></a><br><b><a href="https://github.com/IAFahim/tl.unity/blob/main/com.tl.unity/Samples~/ManyAtOnce/README.md">Many At Once</a></b><br>One platform shakes, bobs and rides up, all at the same time.</td>
+<td valign="top" width="33%"><a href="https://github.com/IAFahim/tl.unity/blob/main/com.tl.unity/Samples~/HelloTl/README.md"><img src="https://github.com/IAFahim/tl.unity/releases/download/media/hello-v2.png" width="270" alt="A blue cube standing on a grey floor at X 5"></a><br><b><a href="https://github.com/IAFahim/tl.unity/blob/main/com.tl.unity/Samples~/HelloTl/README.md">Hello Tl</a></b><br>A cube jumps on time. A good one to start with.</td>
+<td valign="top" width="33%"><a href="https://github.com/IAFahim/tl.unity/blob/main/com.tl.unity/Samples~/MotionDemo/README.md"><img src="https://github.com/IAFahim/tl.unity/releases/download/media/motion-demo-v2.png" width="270" alt="A red ball, a blue cube and a green capsule on a floor"></a><br><b><a href="https://github.com/IAFahim/tl.unity/blob/main/com.tl.unity/Samples~/MotionDemo/README.md">Motion Demo</a></b><br>Objects slide, grow, spin and change colour.</td>
+<td valign="top" width="33%"><a href="https://github.com/IAFahim/tl.unity/blob/main/com.tl.unity/Samples~/ManyAtOnce/README.md"><img src="https://github.com/IAFahim/tl.unity/releases/download/media/many-at-once-v2.png" width="270" alt="An orange platform floating above the floor"></a><br><b><a href="https://github.com/IAFahim/tl.unity/blob/main/com.tl.unity/Samples~/ManyAtOnce/README.md">Many At Once</a></b><br>One platform shakes, bobs and rises together.</td>
 </tr>
 <tr>
-<td valign="top" width="33%"><a href="https://github.com/IAFahim/tl.unity/blob/main/com.tl.unity/Samples~/EventsDemo/README.md"><img src="https://github.com/IAFahim/tl.unity/releases/download/media/events-demo-v2.png" width="270" alt="A red capsule hits a yellow dummy and a spark appears"></a><br><b><a href="https://github.com/IAFahim/tl.unity/blob/main/com.tl.unity/Samples~/EventsDemo/README.md">Events Demo</a></b><br>One hit sets off a flash, a spark and the damage together.</td>
-<td valign="top" width="33%"><a href="https://github.com/IAFahim/tl.unity/blob/main/com.tl.unity/Samples~/ForceDemo/README.md"><img src="https://github.com/IAFahim/tl.unity/releases/download/media/force-four-v2.png" width="270" alt="A blue cube at the four metre mark on a ruled floor"></a><br><b><a href="https://github.com/IAFahim/tl.unity/blob/main/com.tl.unity/Samples~/ForceDemo/README.md">Force Demo</a></b><br>Push a cube. Double the strength and it goes twice as far.</td>
-<td valign="top" width="33%"><a href="https://github.com/IAFahim/tl.unity/blob/main/com.tl.unity/Samples~/ForceDemo/README.md"><img src="https://github.com/IAFahim/tl.unity/releases/download/media/control-demo-v2.png" width="270" alt="A blue cube halfway across the floor"></a><br><b><a href="https://github.com/IAFahim/tl.unity/blob/main/com.tl.unity/Samples~/ForceDemo/README.md">Control Demo</a></b><br>The cube crosses a line, and the push turns into a dash.</td>
+<td valign="top" width="33%"><a href="https://github.com/IAFahim/tl.unity/blob/main/com.tl.unity/Samples~/EventsDemo/README.md"><img src="https://github.com/IAFahim/tl.unity/releases/download/media/events-demo-v2.png" width="270" alt="A red capsule hits a yellow dummy and a spark appears"></a><br><b><a href="https://github.com/IAFahim/tl.unity/blob/main/com.tl.unity/Samples~/EventsDemo/README.md">Events Demo</a></b><br>One hit gives a flash, a spark and damage.</td>
+<td valign="top" width="33%"><a href="https://github.com/IAFahim/tl.unity/blob/main/com.tl.unity/Samples~/ForceDemo/README.md"><img src="https://github.com/IAFahim/tl.unity/releases/download/media/force-four-v2.png" width="270" alt="A blue cube at the four metre mark on a ruled floor"></a><br><b><a href="https://github.com/IAFahim/tl.unity/blob/main/com.tl.unity/Samples~/ForceDemo/README.md">Force Demo</a></b><br>Push a cube twice as hard, and it goes twice as far.</td>
+<td valign="top" width="33%"><a href="https://github.com/IAFahim/tl.unity/blob/main/com.tl.unity/Samples~/ForceDemo/README.md"><img src="https://github.com/IAFahim/tl.unity/releases/download/media/control-demo-v2.png" width="270" alt="A blue cube halfway across the floor"></a><br><b><a href="https://github.com/IAFahim/tl.unity/blob/main/com.tl.unity/Samples~/ForceDemo/README.md">Control Demo</a></b><br>The cube crosses a line, and the push becomes a dash.</td>
 </tr>
 <tr>
 <td valign="top" width="33%"><a href="https://github.com/IAFahim/tl.unity/blob/main/com.tl.unity/Samples~/StatsDemo/README.md"><img src="https://github.com/IAFahim/tl.unity/releases/download/media/stats-demo-v2.png" width="270" alt="A blue capsule beside a readout that says Health 61 of 100"></a><br><b><a href="https://github.com/IAFahim/tl.unity/blob/main/com.tl.unity/Samples~/StatsDemo/README.md">Stats Demo</a></b><br>A hero takes hits, gets poisoned and recovers.</td>
-<td valign="top" width="33%"><a href="https://github.com/IAFahim/tl.unity/blob/main/com.tl.unity/Samples~/InventoryDemo/README.md"><img src="https://github.com/IAFahim/tl.unity/releases/download/media/inventory-demo-v2.png" width="270" alt="A brown cube beside a list of wood, stone, planks and potions"></a><br><b><a href="https://github.com/IAFahim/tl.unity/blob/main/com.tl.unity/Samples~/InventoryDemo/README.md">Inventory Demo</a></b><br>Pick up loot, spend it, craft something.</td>
-<td valign="top" width="33%"><a href="https://github.com/IAFahim/tl.unity/blob/main/com.tl.unity/Samples~/CrowdDemo/README.md"><img src="https://github.com/IAFahim/tl.unity/releases/download/media/crowd-demo-v2.png" width="270" alt="Thousands of dancers forming blue and yellow waves"></a><br><b><a href="https://github.com/IAFahim/tl.unity/blob/main/com.tl.unity/Samples~/CrowdDemo/README.md">Crowd Demo</a></b><br>10,000 dancers do the wave. Press <b>100k</b> for more.</td>
+<td valign="top" width="33%"><a href="https://github.com/IAFahim/tl.unity/blob/main/com.tl.unity/Samples~/InventoryDemo/README.md"><img src="https://github.com/IAFahim/tl.unity/releases/download/media/inventory-demo-v2.png" width="270" alt="A brown cube beside a list of wood, stone, planks and potions"></a><br><b><a href="https://github.com/IAFahim/tl.unity/blob/main/com.tl.unity/Samples~/InventoryDemo/README.md">Inventory Demo</a></b><br>Pick up loot, spend it and craft with it.</td>
+<td valign="top" width="33%"><a href="https://github.com/IAFahim/tl.unity/blob/main/com.tl.unity/Samples~/CrowdDemo/README.md"><img src="https://github.com/IAFahim/tl.unity/releases/download/media/crowd-demo-v2.png" width="270" alt="Thousands of dancers forming blue and yellow waves"></a><br><b><a href="https://github.com/IAFahim/tl.unity/blob/main/com.tl.unity/Samples~/CrowdDemo/README.md">Crowd Demo</a></b><br>10,000 dancers do a wave. Press <b>100k</b> for more.</td>
 </tr>
 </table>
 
+### tl.unity.ui: menus and screens
+
+<table>
+<tr>
+<td valign="top" width="33%"><a href="https://github.com/IAFahim/tl.unity.ui#try-it-in-five-minutes"><img src="https://github.com/IAFahim/tl.unity.ui/releases/download/media/basics-v2.png" width="270" alt="A small screen with captions, a Go button and a progress bar"></a><br><b><a href="https://github.com/IAFahim/tl.unity.ui#try-it-in-five-minutes">Basics</a></b><br>Text appears and a progress bar fills up.</td>
+<td valign="top" width="33%"><a href="https://github.com/IAFahim/tl.unity.ui#try-it-in-five-minutes"><img src="https://github.com/IAFahim/tl.unity.ui/releases/download/media/hud-v2.png" width="270" alt="A panel showing health, coins, time and three buttons"></a><br><b><a href="https://github.com/IAFahim/tl.unity.ui#try-it-in-five-minutes">Hud</a></b><br>Your health keeps dropping. Press <b>Heal</b> in time.</td>
+<td valign="top" width="33%"><a href="https://github.com/IAFahim/tl.unity.ui#try-it-in-five-minutes"><img src="https://github.com/IAFahim/tl.unity.ui/releases/download/media/menu-v2.png" width="270" alt="A settings screen with a volume slider and a Back button"></a><br><b><a href="https://github.com/IAFahim/tl.unity.ui#try-it-in-five-minutes">Menu</a></b><br>Settings slide in over the main menu.</td>
+</tr>
+<tr>
+<td valign="top" width="33%"><a href="https://github.com/IAFahim/tl.unity.ui#6-cards-inventory-drag-and-drop"><img src="https://github.com/IAFahim/tl.unity.ui/releases/download/media/cards-v2.png" width="270" alt="A green card table with four cards in hand"></a><br><b><a href="https://github.com/IAFahim/tl.unity.ui#6-cards-inventory-drag-and-drop">Cards</a></b><br>Drag a card to the table, if you can afford it.</td>
+<td valign="top" width="33%"><a href="https://github.com/IAFahim/tl.unity.ui#6-cards-inventory-drag-and-drop"><img src="https://github.com/IAFahim/tl.unity.ui/releases/download/media/inventory-v2.png" width="270" alt="A bag, equipment slots and a shop list"></a><br><b><a href="https://github.com/IAFahim/tl.unity.ui#6-cards-inventory-drag-and-drop">Inventory</a></b><br>A bag, an equipment slot and a shop.</td>
+</tr>
+</table>
+
+### sv: health and damage
+
+<table>
+<tr>
+<td valign="top" width="50%"><a href="https://github.com/IAFahim/sv/blob/main/packages/com.sv.unity.v4/Samples~/Hello/README.md"><img src="https://github.com/IAFahim/sv/releases/download/media/hello-sv-v2.png" width="380" alt="Hero at 25 of 100 health beside a knight at 85 of 100"></a><br><b><a href="https://github.com/IAFahim/sv/blob/main/packages/com.sv.unity.v4/Samples~/Hello/README.md">Hello sv</a></b><br>A hero and a knight take the same hits, but only one has a shield.</td>
+<td valign="top" width="50%"><a href="https://github.com/IAFahim/sv/blob/main/packages/com.sv.columns.entities/Samples~/Arena/README.md"><img src="https://github.com/IAFahim/sv/releases/download/media/arena-v2.png" width="380" alt="A fire caster facing a training dummy with half its health left"></a><br><b><a href="https://github.com/IAFahim/sv/blob/main/packages/com.sv.columns.entities/Samples~/Arena/README.md">Arena</a></b><br>A caster throws fire at a training dummy until it falls.</td>
+</tr>
+</table>
+
+### grid-influence: crowds and guards
+
+<table>
+<tr>
+<td valign="top" width="50%"><a href="https://github.com/IAFahim/grid-influence/blob/main/unity/com.gi.entities/README.md#1-see-it-run"><img src="https://github.com/IAFahim/grid-influence/releases/download/media/crowd-v2.png" width="380" alt="Small arrows streaming along the edge of an orange area"></a><br><b><a href="https://github.com/IAFahim/grid-influence/blob/main/unity/com.gi.entities/README.md#1-see-it-run">Crowd</a></b><br>Everyone makes noise as they walk, and the others steer around it.</td>
+<td valign="top" width="50%"><a href="https://github.com/IAFahim/grid-influence/blob/main/unity/com.gi.entities/README.md#samples"><img src="https://github.com/IAFahim/grid-influence/releases/download/media/stealth-v2.png" width="380" alt="A player dot with rings around the guards that can hear it"></a><br><b><a href="https://github.com/IAFahim/grid-influence/blob/main/unity/com.gi.entities/README.md#samples">Stealth</a></b><br>Sneak past the guards with WASD. If you run with Shift, they hear you.</td>
+</tr>
+<tr>
+<td valign="top" width="50%"><a href="https://github.com/IAFahim/grid-influence/blob/main/unity/com.gi.entities/README.md#samples"><img src="https://github.com/IAFahim/grid-influence/releases/download/media/territory-v2.png" width="380" alt="Red and blue banners on either side of a border"></a><br><b><a href="https://github.com/IAFahim/grid-influence/blob/main/unity/com.gi.entities/README.md#samples">Territory</a></b><br>Two teams push a border back and forth.</td>
+<td valign="top" width="50%"><a href="https://github.com/IAFahim/grid-influence/blob/main/unity/com.gi.entities/README.md#samples"><img src="https://github.com/IAFahim/grid-influence/releases/download/media/read-v2.png" width="380" alt="Hundreds of small lights drifting across an orange square"></a><br><b><a href="https://github.com/IAFahim/grid-influence/blob/main/unity/com.gi.entities/README.md#samples">Read</a></b><br>Small lights change colour with the heat below them.</td>
+</tr>
+</table>
+
+### bond: game rules
+
+<table>
+<tr>
+<td valign="top" width="33%"><a href="https://github.com/IAFahim/bond/blob/main/unity/BondPlayground/Assets/BondSvPlayground/Designer%20Guide.md"><img src="https://github.com/IAFahim/studio/releases/download/media/bondsvplayground-v2.png" width="270" alt="Eight coloured units in a ring beside a panel of commands"></a><br><b><a href="https://github.com/IAFahim/bond/blob/main/unity/BondPlayground/Assets/BondSvPlayground/Designer%20Guide.md">Sv playground</a></b><br>Hit or heal a unit, then write a rule for it.</td>
+<td valign="top" width="33%"><a href="https://github.com/IAFahim/bond/blob/main/unity/BondPlayground/Assets/BondTimelineUnit/Designer%20Guide.md"><img src="https://github.com/IAFahim/studio/releases/download/media/bond-timeline-unit-v2.png" width="270" alt="A unit with a white ring under it, stepping away from the others"></a><br><b><a href="https://github.com/IAFahim/bond/blob/main/unity/BondPlayground/Assets/BondTimelineUnit/Designer%20Guide.md">Timeline Unit</a></b><br>A hurt unit runs away when you press a button.</td>
+<td valign="top" width="33%"><a href="https://github.com/IAFahim/bond/blob/main/unity/BondPlayground/Assets/BondInfluencePlayground/Designer%20Guide.md"><img src="https://github.com/IAFahim/studio/releases/download/media/influence-playground-v2.png" width="270" alt="Followers streaming after a leader across coloured tiles"></a><br><b><a href="https://github.com/IAFahim/bond/blob/main/unity/BondPlayground/Assets/BondInfluencePlayground/Designer%20Guide.md">Influence playground</a></b><br>A leader pulls a crowd along.</td>
+</tr>
+<tr>
+<td valign="top" width="33%"><a href="https://github.com/IAFahim/bond/blob/main/packages/com.bond.unity/README.md#try-it"><img src="https://github.com/IAFahim/studio/releases/download/media/bondplayground-v2.png" width="270" alt="A blue unit in the middle of rows of small red units"></a><br><b><a href="https://github.com/IAFahim/bond/blob/main/packages/com.bond.unity/README.md#try-it">Bond playground</a></b><br>Give one unit an order and watch the squad react.</td>
+<td valign="top" width="33%"><b><a href="https://github.com/IAFahim/bond/blob/main/docs/ELEMENTS.md">Elements playground</a></b><br>The torch sets the grass on fire, the wind spreads it, and the wet crate survives. (No picture yet.)</td>
+</tr>
+</table>
+
+### Character animation
+
+<table>
+<tr>
+<td valign="top" width="50%"><a href="https://github.com/IAFahim/com.sa.unity/blob/main/Samples~/Showcase/README.md"><img src="https://github.com/IAFahim/com.sa.unity/releases/download/media/showcase-v2.png" width="380" alt="A purple mannequin in front of a grid of a hundred more"></a><br><b><a href="https://github.com/IAFahim/com.sa.unity/blob/main/Samples~/Showcase/README.md">Animation Studio</a></b><br>Pose one mannequin in front of a crowd. Its card says <b>Showcase and Crowd</b>.</td>
+<td valign="top" width="50%"><a href="https://github.com/IAFahim/sa-motion/blob/main/packages/com.sa.unity.tl/Samples~/ClipSwitcher/README.md"><img src="https://github.com/IAFahim/sa-motion/releases/download/media/clip-switcher-v2.png" width="380" alt="A mannequin standing beside a long list of moves"></a><br><b><a href="https://github.com/IAFahim/sa-motion/blob/main/packages/com.sa.unity.tl/Samples~/ClipSwitcher/README.md">Clip Switcher</a></b><br>Pick a move and see how smoothly it changes.</td>
+</tr>
+<tr>
+<td valign="top" width="50%"><a href="https://github.com/IAFahim/sa-motion/blob/main/packages/com.sa.unity.reactions/README.md#demo"><img src="https://github.com/IAFahim/sa-motion/releases/download/media/reactionsdemoual-v2.png" width="380" alt="One mannequin stands while another crumples after a hit"></a><br><b><a href="https://github.com/IAFahim/sa-motion/blob/main/packages/com.sa.unity.reactions/README.md#demo">Reactions Demo</a></b><br>Push a mannequin. Press <b>4</b> to knock it down.</td>
+<td valign="top" width="50%"><img src="https://github.com/IAFahim/studio/releases/download/media/motion-matching-demo-v2.png" width="380" alt="A mannequin in the middle of a run"><br><b>Motion Matching Demo</b><br>A mannequin goes from standing still to a full run.</td>
+</tr>
+</table>
+
+### py: physics
+
+<table>
+<tr>
+<td valign="top" width="50%"><img src="https://github.com/IAFahim/studio/releases/download/media/py-demo-v2.png" width="380" alt="Balls rolling down a ramp next to a pyramid and a tower of boxes"><br><b>Py Demo</b><br>Click something to push it over. Press <b>R</b>, and it all falls the same way again.</td>
+<td valign="top" width="50%"><a href="https://github.com/IAFahim/py/blob/main/unity/com.iafahim.py/Samples~/Playground/README.md"><img src="https://github.com/IAFahim/py/releases/download/media/playground-v2.png" width="380" alt="A runner and a yellow car near a ramp and loose balls"></a><br><b><a href="https://github.com/IAFahim/py/blob/main/unity/com.iafahim.py/Samples~/Playground/README.md">Playground</a></b><br>Run with WASD, jump with Space and drive with the arrow keys.</td>
+</tr>
+<tr>
+<td valign="top" width="50%"><b>Py Grab</b><br>Pick up crates with the mouse. The 150 kg one won't lift. (No picture yet.)</td>
+<td valign="top" width="50%"><b>Py Surfaces</b><br>Crates and cars race over ice, mud and grass. (No picture yet.)</td>
+</tr>
+</table>
+
+### inp: buttons and combos
+
+![Input Lab: two fighters, a squad of 100, and the history of the last buttons pressed](https://github.com/IAFahim/studio/releases/download/media/input-lab-v1.png)
+
+Choose **Studio > Build Input Lab** and press **Play**. Press **J** and then **K** for a Rising strike. Press **C** twice to control a squad of 100, then **P** to make them all do a combo. [All the moves](#change-a-demo) are further down.
+
+### needle-cs: typed orders
+
+<table>
+<tr>
+<td valign="top" width="50%"><a href="https://github.com/IAFahim/needle-cs/tree/master/unity/com.needle.inference/Samples~/Playground"><img src="docs/images/needle-move.png" width="380" alt="The Needle arena from above. The squad stands together after walking to the place it was told to go."></a><br><b><a href="https://github.com/IAFahim/needle-cs/tree/master/unity/com.needle.inference/Samples~/Playground">Playground</a></b><br>Type <code>move to 10, 8</code>, press <b>Send</b>, and the squad walks there.</td>
+<td valign="top" width="50%"><a href="https://github.com/IAFahim/needle-cs/blob/master/unity/com.needle.inference/Samples~/Speak/README.md"><img src="https://github.com/IAFahim/needle-cs/releases/download/media/speak-v2.png" width="380" alt="A text box that says Hello, traveller, eight voices to choose from, and a Speak button"></a><br><b><a href="https://github.com/IAFahim/needle-cs/blob/master/unity/com.needle.inference/Samples~/Speak/README.md">Speak</a></b><br>Type a sentence, choose a voice and hear it.</td>
+</tr>
+</table>
+
+These two need [a few extra steps](#change-a-demo). To use the AI in your own scene, see [Designer Agent](https://github.com/IAFahim/needle-cs/blob/master/unity/com.needle.inference/Samples~/DesignerAgent/README.md).
+
+## Something not working?
+
+- **The Studio window says no demo is set up.** Click **Set Up All Demos**, or close Unity and run `./s d`.
+- **A card says No preview.** You're offline, or it doesn't have one yet. The demo still works.
+- **A folder in `libs/` is empty.** Run `./s i`. If it can't reach a library, it tells you which one.
+
 <details>
-<summary><b>Change something:</b> five things to try, two minutes each</summary>
+<summary><b>More problems and fixes</b></summary>
 
-**Make the sphere breathe deeper** (Motion Demo)
-1. Open the **Motion Demo Objects** SubScene, select **Sphere** and open **Window > Sequencing > Timeline**.
-2. Click the clip on the **Scale** track. Change **To** from `(1.5, 1.5, 1.5)` to `(2, 2, 2)`.
-3. Play. The sphere swells more, at the same moment as before. With `(1, 1, 1)` it stops growing and only changes colour.
+- **Unity is on another drive.** Tell Studio where it is, like this: `UNITY="D:/Unity/Editors/7000.0.0a22/Editor/Unity.exe" ./s g`.
+- **A demo has no Play button.** You set that one up by hand. **Read how it works** on its card has the steps.
+- **An object in a demo doesn't show up.** Check that its SubScene is loaded, that its components have no red boxes, and that the Console has no baking errors.
+- **It says "Missing or differing sample code".** The library has changed since you imported that demo. Copy anything you want to keep to a place outside `Assets`, then use **Reset Sample...** on the card.
+- **You want Robot Kyle in the Reactions demo.** You have to add Kyle yourself, and [the demo's page](https://github.com/IAFahim/sa-motion/blob/main/packages/com.sa.unity.reactions/README.md#demo) shows where.
 
-**Move the jumps** (Hello Tl)
+</details>
+
+For anything else, [open an issue](https://github.com/IAFahim/studio/issues) and tell us what you pressed.
+
+---
+
+**That's all you need to play.** Everything below is for later, when you want to do more. Click a line with a small arrow to open it.
+
+- [Change a demo](#change-a-demo)
+- [Build your own scene](#build-your-own-scene)
+- [Use the libraries without Unity](#use-the-libraries-without-unity)
+- [Put the demos on your phone](#put-the-demos-on-your-phone)
+- [How fast it is](#how-fast-it-is), and [all the commands](#all-the-commands)
+- [Work on Studio's code](#work-on-studios-code)
+- [What's been tested, and what hasn't](#whats-been-tested-and-what-hasnt)
+
+## Change a demo
+
+Stop Play before you change anything, because Unity throws away most changes you make while a demo is running.
+
+These are the Unity words you'll meet below:
+
+- **Scene:** the place where a demo's objects are. A **SubScene** is a scene inside it. Tick its checkbox in the Hierarchy to open it, and save it when you're done.
+- **Hierarchy:** the list of objects in the scene.
+- **Inspector:** the panel with the settings of whatever you've selected.
+- **Timeline:** a window that shows what happens when. Each block on it is a **clip**, and the **playhead** is the line that marks the current time. Open it with **Window > Sequencing > Timeline**.
+
+If something goes wrong, **Reset Sample...** on the demo's card makes an imported demo new again. It replaces the whole folder, so first copy anything you want to keep.
+
+<details>
+<summary><b>The five physics scenes:</b> make each one go wrong</summary>
+
+Click **Build and open** on the card, select the clip in the Timeline window, change it, and drag the playhead to see the result. Undo puts it back.
+
+- **Puff Post:** move the clip **Fold at 76** to frame 92, then drag the playhead to 200. Finn is still too big at the gate, so the mail never arrives.
+- **Clockwork Cascade:** select the clip on the **Limits** track and lower the maximum from 41° to 20°. The pendulum doesn't swing far enough.
+- **Momentum Relay:** move **Push toward the sensor** later. The ball arrives late, and so does everything after it.
+- **Switchback:** move **Board at 44** to frame 22 and drag the playhead to 85. Pip misses the ferry.
+- **Slalom Lab:** select **Park inside the box** and lower **Pressure** from 0.96 to 0.24. At frame 299 the kart has rolled out of the box.
+
+You can compare with these pictures: Puff Post [on time](https://github.com/IAFahim/studio/releases/download/media/py-post-delivery-v1.png) and [too late](https://github.com/IAFahim/studio/releases/download/media/py-post-miss-v1.png), Clockwork at [41°](https://github.com/IAFahim/studio/releases/download/media/py-clockwork-limits-v1.png) and [20°](https://github.com/IAFahim/studio/releases/download/media/py-clockwork-short-v1.png), Slalom [parked](https://github.com/IAFahim/studio/releases/download/media/py-slalom-park-v1.png) and [past the box](https://github.com/IAFahim/studio/releases/download/media/py-slalom-overshoot-v1.png), Switchback [on the ferry](https://github.com/IAFahim/studio/releases/download/media/py-switchback-editor-v1.png) and [in the gap](https://github.com/IAFahim/studio/releases/download/media/py-switchback-early-v1.png).
+
+Turn **Preview** off when you're done, and everything goes back to where it was. Press **Play** to check the scene in the real game.
+
+</details>
+
+<details>
+<summary><b>tl.unity:</b> jump shorter, hit harder, spin twice</summary>
+
+**Shorter jumps** (Hello Tl)
 1. In the **Hello Objects** SubScene, select **Player** and open its timeline.
 2. Click **Jump and stay** and change **Distance** from `5` to `3`.
-3. Play. The cube now lands at 3, then 11, then 3 again. Before, it was 5, 13 and 5.
-4. Untick **Play On Awake** on the **Playable Director**, and it doesn't jump at all.
+3. Play. The cube now lands at 3, then 11, then 3 again. Before, it landed at 5, 13 and 5.
 
-**Hit harder** (Events Demo)
+To stop it jumping at all, untick **Play On Awake** on its **Playable Director**.
+
+**A bigger sphere** (Motion Demo)
+1. In the **Motion Demo Objects** SubScene, select **Sphere** and open its timeline.
+2. Click the clip on the **Scale** track and change **To** from `(1.5, 1.5, 1.5)` to `(2, 2, 2)`.
+3. Play. The sphere grows more, at the same moment as before. With `(1, 1, 1)` it only changes colour.
+
+**Harder hits** (Events Demo)
 1. In **Events Demo Objects**, select **Knight** and open the **Combo** timeline.
-2. Each **Strike** clip takes 6 health. Change one **Amount** to `20`.
-3. Play, and watch for the big drop. With all sixes, 15 hits in ten seconds leave the dummy at 10 health.
+2. Each **Strike** clip takes 6 health. Change the **Amount** of one to `20`.
+3. Play, and one of the hits takes a big bite out of the dummy's health. Before the change, 15 hits in ten seconds left it with 10.
 
-**Spin twice** (Crowd Demo)
-1. Open `Scenes/Dancer.prefab` in the sample folder and select **Spin** on its **Dance** timeline.
+**A double spin** (Crowd Demo)
+1. Open `Scenes/Dancer.prefab` in the demo's folder and select **Spin** on its **Dance** timeline.
 2. Change **Turns** from `1` to `2`.
-3. Play. Every dancer turns twice in the same half second.
+3. Play. Every dancer now turns twice in the same half second.
 
-**Take one step more** (any timeline that moves something)
+**One more step** (any timeline that moves something)
 1. Choose **+ > Motion > Step**, then **Add Tl Clip** on the new track.
 2. Set **By** to `(0, 0, -2)` and the length to one second.
-3. Play. **Move** says where to be. **Step** adds a bit on top of that.
+3. Play. **Move** says where an object should be, and **Step** adds a bit on top.
 
-The Motion pack gives you **Move**, **Step**, **Scale**, **Spin** and **Tint**. If you need a clip that does something new, a programmer writes it once and you can use it everywhere.
+You can use **Move**, **Step**, **Scale**, **Spin** and **Tint** clips on any object. If you need a clip that does something new, a programmer writes it once and then you can use it everywhere.
 
 </details>
 
-### tl.unity.ui: screens that move
-
-<table>
-<tr>
-<td valign="top" width="33%"><a href="https://github.com/IAFahim/tl.unity.ui#try-it-in-five-minutes"><img src="https://github.com/IAFahim/tl.unity.ui/releases/download/media/basics-v2.png" width="270" alt="A small screen with captions, a Go button and a progress bar"></a><br><b><a href="https://github.com/IAFahim/tl.unity.ui#try-it-in-five-minutes">Basics</a></b><br>Text appears and a bar fills, all from one timeline.</td>
-<td valign="top" width="33%"><a href="https://github.com/IAFahim/tl.unity.ui#try-it-in-five-minutes"><img src="https://github.com/IAFahim/tl.unity.ui/releases/download/media/hud-v2.png" width="270" alt="A panel showing health, coins, time and three buttons"></a><br><b><a href="https://github.com/IAFahim/tl.unity.ui#try-it-in-five-minutes">Hud</a></b><br>Health drains. Press <b>Heal</b> before the banner starts to pulse.</td>
-<td valign="top" width="33%"><a href="https://github.com/IAFahim/tl.unity.ui#try-it-in-five-minutes"><img src="https://github.com/IAFahim/tl.unity.ui/releases/download/media/menu-v2.png" width="270" alt="A settings screen with a volume slider and a Back button"></a><br><b><a href="https://github.com/IAFahim/tl.unity.ui#try-it-in-five-minutes">Menu</a></b><br>Settings slides in over the main menu, and Back takes you out.</td>
-</tr>
-<tr>
-<td valign="top" width="33%"><a href="https://github.com/IAFahim/tl.unity.ui#6-cards-inventory-drag-and-drop"><img src="https://github.com/IAFahim/tl.unity.ui/releases/download/media/cards-v2.png" width="270" alt="A green card table with four cards in hand"></a><br><b><a href="https://github.com/IAFahim/tl.unity.ui#6-cards-inventory-drag-and-drop">Cards</a></b><br>Drag a card to the table. Too expensive? The energy box shakes.</td>
-<td valign="top" width="33%"><a href="https://github.com/IAFahim/tl.unity.ui#6-cards-inventory-drag-and-drop"><img src="https://github.com/IAFahim/tl.unity.ui/releases/download/media/inventory-v2.png" width="270" alt="A bag, equipment slots and a shop list"></a><br><b><a href="https://github.com/IAFahim/tl.unity.ui#6-cards-inventory-drag-and-drop">Inventory</a></b><br>A bag, a sword slot and a shop that all share one inventory.</td>
-</tr>
-</table>
-
 <details>
-<summary><b>Change something:</b> stop the bar halfway</summary>
+<summary><b>tl.unity.ui:</b> stop the progress bar halfway</summary>
 
 1. Open **Basics**. In the **Basics Objects** SubScene, select **UI Sequence**.
-2. In the Timeline window, click **Progress fills**. Leave **Property** on **Value** and **Hold** ticked.
+2. In the Timeline window, click **Progress fills**. Leave **Property** on **Value** and keep **Hold** ticked.
 3. Change **To** from `1` to `0.5` and play. The bar fills to half and stays there.
 
-Blank screen? Select **UI** in the main scene and check that its **Panel Renderer** has Panel Settings and `Basics.uxml`. Only the bar missing? Check that `progress` is in the layout and in **Target Names** on **Tl UI Timelines**. **Window > Tl UI > Monitor** shows what's connected while the game runs.
+If the screen is blank, select **UI** in the main scene and check that its **Panel Renderer** has Panel Settings and `Basics.uxml`. If only the bar is missing, check that `progress` is in the layout and in **Target Names** on **Tl UI Timelines**. **Window > Tl UI > Monitor** shows what's connected while the demo runs.
 
 </details>
 
-### sv: health, shields and hits
-
-<table>
-<tr>
-<td valign="top" width="50%"><a href="https://github.com/IAFahim/sv/blob/main/packages/com.sv.unity.v4/Samples~/Hello/README.md"><img src="https://github.com/IAFahim/sv/releases/download/media/hello-sv-v2.png" width="380" alt="Hero at 25 of 100 health beside a knight at 85 of 100"></a><br><b><a href="https://github.com/IAFahim/sv/blob/main/packages/com.sv.unity.v4/Samples~/Hello/README.md">Hello sv</a></b><br>A hero and a knight take the same two hits. Only one brought a shield.</td>
-<td valign="top" width="50%"><a href="https://github.com/IAFahim/sv/blob/main/packages/com.sv.columns.entities/Samples~/Arena/README.md"><img src="https://github.com/IAFahim/sv/releases/download/media/arena-v2.png" width="380" alt="A fire caster facing a training dummy with half its health left"></a><br><b><a href="https://github.com/IAFahim/sv/blob/main/packages/com.sv.columns.entities/Samples~/Arena/README.md">Arena</a></b><br>A fire caster against a very patient training dummy.</td>
-</tr>
-</table>
-
 <details>
-<summary><b>Change something:</b> a bigger shield, a slower fight</summary>
+<summary><b>sv:</b> a bigger shield, a slower fight</summary>
 
-**Give the knight a bigger shield** (Hello sv)
-1. Open **Window > sv > Pack Authoring**. Set **Pack folder** to the sample's `Pack` folder and click **Load**.
+**A bigger shield for the knight** (Hello sv)
+1. Open **Window > sv > Pack Authoring**. Set **Pack folder** to the demo's `Pack` folder and click **Load**.
 2. In `templates.sv.json`, change the knight's `"Shield":15` to `"Shield":30`. Click **Validate**, then **Save**.
-3. Set the namespace to `Hello.Sv`, set the output to the sample's `Generated` folder, and click **Regenerate**. Let Unity compile.
-4. Play. The knight now keeps all 100 health. With no shield at all it drops to 70. The hero ends the hits at 25 either way, and the heal brings it back to 75.
+3. Set the namespace to `Hello.Sv`, set the output to the demo's `Generated` folder and click **Regenerate**. Wait for Unity to finish.
+4. Play. The knight now keeps all 100 health. Without a shield it would drop to 70. The hero still ends at 25, and the heal brings it back to 75.
 
-**Slow the fight down** (Arena)
+**A slower fight** (Arena)
 1. Open **Arena Fighters** in the Hierarchy and select **Fire Caster**.
 2. Double **Hit Interval** and save the SubScene.
-3. Play. The dummy lasts longer, and still falls on hit twenty.
+3. Play. The dummy lasts longer, but it still falls on the twentieth hit.
 
 </details>
 
-### grid-influence: heat maps that crowds can feel
-
-<table>
-<tr>
-<td valign="top" width="50%"><a href="https://github.com/IAFahim/grid-influence/blob/main/unity/com.gi.entities/README.md#1-see-it-run"><img src="https://github.com/IAFahim/grid-influence/releases/download/media/crowd-v2.png" width="380" alt="Small arrows streaming along the edge of an orange area"></a><br><b><a href="https://github.com/IAFahim/grid-influence/blob/main/unity/com.gi.entities/README.md#1-see-it-run">Crowd</a></b><br>Every walker makes noise, and everyone else walks around it.</td>
-<td valign="top" width="50%"><a href="https://github.com/IAFahim/grid-influence/blob/main/unity/com.gi.entities/README.md#samples"><img src="https://github.com/IAFahim/grid-influence/releases/download/media/stealth-v2.png" width="380" alt="A player dot with rings around the guards that can hear it"></a><br><b><a href="https://github.com/IAFahim/grid-influence/blob/main/unity/com.gi.entities/README.md#samples">Stealth</a></b><br>Walk with WASD. Hold Shift to run, and the guards hear you.</td>
-</tr>
-<tr>
-<td valign="top" width="50%"><a href="https://github.com/IAFahim/grid-influence/blob/main/unity/com.gi.entities/README.md#samples"><img src="https://github.com/IAFahim/grid-influence/releases/download/media/territory-v2.png" width="380" alt="Red and blue banners on either side of a border"></a><br><b><a href="https://github.com/IAFahim/grid-influence/blob/main/unity/com.gi.entities/README.md#samples">Territory</a></b><br>Two teams fight over one border. Switch off a source and watch it move.</td>
-<td valign="top" width="50%"><a href="https://github.com/IAFahim/grid-influence/blob/main/unity/com.gi.entities/README.md#samples"><img src="https://github.com/IAFahim/grid-influence/releases/download/media/read-v2.png" width="380" alt="Hundreds of small lights drifting across an orange square"></a><br><b><a href="https://github.com/IAFahim/grid-influence/blob/main/unity/com.gi.entities/README.md#samples">Read</a></b><br>Little lights change colour with the heat under them.</td>
-</tr>
-</table>
-
 <details>
-<summary><b>Change something:</b> look at the heat, and fool a guard</summary>
+<summary><b>grid-influence:</b> see the heat, and fool a guard</summary>
 
-**See what the crowd sees** (Crowd)
+**See what the crowd feels** (Crowd)
 1. Play, then open **Gi > Field Window** and pick a layer.
-2. Move the mouse over a square to read its heat and which way it slopes. The crowd turns where the slope turns.
+2. Move the mouse over a square to see how warm it is and which way the heat slopes. The crowd turns where the slope turns.
 
-**Make a guard hard of hearing** (Stealth)
-1. Open **StealthSubScene** and pick a guard. Set **Sweep Rate** from `40` to `0`, and it stares in one direction.
-2. Lower its **Hearing** from `26` and save the SubScene.
-3. Play, and see how close you can run before it turns round. If a guard sees you, they all turn, whatever they heard.
+**A guard who can't hear well** (Stealth)
+1. Open **StealthSubScene** and select a guard. Change **Sweep Rate** from `40` to `0`, and the guard only looks in one direction.
+2. Make **Hearing** lower than `26` and save the SubScene.
+3. Play, and see how close you can run. If one guard sees you, they all turn towards you, whatever they heard.
+
+In the Studio Showcase, **Gi > Toggle Game View Field Draw** hides or shows the coloured squares.
 
 </details>
 
-### bond: rules you can read out loud
-
-<table>
-<tr>
-<td valign="top" width="33%"><a href="https://github.com/IAFahim/bond/blob/main/unity/BondPlayground/Assets/BondSvPlayground/Designer%20Guide.md"><img src="https://github.com/IAFahim/studio/releases/download/media/bondsvplayground-v2.png" width="270" alt="Eight coloured units in a ring beside a panel of commands"></a><br><b><a href="https://github.com/IAFahim/bond/blob/main/unity/BondPlayground/Assets/BondSvPlayground/Designer%20Guide.md">Sv playground</a></b><br>Hit a beast, heal a beast, give it a rule of its own.</td>
-<td valign="top" width="33%"><a href="https://github.com/IAFahim/bond/blob/main/unity/BondPlayground/Assets/BondTimelineUnit/Designer%20Guide.md"><img src="https://github.com/IAFahim/studio/releases/download/media/bond-timeline-unit-v2.png" width="270" alt="A unit with a white ring under it, stepping away from the others"></a><br><b><a href="https://github.com/IAFahim/bond/blob/main/unity/BondPlayground/Assets/BondTimelineUnit/Designer%20Guide.md">Timeline Unit</a></b><br>A hurt beast runs away when you press a button.</td>
-<td valign="top" width="33%"><a href="https://github.com/IAFahim/bond/blob/main/unity/BondPlayground/Assets/BondInfluencePlayground/Designer%20Guide.md"><img src="https://github.com/IAFahim/studio/releases/download/media/influence-playground-v2.png" width="270" alt="Followers streaming after a leader across coloured tiles"></a><br><b><a href="https://github.com/IAFahim/bond/blob/main/unity/BondPlayground/Assets/BondInfluencePlayground/Designer%20Guide.md">Influence playground</a></b><br>A leader pulls a crowd behind it. You decide how hard.</td>
-</tr>
-<tr>
-<td valign="top" width="33%"><a href="https://github.com/IAFahim/bond/blob/main/packages/com.bond.unity/README.md#try-it"><img src="https://github.com/IAFahim/studio/releases/download/media/bondplayground-v2.png" width="270" alt="A blue unit in the middle of rows of small red units"></a><br><b><a href="https://github.com/IAFahim/bond/blob/main/packages/com.bond.unity/README.md#try-it">Bond playground</a></b><br>Give one unit a command and watch the squad react.</td>
-<td valign="top" width="33%"><b><a href="https://github.com/IAFahim/bond/blob/main/docs/ELEMENTS.md">Elements playground</a></b><br>Fire, frost, water and lightning. The torch lights the grass, the wind carries the fire, and the wet crate survives. No picture yet.</td>
-</tr>
-</table>
-
 <details>
-<summary><b>Change something:</b> write three rules of your own</summary>
+<summary><b>bond:</b> write your own rules</summary>
 
 ![The Sv playground: units on the left, the rule box on the right](docs/images/bond-rules.png)
 
-**A power button** (**Bond > Build Sv Lego Playground**)
-1. Play and pick **beast** in the Units list. Click **Run** if it's paused.
-2. Put this in the **Rules** box, click **Check**, then **Arm rule**.
+**A button that gives power** (**Bond > Build Sv Lego Playground**)
+1. Play and choose **beast** in the Units list. Click **Run** if the demo is paused.
+2. Paste this into the **Rules** box, click **Check** and then **Arm rule**:
 
    ```text
    WHEN input HitButton THEN boost_power 35 for 180 frames
    ```
 
-3. Press **Press JumpButton**. Nothing happens. Press **Press HitButton**, and Power goes up by 35 for 180 frames.
-4. **Revoke** takes a rule away. **Reset** starts over. To keep a rule for next time, put it in **Starter Rule** with **Bond > Edit Lego Cast Settings**.
+3. Click **Press HitButton**. Power goes up by 35 for 180 frames. **Press JumpButton** does nothing, because the rule isn't about that button.
+4. **Revoke** removes a rule, and **Reset** starts the demo again. To have a rule ready every time, put it in **Starter Rule** with **Bond > Edit Lego Cast Settings**.
 
-**A temper.** Reset, then arm `WHEN value Health drops THEN boost_power 20 for 60 frames` and hit the beast. A hit that only touches the shield doesn't count.
+**A unit that gets angry.** Click **Reset** and arm this rule: `WHEN value Health drops THEN boost_power 20 for 60 frames`. Then hit the beast. If the hit only touches its shield, nothing happens.
 
-**A retreat** (**Bond > Build Timeline Unit Playground**)
-1. Pick **beast** and arm this rule.
+**A unit that runs away** (**Bond > Build Timeline Unit Playground**)
+1. Choose **beast** and arm this rule:
 
    ```text
    When HitButton is pressed, if Health is below 50% of MaxHealth, then play_tl Retreat.
    ```
 
-2. Press **HitButton** while it's healthy. It stands its ground. Hit it below half and press again. It runs six metres.
-3. Pick **Return** and press **play_tl** to bring it home.
-4. To shorten the run, stop Play, open `Assets/BondTimelineUnit/Retreat.playable` and lower the **Move** clip's **To** Z from `6` to `3`.
+2. Press **HitButton** while the beast is healthy, and it stays where it is. Hit it until it has less than half its health and press again. Now it runs six metres.
+3. To bring it back, choose **Return** and press **play_tl**.
+4. For a shorter run, stop Play, open `Assets/BondTimelineUnit/Retreat.playable` and change the **Move** clip's **To** Z from `6` to `3`.
 
-**Play with fire** (**Bond > Elements > Build Elements Playground**). Every number is in the assets next to the scene, in `Assets/BondElements`. Set **ElementsTuning > Heat Stamp > Radius** to `0`: the torch still burns, but it can't light the field. Put it back to `2` afterwards.
+**A torch that can't light the grass** (**Bond > Elements > Build Elements Playground**). In `Assets/BondElements`, set **ElementsTuning > Heat Stamp > Radius** to `0`. The torch still burns, but the fire doesn't spread. Set it back to `2` afterwards.
 
 **Bond > Bond Studio** checks a rule for you without pressing Play.
 
 </details>
 
-### Animation, from one hero to a crowd
-
-<table>
-<tr>
-<td valign="top" width="50%"><a href="https://github.com/IAFahim/com.sa.unity/blob/main/Samples~/Showcase/README.md"><img src="https://github.com/IAFahim/com.sa.unity/releases/download/media/showcase-v2.png" width="380" alt="A purple mannequin in front of a grid of a hundred more"></a><br><b><a href="https://github.com/IAFahim/com.sa.unity/blob/main/Samples~/Showcase/README.md">Animation Studio</a></b><br>One mannequin you can pose, and a crowd behind it. The card is called <b>Showcase and Crowd</b>.</td>
-<td valign="top" width="50%"><a href="https://github.com/IAFahim/sa-motion/blob/main/packages/com.sa.unity.tl/Samples~/ClipSwitcher/README.md"><img src="https://github.com/IAFahim/sa-motion/releases/download/media/clip-switcher-v2.png" width="380" alt="A mannequin standing beside a long list of moves"></a><br><b><a href="https://github.com/IAFahim/sa-motion/blob/main/packages/com.sa.unity.tl/Samples~/ClipSwitcher/README.md">Clip Switcher</a></b><br>Pick a move from the list. Choose how softly it blends into the next.</td>
-</tr>
-<tr>
-<td valign="top" width="50%"><a href="https://github.com/IAFahim/sa-motion/blob/main/packages/com.sa.unity.reactions/README.md#demo"><img src="https://github.com/IAFahim/sa-motion/releases/download/media/reactionsdemoual-v2.png" width="380" alt="One mannequin stands while another crumples after a hit"></a><br><b><a href="https://github.com/IAFahim/sa-motion/blob/main/packages/com.sa.unity.reactions/README.md#demo">Reactions Demo</a></b><br>Shove a mannequin. Press 4 to knock it flat.</td>
-<td valign="top" width="50%"><img src="https://github.com/IAFahim/studio/releases/download/media/motion-matching-demo-v2.png" width="380" alt="A mannequin in the middle of a run"><br><b>Motion Matching Demo</b><br>From standing still to a full run. The computer picks each pose to match the speed.</td>
-</tr>
-</table>
-
 <details>
-<summary><b>Look around Animation Studio</b></summary>
+<summary><b>Animation Studio:</b> what's on each page, and how to use your own dance</summary>
 
-Press **Play** on **Showcase and Crowd**. **Tour** walks you through all four pages in about 16 seconds. Touch any control to take over. **Pause**, **Slow** and **Reset** work on the page you're on.
+Press **Play** on the **Showcase and Crowd** card. **Tour** shows you all four pages in about 16 seconds, and you can take over by touching any control. **Pause**, **Slow** and **Reset** work on the page you're on.
 
-| Page | Try this | Watch for |
+| Page | Try this | What you'll see |
 |---|---|---|
 | **Crowd** | Choose **1k**, then **Fit all**, then **Auto**. | Auto tries your processor and your graphics card, and keeps the faster one. |
-| **Motion** | Drag between Walk and Jog, switch on **Talk**, then press **Punch**. | The arms do one thing while the legs keep walking. |
-| **IK** | Drag anywhere to move the target. Choose **Inspect**, then **Move step**. | The hand and eyes follow you, and the foot stays on the moving step. |
-| **Shape** | Choose **.saclip** for a dance. Pause, then change **Left leg** and **Both legs**. | Long legs, short legs, same dance. **Restore neutral** undoes it. |
+| **Motion** | Drag between Walk and Jog, switch on **Talk**, then press **Punch**. | The arms do their own thing while the legs keep walking. |
+| **IK** | Drag anywhere to move the target. Choose **Inspect**, then **Move step**. | The hand and eyes follow the target, and the foot stays on the moving step. |
+| **Shape** | Choose **.saclip** for a dance. Pause, then change **Left leg** and **Both legs**. | The dance still fits when the legs get longer or shorter. **Restore neutral** undoes it. |
 
-**Open sample** on the card opens the simpler original scene. There, select **Crowd** and change **Count** from `100` to `25` and **Spacing** from `1.5` to `2`. Clear **Gesture** on `Showcase Character.prefab` to stop the hero's hand waving between seconds 8 and 14.
+**Open sample** on the card opens the simpler original scene. Select **Crowd** there and change **Count** from `100` to `25` and **Spacing** from `1.5` to `2`. To stop the hero waving between seconds 8 and 14, clear **Gesture** on `Showcase Character.prefab`.
 
 **Use your own dance**
-1. Choose **Studio > Build Animation Studio**. This also makes the stock dance, `Assets/Samples/Studio Animation/Dance.saclip`.
-2. Drag in a humanoid `.saclip`, or select a character and one of its clips and choose **Assets > SA > Convert to .saclip**.
-3. Put your clip in **Baked Clip** on `Stage.asset`. Press **Play**, then **Shape**, then **.saclip**. If the file doesn't fit the character, the old dance just keeps playing.
+1. Choose **Studio > Build Animation Studio**. This also makes the dance that comes with it, `Assets/Samples/Studio Animation/Dance.saclip`.
+2. Add a humanoid `.saclip` to the project. Or select a character and one of its clips, and choose **Assets > SA > Convert to .saclip**.
+3. Put your clip in **Baked Clip** on `Stage.asset`. Press **Play**, then **Shape**, then **.saclip**. If your clip doesn't fit the character, the old dance keeps playing.
 
-`Stage.asset` also holds the crowd's spacing, sizes, detail and camera. `Studio Target Settings.asset` holds the target and the step.
+`Stage.asset` also has the crowd's spacing, sizes, detail and camera. `Studio Target Settings.asset` has the target and the step.
 
 </details>
 
 <details>
-<summary><b>Change something:</b> blends, gaits, targets and a character of your own</summary>
+<summary><b>More animation:</b> smoother changes, a pause, and your own character</summary>
 
-**Soften a blend** (Clip Switcher)
-1. Play. Click `Idle_Loop`, then `Sprint_Loop`. Set **Blend seconds** to zero and do it again. Ouch.
-2. To keep a blend, stop Play, open `Clip Switcher.playable` and change **Blend Seconds** on a clip.
-3. To swap a move, drag another clip from **Packages > Humanoid Clips > Models** into **Clip**. **Tools > SA > Reset Clip Switcher Assets…** puts it all back.
+**Smoother changes between moves** (Clip Switcher)
+1. Play. Click `Idle_Loop`, then `Sprint_Loop`. Do it again with **Blend seconds** at zero, and you'll see the character snap from one to the other.
+2. To save a different blend, stop Play, open `Clip Switcher.playable` and change **Blend Seconds** on a clip.
+3. To use another move, drag a clip from **Packages > Humanoid Clips > Models** into **Clip**. **Tools > SA > Reset Clip Switcher Assets…** puts everything back.
 
-**Make it wait** (Motion Matching Demo, **Studio > Build Motion Matching Demo**)
+**A pause before the jog** (Motion Matching Demo, **Studio > Build Motion Matching Demo**)
 1. Select `Assets/Motion Matching Demo/Walk Program.asset` and open **Steps**.
-2. Change the second step's **Speed** from `1.4` to `0`. Play. It now stands still for about five seconds before it jogs.
-3. While it runs, try **Lock**, **Warp left**, **Centre** and **Warp right**. **Auto** hands control back to the Walk Program.
-4. Older copy of this demo? **Studio > Enable Motion Matching Foot Lock** adds foot locking, and **Studio > Restore Motion Matching Demo Weights...** brings the tuning up to date.
+2. Change the **Speed** of the second step from `1.4` to `0` and play. The mannequin now stands still for about five seconds before it jogs.
+3. While it runs, try **Lock**, **Warp left**, **Centre** and **Warp right**. **Auto** gives control back to the Walk Program.
 
-**Fix its gaze** (Reactions Demo)
+If you built this demo a while ago, **Studio > Enable Motion Matching Foot Lock** adds foot locking, and **Studio > Restore Motion Matching Demo Weights...** updates its settings.
+
+**A head that keeps still** (Reactions Demo)
 1. Open the **Subscene** and select **UAL Inertial Head Target**.
-2. Change **Range** from `(0.6, 0.1, 0)` to `(0, 0, 0)`. Play. The head keeps still while the hand still follows its target.
+2. Change **Range** from `(0.6, 0.1, 0)` to `(0, 0, 0)` and play. The head stays still while the hand keeps following its target.
 
-**Bring your own character**
-1. Select a humanoid model, for example `UAL1_Standard.fbx` under **Packages > Humanoid Clips > Models**. Choose **Tools > SA > Set Up Character**. It makes a prefab in `Assets/SA/Characters`.
-2. On the prefab's **Rig Authoring**, set **Start animation** to `Walk_Loop`. No clips listed? Add the model under **Animation packs**.
+**Your own character**
+1. Select a humanoid model, for example `UAL1_Standard.fbx` in **Packages > Humanoid Clips > Models**, and choose **Tools > SA > Set Up Character**. This makes a prefab, a ready-to-use character, in `Assets/SA/Characters`.
+2. On the prefab's **Rig Authoring**, set **Start animation** to `Walk_Loop`. If the list is empty, add the model under **Animation packs**.
 3. Drag the prefab into a SubScene, save, put the camera in front of it and press **Play**.
-4. **Advanced (optional) > Time Scale** at `0.5` walks at half speed. At `0` it freezes.
+4. To slow it down, open **Advanced (optional) > Time Scale**. `0.5` is half speed and `0` freezes it.
 
 </details>
 
-### py: physics you can rewind
-
-<table>
-<tr>
-<td valign="top" width="50%"><img src="https://github.com/IAFahim/studio/releases/download/media/py-demo-v2.png" width="380" alt="Balls rolling down a ramp next to a pyramid and a tower of boxes"><br><b>Py Demo</b><br>A tower, a pyramid, some balls. Click one to shove it, then press <b>R</b> to rewind and see it all happen again, exactly.</td>
-<td valign="top" width="50%"><a href="https://github.com/IAFahim/py/blob/main/unity/com.iafahim.py/Samples~/Playground/README.md"><img src="https://github.com/IAFahim/py/releases/download/media/playground-v2.png" width="380" alt="A runner and a yellow car near a ramp and loose balls"></a><br><b><a href="https://github.com/IAFahim/py/blob/main/unity/com.iafahim.py/Samples~/Playground/README.md">Playground</a></b><br>Run with WASD, jump with Space, drive the car with the arrow keys.</td>
-</tr>
-<tr>
-<td valign="top" width="50%"><b>Py Grab</b><br>Pick up crates with a springy hand. The light ones lift. The 150 kg one says no. No picture yet.</td>
-<td valign="top" width="50%"><b>Py Surfaces</b><br>Crates and cars race over ice, mud and grass. Guess which one stops last. No picture yet.</td>
-</tr>
-</table>
-
 <details>
-<summary><b>Change something:</b> weightless capsules, strong hands and slippery ice</summary>
+<summary><b>py:</b> a floating capsule, stronger hands and slippery rubber</summary>
 
-**Hang a capsule in the air** (Py Demo, **Studio > Build Py Demo**)
-1. Select **Py Demo > Capsules > Capsule 0** and set **Mass** from `1.5` to `0`.
-2. Play. Its friends fall, and it stays right where it is. No mass means it never moves.
-3. To add something, duplicate any object under **Py Demo**, move it, scale it, and play with **Friction** and **Restitution** (that's bounce).
-4. **Studio > Rebuild Py Demo...** makes a fresh scene and throws away your changes.
+**A capsule that floats** (Py Demo, **Studio > Build Py Demo**)
+1. Select **Py Demo > Capsules > Capsule 0** and change **Mass** from `1.5` to `0`.
+2. Play. The other capsules fall, but this one stays in the air, because an object with no mass never moves.
+
+To add something new, duplicate any object under **Py Demo**, then move it, resize it, and change its **Friction** and its **Restitution**, which is how much it bounces. **Studio > Rebuild Py Demo...** makes a fresh scene and throws your changes away.
 
 **Lift the heavy crate** (Py Grab, **Studio > Build Py Grab Demo**)
-1. Hold the left mouse button on a crate and drag. The heavy one slides but won't lift.
+1. Hold the left mouse button on a crate and drag it. The heavy one slides but won't lift.
 2. Stop Play and press **Grab settings** on the card. Set **Max Force** and **Stiffness** to `2000`.
-3. Play again. Now it lifts. **E** puts the crates back.
+3. Play again, and now it lifts. Press **E** to put the crates back.
 
-**Take the grip away** (Py Surfaces, **Studio > Build Py Surfaces Demo**)
-1. Play. Wood slides furthest on ice. Rubber doesn't, because rubber on ice has a rule of its own.
+**Make rubber slide on ice** (Py Surfaces, **Studio > Build Py Surfaces Demo**)
+1. Play. Wood slides furthest on ice. Rubber doesn't, because there's a special rule for rubber on ice.
 2. Stop Play, press **Surface settings** and delete the Ice and Rubber entry under **Pairs**.
 3. Play, or press **Space** to launch again. Now the rubber crate slides too.
-4. Change **Friction** or **Tyre Grip**, or add a fourth surface. The lanes rebuild themselves.
 
-**Jump lower** (Playground)
-1. In **Package Manager > py > Samples**, import **Playground**, then choose **py Playground > Build Scene**.
-2. Open `Settings/Player.asset` and halve **Jump Speed**. `Settings/Car.asset` has the steering and suspension, and `Settings/World.asset` has gravity.
+You can also change **Friction** and **Tyre Grip**, or add a fourth surface. The lanes are rebuilt for you.
 
-py also has a [tour you run in a terminal](https://github.com/IAFahim/py/blob/main/docs/TOUR.md) and a [lab and arcade you build for your browser](https://github.com/IAFahim/py/blob/main/docs/SHOWCASE.md), with 21 experiments and 16 small games.
+**Lower jumps** (Playground)
+1. In **Package Manager > py > Samples**, import **Playground**. Then choose **py Playground > Build Scene**.
+2. Open `Settings/Player.asset` and halve **Jump Speed**. Steering and suspension are in `Settings/Car.asset`, and gravity is in `Settings/World.asset`.
+
+py also has a [tour you can run in a terminal](https://github.com/IAFahim/py/blob/main/docs/TOUR.md), and a [page for your browser](https://github.com/IAFahim/py/blob/main/docs/SHOWCASE.md) with 21 experiments and 16 small games that you build yourself.
 
 </details>
 
-### inp: one controller, a hundred fighters
+<details>
+<summary><b>inp:</b> all the moves, and how to change them</summary>
 
-![Input Lab: two fighters, a squad of 100, and the history of the last buttons pressed](https://github.com/IAFahim/studio/releases/download/media/input-lab-v1.png)
-
-Choose **Studio > Build Input Lab** and press **Play**. Press **J**, then **K**. That's a Rising strike. Now press **C** twice to take over a squad of 100, and **P** to give them all the same combo.
-
-| Move | Keyboard | Gamepad | Watch for |
+| Move | Keyboard | Gamepad | What happens |
 |---|---|---|---|
-| Rising strike | J, then K | West, then north | Both presses turn grey, because the combo used them up. |
-| Flurry | J three times | West three times | Three quick taps, one Flurry. |
-| Counter | Hold left Shift, tap K | Hold left shoulder, tap north | The guard has to come first. |
-| Switch fighter | C | Right shoulder | Next fighter, then the squad. Buttons you already pressed stay behind. |
+| Rising strike | J, then K | West, then north | Both presses turn grey, because the combo has used them. |
+| Flurry | J three times | West three times | Three quick taps become one Flurry. |
+| Counter | Hold left Shift, tap K | Hold left shoulder, tap north | It only works if you hold the guard first. |
+| Switch fighter | C | Right shoulder | You move to the next fighter, and then to the squad. Buttons you pressed before don't come along. |
 | Show combo | P | D-pad up | Everyone you control flashes. |
-| Clear | X | D-pad down | J, clear, K. No combo, just a Heavy. |
-| Block | B | D-pad left | A countdown. Attacks do nothing until it ends. |
+| Clear | X | D-pad down | It forgets your last presses. J, clear, K is just a Heavy. |
+| Block | B | D-pad left | A countdown starts, and attacks do nothing until it ends. |
 
-<details>
-<summary><b>Change something:</b> make the combo harder, shrink the squad</summary>
-
-- **Harder combo:** press **Moves** on the card, open **Checks > Rising strike > Sequence** and change **Maximum gap in ticks** on the second step from `30` to `4`. Press **P**. Its two presses are 14 ticks apart, so all you get is a Heavy.
-- **Smaller squad:** press **Lab settings** and change **Squad Size** from `100` to `12`.
+- **A harder combo:** press **Moves** on the card, open **Checks > Rising strike > Sequence** and change **Maximum gap in ticks** on the second step from `30` to `4`. Then press **P**. Its two presses are 14 ticks apart, which is now too slow, so you only get a Heavy.
+- **A smaller squad:** press **Lab settings** and change **Squad Size** from `100` to `12`.
 - **Other buttons:** press **Controls**.
-- **Your own scene:** choose **GameObject > inp > Input session**. It makes a player, a session and starter files under `Assets/Input Starter`. To allow a move only during part of a timeline, put an **Input/Window** clip there and give it the same Window ID as the rule. More in [inp's Unity guide](https://github.com/IAFahim/inp/blob/main/docs/unity.md) and [timeline guide](https://github.com/IAFahim/inp/blob/main/docs/timeline.md).
+- **Your own scene:** choose **GameObject > inp > Input session**. This makes a player, a session and some files to start from in `Assets/Input Starter`. To allow a move only during part of a timeline, put an **Input/Window** clip there and give it the same Window ID as the rule. [inp's Unity guide](https://github.com/IAFahim/inp/blob/main/docs/unity.md) and [timeline guide](https://github.com/IAFahim/inp/blob/main/docs/timeline.md) explain more.
 
 </details>
 
-### needle-cs: tell the squad what to do
-
-Needle has a Unity project of its own. In Unity Hub, add `libs/needle-cs/unity/NeedleDemo`.
-
-<table>
-<tr>
-<td valign="top" width="50%"><a href="https://github.com/IAFahim/needle-cs/tree/master/unity/com.needle.inference/Samples~/Playground"><img src="docs/images/needle-move.png" width="380" alt="The Needle arena from above. The squad stands together after walking to the place it was told to go."></a><br><b><a href="https://github.com/IAFahim/needle-cs/tree/master/unity/com.needle.inference/Samples~/Playground">Playground</a></b><br>Type <code>move to 10, 8</code> and press <b>Send</b>. The squad walks there.</td>
-<td valign="top" width="50%"><a href="https://github.com/IAFahim/needle-cs/blob/master/unity/com.needle.inference/Samples~/Speak/README.md"><img src="https://github.com/IAFahim/needle-cs/releases/download/media/speak-v2.png" width="380" alt="A text box that says Hello, traveller, eight voices to choose from, and a Speak button"></a><br><b><a href="https://github.com/IAFahim/needle-cs/blob/master/unity/com.needle.inference/Samples~/Speak/README.md">Speak</a></b><br>Type a line, choose a voice and press <b>Speak</b>. It all happens on your computer.</td>
-</tr>
-</table>
-
-Want it in your own scene? [Designer Agent](https://github.com/IAFahim/needle-cs/blob/master/unity/com.needle.inference/Samples~/DesignerAgent/README.md) connects the AI to buttons and doors, in the Inspector.
-
 <details>
-<summary><b>Set it up, then change something</b></summary>
+<summary><b>needle-cs:</b> set it up, then give an order</summary>
 
-1. In `libs/needle-cs`, run `bash tools/fetch.sh` to download the model and the voices.
-2. In NeedleDemo, choose **Tools > Needle > Set Up Demo Files** and pick `libs/needle-cs/ref`.
-3. Choose **Tools > Needle > Open Playground Scene**. Select **NeedleDemoRig** and turn off **Auto Demo**, so that your order is the first one.
-4. Play, and send `move to 10, 8`. The panel shows what the AI understood.
-5. Stop Play, set **Move Speed** from `7.5` to `0` and send it again. The order is understood, and nobody moves. Put it back when you're done laughing.
+1. In Unity Hub, add the project `libs/needle-cs/unity/NeedleDemo`.
+2. In a terminal, go to `libs/needle-cs` and run `bash tools/fetch.sh`. This downloads the AI and the voices.
+3. In NeedleDemo, choose **Tools > Needle > Set Up Demo Files** and pick `libs/needle-cs/ref`.
+4. Choose **Tools > Needle > Open Playground Scene**. Select **NeedleDemoRig** and turn off **Auto Demo**, so that the demo waits for your order.
+5. Play, and send `move to 10, 8`. The panel shows how the AI understood you.
+
+To see that understanding and moving are separate, stop Play, change **Move Speed** from `7.5` to `0` and send the order again. The AI still understands it, but nobody walks.
 
 For voices, import **Needle Inference > Samples > Speak** in Package Manager and choose **Tools > Needle > Open Speak Scene**.
 
-If the text box stays greyed out, look for a message about a missing model, and check that **Model File** names the file you downloaded.
+If you can't type in the text box, look for a message about a missing model, and check that **Model File** has the name of the file you downloaded.
 
 </details>
 
-## Make something of your own
+## Build your own scene
 
-Copy a demo and bend it, or start with one of these.
+You can copy a demo and change it, or start with one of these.
 
 ### Build a physics scene
 
 ![The Physics Blocks window next to the Momentum Relay scene in Unity](https://github.com/IAFahim/studio/releases/download/media/py-relay-blocks-v1.png)
 
-1. In a SubScene, select a box, ball or capsule, or a **Py Body**, **Character** or **Vehicle** you've set up. Choose **Studio > py > Create Physics Timeline** and save the new timeline.
-2. Open **Studio > py > Physics Blocks**. Pick the object, move the playhead, choose a block and click **Add**.
-3. Turn on **Preview** and drag the playhead. Tune the clip in the Inspector until it feels right.
+1. In a SubScene, select a box, a ball or a capsule. A **Py Body**, **Character** or **Vehicle** you've set up works too. Choose **Studio > py > Create Physics Timeline** and save the new timeline.
+2. Open **Studio > py > Physics Blocks**. Choose the object, move the playhead to the right moment, choose a block and click **Add**.
+3. Turn on **Preview** and drag the playhead. Change the clip in the Inspector until you like it.
 
-Keep everything that takes part under one **Py Timeline Scene** object, and leave that object still. Time is counted in frames, 60 to a second, starting at 0.
+Put everything that takes part under one **Py Timeline Scene** object, and don't move that object. Time counts in frames, 60 a second, starting at 0.
 
-| You have | You can add |
+<details>
+<summary><b>Everything you can add</b></summary>
+
+| If you have | You can add |
 |---|---|
 | Something that falls and rolls | Impulse, spin, velocity change, force, torque, gravity, damping |
 | Something you move yourself | Move and rotate, with curves, and hold the last pose |
@@ -460,80 +513,82 @@ Keep everything that takes part under one **Py Timeline Scene** object, and leav
 | A character | Movement and jump |
 | A platformer hero | Look, hold jump, interact, crouch, dash, roll, fly |
 
+</details>
+
 <details>
-<summary><b>Change shape halfway, like Finn</b></summary>
+<summary><b>Change an object's shape halfway, like Finn</b></summary>
 
-1. On a **Shape** clip choose **New preset…**. Copy the original, set the new size and save it. The first slot is always the original.
-2. Put the clip where the change should happen and scrub over both ends.
-3. To swap the picture too, open **Timeline Presets > Shape artwork** and give each slot its own child object. Each part needs one mesh and one material. An empty slot uses the original.
+1. On a **Shape** clip, choose **New preset…**. Copy the original, set the new size and save it. The first slot is always the original shape.
+2. Put the clip where the change should happen, and drag the playhead over both ends to check it.
+3. To change the picture too, open **Timeline Presets > Shape artwork** and give each slot its own child object. Each part needs one mesh and one material. An empty slot uses the original.
 
-**Edit asset** changes every object that uses that shape. **Collider** changes shape, surface and layers in one go. **Shape**, **Surface** and **Layers** change one each.
+**Edit asset** changes every object that uses the shape. **Collider** changes shape, surface and layers together, and **Shape**, **Surface** and **Layers** change one each.
 
 </details>
 
 <details>
 <summary><b>Make a wind zone</b></summary>
 
-1. Give a ball a timeline of its own. Then make a second timeline called **Wind** and add it to the ball's **Also Plays** list.
-2. In Wind, put an Impulse at frame 0, and a Force clip as long as the ball might stay in the wind.
+1. Give a ball its own timeline. Then make a second timeline called **Wind** and add it to the ball's **Also Plays** list.
+2. In Wind, put an Impulse at frame 0 and a Force clip that's as long as the ball might stay in the wind.
 3. Make a separate object with a static box **Sensor** and add **py > Contact Timeline**. Set **Only Other** to the ball.
-4. Add two rules.
+4. Add these two rules:
 
 | When | Do | Settings |
 |---|---|---|
 | Enter | Start | Receiver is Other, Timeline is Wind. |
-| Exit | Stop | The same Receiver and Timeline. Instance Key stays 0. |
+| Exit | Stop | The same Receiver and Timeline. Leave Instance Key at 0. |
 
-The wind starts and stops one frame after the ball crosses the edge. Need to tell your own code about it? Add a **Signal** rule with a Signal Id above 0. If several things share one gate, count them in and out yourself before you close it. Each receiver has room for 256 timelines playing at once.
+The wind starts and stops one frame after the ball crosses the edge. To tell your own code about it, add a **Signal** rule with a Signal Id above 0. If several objects share one gate, count them yourself before you close it. One receiver can play up to 256 timelines at once.
 
 </details>
 
 <details>
-<summary><b>Preview feels slow?</b></summary>
+<summary><b>Speed up a slow preview</b></summary>
 
 Select **Py Timeline Scene**.
 
-- **History MiB** (start with 8) is how much of the past Unity remembers. Raise it if you scrub backwards a lot. Past that point it plays the physics again to get there.
-- **Seek Milliseconds** (start with 5) is how long each Editor update may spend catching up.
-- **Show Shapes**, **Show Trajectory** and **Show Readout** cost time to draw. Switch off what you don't need.
-- Something was missing and you've fixed it? Press **Retry preview**.
+- **History MiB** (start with 8) is how much of the past Unity remembers. Raise it if you drag backwards a lot. If you go back further than that, Unity has to play the physics again.
+- **Seek Milliseconds** (start with 5) is how long Unity may spend catching up each time the Editor updates.
+- **Show Shapes**, **Show Trajectory** and **Show Readout** take time to draw. Switch off the ones you don't need.
+- If something was missing and you've fixed it, press **Retry preview**.
 
 </details>
 
-### Scatter a crowd with a button
+### Make a crowd run away
 
-This one uses almost everything. A button fires a bond rule, the rule plays a timeline, the timeline changes the heat map, and the crowd runs.
+This one uses almost every library. You press a button, a bond rule notices, the rule plays a timeline, the timeline changes the heat map, and the crowd runs.
 
-1. Choose **Bond > Build Influence Playground with Bond** and press **Play**. Pick **leader** in the Units list. Click **Run** if it's paused.
-2. Put this in the Rules box, click **Check**, then **Arm rule**.
+1. Choose **Bond > Build Influence Playground with Bond** and press **Play**. Choose **leader** in the Units list. Click **Run** if the demo is paused.
+2. Paste this into the Rules box, click **Check** and then **Arm rule**:
 
    ```text
    When HitButton is pressed, then play_tl Scatter.
    ```
 
-3. Press **Press HitButton**. For three seconds the Leader pushes instead of pulls, and 600 followers want to be somewhere else.
+3. Click **Press HitButton**. For three seconds the Leader pushes the 600 followers away instead of pulling them in.
 
 <details>
-<summary><b>Change it</b></summary>
+<summary><b>Change how it works</b></summary>
 
-- Open `Assets/BondInfluencePlayground/Bond/Scatter.playable`. On the **Pull the crowd** track, change **Gain** from `-32` to `0`. The rule still fires, and nobody cares.
-- Try `play_tl "Pull Hard"` in the rule. Names with a space need the quote marks. **Tl Also Plays** on the Leader lists the timelines a rule can use.
-- To watch the heat, open **Gi > Field Window**. **Pull** is the Leader's. **Steer** is what the crowd follows.
-- **Rewind** and **Back** cover the rules and timelines. To put the crowd back too, stop and press **Play** again.
+- Open `Assets/BondInfluencePlayground/Bond/Scatter.playable`. On the **Pull the crowd** track, change **Gain** from `-32` to `0`. The rule still works, but the crowd no longer feels anything.
+- Try `play_tl "Pull Hard"` in the rule. Names with a space need quote marks. **Tl Also Plays** on the Leader lists the timelines a rule can use.
+- To see the heat, open **Gi > Field Window**. **Pull** comes from the Leader, and **Steer** is what the crowd follows.
+- **Rewind** and **Back** take the rules and timelines back in time, but not the crowd. To reset the crowd too, stop and press **Play** again.
 
 </details>
 
-### Four smaller builds
+### Four smaller things to build
 
 <details>
-<summary><b>Push a cube of your own</b></summary>
+<summary><b>Push a cube</b></summary>
 
-1. Put a cube at the origin in a SubScene. Make a timeline with **Create > Tl > Timeline** and set **When it ends** to **Stop**.
+1. Put a cube at the origin, `(0, 0, 0)`, in a SubScene. Make a timeline with **Create > Tl > Timeline** and set **When it ends** to **Stop**.
 2. Put the timeline on the cube's **Playable Director** and tick **Play On Awake**.
-3. In the Timeline window choose **+ > Force > Force**, then **Add Tl Clip**. Start 0 s, duration 2 s, direction `(1, 0, 0)`, strength `2`, and a flat falloff at `1`.
+3. In the Timeline window choose **+ > Force > Force**, then **Add Tl Clip**. Set the start to 0 s, the duration to 2 s, the direction to `(1, 0, 0)`, the strength to `2`, and a flat falloff at `1`.
 4. Play. The cube slides about four metres and stops.
 
-The push ignores walls. If it has to bump into things, use a physics scene instead.
+This push goes through walls. If your object has to bump into things, build a physics scene instead.
 
 </details>
 
@@ -541,38 +596,42 @@ The push ignores walls. If it has to bump into things, use a physics scene inste
 <summary><b>Leave a scent and follow it</b></summary>
 
 1. In a new scene, make two assets: **Create > Gi > Profile** and **Create > Gi > Stamp**.
-2. On the profile, add a grid with Power `7`, Origin `(-64, -64)` and Size `128`. Click **Add Persistent** and call the layer `Smell`. On the stamp, choose **Cone**, Radius `10`, Value `100`, and add it to the profile's **Stamps**.
-3. In a SubScene, add an empty object with **Gi Profile Authoring**, and a cube at the origin with **Gi Emitter Authoring**. Pick the profile, `Smell` and your stamp. Set **Gain** to `8`.
+2. On the profile, add a grid with Power `7`, Origin `(-64, -64)` and Size `128`. Click **Add Persistent** and call the layer `Smell`. On the stamp, choose **Cone**, Radius `10` and Value `100`, and add it to the profile's **Stamps**.
+3. In a SubScene, add an empty object with **Gi Profile Authoring**, and a cube at the origin with **Gi Emitter Authoring**. Choose the profile, `Smell` and your stamp. Set **Gain** to `8`.
 4. Add a sphere at `(5, 0, 0)` with **Gi Sensor Authoring**. Tick **Gradient** and click **Fix bindings**.
-5. Play. **Gi > Field Window** shows the smell. In **Window > Entities > Hierarchy**, the sphere's **Gi Sensor Gradient** points at the cube. Move the cube to the other side, and it points the other way.
+5. Play. **Gi > Field Window** shows the smell. In **Window > Entities > Hierarchy**, the sphere's **Gi Sensor Gradient** points at the cube. If you move the cube to the other side, it points that way instead.
 
 </details>
 
 <details>
-<summary><b>Put live health or coins on a screen</b></summary>
+<summary><b>Show health or coins on a screen</b></summary>
 
 1. Import the Stats or Inventory demo, then choose **Tl > Samples > Build Stats Demo** or **Build Inventory Demo**.
 2. In the main scene choose **GameObject > Tl UI > Screen**. On **Screen**, add **Tl UI Stats View** or **Tl UI Bag View** and drag it into **Data Source** on **Tl UI Panel**.
-3. Choose **Layout**. For Stats, bind a label's **Text** to `Health` with `tl-integer`, and a progress bar's **Value** to `HealthFraction`. For the bag, bind a label's **Text** to `Coin`. Use **To Target** for all of them.
-4. Play. In the Stats demo, health goes from 100 to 88 after about a second. In the Inventory demo, coins reach 10 at seven seconds.
+3. Choose **Layout**. For Stats, bind a label's **Text** to `Health` with `tl-integer`, and a progress bar's **Value** to `HealthFraction`. For Inventory, bind a label's **Text** to `Coin`. Use **To Target** for all of them.
+4. Play. In the Stats demo, health drops from 100 to 88 after about a second. In the Inventory demo, you have 10 coins after seven seconds.
 
-Works with one hero in the scene. With several, your game has to say which one the screen shows.
+This works when there's one hero in the scene. If there are more, your game has to say which one to show.
 
 </details>
 
 <details>
-<summary><b>Spawn units from a list</b></summary>
+<summary><b>Add characters from a list</b></summary>
 
 1. Import **Hello sv**. In one SubScene, add an empty object with **Sv World Authoring**. Set **Pack** to `Hello.Sv` and **Clock** to **Render Frame**.
 2. Add two cubes with **Sv Slot Authoring**, and drag the world object into **World** on both. Set **Template** to `hero` on one and `knight` on the other.
-3. Play. In **Window > Entities > Hierarchy**, both cubes have an `SvSlot`.
-4. Type `heroo` by mistake, and the Console tells you, and lists the names that exist: hero, knight, goblin, dragon.
+3. Play. In **Window > Entities > Hierarchy**, both cubes now have an `SvSlot`.
+
+If you mistype a name, like `heroo`, the Console tells you and lists the names it knows: hero, knight, goblin and dragon.
 
 </details>
 
-## No Unity? No problem
+## Use the libraries without Unity
 
-Most of this is plain C#. It runs with the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) and no Unity at all.
+Most of the code is plain C#, so it also runs without Unity, for example on a game server. You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
+
+<details>
+<summary><b>What works without Unity</b></summary>
 
 | Library | Without Unity you get | Only in Unity |
 |---|---|---|
@@ -589,15 +648,17 @@ Most of this is plain C#. It runs with the [.NET 10 SDK](https://dotnet.microsof
 | py | all the physics, characters and cars | the Unity components |
 | needle-cs | the AI, speech and voices | its demo scenes |
 
-`./s n` tests all of them, except the two that are Unity only and sa-inbetween. It takes about 35 minutes, and longer the first time. It needs .NET SDK 10.0.404 or a later 10.0.4xx, and Python 3.
+</details>
 
-To run just one, follow that library's own README.
+To try one library, follow its own README. To test them together, run `./s n`, which takes about 35 minutes. It needs Python 3 and .NET SDK 10.0.404 or a later 10.0.4xx, and leaves out com.sa.unity, humanoid-clips and sa-inbetween.
 
 ### Run a physics scene on a server
 
-Your game server can run the same physics timeline as Unity and get the same answer. This part is Studio's own code, in [`Packages/com.iafahim.py.timeline`](Packages/com.iafahim.py.timeline).
+A physics scene you build in Studio can also run on your game server, with exactly the same result as in Unity. The code for this is Studio's own, in [`Packages/com.iafahim.py.timeline`](Packages/com.iafahim.py.timeline).
 
-In Unity, open the menu on the **Py Timeline Scene** component and choose **Export Physics Timeline…**. You get two files that belong together: `Level.tlib` with the clips and `Level.pyrig` with the scene. Reference `Packages/com.iafahim.py.timeline/Server~/Py.Timeline.csproj` from a .NET 10 console app, and this runs it for five seconds:
+1. In Unity, open the menu on the **Py Timeline Scene** component and choose **Export Physics Timeline…**. You get two files that belong together. `Level.tlib` has the clips, and `Level.pyrig` has the scene.
+2. In a .NET 10 console app, add a reference to `Packages/com.iafahim.py.timeline/Server~/Py.Timeline.csproj`.
+3. This code runs the scene for five seconds:
 
 ```csharp
 using Py.Timeline;
@@ -610,10 +671,10 @@ for (int i = 0; i < 300; i++)
 }
 ```
 
-`Digest()` squeezes the whole physics world into one number. If two machines print the same number, they agree on everything that moved.
+`Digest()` turns the whole physics world into one number. If two computers print the same number, everything is in the same place on both.
 
 <details>
-<summary><b>What you can read, and what won't export</b></summary>
+<summary><b>Everything you can read from a scene, and what can't be exported</b></summary>
 
 | To get | Call |
 |---|---|
@@ -627,16 +688,18 @@ for (int i = 0; i < 300; i++)
 | One number for everything, timelines and controllers included | `StateDigest()` |
 | A save point | `Capture()`, then `Restore(save)` on the same scene |
 
-`Step()` moves time on by `1 / TickRate` seconds. Dispose the scene when you're done, because it owns native memory.
+`Step()` moves time forward by `1 / TickRate` seconds. Dispose the scene when you're done with it, because it holds memory that .NET doesn't clean up for you.
 
-The export stops and tells you if it finds something it can't take along: missing presets or bindings, clip parameters tied to other data, timeline markers, platformer zones, rope anchors or tracks that aren't physics. A server can't stream SubScenes, swap objects during play or run Unity scripts. Export again after every edit, because files from two different exports refuse to load together.
+The export stops with a message if it finds something it can't include. That can be a missing preset or binding, a clip setting that's tied to other data, a timeline marker, a platformer zone, a rope anchor, or a track that isn't physics. A server also can't load SubScenes while it runs, swap objects during play, or run Unity scripts.
+
+Export again after every change. Files from two different exports won't load together.
 
 </details>
 
 <details>
-<summary><b>Multiplayer: guess now, correct later</b></summary>
+<summary><b>Multiplayer: play now, correct later</b></summary>
 
-Every player runs the scene ahead of the server. When a late button press arrives, the server fixes that moment and replays from there, and so does everyone else.
+In an online game, button presses arrive late. So every player's computer runs the scene without waiting for the server. When a late press arrives, the server goes back to that moment, adds it and plays forward again, and then every player does the same.
 
 ```csharp
 using Py.Timeline;
@@ -659,39 +722,39 @@ int bytes = server.WriteFrame(9, packet);
 Console.WriteLine(client.Apply(packet.AsSpan(0, bytes)));
 ```
 
-It prints `Applied`, and both cars have now steered at tick 9.
+It prints `Applied`, and both cars have now steered at tick 9. A tick is one step of the scene.
 
-- **Every tick:** call `Advance(inputs)` once, with at most one input per object, sorted by object number. Leave out what isn't pressed.
-- **Late input:** the server calls `Revise(tick, inputs)` with everything for that tick, then sends every tick that changed.
-- **Same on both sides:** the build, the two files, the match number (42 here) and the number of inputs allowed.
-- **How far back:** 32 ticks and 16 inputs per tick, unless you ask for more.
+- **Every tick:** call `Advance(inputs)` once, with at most one input per object, sorted by object number. Leave out buttons that aren't pressed.
+- **When an input is late:** the server calls `Revise(tick, inputs)` with everything for that tick, then sends every tick that changed.
+- **Both sides need the same:** build, files, match number (42 here) and number of inputs allowed.
+- **How far back you can go:** 32 ticks with 16 inputs each, unless you ask for more.
 
-| `Apply` says | So you |
+| If `Apply` says | Do this |
 |---|---|
-| `Applied` | carry on |
-| `Queued` | send the earlier ticks again, then it catches up |
-| `Future` | try again when the player gets to that tick |
-| `Duplicate`, `Stale` | ignore it |
-| `Conflict`, `WrongSession`, `WrongRig`, `Invalid` | reject it, and check who sent it |
-| `Diverged` | stop trusting this copy, look at `DivergentTick`, and replay from a tick you both agree on |
+| `Applied` | Carry on. |
+| `Queued` | Send the earlier ticks again, and it catches up. |
+| `Future` | Try again when the player gets to that tick. |
+| `Duplicate`, `Stale` | Ignore it. |
+| `Conflict`, `WrongSession`, `WrongRig`, `Invalid` | Reject it, and check who sent it. |
+| `Diverged` | Don't trust this copy any more. Look at `DivergentTick` and replay from a tick you both agree on. |
 
-You still bring the network, the logins and the rule about who may move what. The checksum catches damaged packets, not cheaters. Keep a log of the inputs for players who join late.
+You still have to add the network, the logins and the rules about who may move what. The checksum finds damaged packets, but it doesn't stop cheaters. Keep a list of all inputs for players who join late.
 
 </details>
 
 <details>
-<summary><b>Check that Unity and .NET agree</b></summary>
+<summary><b>Check that Unity and .NET get the same result</b></summary>
 
-Run these in `Packages/com.iafahim.py.timeline`. The first needs no files from Unity.
+Run these in `Packages/com.iafahim.py.timeline`. The first one doesn't need any files from Unity.
 
 ```sh
 dotnet run -c Release --project ServerTests~
 dotnet run -c Release --project ServerTests~ -- --rig ../../Library/Level.pyrig --ticks 300 --trace ../../Library/server.csv
 ```
 
-Add `--expect some.csv` to compare with a recording from Unity. It's a list of `tick,digest` lines, and the check stops at the first one that differs. `--rollback` also tries late, lost and shuffled packets. `--benchmark` measures speed.
+Add `--expect some.csv` to compare with a recording from Unity. The recording has a tick and a number on each line, and the check stops at the first line that's different. `--rollback` also tests packets that come late, get lost or arrive in the wrong order. `--benchmark` measures speed.
 
-Unity writes the recordings to `Library/Py Timeline`. Run the **PyPreviewTests**, **PyShapePreviewTests** and **PyTimelineExportTests** suites in the Test Runner, close the Editor, then run each story's own proof. On a shared PC, take the Unity lock first.
+Unity saves its recordings in `Library/Py Timeline`. To make them, run the **PyPreviewTests**, **PyShapePreviewTests** and **PyTimelineExportTests** suites in the Test Runner and close the Editor. Then run this for the five scenes. If you share the PC, take the Unity lock first.
 
 ```bash
 for demo in Relay Joint Drive Runner Post
@@ -700,7 +763,7 @@ do
 done
 ```
 
-Then check them all.
+Then check them all:
 
 ```bash
 proof='../../Library/Py Timeline'
@@ -722,33 +785,46 @@ check --rig       "$proof/Post.pyrig" --expect "$proof/Post.csv" --ticks 240 --r
 check --rig       "$proof/Mixed.pyrig" --expect "$proof/Mixed.csv" --ticks 120 --rollback --four-clients --udp-loopback
 ```
 
-`--four-clients` plays 480 ticks with two characters and two cars over bad connections (delay, jitter and 15% loss). `--udp-loopback` does it with real network packets inside one PC. To compare several PCs, copy the recordings to each one and look at the last number. None of this measures the real internet, so test your own servers.
+`--four-clients` plays 480 ticks with two characters and two cars over a bad connection, with delays and 15% of packets lost. `--udp-loopback` does the same with real network packets inside one PC. To compare several PCs, copy the recordings to each one and compare the last number. None of this tests the real internet, so test your own servers too.
 
 </details>
 
-## Put it on your phone
+## Put the demos on your phone
 
-All the demos run in one Android app. Install Android Build Support (with the SDK, NDK and OpenJDK) for the Editor, build the demos with `./s d`, then build the app from the command line.
+All the demos fit in one Android app. It's only for trying things out, so don't publish it. Your phone needs Vulkan, a graphics system that most newer Android phones have.
+
+1. Add **Android Build Support** to your Unity Editor, with the SDK, NDK and OpenJDK.
+2. Build the demos with `./s d`.
+3. Connect your phone. In the `studio` folder, run these two lines with the path to your own Unity:
 
 ```sh
 /path/to/Unity -batchmode -projectPath . -buildTarget Android -executeMethod Phone.Editor.PhoneBuild.Android -quit -logFile Logs/android.log
 adb install -r Builds/studio.apk
 ```
 
-The app opens on the Showcase. Tap **SA ›** for the animation demos, and **Play tour** to see them one after the other. In **Stealth**, hold a finger where you want to go, further away to run. In **Territory**, tap **Pause a source** to switch one off. In **Input Lab**, tap **Light**, then **Heavy**.
+<details>
+<summary><b>Find your way in the app, and fix problems</b></summary>
 
-It's a development build for trying things out, so don't ship it. It needs a phone with Vulkan.
+The app opens on the Showcase. Tap **SA ›** to go to the animation demos, and **Play tour** to see them one after the other. In **Stealth**, hold a finger where you want to go, and hold it further away to run. In **Territory**, tap **Pause a source** to switch one off. In **Input Lab**, tap **Light**, then **Heavy**.
+
+If something goes wrong:
+
+- **It won't install.** Try `adb install --no-streaming -r Builds/studio.apk`.
+- **A Linux PC runs out of memory while building.** Set `BEE_BUILD_THREADS=1` first. The first build still needs more than 10 GB.
+- **You only see a floor.** The phone is using OpenGL. Only Vulkan has been tested.
+
+</details>
 
 <details>
-<summary><b>Open one demo, take pictures, check them all</b></summary>
+<summary><b>Open one demo, or check them all with a script</b></summary>
 
-The build log has one `PHONE_SCENE` line for each demo, with its number. Put the number at the end.
+The build log has a `PHONE_SCENE` line for each demo, with its number. Put that number at the end of this line to open the demo:
 
 ```sh
 adb shell am start -S -n com.iafahim.studiophone/com.unity3d.player.UnityPlayerGameActivity --ei scene 1
 ```
 
-Add these for more:
+You can add these to the end:
 
 | Add | You get |
 |---|---|
@@ -763,32 +839,30 @@ Add these for more:
 | `--ez tour true` | the whole tour |
 | `--ei dancers 10000` | that many dancers in the Crowd Demo, which starts at 1,000 on a phone |
 
-This script opens every demo on a connected phone, turns the phone, takes pictures, and fails if a screen is half empty or the app logs an error. It needs Python 3, ImageMagick 7 and adb.
+This script opens every demo on the connected phone, turns the screen and takes pictures. It fails if a screen is half empty or the app logs an error. It needs Python 3, ImageMagick 7 and adb.
 
 ```sh
 python3 eng/phone/playtest.py Logs/android.log Builds/shots Builds/logs
 ```
 
-Add demo numbers to check only those, `--offline` to look at the saved pictures again, or `--reverse` to turn the phone the other way too. Look at the pictures yourself as well. A pretty background can pass with nobody in front of it.
-
-- **Install fails?** Try `adb install --no-streaming -r Builds/studio.apk`.
-- **Linux PC runs out of memory while building?** Set `BEE_BUILD_THREADS=1` first. A cold build still needs more than 10 GB.
-- **Only a floor on screen?** The phone is using OpenGL. Vulkan is the one that's tested.
+Add demo numbers to check only those, `--offline` to go through the saved pictures again, or `--reverse` to turn the phone the other way too. Look at the pictures yourself as well, because the script can't tell when a character is missing in front of a full background.
 
 </details>
 
-## How fast is it?
+## How fast it is
 
-Fast enough to be silly with. These are measurements from real runs, on the machines named beside them. Yours will differ.
+We measured these on real machines. Yours will give different numbers.
 
-- **100,000 dancers** take 14.6 ms per step in the Editor on a Windows PC, with Unity's Burst compiler on and no memory allocated along the way.
-- **4,096 units** going through sv, tl, Gi, SA and bond together take 0.67 ms per frame on one processor core in plain .NET. 1,024 take 0.29 ms, and 16,384 take 2.9 ms.
-- **60,000 characters** in Animation Studio run at 60 frames a second on a mid-range phone, once they're small enough to be drawn as flat cards.
+- **100,000 dancers** take 14.6 ms per step in the Unity Editor on a Windows PC.
+- **4,096 units** that use sv, tl, grid-influence, SA and bond together take 0.67 ms per frame without Unity, on one processor core. 1,024 units take 0.29 ms, and 16,384 take 2.9 ms.
+- **60,000 characters** in Animation Studio run at 60 frames a second on a mid-range phone, when they're far enough away to be drawn as flat cards.
+
+Each library's README has more measurements.
 
 <details>
-<summary><b>The crowd, on a phone and on a PC</b></summary>
+<summary><b>The crowd on a phone and on a PC</b></summary>
 
-Frames per second with everyone in view and shadows on. **Processor** and **graphics card** give every character its own live animation. **Shared** lets them share 64 live poses. **Cached** plays from poses worked out beforehand.
+These are frames per second, with everyone in view and shadows on. With **Processor** and **Graphics card**, every character has its own animation. With **Shared**, they share 64 poses. With **Cached**, the poses are worked out beforehand. An empty box means it wasn't measured.
 
 **Phone** (Adreno 610, Vulkan, upright, limited to 60):
 
@@ -816,16 +890,16 @@ Frames per second with everyone in view and shadows on. **Processor** and **grap
 | 60,000 | 200 | 3.1 | 8.9 | 52.3 | 52.2 |
 | 60,000 | flat card | | | 334.0 | 338.5 |
 
-An empty box means nobody measured it. The phone ran a development build made with Unity 7000.0.0a23, the PC used 7000.0.0a22.
+The phone ran a development build made with Unity 7000.0.0a23, and the PC used 7000.0.0a22.
 
-Characters smaller than 32 pixels on screen turn into flat cards. **3D only** stops that. **Detail +** asks for finer models. Compare runs only on the same device, with the same view, count and detail. Skip the first reading after a change.
+Characters that are smaller than 32 pixels on screen are drawn as flat cards. **3D only** stops that, and **Detail +** asks for finer models. Only compare runs from the same device with the same view, count and detail, and skip the first reading after a change.
 
 </details>
 
 <details>
-<summary><b>Measure a replay on an Android phone</b></summary>
+<summary><b>Measure it on your own Android phone</b></summary>
 
-This runs the "everything together" test on a phone, without Unity. You need Linux, .NET 10.0.404, Python 3, adb, an Android NDK and an ARM64 phone.
+This runs the test with all the libraries together on a phone, without Unity. You need Linux, .NET 10.0.404, Python 3, adb, an Android NDK and an ARM64 phone.
 
 ```sh
 eng/phone/publish.sh e0deca8
@@ -833,9 +907,9 @@ eng/phone/publish.sh
 python3 eng/phone/run.py --mask 80 --baseline eng/phone/bin/baseline/Studio.Phone
 ```
 
-The first line builds an older bond to compare with. Skip it, and leave out `--baseline`, to measure only today's. `--mask 80` picks processor core 7. Leave it out to let Android choose. `--counters` adds instructions and cycles. Set `ANDROID_NDK_HOME` if the NDK isn't in `~/.android-sdk/ndk/android-ndk-r27d`, and `ANDROID_SERIAL` if more than one phone is connected.
+The first line builds an older bond to compare with. If you only want to measure today's version, skip that line and leave out `--baseline`. `--mask 80` picks processor core 7, and without it Android chooses. `--counters` adds instructions and cycles. Set `ANDROID_NDK_HOME` if the NDK isn't in `~/.android-sdk/ndk/android-ndk-r27d`, and `ANDROID_SERIAL` if more than one phone is connected.
 
-On an OPPO CPH2819, with 4,096 units, 240 frames and a rewind of 30:
+These are the results on an OPPO CPH2819, with 4,096 units, 240 frames and a rewind of 30:
 
 | | bond e0deca8 | bond 2a6829a |
 |---|---:|---:|
@@ -844,59 +918,48 @@ On an OPPO CPH2819, with 4,096 units, 240 frames and a rewind of 30:
 
 </details>
 
-Each library keeps its own measurements in its own README.
+## All the commands
 
-## The `s` command
+You'll mostly need `./s g` to set everything up and `./s o` to open it again. Type `./s` in the `studio` folder to see a menu. One letter is enough, small typing mistakes are fine, and `q` closes it.
 
-Type `./s` for a menu. One letter is enough, and small typos are fine.
+<details>
+<summary><b>Every command</b></summary>
 
-| Key | What it does |
+| Type | What it does |
 |---|---|
-| `g` | Everything: get the libraries, install Unity if needed, build the demos, open the Showcase. |
-| `o` | Open Unity on the Showcase. |
-| `i` | Get the libraries into `libs/`. |
-| `d` | Import samples and build the demos that aren't built yet. |
-| `s` | Show which version of each library you have, and whether you changed it. |
-| `u` | Move every library to its newest version. |
-| `c` | Compile everything and count errors and warnings. |
-| `t` | Run every library's Unity tests together. Needs Python 3. |
-| `n` | Test the libraries that run without Unity. |
-| `p` | Record the looping previews. |
-| `pins` | Check that the libraries are exactly the versions Studio asks for. |
-| `ci` | Compile, build the demos and run all the tests. |
-| `graphics` | The same, then run the tests that need a graphics card. |
-| `q` | Close the menu. |
+| `./s g` | Does everything: gets the libraries, installs Unity if you need it, builds the demos and opens the Showcase. |
+| `./s o` | Opens Unity on the Showcase. |
+| `./s i` | Gets the libraries into `libs/`. |
+| `./s d` | Imports the samples and builds the demos that aren't built yet. |
+| `./s s` | Shows which version of each library you have, and whether you've changed it. |
+| `./s u` | Updates every library to its newest version. |
+| `./s c` | Compiles everything and counts the errors and warnings. |
+| `./s t` | Runs all the Unity tests. Needs Python 3. |
+| `./s n` | Tests the libraries that run without Unity. |
+| `./s p` | Records the short previews on the cards. |
+| `./s pins` | Checks that you have exactly the library versions Studio asks for. |
+| `./s ci` | Compiles, builds the demos and runs all the tests. |
+| `./s graphics` | Does the same, then runs the tests that need a graphics card. |
 
-## Stuck?
+</details>
 
-- **It says the Unity command line tool is missing.** Paste the line it shows, open a new terminal, and run `./s g` again.
-- **Unity is on another drive.** Tell the command where: `UNITY="D:/Unity/Editors/7000.0.0a22/Editor/Unity.exe" ./s g`.
-- **A folder in `libs/` is empty.** Run `./s i`. If it can't reach a library, it says which one.
-- **The Studio window says no demo is set up.** Click **Set Up All Demos**, or close Unity and run `./s d`.
-- **A demo has no Play button.** It's one you set up by hand. Click **Read how it works** on its card.
-- **A card says No preview.** You're offline, or nobody has recorded one yet. The demo still works. **Refresh** tries again.
-- **Something in a SubScene doesn't show up.** Check that the SubScene is loaded, that its components have no red boxes, and that the Console has no baking errors.
-- **"Missing or differing sample code".** You imported a sample earlier, and the library has changed since. Copy your changes somewhere outside `Assets`, then use **Reset Sample...** on that demo's card.
-- **You want the Reactions demo with Robot Kyle.** Kyle is a separate asset that you add yourself. Studio builds the version with its own mannequins, and [the demo's page](https://github.com/IAFahim/sa-motion/blob/main/packages/com.sa.unity.reactions/README.md#demo) says where Kyle goes.
-- **Something else.** [Open an issue](https://github.com/IAFahim/studio/issues) and say what you pressed.
+## Work on Studio's code
 
-## Work on Studio
-
-Everything below is for people who change the code. You don't need it to play.
+This part is for programmers who want to change Studio or one of the libraries.
 
 ### Change a library
 
-The folders in `libs/` are real git repositories, and Unity reads them directly. Edit a file there, and every demo and test uses it at once.
+The folders in `libs/` are real git repositories, and Unity uses them directly. If you change a file there, every demo and test uses your change.
 
-1. In `libs/<library>`, run `git switch main` and make your change. Read that library's own rules first, in its `AGENTS.md`.
-2. Back in `studio`, run `./s t`.
+1. In `libs/<library>`, run `git switch main`. Read the library's own rules in its `AGENTS.md`, then make your change.
+2. Go back to `studio` and run `./s t`.
 3. Commit and push in the library.
-4. In `studio`, run `git add libs/<library>` and commit. That tells Studio to use your new version.
+4. In `studio`, run `git add libs/<library>` and commit. This tells Studio to use your new version.
 
-Libraries don't know about each other. Code that joins two of them goes in bond or in Studio.
+The libraries don't know about each other. Code that connects two of them belongs in bond or in Studio.
 
 <details>
-<summary><b>What's in the folders</b></summary>
+<summary><b>What's in each folder</b></summary>
 
 | Folder | What's inside |
 |---|---|
@@ -913,11 +976,16 @@ Libraries don't know about each other. Code that joins two of them goes in bond 
 | `s` | The `./s` command. |
 | `studio-demos.json` | The text and pictures on the cards of the demos Studio builds itself. |
 
-Demos are built on your own PC and stay out of git. Only `Assets/Studio`, `Assets/Settings`, `Assets/Phone` and the input actions are committed. **Set Up All Demos** builds only what's missing, and it never runs a Reset or Export menu. **Studio > Settings** lists samples it skips and extra builders it runs. To make a fresh Showcase, choose **Studio > Rebuild Showcase...** and save the scene.
+The demos are built on your own PC and don't go into git. Only `Assets/Studio`, `Assets/Settings`, `Assets/Phone` and the input actions are committed. **Set Up All Demos** builds only what's missing, and never runs a Reset or Export menu. **Studio > Settings** lists the demos it skips and any extra builders it runs. To make a fresh Showcase, choose **Studio > Rebuild Showcase...** and save the scene.
 
 </details>
 
-### Test it
+### Test your change
+
+Run `./s c` to check that everything compiles, and `./s t` to run the Unity tests. Close Unity first, because only one Unity can have the project open.
+
+<details>
+<summary><b>Which command tests what</b></summary>
 
 | To check | Run |
 |---|---|
@@ -930,19 +998,23 @@ Demos are built on your own PC and stay out of git. Only `Assets/Studio`, `Asset
 | the libraries without Unity | `./s n` |
 | that packages only use what they say they use | `python3 eng/audit-unity-packages.py --check-reviewed eng/unity-package-review.txt` |
 
-Logs land in `Logs/s`, or in the folder you name in `STUDIO_LOG_DIR`. Close Unity first, because only one Unity can have the project open. If several copies of Studio share a PC, give them all the same `STUDIO_UNITY_LOCK` folder, so that they take turns.
-
-<details>
-<summary><b>What the package check looks for</b></summary>
-
-It fails when a package isn't in the `testables` list, when code uses another library without a guard, or when it finds a new link between libraries that isn't in [`eng/unity-package-review.txt`](eng/unity-package-review.txt). Add a link to that list only after you've compiled with and without the other library. Take out the lines it calls obsolete. Exit code 1 means there's something to look at. Exit code 2 means it couldn't read the project. It reads code, so it can't tell you whether a job really ran in Burst. `./s ci` can.
+The logs go to `Logs/s`, or to the folder you name in `STUDIO_LOG_DIR`. If you have several copies of Studio on one PC, give them all the same `STUDIO_UNITY_LOCK` folder, so that they take turns.
 
 </details>
 
 <details>
-<summary><b>Run the tests on GitHub's queue</b></summary>
+<summary><b>What the package check looks for</b></summary>
 
-Unity tests run on the owner's own PCs, because they need a licence. Only the repository owner can start them. Push a reviewed commit to a branch with one of these names:
+It fails in three cases: a package isn't in the `testables` list, code uses another library without a guard, or there's a new link between libraries that isn't in [`eng/unity-package-review.txt`](eng/unity-package-review.txt).
+
+Only add a link to that list after you've compiled with and without the other library, and remove the lines it calls obsolete. Exit code 1 means there's something to look at, and 2 means it couldn't read the project. It only reads code, so it can't tell you whether a job really ran in Burst, Unity's fast compiler. `./s ci` can.
+
+</details>
+
+<details>
+<summary><b>Run the tests on GitHub</b></summary>
+
+The Unity tests run on the owner's own PCs, because they need a licence, so only the owner of this repository can start them. Push a reviewed commit to a branch with one of these names:
 
 | Branch | What runs |
 |---|---|
@@ -961,29 +1033,35 @@ Or start it by hand from `main`:
 gh workflow run studio-unity.yml --repo IAFahim/studio --ref main -f commit=STUDIO_SHA -f runner=Linux
 ```
 
-The finished run holds the library versions, the logs, the test results and any new `.meta` files. Commit those `.meta` files, and never write them by hand. Unity runs code from the commit, so read the change before you queue it. This Linux PC has no working Vulkan, so its graphics run always reports skipped tests.
+When it's finished, you get the library versions, the logs, the test results and any new `.meta` files. Commit those `.meta` files, and never write them by hand. Unity runs code from the commit, so read the change before you start the tests. The Linux PC has no working Vulkan, so its graphics run always reports skipped tests.
 
 </details>
 
-### Make the pictures
+### Make new pictures
 
 <details>
-<summary><b>Record a preview for a demo card</b></summary>
+<summary><b>Record a preview for a demo's card</b></summary>
 
 1. Build the demos with `./s d` and close Unity.
-2. Record one demo. On a Linux PC with no screen, put `xvfb-run -a` in front of `./s p`.
+2. Record one demo. On a Linux PC without a screen, put `xvfb-run -a` in front of `./s p`.
 
    ```sh
    STUDIO_PREVIEW_ONLY='Input Lab' ./s p
    ```
 
-3. Look at the pictures in `Logs/previews`. To change the timing, the crop or the buttons pressed, edit [`eng/preview-shots.json`](eng/preview-shots.json) and record again.
-4. Give the files a new version in their name, like `menu-v3.jpg`. Upload them to the `media` release of the library that owns the demo. Pictures never go into git, so that cloning stays quick.
+3. Look at the pictures in `Logs/previews`. To change the timing, the crop or the buttons it presses, edit [`eng/preview-shots.json`](eng/preview-shots.json) and record again.
+4. Put a new version in the file names, like `menu-v3.jpg`, and upload them to the `media` release of the library the demo belongs to. Pictures don't go into git, so that Studio stays quick to download.
 5. Put the new addresses and captions in that package's `studio-demos.json`, and press **Refresh** in the Studio window.
 
-In `eng/preview-shots.json`, `Start` and `Seconds` choose the moment, `Zoom`, `ShiftX` and `ShiftY` move the camera, `CropX`, `CropY` and `CropWidth` cut the picture, `Background` changes the sky, `Field` draws a Gi field on top, and `Steps` presses keys or moves the mouse. Positions run from 0 to 1, from the top left.
+These are the settings in `eng/preview-shots.json`. Positions go from 0 to 1, starting at the top left.
 
-A card in `studio-demos.json` looks like this:
+- `Start` and `Seconds` choose the moment.
+- `Zoom`, `ShiftX` and `ShiftY` move the camera.
+- `CropX`, `CropY` and `CropWidth` cut the picture.
+- `Background` changes the sky, and `Field` draws a heat map on top.
+- `Steps` presses keys or moves the mouse.
+
+This is what goes on a card in `studio-demos.json`:
 
 | Field | What goes in |
 |---|---|
@@ -993,42 +1071,52 @@ A card in `studio-demos.json` looks like this:
 | `kind`, `url`, `title` | `video` or `image`, a GitHub release address, and a name for the button. |
 | `seconds`, `captions` | How long the loop lasts, up to ten seconds, and two to four lines with a `start`, an `end` and a `text`. |
 
-A `video` is one big picture with 40 frames, five across and eight down, each 400 × 224. A file can be up to 8 MiB and 4096 pixels on a side. Unity keeps downloads in `Library/Studio/Previews`. Delete that folder with Unity closed to start clean.
+A `video` is one big picture with 40 frames, five across and eight down, each 400 × 224. A file can be up to 8 MiB and 4096 pixels on a side. Unity keeps the ones it has downloaded in `Library/Studio/Previews`. To start clean, close Unity and delete that folder.
 
 </details>
 
 <details>
-<summary><b>Take fresh screenshots of the scenes</b></summary>
+<summary><b>Take new screenshots of the scenes</b></summary>
 
-You need a licensed Unity, the demos built, and a new folder outside this one for the pictures.
+You need Unity with a licence, the demos built, and a new folder outside this one for the pictures.
 
 ```sh
 python3 eng/capture-designer.py --target scenes /tmp/studio-scenes --unity /path/to/Editor/Unity
 ```
 
-Leave out `--target scenes` to photograph the Unity Editor itself. `--target needle` does Needle, and `--target needle-order` checks that the squad really walks to `10, 8` (run `bash tools/fetch.sh` in `libs/needle-cs` first). On Windows use `py -3` in place of `python3`. On Linux you need `xvfb-run` and `xauth`. `manifest.json` in the new folder says what worked. Look at every picture before you use it.
+Leave out `--target scenes` to take pictures of the Unity Editor itself. `--target needle` takes pictures of Needle. `--target needle-order` checks that the squad really walks to `10, 8`, and for that you first run `bash tools/fetch.sh` in `libs/needle-cs`.
+
+On Windows, type `py -3` instead of `python3`. On Linux you need `xvfb-run` and `xauth`. The file `manifest.json` in the new folder says what worked. Look at every picture before you use it.
 
 </details>
 
 <details>
-<summary><b>Make the offline guide</b></summary>
+<summary><b>Make a guide that works offline</b></summary>
 
-This turns the recipes into one HTML file with the pictures inside, for someone with no internet. You need Python 3.10 or later and `md2html` from [MD4C](https://github.com/mity/md4c).
+This puts the step-by-step recipes into one HTML file, with the pictures inside, for someone without internet. You need Python 3.10 or later and `md2html` from [MD4C](https://github.com/mity/md4c).
 
 ```sh
 python3 eng/guide/build-guide.py
 ```
 
-It writes `Logs/studio-designer-guide.html`. It reads its recipes from [`docs/designer-guide.md`](docs/designer-guide.md), so when you change a recipe here, change it there too.
+It writes `Logs/studio-designer-guide.html`. The recipes come from [`docs/designer-guide.md`](docs/designer-guide.md), so if you change a recipe here, change it there too.
 
 </details>
 
 ## What's been tested, and what hasn't
 
-- **Linux:** on 26 December 2026, with the library versions Studio uses now, [2,843 Unity tests passed and none failed](https://github.com/IAFahim/studio/actions/runs/51883843528).
-- **Windows:** on 24 December 2026, with slightly older library versions, [2,782 passed and none failed](https://github.com/IAFahim/studio/actions/runs/51542847902).
-- **Skipped tests:** about 180 on each. Some need a graphics card, some need test-only parts that don't fit in the combined project, and some only run on request.
-- **Same answer on both:** a 300 frame bond replay ended on the same number on Windows and on Linux.
-- **Phone:** one Android phone, with Vulkan.
-- **Not tested:** the graphics tests on Linux with Vulkan, Macs, iPhones and consoles.
-- **The steps on this page:** nobody has followed all of them from top to bottom in one go. If one is wrong, [tell us](https://github.com/IAFahim/studio/issues).
+The Unity tests pass on Linux and Windows, and the demos have run on one Android phone. Macs, iPhones and consoles haven't been tested.
+
+Nobody has followed every step on this page from top to bottom yet. If one is wrong, [please tell us](https://github.com/IAFahim/studio/issues).
+
+<details>
+<summary><b>The exact results</b></summary>
+
+- **Linux:** on 26 December 2026, [2,843 Unity tests passed and none failed](https://github.com/IAFahim/studio/actions/runs/51883843528), with the library versions Studio uses now.
+- **Windows:** on 24 December 2026, [2,782 passed and none failed](https://github.com/IAFahim/studio/actions/runs/51542847902), with slightly older library versions.
+- **Skipped:** about 180 tests on each. Some need a graphics card, some need parts that don't fit in this project, and some only run when you ask for them.
+- **The same result on both:** a bond recording of 300 frames ended on the same number on Windows and on Linux.
+- **Phone:** it was an Android phone with Vulkan.
+- **Also not tested:** the graphics tests on Linux with Vulkan.
+
+</details>
