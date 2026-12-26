@@ -136,26 +136,32 @@ namespace Py.Timeline
         {
             var track = impulse.GetParentTrack();
             var other = Body("Remote", ball, Vector3.right * 12);
-            void Reject()
+            void Reject(string diagnostic)
             {
-                Assert.Throws<System.InvalidOperationException>(() =>
+                var error = Assert.Throws<System.InvalidOperationException>(() =>
                 {
-                    using var sample = new PyTimelineSimulation(scene, director);
+                    using var sample = new PyPreviewCache(scene, director);
                 });
+                StringAssert.Contains(diagnostic, error.Message);
+                StringAssert.Contains(track.name, error.Message);
             }
             director.SetGenericBinding(track, other);
             other.SetActive(false);
-            Reject();
+            Reject("active Target");
             other.SetActive(true);
             other.GetComponent<PyBodyAuthoring>().enabled = false;
-            Reject();
+            Reject("Remote");
             director.SetGenericBinding(track, scene.gameObject);
-            Reject();
+            Reject(scene.name);
             director.SetGenericBinding(track, other);
             Object.DestroyImmediate(other);
-            Reject();
+            Reject("active Target");
             director.SetGenericBinding(track, null);
-            Reject();
+            Reject("active Target");
+            director.SetGenericBinding(track, director.gameObject);
+            using var repaired = new PyPreviewCache(scene, director);
+            repaired.Seek(15, false, false);
+            Assert.Greater(repaired.Frame(15, repaired.DirectorIndex).Position.x, 0f);
             director.ClearGenericBinding(track);
             using var restored = new PyPreviewCache(scene, director);
             restored.Seek(15, false, false);
@@ -163,30 +169,37 @@ namespace Py.Timeline
         }
 
         [Test]
-        public void RebindingAnImpulseRebuildsThePreviewWithoutMovingTheDirector()
+        public void RebindingAnImpulseRebuildsThePreviewAndOnlyLaunchesTheSelectedBody()
         {
+            director.playableAsset = timeline = Asset<TimelineAsset>("Impulse only");
+            impulse = Add(new Py_Timeline_ImpulseClip_TlData { NewtonSeconds = new Float3(3f, 5f, 0f) }, 6, 4);
             var a = Body("A", ball, new Vector3(10, 2, 0));
             var b = Body("B", ball, new Vector3(-10, 2, 0));
             var track = impulse.GetParentTrack();
             director.SetGenericBinding(track, a);
             using var cache = new PyPreviewCache(scene, director);
             cache.Seek(15, false, false);
-            float X(PyPreviewCache preview, Transform actor)
+            Vector3 Position(PyPreviewCache preview, Transform actor)
             {
                 int index = System.Array.FindIndex(preview.Actors, item => item.Transform == actor);
                 Assert.GreaterOrEqual(index, 0);
-                return preview.Frame(15, index).Position.x;
+                return preview.Frame(15, index).Position;
             }
-            Assert.Greater(X(cache, a.transform), 10f);
-            Assert.AreEqual(-10f, X(cache, b.transform));
-            Assert.AreEqual(0f, X(cache, director.transform));
+            var launched = Position(cache, a.transform);
+            var falling = Position(cache, director.transform);
+            Assert.Greater(launched.x, 10f);
+            Assert.Greater(launched.y, falling.y);
+            Assert.Less(falling.y, 2f);
+            Assert.AreEqual(0f, falling.x);
+            Assert.AreEqual(falling + Vector3.left * 10f, Position(cache, b.transform));
             director.SetGenericBinding(track, b);
             Assert.IsTrue(cache.Stale);
             using var changed = new PyPreviewCache(scene, director);
             changed.Seek(15, false, false);
-            Assert.AreEqual(10f, X(changed, a.transform));
-            Assert.Greater(X(changed, b.transform), -10f);
-            Assert.AreEqual(0f, X(changed, director.transform));
+            Assert.AreEqual(falling + Vector3.right * 10f, Position(changed, a.transform));
+            Assert.Greater(Position(changed, b.transform).x, -10f);
+            Assert.AreEqual(launched.y, Position(changed, b.transform).y);
+            Assert.AreEqual(falling, Position(changed, director.transform));
             Assert.AreEqual(Vector3.up * 2f, director.transform.position);
         }
 
@@ -204,7 +217,8 @@ namespace Py.Timeline
             foreach (var track in timeline.GetOutputTracks()) director.SetGenericBinding(track, runner);
             using var cache = new PyPreviewCache(scene, director);
             var pose = cache.Seek(15, false, false);
-            Assert.AreEqual(walk.transform.localPosition, pose.Position);
+            Assert.AreEqual(Vector3.right * 6, (Vector3)pose.Position);
+            Assert.AreEqual(Vector3.right * 6, walk.transform.localPosition);
             Assert.AreSame(runner.transform, cache.Actors[cache.DirectorIndex].Transform);
             Assert.Greater(cache.Frame(15, cache.DirectorIndex).Position.x, 0f);
         }
