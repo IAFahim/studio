@@ -587,7 +587,8 @@ namespace Studio.Frent.Probe
         [BurstDiscard] static void Keep() { }
     }
 
-    public static unsafe class LoopReal
+    [global::Unity.Scripting.LifecycleManagement.AutoStaticsCleanup]
+    public static unsafe partial class LoopReal
     {
         static int failures;
 
