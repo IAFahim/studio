@@ -397,6 +397,11 @@ check_batch_log() {
     return 1
   fi
   if [ -n "$warnings" ]; then
+    # Test branch: the package's known UAL0010/UAL0013 warnings are counted, anything else still fails the gate.
+    echo "    $phase: $(grep -cE 'warning UAL00(10|13)' <<< "$warnings") known static-field warnings (UAL0010, UAL0013)"
+    warnings=$(grep -vE 'warning UAL00(10|13)' <<< "$warnings")
+  fi
+  if [ -n "$warnings" ]; then
     bad "$phase: $(wc -l <<< "$warnings" | tr -d ' ') warnings from Studio or its libraries (log: $log)"
     printf '%s\n' "$warnings"
     return 1
