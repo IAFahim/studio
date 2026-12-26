@@ -83,6 +83,46 @@ namespace Py.Timeline
         }
 
         [Test]
+        public void EveryPhysicsTrackNamesItsRequiredComponentAndMovementRecognizesBothInputs()
+        {
+            var track = ScriptableObject.CreateInstance<TlTrack>();
+            var receiver = Spawn(new GameObject("Character"));
+            try
+            {
+                Assert.IsNull(PyPhysicsBlocks.MissingComponent(track, receiver));
+                foreach (var block in PyPhysicsBlocks.All)
+                {
+                    track.Template = block.Create(null, 0);
+                    var expected = block.Group switch
+                    {
+                        PyBlockGroup.Character or PyBlockGroup.Platformer => typeof(PyCharacterAuthoring),
+                        PyBlockGroup.Vehicle => typeof(PyVehicleAuthoring),
+                        PyBlockGroup.Joint or PyBlockGroup.Drive or PyBlockGroup.Limits => typeof(PyJointAuthoring),
+                        _ => typeof(PyBodyAuthoring)
+                    };
+                    Assert.AreEqual(expected, PyPhysicsBlocks.MissingComponent(track, receiver), block.Menu);
+                }
+                track.Template = new Py_Timeline_MovementClip_TlData();
+                Undo.IncrementCurrentGroup();
+                Undo.AddComponent<PyCharacterAuthoring>(receiver);
+                Undo.FlushUndoRecordObjects();
+                Assert.IsNull(PyPhysicsBlocks.MissingComponent(track, receiver));
+                Undo.PerformUndo();
+                Assert.AreEqual(typeof(PyCharacterAuthoring), PyPhysicsBlocks.MissingComponent(track, receiver));
+                receiver.AddComponent<PyVehicleAuthoring>();
+                Assert.IsNull(PyPhysicsBlocks.MissingComponent(track, receiver));
+                track.Template = new Py_Timeline_JumpClip_TlData();
+                Assert.AreEqual(typeof(PyCharacterAuthoring), PyPhysicsBlocks.MissingComponent(track, receiver));
+                track.Template = new Py_Timeline_SteeringClip_TlData();
+                Assert.IsNull(PyPhysicsBlocks.MissingComponent(track, receiver));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(track);
+            }
+        }
+
+        [Test]
         public void WalkTargetsTwoCharactersIndependentlyAcrossReimportAndRebind()
         {
             var root = Spawn(new GameObject("GamePlay")).AddComponent<PyTimelineScene>();

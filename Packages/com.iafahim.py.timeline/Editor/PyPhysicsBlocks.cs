@@ -137,6 +137,27 @@ namespace Py.Timeline
 
         static AnimationCurve Ease() => AnimationCurve.EaseInOut(0, 0, 1, 1);
 
+        [InitializeOnLoadMethod]
+        static void RegisterPhysicsTargets()
+        {
+            var inspector = typeof(TlExport).Assembly.GetType("Tl.Unity.Editor.TlTargetTrackEditor");
+            var hook = inspector?.GetEvent("MissingComponent");
+            if (hook == null) return;
+            Func<TlTrack, GameObject, Type> resolve = MissingComponent;
+            hook.RemoveEventHandler(null, resolve);
+            hook.AddEventHandler(null, resolve);
+        }
+
+        public static Type MissingComponent(TlTrack track, GameObject target)
+        {
+            if (!track || !target) return null;
+            var block = BlockFor(track);
+            if (block == null) return null;
+            if (block.Type == typeof(Py_Timeline_MovementClip_TlData) && target.GetComponent<PyVehicleAuthoring>()) return null;
+            var required = RequiredComponent(block);
+            return target.GetComponent(required) ? null : required;
+        }
+
         internal static PyPhysicsBlock BlockFor(TlTrack track)
         {
             var type = track.Template?.GetType();
@@ -156,6 +177,9 @@ namespace Py.Timeline
             missing = null;
             if (!target) return $"Assign a Target to {block.Menu} or reset the track to its director.";
             if (!target.activeInHierarchy) return $"Activate {target.name} to use {block.Menu}.";
+            if (block.Type == typeof(Py_Timeline_MovementClip_TlData) && target.GetComponent<PyVehicleAuthoring>() &&
+                !target.GetComponent<PyCharacterAuthoring>())
+                return $"Use Physics/Acceleration and Physics/Steering for {target.name}. Physics/Movement writes the Character direction.";
             var required = RequiredComponent(block);
             if (!(target.GetComponent(required) is Behaviour component))
             {
@@ -289,7 +313,7 @@ namespace Py.Timeline
         {
             if (Resolve != null) return Resolve(director, track);
             var binding = director.GetGenericBinding(track);
-            if (binding is GameObject receiver) return receiver.activeInHierarchy ? receiver : null;
+            if (binding is GameObject receiver) return receiver && receiver.activeInHierarchy ? receiver : null;
             if (!ReferenceEquals(binding, null)) return null;
             using var serialized = new SerializedObject(director);
             var entries = serialized.FindProperty("m_SceneBindings");
