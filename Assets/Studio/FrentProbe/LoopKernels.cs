@@ -10,24 +10,22 @@ using Unity.Jobs;
 using Unity.Mathematics;
 using Debug = UnityEngine.Debug;
 
-[assembly: RegisterGenericJobType(typeof(LoopKernelJob<FlagNow>))]
-[assembly: RegisterGenericJobType(typeof(LoopKernelJob<FlagPlain>))]
-[assembly: RegisterGenericJobType(typeof(LoopKernelJob<FlagHideNew>))]
-[assembly: RegisterGenericJobType(typeof(LoopKernelJob<FlagHideBoth>))]
-[assembly: RegisterGenericJobType(typeof(LoopKernelJob<FlagHideOld>))]
-[assembly: RegisterGenericJobType(typeof(LoopKernelJob<FlagAll>))]
 [assembly: RegisterGenericJobType(typeof(LoopKernelJob<FlagMask>))]
-[assembly: RegisterGenericJobType(typeof(LoopKernelJob<StopNow>))]
-[assembly: RegisterGenericJobType(typeof(LoopKernelJob<StopHide>))]
-[assembly: RegisterGenericJobType(typeof(LoopKernelJob<StopAnd>))]
-[assembly: RegisterGenericJobType(typeof(LoopKernelJob<TurnNow>))]
-[assembly: RegisterGenericJobType(typeof(LoopKernelJob<TurnHide>))]
-[assembly: RegisterGenericJobType(typeof(LoopKernelJob<FadeNow>))]
-[assembly: RegisterGenericJobType(typeof(LoopKernelJob<FadeHide>))]
-[assembly: RegisterGenericJobType(typeof(LoopKernelJob<FadeHideAll>))]
-[assembly: RegisterGenericJobType(typeof(LoopKernelJob<FadeOnly>))]
-[assembly: RegisterGenericJobType(typeof(LoopKernelJob<HeightNow>))]
-[assembly: RegisterGenericJobType(typeof(LoopKernelJob<HeightHideAll>))]
+[assembly: RegisterGenericJobType(typeof(LoopKernelJob<StopMask>))]
+[assembly: RegisterGenericJobType(typeof(LoopKernelJob<StopMaskPlain>))]
+[assembly: RegisterGenericJobType(typeof(LoopKernelJob<TurnMask>))]
+[assembly: RegisterGenericJobType(typeof(LoopKernelJob<FadeMask>))]
+[assembly: RegisterGenericJobType(typeof(LoopKernelJob<DamageNow>))]
+[assembly: RegisterGenericJobType(typeof(LoopKernelJob<DamageMask>))]
+[assembly: RegisterGenericJobType(typeof(LoopKernelJob<SeekNow>))]
+[assembly: RegisterGenericJobType(typeof(LoopKernelJob<SeekMask>))]
+[assembly: RegisterGenericJobType(typeof(LoopKernelJob<BounceNow>))]
+[assembly: RegisterGenericJobType(typeof(LoopKernelJob<BounceMask>))]
+[assembly: RegisterGenericJobType(typeof(LoopKernelJob<BounceMaskIn>))]
+[assembly: RegisterGenericJobType(typeof(LoopKernelJob<GravityNow>))]
+[assembly: RegisterGenericJobType(typeof(LoopKernelJob<GravityMask>))]
+[assembly: RegisterGenericJobType(typeof(LoopKernelJob<FloorNow>))]
+[assembly: RegisterGenericJobType(typeof(LoopKernelJob<FloorMask>))]
 
 namespace Studio.Frent.Probe
 {
@@ -37,78 +35,6 @@ namespace Studio.Frent.Probe
         void Rows([NoAlias] float* p, [NoAlias] float* v, int count);
     }
 
-    public unsafe struct FlagNow : ILoopKernel
-    {
-        public void Rows([NoAlias] float* p1, [NoAlias] float* p2, int count)
-        {
-            int zero = (int)((ulong)p1 & 3); float u0 = 1.6f, dt = 0.0001f; int n_ = count; 
-            for (int row = 0; row < n_; row++, p1 += 3, p2 += 1)
-            {
-                float n1 = p1[1]; bool c = n1 < u0; float n0 = p1[0]; float n5 = p2[0]; float r = c ? n0 : n5; int b1 = *(int*)&r ^ zero; p2[0] = *(float*)&b1; 
-            }
-        }
-    }
-
-    public unsafe struct FlagPlain : ILoopKernel
-    {
-        public void Rows([NoAlias] float* p1, [NoAlias] float* p2, int count)
-        {
-            int zero = (int)((ulong)p1 & 3); float u0 = 1.6f, dt = 0.0001f; int n_ = count; 
-            for (int row = 0; row < n_; row++, p1 += 3, p2 += 1)
-            {
-                float n1 = p1[1]; bool c = n1 < u0; float n0 = p1[0]; float n5 = p2[0]; float r = c ? n0 : n5; p2[0] = r;
-            }
-        }
-    }
-
-    public unsafe struct FlagHideNew : ILoopKernel
-    {
-        public void Rows([NoAlias] float* p1, [NoAlias] float* p2, int count)
-        {
-            int zero = (int)((ulong)p1 & 3); float u0 = 1.6f, dt = 0.0001f; int n_ = count; 
-            for (int row = 0; row < n_; row++, p1 += 3, p2 += 1)
-            {
-                float n1 = p1[1]; bool c = n1 < u0; float n0 = p1[0]; float n5 = p2[0]; int a = *(int*)&n0 ^ zero; int o = *(int*)&n5; int r = c ? a : o; *(int*)&p2[0] = r;
-            }
-        }
-    }
-
-    public unsafe struct FlagHideBoth : ILoopKernel
-    {
-        public void Rows([NoAlias] float* p1, [NoAlias] float* p2, int count)
-        {
-            int zero = (int)((ulong)p1 & 3); float u0 = 1.6f, dt = 0.0001f; int n_ = count; 
-            for (int row = 0; row < n_; row++, p1 += 3, p2 += 1)
-            {
-                float n1 = p1[1]; bool c = n1 < u0; float n0 = p1[0]; float n5 = p2[0]; int a = *(int*)&n0 ^ zero; int o = *(int*)&n5 ^ zero; int r = c ? a : o; *(int*)&p2[0] = r;
-            }
-        }
-    }
-
-    public unsafe struct FlagHideOld : ILoopKernel
-    {
-        public void Rows([NoAlias] float* p1, [NoAlias] float* p2, int count)
-        {
-            int zero = (int)((ulong)p1 & 3); float u0 = 1.6f, dt = 0.0001f; int n_ = count; 
-            for (int row = 0; row < n_; row++, p1 += 3, p2 += 1)
-            {
-                float n1 = p1[1]; bool c = n1 < u0; float n0 = p1[0]; float n5 = p2[0]; int a = *(int*)&n0; int o = *(int*)&n5 ^ zero; int r = c ? a : o; *(int*)&p2[0] = r;
-            }
-        }
-    }
-
-    public unsafe struct FlagAll : ILoopKernel
-    {
-        public void Rows([NoAlias] float* p1, [NoAlias] float* p2, int count)
-        {
-            int zero = (int)((ulong)p1 & 3); float u0 = 1.6f, dt = 0.0001f; int n_ = count; 
-            for (int row = 0; row < n_; row++, p1 += 3, p2 += 1)
-            {
-                float n1 = p1[1]; bool c = n1 < u0; float n0 = p1[0]; float n5 = p2[0]; float n9 = p1[2]; int z = *(int*)&n9 & zero; float r = c ? n0 : n5; int b1 = *(int*)&r ^ z; p2[0] = *(float*)&b1; 
-            }
-        }
-    }
-
     public unsafe struct FlagMask : ILoopKernel
     {
         public void Rows([NoAlias] float* p1, [NoAlias] float* p2, int count)
@@ -116,139 +42,192 @@ namespace Studio.Frent.Probe
             int zero = (int)((ulong)p1 & 3); float u0 = 1.6f, dt = 0.0001f; int n_ = count; 
             for (int row = 0; row < n_; row++, p1 += 3, p2 += 1)
             {
-                float n1 = p1[1]; bool c = n1 < u0; float n0 = p1[0]; float n5 = p2[0]; int m = c ? -1 : 0; m ^= zero; int a = *(int*)&n0, o = *(int*)&n5; int r = o ^ ((a ^ o) & m); *(int*)&p2[0] = r;
+                float n1 = p1[1]; bool c = n1 < u0; float n0 = p1[0]; float n5 = p2[0]; int m = c ? -1 : 0; m ^= zero; int o0 = *(int*)&n5, a0_ = *(int*)&n0; int b0 = o0 ^ ((a0_ ^ o0) & m); p2[0] = *(float*)&b0; 
             }
         }
     }
 
-    public unsafe struct StopNow : ILoopKernel
+    public unsafe struct StopMask : ILoopKernel
     {
         public void Rows([NoAlias] float* p1, [NoAlias] float* p2, int count)
         {
             int zero = (int)((ulong)p1 & 3); float u0 = 1.6f, dt = 0.0001f; int n_ = count; 
             for (int row = 0; row < n_; row++, p1 += 3, p2 += 3)
             {
-                float y = p1[1]; bool c = y < u0; float v0 = p2[0], v1 = p2[1], v2 = p2[2]; float r0 = c ? 0f : v0; float r1 = c ? 0f : v1; float r2 = c ? 0f : v2; p2[0] = r0; p2[1] = r1; p2[2] = r2;
+                float y = p1[1]; bool c = y < u0; float v0 = p2[0], v1 = p2[1], v2 = p2[2]; float z = 0f; int m = c ? -1 : 0; m ^= zero; int o0 = *(int*)&v0, a0_ = *(int*)&z; int b0 = o0 ^ ((a0_ ^ o0) & m); int o1 = *(int*)&v1, a1_ = *(int*)&z; int b1 = o1 ^ ((a1_ ^ o1) & m); int o2 = *(int*)&v2, a2_ = *(int*)&z; int b2 = o2 ^ ((a2_ ^ o2) & m); p2[0] = *(float*)&b0; p2[1] = *(float*)&b1; p2[2] = *(float*)&b2; 
             }
         }
     }
 
-    public unsafe struct StopHide : ILoopKernel
+    public unsafe struct StopMaskPlain : ILoopKernel
     {
         public void Rows([NoAlias] float* p1, [NoAlias] float* p2, int count)
         {
             int zero = (int)((ulong)p1 & 3); float u0 = 1.6f, dt = 0.0001f; int n_ = count; 
             for (int row = 0; row < n_; row++, p1 += 3, p2 += 3)
             {
-                float y = p1[1]; bool c = y < u0; float v0 = p2[0], v1 = p2[1], v2 = p2[2]; float r0 = c ? 0f : v0; float r1 = c ? 0f : v1; float r2 = c ? 0f : v2; int b0 = *(int*)&r0 ^ zero; int b1 = *(int*)&r1 ^ zero; int b2 = *(int*)&r2 ^ zero; p2[0] = *(float*)&b0; p2[1] = *(float*)&b1; p2[2] = *(float*)&b2; 
+                float y = p1[1]; bool c = y < u0; float v0 = p2[0], v1 = p2[1], v2 = p2[2]; float z = 0f; int m = c ? -1 : 0; int o0 = *(int*)&v0, a0_ = *(int*)&z; int b0 = o0 ^ ((a0_ ^ o0) & m); int o1 = *(int*)&v1, a1_ = *(int*)&z; int b1 = o1 ^ ((a1_ ^ o1) & m); int o2 = *(int*)&v2, a2_ = *(int*)&z; int b2 = o2 ^ ((a2_ ^ o2) & m); p2[0] = *(float*)&b0; p2[1] = *(float*)&b1; p2[2] = *(float*)&b2; 
             }
         }
     }
 
-    public unsafe struct StopAnd : ILoopKernel
+    public unsafe struct TurnMask : ILoopKernel
     {
         public void Rows([NoAlias] float* p1, [NoAlias] float* p2, int count)
         {
             int zero = (int)((ulong)p1 & 3); float u0 = 1.6f, dt = 0.0001f; int n_ = count; 
             for (int row = 0; row < n_; row++, p1 += 3, p2 += 3)
             {
-                float y = p1[1]; int m = y < u0 ? 0 : -1; m ^= zero; int* q = (int*)p2; int v0 = q[0], v1 = q[1], v2 = q[2]; q[0] = v0 & m; q[1] = v1 & m; q[2] = v2 & m;
+                float x0 = p1[0], x1 = p1[1], x2 = p1[2], v0 = p2[0], v1 = p2[1], v2 = p2[2]; float d = x0 * v0 + x1 * v1 + x2 * v2; bool c = d > 3f; float m0 = -v0, m1 = -v1, m2 = -v2; int m = c ? -1 : 0; m ^= zero; int o0 = *(int*)&v0, a0_ = *(int*)&m0; int b0 = o0 ^ ((a0_ ^ o0) & m); int o1 = *(int*)&v1, a1_ = *(int*)&m1; int b1 = o1 ^ ((a1_ ^ o1) & m); int o2 = *(int*)&v2, a2_ = *(int*)&m2; int b2 = o2 ^ ((a2_ ^ o2) & m); p2[0] = *(float*)&b0; p2[1] = *(float*)&b1; p2[2] = *(float*)&b2; 
             }
         }
     }
 
-    public unsafe struct TurnNow : ILoopKernel
-    {
-        public void Rows([NoAlias] float* p1, [NoAlias] float* p2, int count)
-        {
-            int zero = (int)((ulong)p1 & 3); float u0 = 1.6f, dt = 0.0001f; int n_ = count; 
-            for (int row = 0; row < n_; row++, p1 += 3, p2 += 3)
-            {
-                float x0 = p1[0], x1 = p1[1], x2 = p1[2], v0 = p2[0], v1 = p2[1], v2 = p2[2]; float d = x0 * v0 + x1 * v1 + x2 * v2; bool c = d > 3f; float m0 = -v0, m1 = -v1, m2 = -v2; float r0 = c ? m0 : v0; float r1 = c ? m1 : v1; float r2 = c ? m2 : v2; p2[0] = r0; p2[1] = r1; p2[2] = r2;
-            }
-        }
-    }
-
-    public unsafe struct TurnHide : ILoopKernel
-    {
-        public void Rows([NoAlias] float* p1, [NoAlias] float* p2, int count)
-        {
-            int zero = (int)((ulong)p1 & 3); float u0 = 1.6f, dt = 0.0001f; int n_ = count; 
-            for (int row = 0; row < n_; row++, p1 += 3, p2 += 3)
-            {
-                float x0 = p1[0], x1 = p1[1], x2 = p1[2], v0 = p2[0], v1 = p2[1], v2 = p2[2]; float d = x0 * v0 + x1 * v1 + x2 * v2; bool c = d > 3f; float m0 = -v0, m1 = -v1, m2 = -v2; float r0 = c ? m0 : v0; float r1 = c ? m1 : v1; float r2 = c ? m2 : v2; int b0 = *(int*)&r0 ^ zero; int b1 = *(int*)&r1 ^ zero; int b2 = *(int*)&r2 ^ zero; p2[0] = *(float*)&b0; p2[1] = *(float*)&b1; p2[2] = *(float*)&b2; 
-            }
-        }
-    }
-
-    public unsafe struct FadeNow : ILoopKernel
+    public unsafe struct FadeMask : ILoopKernel
     {
         public void Rows([NoAlias] float* p1, [NoAlias] float* p2, int count)
         {
             int zero = (int)((ulong)p1 & 3); float u0 = 1.6f, dt = 0.0001f; int n_ = count * 3 / 4; 
             for (int row = 0; row < n_; row++, p1 += 4, p2 += 1)
             {
-                float a0 = p1[0], a1 = p1[1], a2 = p1[2], a3 = p1[3]; float h = p2[0]; bool c = h < u0; float r3 = c ? h : a3; p1[0] = a0; p1[1] = a1; p1[2] = a2; p1[3] = r3;
+                float a3 = p1[3]; float h = p2[0]; bool c = h < u0; int m = c ? -1 : 0; m ^= zero; int o0 = *(int*)&a3, a0_ = *(int*)&h; int b0 = o0 ^ ((a0_ ^ o0) & m); p1[3] = *(float*)&b0; 
             }
         }
     }
 
-    public unsafe struct FadeHide : ILoopKernel
-    {
-        public void Rows([NoAlias] float* p1, [NoAlias] float* p2, int count)
-        {
-            int zero = (int)((ulong)p1 & 3); float u0 = 1.6f, dt = 0.0001f; int n_ = count * 3 / 4; 
-            for (int row = 0; row < n_; row++, p1 += 4, p2 += 1)
-            {
-                float a0 = p1[0], a1 = p1[1], a2 = p1[2], a3 = p1[3]; float h = p2[0]; bool c = h < u0; float r3 = c ? h : a3; p1[0] = a0; p1[1] = a1; p1[2] = a2; int b3 = *(int*)&r3 ^ zero; p1[3] = *(float*)&b3; 
-            }
-        }
-    }
-
-    public unsafe struct FadeHideAll : ILoopKernel
-    {
-        public void Rows([NoAlias] float* p1, [NoAlias] float* p2, int count)
-        {
-            int zero = (int)((ulong)p1 & 3); float u0 = 1.6f, dt = 0.0001f; int n_ = count * 3 / 4; 
-            for (int row = 0; row < n_; row++, p1 += 4, p2 += 1)
-            {
-                float a0 = p1[0], a1 = p1[1], a2 = p1[2], a3 = p1[3]; float h = p2[0]; bool c = h < u0; float r3 = c ? h : a3; int b0 = *(int*)&a0 ^ zero; int b1 = *(int*)&a1 ^ zero; int b2 = *(int*)&a2 ^ zero; int b3 = *(int*)&r3 ^ zero; p1[0] = *(float*)&b0; p1[1] = *(float*)&b1; p1[2] = *(float*)&b2; p1[3] = *(float*)&b3; 
-            }
-        }
-    }
-
-    public unsafe struct FadeOnly : ILoopKernel
-    {
-        public void Rows([NoAlias] float* p1, [NoAlias] float* p2, int count)
-        {
-            int zero = (int)((ulong)p1 & 3); float u0 = 1.6f, dt = 0.0001f; int n_ = count * 3 / 4; 
-            for (int row = 0; row < n_; row++, p1 += 4, p2 += 1)
-            {
-                float a3 = p1[3]; float h = p2[0]; bool c = h < u0; float r3 = c ? h : a3; int b3 = *(int*)&r3 ^ zero; p1[3] = *(float*)&b3; 
-            }
-        }
-    }
-
-    public unsafe struct HeightNow : ILoopKernel
+    public unsafe struct DamageNow : ILoopKernel
     {
         public void Rows([NoAlias] float* p1, [NoAlias] float* p2, int count)
         {
             int zero = (int)((ulong)p1 & 3); float u0 = 1.6f, dt = 0.0001f; int n_ = count; 
             for (int row = 0; row < n_; row++, p1 += 3, p2 += 1)
             {
-                float a0 = p1[0], a2 = p1[2]; float h = p2[0]; p1[0] = a0; p1[1] = h; p1[2] = a2;
+                float n1 = p1[1]; bool c = n1 < u0; float n5 = p2[0]; float n6 = n5 - dt; float r = c ? n6 : n5; int b1 = *(int*)&r ^ zero; p2[0] = *(float*)&b1; 
             }
         }
     }
 
-    public unsafe struct HeightHideAll : ILoopKernel
+    public unsafe struct DamageMask : ILoopKernel
     {
         public void Rows([NoAlias] float* p1, [NoAlias] float* p2, int count)
         {
             int zero = (int)((ulong)p1 & 3); float u0 = 1.6f, dt = 0.0001f; int n_ = count; 
             for (int row = 0; row < n_; row++, p1 += 3, p2 += 1)
             {
-                float a0 = p1[0], a2 = p1[2]; float h = p2[0]; int b0 = *(int*)&a0 ^ zero; int b1 = *(int*)&h ^ zero; int b2 = *(int*)&a2 ^ zero; p1[0] = *(float*)&b0; p1[1] = *(float*)&b1; p1[2] = *(float*)&b2; 
+                float n1 = p1[1]; bool c = n1 < u0; float n5 = p2[0]; float n6 = n5 - dt; int m = c ? -1 : 0; m ^= zero; int o0 = *(int*)&n5, a0_ = *(int*)&n6; int b0 = o0 ^ ((a0_ ^ o0) & m); p2[0] = *(float*)&b0; 
+            }
+        }
+    }
+
+    public unsafe struct SeekNow : ILoopKernel
+    {
+        public void Rows([NoAlias] float* p1, [NoAlias] float* p2, int count)
+        {
+            int zero = (int)((ulong)p1 & 3); float u0 = 1.6f, dt = 0.0001f; int n_ = count; float t0 = 3f, t1 = 2f, t2 = 1f;
+            for (int row = 0; row < n_; row++, p1 += 3, p2 += 3)
+            {
+                float x0 = p1[0], x1 = p1[1], x2 = p1[2]; float d0 = t0 - x0, d1 = t1 - x1, d2 = t2 - x2; float len = math.sqrt(d0 * d0 + d1 * d1 + d2 * d2); bool c = len > 0.5f; float q0 = d0 / len, q1 = d1 / len, q2 = d2 / len; float n0 = x0 + q0 * dt, n1 = x1 + q1 * dt, n2 = x2 + q2 * dt; p1[0] = c ? n0 : t0; p1[1] = c ? n1 : t1; p1[2] = c ? n2 : t2;
+            }
+        }
+    }
+
+    public unsafe struct SeekMask : ILoopKernel
+    {
+        public void Rows([NoAlias] float* p1, [NoAlias] float* p2, int count)
+        {
+            int zero = (int)((ulong)p1 & 3); float u0 = 1.6f, dt = 0.0001f; int n_ = count; float t0 = 3f, t1 = 2f, t2 = 1f;
+            for (int row = 0; row < n_; row++, p1 += 3, p2 += 3)
+            {
+                float x0 = p1[0], x1 = p1[1], x2 = p1[2]; float d0 = t0 - x0, d1 = t1 - x1, d2 = t2 - x2; float len = math.sqrt(d0 * d0 + d1 * d1 + d2 * d2); bool c = len > 0.5f; float q0 = d0 / len, q1 = d1 / len, q2 = d2 / len; float n0 = x0 + q0 * dt, n1 = x1 + q1 * dt, n2 = x2 + q2 * dt; int m = c ? -1 : 0; m ^= zero; int o0 = *(int*)&t0, a0_ = *(int*)&n0; int b0 = o0 ^ ((a0_ ^ o0) & m); int o1 = *(int*)&t1, a1_ = *(int*)&n1; int b1 = o1 ^ ((a1_ ^ o1) & m); int o2 = *(int*)&t2, a2_ = *(int*)&n2; int b2 = o2 ^ ((a2_ ^ o2) & m); p1[0] = *(float*)&b0; p1[1] = *(float*)&b1; p1[2] = *(float*)&b2; 
+            }
+        }
+    }
+
+    public unsafe struct BounceNow : ILoopKernel
+    {
+        public void Rows([NoAlias] float* p1, [NoAlias] float* p2, int count)
+        {
+            int zero = (int)((ulong)p1 & 3); float u0 = 1.6f, dt = 0.0001f, g = 9.81f * 0.0001f;  int done = count & ~7;
+            for (int row = 0; row < done; row += 8, p1 += 24, p2 += 24)
+            for (int i = 0; i < 24; i++)
+            {
+                bool at = ((0x492492u >> i) & 1) != 0; float n0 = p1[i]; bool n1 = n0 < u0; float n2 = p2[i]; float n3 = -n2; bool c = at & n1; float r = c ? n3 : n2; int b0 = *(int*)&r ^ zero; p2[i] = *(float*)&b0; 
+            }
+        }
+    }
+
+    public unsafe struct BounceMask : ILoopKernel
+    {
+        public void Rows([NoAlias] float* p1, [NoAlias] float* p2, int count)
+        {
+            int zero = (int)((ulong)p1 & 3); float u0 = 1.6f, dt = 0.0001f, g = 9.81f * 0.0001f;  int done = count & ~7;
+            for (int row = 0; row < done; row += 8, p1 += 24, p2 += 24)
+            for (int i = 0; i < 24; i++)
+            {
+                bool at = ((0x492492u >> i) & 1) != 0; float n0 = p1[i]; bool n1 = n0 < u0; float n2 = p2[i]; float n3 = -n2; bool c = at & n1; int m = c ? -1 : 0; m ^= zero; int o0 = *(int*)&n2, a0_ = *(int*)&n3; int b0 = o0 ^ ((a0_ ^ o0) & m); p2[i] = *(float*)&b0; 
+            }
+        }
+    }
+
+    public unsafe struct BounceMaskIn : ILoopKernel
+    {
+        public void Rows([NoAlias] float* p1, [NoAlias] float* p2, int count)
+        {
+            int zero = (int)((ulong)p1 & 3); float u0 = 1.6f, dt = 0.0001f, g = 9.81f * 0.0001f;  int done = count & ~7;
+            for (int row = 0; row < done; row += 8, p1 += 24, p2 += 24)
+            for (int i = 0; i < 24; i++)
+            {
+                bool at = ((0x492492u >> i) & 1) != 0; float n0 = p1[i]; bool c = n0 < u0; float n2 = p2[i]; float n3 = -n2; int m = c ? -1 : 0; m &= at ? -1 : 0; m ^= zero; int o0 = *(int*)&n2, a0_ = *(int*)&n3; int b0 = o0 ^ ((a0_ ^ o0) & m); p2[i] = *(float*)&b0; 
+            }
+        }
+    }
+
+    public unsafe struct GravityNow : ILoopKernel
+    {
+        public void Rows([NoAlias] float* p1, [NoAlias] float* p2, int count)
+        {
+            int zero = (int)((ulong)p1 & 3); float u0 = 1.6f, dt = 0.0001f, g = 9.81f * 0.0001f;  int done = count & ~7;
+            for (int row = 0; row < done; row += 8, p1 += 24, p2 += 24)
+            for (int i = 0; i < 24; i++)
+            {
+                bool at = ((0x492492u >> i) & 1) != 0; float n0 = p1[i]; float n2 = p2[i]; float v = at ? n2 - g : n2 - 0f * dt; float p = n0 + v * dt; bool low = p < 0f; p1[i] = at & low ? 0f : p; float r = at ? (low ? -v * 0.5f : v) : v; p2[i] = r;
+            }
+        }
+    }
+
+    public unsafe struct GravityMask : ILoopKernel
+    {
+        public void Rows([NoAlias] float* p1, [NoAlias] float* p2, int count)
+        {
+            int zero = (int)((ulong)p1 & 3); float u0 = 1.6f, dt = 0.0001f, g = 9.81f * 0.0001f;  int done = count & ~7;
+            for (int row = 0; row < done; row += 8, p1 += 24, p2 += 24)
+            for (int i = 0; i < 24; i++)
+            {
+                bool at = ((0x492492u >> i) & 1) != 0; float n0 = p1[i]; float n2 = p2[i]; float v = at ? n2 - g : n2 - 0f * dt; float p = n0 + v * dt; bool low = p < 0f; float z = 0f, h = -v * 0.5f; bool c = at & low; int m = c ? -1 : 0; m ^= zero; int o0 = *(int*)&p, a0_ = *(int*)&z; int b0 = o0 ^ ((a0_ ^ o0) & m); int o1 = *(int*)&v, a1_ = *(int*)&h; int b1 = o1 ^ ((a1_ ^ o1) & m); p1[i] = *(float*)&b0; p2[i] = *(float*)&b1; 
+            }
+        }
+    }
+
+    public unsafe struct FloorNow : ILoopKernel
+    {
+        public void Rows([NoAlias] float* p1, [NoAlias] float* p2, int count)
+        {
+            int zero = (int)((ulong)p1 & 3); float u0 = 1.6f, z = 1.7f;
+            for (int i = 0; i < count * 3; i++)
+            {
+                float n = p1[i]; bool c = n < u0; float r = c ? z : n; int b0 = *(int*)&r ^ zero; p1[i] = *(float*)&b0; 
+            }
+        }
+    }
+
+    public unsafe struct FloorMask : ILoopKernel
+    {
+        public void Rows([NoAlias] float* p1, [NoAlias] float* p2, int count)
+        {
+            int zero = (int)((ulong)p1 & 3); float u0 = 1.6f, z = 1.7f;
+            for (int i = 0; i < count * 3; i++)
+            {
+                float n = p1[i]; bool c = n < u0; int m = c ? -1 : 0; m ^= zero; int o0 = *(int*)&n, a0_ = *(int*)&z; int b0 = o0 ^ ((a0_ ^ o0) & m); p1[i] = *(float*)&b0; 
             }
         }
     }
@@ -279,24 +258,22 @@ namespace Studio.Frent.Probe
             Debug.Log("FRENT_PROBE loop kernels where=" + where + " columns=kernel entities best/median ns per entity, 582 rows in every 16 KiB chunk");
             foreach (int chunks in new[] { 17 })
             {
-                Measure<FlagNow>(chunks);
-                Measure<FlagPlain>(chunks);
-                Measure<FlagHideNew>(chunks);
-                Measure<FlagHideBoth>(chunks);
-                Measure<FlagHideOld>(chunks);
-                Measure<FlagAll>(chunks);
                 Measure<FlagMask>(chunks);
-                Measure<StopNow>(chunks);
-                Measure<StopHide>(chunks);
-                Measure<StopAnd>(chunks);
-                Measure<TurnNow>(chunks);
-                Measure<TurnHide>(chunks);
-                Measure<FadeNow>(chunks);
-                Measure<FadeHide>(chunks);
-                Measure<FadeHideAll>(chunks);
-                Measure<FadeOnly>(chunks);
-                Measure<HeightNow>(chunks);
-                Measure<HeightHideAll>(chunks);
+                Measure<StopMask>(chunks);
+                Measure<StopMaskPlain>(chunks);
+                Measure<TurnMask>(chunks);
+                Measure<FadeMask>(chunks);
+                Measure<DamageNow>(chunks);
+                Measure<DamageMask>(chunks);
+                Measure<SeekNow>(chunks);
+                Measure<SeekMask>(chunks);
+                Measure<BounceNow>(chunks);
+                Measure<BounceMask>(chunks);
+                Measure<BounceMaskIn>(chunks);
+                Measure<GravityNow>(chunks);
+                Measure<GravityMask>(chunks);
+                Measure<FloorNow>(chunks);
+                Measure<FloorMask>(chunks);
             }
         }
 
