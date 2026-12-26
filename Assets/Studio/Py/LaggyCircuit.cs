@@ -90,7 +90,7 @@ namespace Studio.PyDemo
             var course = art.Course;
             float radius = course.Radius;
             float half = course.RoadWidth / 2;
-            Add(drum, Vector3.down * 0.17f, new Vector3(radius * 6, 0.15f, radius * 6), art.Grass);
+            Add(cube, Vector3.down * 0.19f, new Vector3(radius * 6, 0.3f, radius * 6), art.Grass);
             for (int i = 0; i < RaceCourse.Sectors; i++)
             {
                 float yaw = (i + 0.5f) * 360 / RaceCourse.Sectors;
@@ -175,8 +175,13 @@ namespace Studio.PyDemo
             Add(ball, new Vector3(0, 1.03f, -0.07f), new Vector3(1.19f, 0.55f, 1.01f), trim);
             Add(cube, new Vector3(0, 1.54f, -0.3f), new Vector3(0.26f, 0.07f, 0.65f), art.Cream);
             if (echo)
+            {
                 for (int side = -1; side <= 1; side += 2)
-                    Add(cube, new Vector3(1.37f * side, -0.51f, 0), new Vector3(0.12f, 0.07f, 4.3f), art.Cream);
+                {
+                    Add(cube, new Vector3(1.37f * side, -0.51f, 0), new Vector3(0.12f, 0.07f, 4.3f), art.Server);
+                    Add(cube, new Vector3(0, -0.51f, 2.15f * side), new Vector3(2.86f, 0.07f, 0.12f), art.Server);
+                }
+            }
             Bake(kart, echo);
             return kart;
         }

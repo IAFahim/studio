@@ -92,6 +92,7 @@ namespace Studio.PyDemo
 
         public void SetNetwork(int milliseconds, int percent)
         {
+            if (DelayMs == milliseconds && LossPercent == percent) return;
             DelayMs = Mathf.Clamp(milliseconds, 0, 300);
             LossPercent = Mathf.Clamp(percent, 0, 30);
             Labels();
@@ -119,10 +120,14 @@ namespace Studio.PyDemo
         void Update()
         {
             if (Run == null) return;
-            if (restart.WasPressedThisFrame()) Restart();
+            if (restart.WasPressedThisFrame())
+            {
+                Restart();
+                return;
+            }
             if (prediction.WasPressedThisFrame()) Run.Predict = !Run.Predict;
             if (delay.WasPressedThisFrame()) SetNetwork(DelayMs == 0 ? 300 : 0, LossPercent);
-            if (Settings.ShowHud) Pointer();
+            if (Settings.ShowHud && Scale > 0) Pointer();
             var stick = move.ReadValue<Vector2>();
             if (stick.y > 0) racing = true;
             if (racing && !Run.Finished)
@@ -152,7 +157,9 @@ namespace Studio.PyDemo
             network = $"Server gap   {Run.Gap:0.0} m     Lost   {Run.Lost}";
             delayValue = $"Delay     {DelayMs} ms each way";
             lossValue = $"Loss     {LossPercent}%";
-            error = $"Correction    {Run.Correction * 100:0.0} cm";
+            float peak = 0;
+            for (int i = 0; i < graph.Length; i++) peak = Mathf.Max(peak, graph[i]);
+            error = $"Peak correction    {peak * 100:0.0} cm";
             result = $"{(Run.Place == 1 ? "FIRST" : "SECOND")}     {Run.FinishTick * LaggyRace.Delta:0.00} s      R   Race again";
         }
 
@@ -179,7 +186,7 @@ namespace Studio.PyDemo
 
         void OnGUI()
         {
-            if (Run == null || !Settings.ShowHud || Event.current.type != EventType.Repaint) return;
+            if (Run == null || !Settings.ShowHud || Scale <= 0 || Event.current.type != EventType.Repaint) return;
             type ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
             var previous = GUI.matrix;
             var color = GUI.color;

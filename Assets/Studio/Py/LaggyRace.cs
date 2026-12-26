@@ -27,10 +27,10 @@ namespace Studio.PyDemo
             LookAhead >= 5 && LookAhead <= 12 && SteeringGain >= 1 && SteeringGain <= 3 &&
             JitterTicks >= 0 && JitterTicks <= 4 && Seed > 0;
 
-        public static V3 Point(float radius, float angle) =>
+        static V3 Point(float radius, float angle) =>
             new V3(-radius * MathF.Cos(angle), 0, radius * MathF.Sin(angle));
 
-        public Gate[] Gates()
+        internal Gate[] Gates()
         {
             var gates = new Gate[12];
             for (int i = 0; i < gates.Length; i++)
@@ -42,7 +42,7 @@ namespace Studio.PyDemo
             return gates;
         }
 
-        public VehicleInput Drive(Pose pose, float lane, float pedal, float speed)
+        internal VehicleInput Drive(Pose pose, float lane, float pedal, float speed)
         {
             float angle = MathF.Atan2(pose.pos.z, -pose.pos.x);
             float safeWidth = RoadWidth / 2 - Math.Clamp((speed - 7) * 0.33f, -1, RoadWidth / 3);
@@ -63,7 +63,7 @@ namespace Studio.PyDemo
 
         public const int Sectors = 96;
 
-        public unsafe VehicleSim Build()
+        internal unsafe VehicleSim Build()
         {
             var world = World.Create(18);
             var sim = default(VehicleSim);
@@ -150,6 +150,8 @@ namespace Studio.PyDemo
         NetLink downstream;
         Buf<byte> packet;
         public bool Predict = true;
+        public bool HasStorage => packet.IsCreated || upstream.IsCreated || downstream.IsCreated ||
+            client.Sim.BodyIds.IsCreated || server.Sim.BodyIds.IsCreated;
         public bool Disposed { get; private set; }
         public long Tick => server.Tick;
         public long PredictedTick => client.Tick;
@@ -164,12 +166,25 @@ namespace Studio.PyDemo
         public bool Finished => Race.Finished(progress[0], Laps);
         public long FinishTick => Finished ? progress[0].LastTick : 0;
         public Pose Ghost => server.Sim.CarPose(0);
-        public Pose Player => Predict ? client.Rendered : Confirmed;
+        public Pose Player => Predict ? Predicted : Confirmed;
         public Pose Confirmed { get; private set; }
         public Pose Rival { get; private set; }
         public float Gap => M.Distance(Player.pos, Ghost.pos);
         public float Correction { get; private set; }
-        public float Grip => server.Sim.Contacts.Ptr[0].Grip;
+        public float Grip
+        {
+            get
+            {
+                float grip = 1;
+                for (int wheel = 0; wheel < VehiclePresets.CarWheelCount; wheel++)
+                    grip = Math.Min(grip, server.Sim.Contacts.Ptr[wheel].Grip);
+                return grip;
+            }
+        }
+        public float Steer => server.Sim.Inputs.Ptr[0].Steering;
+        public float Brake => server.Sim.Inputs.Ptr[0].Brake;
+        public float Throttle => server.Sim.Inputs.Ptr[0].Throttle;
+        public Pose Predicted => client.Rendered;
         public float Speed => server.Sim.Telemetry.Ptr[0].RelativeForwardSpeed;
         public ulong ServerDigest => server.Sim.Digest();
         public ulong ClientDigest => client.Sim.Digest();
@@ -257,6 +272,10 @@ namespace Studio.PyDemo
             packet.Dispose();
             client.Dispose();
             server.Dispose();
+            server = default;
+            client = default;
+            upstream = downstream = default;
+            packet = default;
         }
     }
 }
