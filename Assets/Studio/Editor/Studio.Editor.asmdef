@@ -1,32 +1,7 @@
 {
-  "name": "Studio.Editor",
-  "rootNamespace": "Studio.Editor",
-  "references": [
-    "Studio.Showcase",
-    "Studio.AnimationLab.Editor",
-    "Studio.MotionMatching.Editor",
-    "Studio.PyDemo",
-    "Studio.InputLab",
-    "Inp",
-    "Inp.Unity",
-    "Inp.Unity.Editor",
-    "Py.Timeline.Editor",
-    "Bond.Unity.SvLego",
-    "Gi.Entities.Authoring",
-    "Tl.Unity.UI",
-    "Tl.Unity.Tracks.Editor",
-    "Unity.Scenes",
-    "Unity.InputSystem"
-  ],
-  "includePlatforms": [
-    "Editor"
-  ],
-  "excludePlatforms": [],
-  "allowUnsafeCode": false,
-  "overrideReferences": false,
-  "precompiledReferences": [],
-  "autoReferenced": false,
-  "defineConstraints": [],
-  "versionDefines": [],
-  "noEngineReferences": false
+    "name": "Studio.Editor",
+    "rootNamespace": "Studio.Editor",
+    "references": ["Studio.Frent.Probe"],
+    "includePlatforms": ["Editor"],
+    "autoReferenced": true
 }

@@ -1,7 +1,0 @@
-{
-  "name": "Py.Timeline",
-  "rootNamespace": "Py.Timeline",
-  "references": ["Py", "Py.Character", "Tl.Core", "Tl.Unity", "Unity.Burst", "Unity.Collections", "Unity.Entities"],
-  "allowUnsafeCode": true,
-  "autoReferenced": true
-}

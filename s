@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)" || exit 1
-LIBS="tl tl.unity tl.unity.ui sv grid-influence sa-motion com.sa.unity sa-inbetween bond py inp humanoid-clips needle-cs"
+LIBS="frent"
 OUT="${STUDIO_LOG_DIR:-$ROOT/Logs/s}"
 
 ok() { printf 'ok  %s\n' "$*"; }
@@ -552,17 +552,51 @@ graphics() {
 }
 
 ci_batch() {
+  local exe=$1 failed=0 package="$ROOT/libs/frent/Frent.Unity/com.frent.native" plugins backend
   OUT=$(mktemp -d "$OUT/ci.XXXXXX") || return 1
   printf 'Unity gate logs: %s\n' "$OUT"
-  compile_batch "$1" || return 1
-  if [ -n "${S_TEST_FILTER:-}${S_TEST_PLATFORM:-}" ]; then
-    run_tests "$1" "$OUT"
-  else
-    build_demos "$1" && check_sample_sources || return 1
-    compile_scripts "$1" "$OUT/after-demos.log" "After demo generation" || return 1
-    ok "generated demo scripts compiled"
-    run_tests "$1" "$OUT" 1
+  plugins="$package/Runtime/Plugins"
+  if [ -f "$ROOT/eng/frent/Frent.Native.dll" ]; then cp "$ROOT/eng/frent/Frent.Native.dll" "$plugins/" || return 1; fi
+  mkdir -p "$ROOT/Assets/Studio/FrentSamples" && cp -R "$package/Samples~/." "$ROOT/Assets/Studio/FrentSamples/" || return 1
+  compile_batch "$exe" || return 1
+  if [ -n "${S_TEST_FILTER:-}${S_TEST_PLATFORM:-}" ]; then run_tests "$exe" "$OUT"; return; fi
+  run_tests "$exe" "$OUT" || failed=1
+  frent_failures "$OUT"
+  for backend in IL2CPP CoreCLR; do frent_player "$exe" "$backend" || failed=1; done
+  return "$failed"
+}
+
+frent_failures() {
+  python3 - "$1" <<'PY'
+import sys, glob
+from xml.etree import ElementTree
+for path in sorted(glob.glob(sys.argv[1] + "/*Mode.xml")):
+    for case in ElementTree.parse(path).iter("test-case"):
+        if case.get("result") in ("Failed", "Skipped", "Inconclusive"):
+            text = case.findtext("failure/message") or case.findtext("reason/message") or ""
+            print("    %s %s: %s" % (case.get("result"), case.get("fullname"), " | ".join(text.strip().splitlines())[:900]))
+PY
+}
+
+frent_player() {
+  local exe=$1 backend=$2 log="$OUT/player-build-$2.log" run="$OUT/player-$2.log" player="$ROOT/Builds/Frent/$2/Frent.x86_64" code
+  windows && player="${player%.x86_64}.exe"
+  batch "$exe" -quit -executeMethod Studio.Editor.FrentPlayer.Build -frentBackend "$backend" -logFile "$log"
+  code=$?
+  if [ "$code" != 0 ] || [ ! -f "$player" ]; then
+    bad "$backend player: build failed (exit $code, log: $log)"
+    grep -E 'error|FRENT_BUILD|Exception' "$log" | sort | uniq -c | sort -rn | head -40
+    return 1
   fi
+  grep -E 'FRENT_BUILD|[Bb]urst error|error BC' "$log" | sort -u | head -20
+  timeout --kill-after=10s 180 "$player" -batchmode -nographics -logFile "$run"
+  code=$?
+  grep -E 'FRENT_PROBE|Exception|Crash|SIGSEGV' "$run" | head -80
+  if [ "$code" != 0 ] || ! grep -q 'FRENT_PROBE done' "$run" || grep -q 'FRENT_PROBE FAIL' "$run"; then
+    bad "$backend player: failed (exit $code, log: $run)"
+    return 1
+  fi
+  ok "$backend player: every probe passed (log: $run)"
 }
 
 demos() { with_batch_editor demos_batch; }

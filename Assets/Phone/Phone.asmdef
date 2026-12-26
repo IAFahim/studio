@@ -1,5 +1,0 @@
-{
-  "name": "Phone",
-  "references": ["Studio.AnimationLab", "Unity.RenderPipelines.Universal.Runtime", "Unity.Entities", "Bond.Unity.SvLego"],
-  "autoReferenced": true
-}
