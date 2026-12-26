@@ -192,6 +192,7 @@ You don't have to press Play for these. Click **Build and open** on the card and
 </tr>
 <tr>
 <td valign="top" width="50%"><img src="https://github.com/IAFahim/studio/releases/download/media/py-stunt-dummies-v1.png" width="380" alt="A yellow crash dummy flies over the spinning arm towards a red and gold net"><br><b>Stunt Dummies</b><br>Clip the spinning arm and land in the net for a double score.</td>
+<td valign="top" width="50%"><img src="https://github.com/IAFahim/studio/releases/download/media/py-pips-island-v1.png" width="380" alt="Pip approaching the rope from the rocks"><br><b><a href="#pips-island">Pip's Island</a></b><br>Race up a cliff, across the bay and around a moon to reach the flag.</td>
 </tr>
 </table>
 
@@ -471,6 +472,23 @@ Five logs float side by side in the current. Watch the crates bob while the anvi
 4. Press **R** to start again. Hold **D** for the first second to push the stern left. Try **A** on the next run and watch which logs hit the rock.
 
 Stop Play and choose **River settings** on the card. Under **Physics**, set **Current** to `0` and leave the sail down to see the logs float in place. Raise the sail to let the wind do the work. Restore **Current** to `1.5` and raise **Break Impulse** to make the logs harder to split. **Studio > Rebuild Raft Rapids...** keeps your changes in `Assets/Raft Rapids/River Settings.asset`.
+
+<a id="pips-island"></a>
+
+**Walk around the moon** (Pip's Island, **Studio > Build Pip's Island**)
+
+Pip's Island is a timed obstacle course. Press **2** to watch Pip take the whole route, then press **1** to race. The clock starts with your first move. The fastest race stays on screen until you stop Play. **R** takes you back to the last flag and keeps the clock running. **1** starts a fresh race.
+
+1. Hold **D** to run right and climb the vines. Keep moving right for the whole course. **A** takes you back.
+2. At the far edge of the cliff, press and hold **Space**. The sail opens as Pip starts to fall. Release it above the lagoon, just past the little island.
+3. Swim against the right bank and tap **Space** to jump onto the rocks. The red flag saves your place.
+4. Tap **Space** near the tip of the rocks. Press **E** in the air as the hook comes close, then tap **Space** under the hook to let go.
+5. Keep running along the striped wall. Tap **Space** at the last gold stripe to kick off. Pip catches the lip and pulls up while you hold **D**.
+6. Run over the red jump pad. Pip lands upside down. Keep holding **D** to follow the curve of the moon to the flag. The clock stops there.
+
+Stop Play and choose **Island settings** on the card. Under **Course**, **Moves** switches individual py abilities on and off. Clear **Climb** and try the vines again. Turn it back on and change **Climb Speed** from `6` to `2` metres per second to slow the ascent. **Hook X** moves the rope along the course in metres. **Pull** controls gravity on land and on the moon in metres per second squared. The tour replays button presses at fixed times, so restore the original settings to see it finish. **Studio > Rebuild Pip's Island...** keeps your changes in `Assets/Pip's Island/Island Settings.asset`.
+
+[IslandRun.cs](Assets/Studio/Py/IslandRun.cs) sends the player's direction and buttons to py 60 times a second. The moon pulls Pip towards its centre. The direction Pip considers up turns with that pull, so the same button carries him around the moon. [The Play Mode tests](Assets/Studio/Tests/StudioPipsIslandTests.cs) compare two runs tick by tick and check that Pip stays on the surface from touchdown to the flag.
 
 **Lift the heavy crate** (Py Grab, **Studio > Build Py Grab Demo**)
 1. Hold the left mouse button on a crate and drag it. The heavy one slides but won't lift.
@@ -1073,7 +1091,7 @@ The folders directly under `libs/` are real git repositories, and Unity uses the
 | `Assets/Studio/AnimationLab` | Animation Studio. |
 | `Assets/Studio/InputLab` | Input Lab. |
 | `Assets/Studio/MotionMatching` | The Motion Matching Demo. |
-| `Assets/Studio/Py` | Py Demo, Py Grab, Py Surfaces, Stunt Dummies, Smash Yard and Raft Rapids. |
+| `Assets/Studio/Py` | Py Demo, Py Grab, Py Surfaces, Stunt Dummies, Smash Yard, Raft Rapids and Pip's Island. |
 | `Assets/Studio/Editor` | The Studio window, the demo builders and the preview recorder. |
 | `Assets/Phone` | The Android app's launcher. |
 | `Packages/com.iafahim.studio.editor` | The Editor window and interface for [JSON export](docs/export-guide.md). |

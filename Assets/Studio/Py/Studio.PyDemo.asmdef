@@ -3,6 +3,7 @@
   "rootNamespace": "Studio.PyDemo",
   "references": [
     "Py",
+    "Py.Character",
     "Py.Vehicles",
     "Unity.InputSystem"
   ],

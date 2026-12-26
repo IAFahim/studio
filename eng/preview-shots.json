@@ -36,6 +36,10 @@
       {"At": 3.55, "Keys": "R"},
       {"At": 3.75, "Keys": ""}
     ]},
+    {"Preview": "py - Pip's Island", "Width": 1600, "Start": 0.1, "Seconds": 8, "Steps": [
+      {"At": 0, "Keys": "Digit2"},
+      {"At": 0.3, "Keys": ""}
+    ]},
     {"Preview": "py - Raft Rapids", "Width": 1600, "Start": 0.25, "Seconds": 5, "Steps": [
       {"At": 0.35, "Keys": "Space"},
       {"At": 0.65, "Keys": ""}
