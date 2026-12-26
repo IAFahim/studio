@@ -367,14 +367,70 @@
       "scene": "Py Grab",
       "shows": "A soft grab drags crates with a spring that has a force cap.",
       "changes": "Light crates lift and swing toward the pointer. The 150 kg crate is heavier than the 600 N cap, so it stays on the floor.",
-      "tryIt": "Hold the left button on a crate and drag. Open Grab settings, set Max Force and Stiffness to 2,000, then press E and lift the heavy crate."
+      "tryIt": "Hold the left button on a crate and drag. Open Grab settings, set Max Force and Stiffness to 2,000, then press E and lift the heavy crate.",
+      "media": [
+        {
+          "kind": "video",
+          "url": "https://github.com/IAFahim/studio/releases/download/media/py-grab-v1.jpg",
+          "title": "Watch",
+          "seconds": 6,
+          "captions": [
+            {
+              "start": 0,
+              "end": 3.6,
+              "text": "12 kg: it lifts"
+            },
+            {
+              "start": 3.6,
+              "end": 6,
+              "text": "150 kg: it won't"
+            }
+          ]
+        },
+        {
+          "kind": "image",
+          "url": "https://github.com/IAFahim/studio/releases/download/media/py-grab-v1.png",
+          "title": "Still"
+        }
+      ]
     },
     {
       "sample": "Py Surfaces",
       "scene": "Py Surfaces",
       "shows": "One py mesh with ice, mud and grass lanes, where each triangle names its surface.",
       "changes": "Crates and cars start at the same speed. Wood slides far on ice and stops quickly in mud. Rubber on ice uses a pair override, so it stops fast. The cars brake worst on ice because their tyres keep less grip there.",
-      "tryIt": "Press Space to launch everything again. Open Surface settings, delete the Ice and Rubber entry under Pairs, then press Space: the rubber crate slides on the ice as well."
+      "tryIt": "Press Space to launch everything again. Open Surface settings, delete the Ice and Rubber entry under Pairs, then press Space: the rubber crate slides on the ice as well.",
+      "media": [
+        {
+          "kind": "video",
+          "url": "https://github.com/IAFahim/studio/releases/download/media/py-surfaces-v1.jpg",
+          "title": "Watch",
+          "seconds": 4,
+          "captions": [
+            {
+              "start": 0,
+              "end": 1,
+              "text": "Crates and cars start at 8 m/s."
+            },
+            {
+              "start": 1,
+              "end": 2.4,
+              "text": "Wood stops first in mud, then on grass."
+            },
+            {
+              "start": 2.4,
+              "end": 4,
+              "text": "On ice, wood and cars slide farthest."
+            }
+          ],
+          "captionAtTop": true
+        },
+        {
+          "kind": "image",
+          "url": "https://github.com/IAFahim/studio/releases/download/media/py-surfaces-v1.png",
+          "title": "Still"
+        }
+      ]
     },
     {
       "sample": "Bond Timeline Unit",
@@ -535,7 +591,37 @@
       "scene": "ElementsPlayground",
       "shows": "Fire, frost, water and charge as bond rules over sv, Gi fields and py bodies, all on the fixed tick.",
       "changes": "A torch lights the field and the crate downwind burns before the closer one upwind. The fire thaws the frosty crate, and a strike charges the fence posts and the wet pond tiles.",
-      "tryIt": "Press Play and watch the fire spread from the torch, then the strike reach the fence and the pond. The elements guide in bond's docs explains each tuning value."
+      "tryIt": "Press Play and watch the fire spread from the torch, then the strike reach the fence and the pond. The elements guide in bond's docs explains each tuning value.",
+      "media": [
+        {
+          "kind": "video",
+          "url": "https://github.com/IAFahim/studio/releases/download/media/elements-playground-v1.jpg",
+          "title": "Watch",
+          "seconds": 8.6,
+          "captions": [
+            {
+              "start": 0,
+              "end": 3,
+              "text": "Fire follows the wind"
+            },
+            {
+              "start": 3,
+              "end": 6.88,
+              "text": "Wet things don't burn"
+            },
+            {
+              "start": 6.88,
+              "end": 8.6,
+              "text": "The fence carries the shock to the pond."
+            }
+          ]
+        },
+        {
+          "kind": "image",
+          "url": "https://github.com/IAFahim/studio/releases/download/media/elements-playground-v1.png",
+          "title": "Still"
+        }
+      ]
     },
     {
       "sample": "Motion Matching Demo",
