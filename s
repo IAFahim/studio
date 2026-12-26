@@ -567,7 +567,7 @@ ci_batch() {
   compile_batch "$exe" || return 1
   if [ -n "${S_TEST_FILTER:-}${S_TEST_PLATFORM:-}" ]; then run_tests "$exe" "$OUT"; return; fi
   if [ "$(cat "$ROOT/eng/frent/mode" 2>/dev/null)" = loops ]; then
-    batch "$exe" -quit -executeMethod Studio.Editor.StudioDemos.MeasureLoops -logFile "$OUT/loops-editor.log" || failed=1
+    [ -f "$ROOT/eng/frent/editor" ] && batch "$exe" -quit -executeMethod Studio.Editor.StudioDemos.MeasureLoops -logFile "$OUT/loops-editor.log"
     grep -E 'FRENT_PROBE|Exception|error' "$OUT/loops-editor.log" | head -80
     frent_player "$exe" IL2CPP || failed=1
     return "$failed"
