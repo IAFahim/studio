@@ -200,6 +200,7 @@ You don't have to press Play for these. Click **Build and open** on the card and
 </tr>
 <tr>
 <td valign="top" width="50%"><img src="https://github.com/IAFahim/studio/releases/download/media/py-pinball-v1.png" width="380" alt="A silver ball between pink and gold bumpers above two flippers on a midnight blue pinball table"><br><b>Pinball</b><br>Light all three bumpers and catch the ball with the left flipper.</td>
+<td valign="top" width="50%"><a href="#stampede"><img src="https://github.com/IAFahim/studio/releases/download/media/py-stampede-v1.png" width="380" alt="Thousands of colourful Pips chasing an ice cream truck up the park steps"></a><br><b><a href="#stampede">Stampede</a></b><br>Lead 5,000 Pips through the park and make the whole crowd jump.</td>
 </tr>
 </table>
 
@@ -494,6 +495,18 @@ Stop Play and choose **Pinball settings** on the card. Under **Rules**, lower **
 4. Press **R** to rebuild the yard. Press **1** to pick the boulder again.
 
 To change how the walls break, stop Play and choose **Yard settings** on the card. Under **Physics**, raise **Threshold** from `300` to `30000` and aim at the same bullseye. The wall can now withstand the boulder. **Studio > Rebuild Smash Yard...** keeps the settings in `Assets/Smash Yard/Yard Settings.asset`.
+
+<a id="stampede"></a>
+
+**Lead the crowd** (Stampede, **Studio > Build Stampede**)
+
+Press **Play** and watch the camera pull back from the ice cream truck. Each little runner is a Pip with a body in py. Watch the front row leap over the log on the left, push the bench across the path and run up the steps.
+
+1. Drag the truck back down the steps. Lead the crowd along the mint wall on the right. Press **J** to make every Pip on the ground jump.
+2. Drag the slider and release it to start a new chase with 100 to 10,000 Pips.
+3. Press **L** and watch **ms / step**. This is the average time for 15 physics steps, in milliseconds per step. Pips at least 30 metres from the truck take turns every other step. At 60 metres they move every fourth step. Press **L** again to update everyone on every step.
+
+To compare timings from the same starting positions, start Play twice with the same crowd size and press **L** at the start of the second run. For a closer look, stop Play and choose **Park settings** on the card. Under **Park**, set **Fans** to `100` or change **Near** and **Far** in metres. **Workers** divides the crowd into groups. Unity jobs move those groups in parallel, then py applies pushes in Pip order. **Studio > Rebuild Stampede...** keeps `Assets/Stampede/Park Settings.asset`.
 
 **Sail through the canyon** (Raft Rapids, **Studio > Build Raft Rapids**)
 
@@ -1127,7 +1140,7 @@ The folders directly under `libs/` are real git repositories, and Unity uses the
 | `Assets/Studio/AnimationLab` | Animation Studio. |
 | `Assets/Studio/InputLab` | Input Lab. |
 | `Assets/Studio/MotionMatching` | The Motion Matching Demo. |
-| `Assets/Studio/Py` | Py Demo, Py Grab, Py Surfaces, Time Lab, Stunt Dummies, Parcel Factory, Pinball, Smash Yard, Raft Rapids and Pip's Island. |
+| `Assets/Studio/Py` | Py Demo, Py Grab, Py Surfaces, Time Lab, Stunt Dummies, Parcel Factory, Pinball, Stampede, Smash Yard, Raft Rapids and Pip's Island. |
 | `Assets/Studio/Editor` | The Studio window, the demo builders and the preview recorder. |
 | `Assets/Phone` | The Android app's launcher. |
 | `Packages/com.iafahim.studio.editor` | The Editor window and interface for [JSON export](docs/export-guide.md). |

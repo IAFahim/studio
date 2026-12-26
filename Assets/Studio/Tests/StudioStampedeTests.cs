@@ -16,6 +16,19 @@ namespace Studio.Showcase.Tests
     public sealed class StudioStampedeTests
     {
         [Test]
+        public void FrontRowSlidesAlongTheWallWithoutStackingInOneSpot()
+        {
+            using var run = new StampedeRun(new ParkRules(),100);
+            var goal = new V3(25,0,15);
+            for (int i = 0; i < 80; i++) run.Step(goal,false,false);
+            float start = run.Fan(12).Pose.pos.z;
+            for (int i = 0; i < 80; i++) run.Step(goal,false,false);
+            Assert.That(run.Fan(12).Pose.pos.x,Is.EqualTo(13.3f).Within(0.1f));
+            Assert.That(run.Fan(12).Pose.pos.z,Is.GreaterThan(start + 1));
+            Assert.That(M.Distance(run.Fan(11).Pose.pos,run.Fan(12).Pose.pos),Is.GreaterThan(0.79f));
+        }
+
+        [Test]
         public void OneAndEightRangesReplayTheSameChase()
         {
             using var solo = new StampedeRun(new ParkRules { Workers = 1 },100);
@@ -106,7 +119,7 @@ namespace Studio.Showcase.Tests
                 next.View = camera;
                 next.Settings = settings;
                 yield return null;
-                Assert.That(next.Run.Tick,Is.Positive);
+                Assert.That(next.Run.Count,Is.EqualTo(settings.Park.Fans));
                 var second = next.Run;
                 yield return EditorSceneManager.LoadSceneAsyncInPlayMode(path,new LoadSceneParameters(LoadSceneMode.Single));
                 yield return null;

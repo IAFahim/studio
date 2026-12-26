@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using UnityEngine.InputSystem;
 
 namespace Studio.PyDemo
@@ -13,7 +13,7 @@ namespace Studio.PyDemo
         public InputActionReference Point, Press;
         public Key Jump = Key.J, Rest = Key.L;
         [Header("Opening shot")]
-        public Vector3 Close = new Vector3(-6, 4, 9);
+        public Vector3 Close = new Vector3(-8, 6, 12);
         public Vector3 Wide = new Vector3(-12, 84, 62);
         [Min(0.1f)] public float Pullback = 3.3f;
         public Material Paint;

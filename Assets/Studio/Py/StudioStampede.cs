@@ -42,7 +42,7 @@ namespace Studio.PyDemo
         void Frame(Vector3 truck, float fraction)
         {
             float zoom = Mathf.SmoothStep(0,1,fraction);
-            var focus = truck + Vector3.back * Mathf.Lerp(3,36,zoom);
+            var focus = truck + Vector3.back * Mathf.Lerp(3,36,zoom) + Vector3.up * (2.5f * (1 - zoom));
             View.transform.position = truck + Vector3.Lerp(Settings.Close,Settings.Wide,zoom);
             View.transform.LookAt(focus);
         }
@@ -122,7 +122,7 @@ namespace Studio.PyDemo
             var ray = View.ScreenPointToRay(pixel);
             if (!new Plane(Vector3.up,Vector3.zero).Raycast(ray,out float distance)) return;
             var hit = ray.GetPoint(distance);
-            if (press.WasPressedThisFrame() && pixel.y < Screen.height - 75)
+            if (press.WasPressedThisFrame() && pixel.y < Screen.height - 75 * PanelScale)
             {
                 dragging = true;
                 grip = Vector3.Distance(hit,Target) < 7 ? Target - hit : Vector3.zero;
@@ -173,10 +173,12 @@ namespace Studio.PyDemo
             park.Draw(Run,Target,View);
         }
 
+        float PanelScale => Mathf.Clamp(Screen.width / 760f,0.8f,2);
+
         void OnGUI()
         {
             if (Run == null) return;
-            float scale = Mathf.Clamp(Screen.width / 760f,0.8f,2);
+            float scale = PanelScale;
             var previous = GUI.matrix;
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale,scale,1));
             label ??= new GUIStyle(GUI.skin.label) { fontSize = 17, fontStyle = FontStyle.Bold };
