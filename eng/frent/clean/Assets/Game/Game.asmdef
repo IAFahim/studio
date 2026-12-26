@@ -1,0 +1,9 @@
+{
+    "name": "Game",
+    "references": [
+        "Frent.Native.Unity",
+        "Unity.Burst",
+        "Unity.Collections"
+    ],
+    "allowUnsafeCode": true
+}

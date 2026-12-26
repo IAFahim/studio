@@ -1,0 +1,12 @@
+{
+    "name": "Game.Editor",
+    "references": [
+        "Game",
+        "Frent.Native.Unity",
+        "Unity.Burst"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "allowUnsafeCode": true
+}

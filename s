@@ -555,11 +555,12 @@ ci_batch() {
   local exe=$1 failed=0 package="$ROOT/libs/frent/Frent.Unity/com.frent.native" plugins backend
   OUT=$(mktemp -d "$OUT/ci.XXXXXX") || return 1
   printf 'Unity gate logs: %s\n' "$OUT"
+  if [ "$(cat "$ROOT/eng/frent/mode" 2>/dev/null)" = install ]; then clean_install "$exe"; return; fi
   plugins="$package/Runtime/Plugins"
   if [ -f "$ROOT/eng/frent/Frent.Native.dll" ]; then cp "$ROOT/eng/frent/Frent.Native.dll" "$plugins/" || return 1; fi
   mkdir -p "$package/Runtime/Analyzers" && cp "$ROOT/eng/frent/analyzers/"* "$package/Runtime/Analyzers/" || return 1
   mkdir -p "$ROOT/Assets/Studio/FrentSamples" && cp -R "$package/Samples~/." "$ROOT/Assets/Studio/FrentSamples/" || return 1
-  compile_batch "$exe" || return 1
+  compile_batch "$exe" || { burst_errors "$OUT/compile.log"; grep -qE 'error CS|have compiler errors' "$OUT/compile.log" && return 1; failed=1; }
   if [ -n "${S_TEST_FILTER:-}${S_TEST_PLATFORM:-}" ]; then run_tests "$exe" "$OUT"; return; fi
   if [ "$(cat "$ROOT/eng/frent/mode" 2>/dev/null)" = loops ]; then
     [ -f "$ROOT/eng/frent/editor" ] && batch "$exe" -quit -executeMethod Studio.Editor.StudioDemos.MeasureLoops -logFile "$OUT/loops-editor.log"
@@ -569,9 +570,36 @@ ci_batch() {
   fi
   run_tests "$exe" "$OUT" || failed=1
   frent_failures "$OUT"
+  burst_errors "$OUT/EditMode.log"
   for backend in IL2CPP CoreCLR; do frent_player "$exe" "$backend" || failed=1; done
   return "$failed"
 }
+
+# A new project whose only dependencies are Frent's package from its Git link and Unity's test framework.
+clean_install() {
+  local exe=$1 studio=$ROOT log="$OUT/install.log" failed=0 code
+  ROOT="$studio/Builds/CleanInstall"
+  rm -rf "$studio/Builds/CleanInstall" && mkdir -p "$ROOT/ProjectSettings" "$ROOT/Packages" || return 1
+  cp -R "$studio/eng/frent/clean/Assets" "$ROOT/" && cp "$studio/ProjectSettings/ProjectVersion.txt" "$ROOT/ProjectSettings/" || return 1
+  printf '{ "dependencies": { "com.frent.native": "%s", "com.unity.test-framework": "1.9.0" }, "testables": [ "com.frent.native" ] }\n' \
+    "$(cat "$studio/eng/frent/link")" > "$ROOT/Packages/manifest.json"
+  cat "$ROOT/Packages/manifest.json"
+  batch "$exe" -executeMethod Game.Editor.Check.Run -logFile "$log"
+  code=$?
+  grep -E 'FRENT_INSTALL|error [A-Z]+[0-9]+|warning [A-Z]+[0-9]+|Burst error|immutable folder|Exception|\[Package Manager\] (Error|Cannot)|An error occurred' "$log" | sort | uniq -c | cut -c1-500 | head -60
+  if [ "$code" != 0 ] || ! grep -q 'FRENT_INSTALL ok' "$log"; then
+    bad "clean install: failed (exit $code, log: $log)"
+    failed=1
+  else
+    ok "clean install: the package came from its Git link, compiled and ran"
+  fi
+  S_TEST_PLATFORM=EditMode run_tests "$exe" "$OUT" || failed=1
+  frent_failures "$OUT"
+  ROOT=$studio
+  return "$failed"
+}
+
+burst_errors() { grep -A16 -E 'Burst error|error BC[0-9]+' "$1" | cut -c1-360 | awk '!seen[$0]++' | head -150; }
 
 frent_failures() {
   python3 - "$1" <<'PY'
