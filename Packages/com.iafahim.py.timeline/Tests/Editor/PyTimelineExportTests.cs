@@ -141,6 +141,22 @@ namespace Py.Timeline
                 selectionGroup = Undo.GetCurrentGroup();
                 Selection.activeGameObject = scene.gameObject;
                 Assert.IsTrue(PyTimelineJson.CanExport);
+                scene.enabled = false;
+                Assert.IsFalse(PyTimelineJson.CanExport);
+                Assert.Throws<InvalidOperationException>(() => PyTimelineJson.Write(folder));
+                scene.enabled = true;
+                scene.gameObject.SetActive(false);
+                Assert.IsFalse(PyTimelineJson.CanExport);
+                scene.gameObject.SetActive(true);
+                var mover = platform.GetComponent<PlayableDirector>();
+                director.playOnAwake = false;
+                Assert.IsTrue(PyTimelineJson.CanExport);
+                mover.playOnAwake = false;
+                Assert.IsFalse(PyTimelineJson.CanExport);
+                Assert.Throws<InvalidOperationException>(() => PyTimelineJson.Write(scene, folder));
+                mover.playOnAwake = true;
+                director.playOnAwake = true;
+                Assert.IsTrue(PyTimelineJson.CanExport);
                 PyTimelineJson.Write(folder);
                 var files = new Dictionary<string, string>();
                 foreach (var file in Directory.GetFiles(folder)) files.Add(Path.GetFileName(file), File.ReadAllText(file));
@@ -160,6 +176,9 @@ namespace Py.Timeline
                 }
                 PyTimelineJson.Write(scene, folder);
                 foreach (var item in files) Assert.AreEqual(item.Value, File.ReadAllText(Path.Combine(folder, item.Key)));
+                Object.DestroyImmediate(director.gameObject);
+                Object.DestroyImmediate(platform);
+                Assert.IsFalse(PyTimelineJson.CanExport);
             }
             finally
             {
