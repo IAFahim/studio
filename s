@@ -848,6 +848,7 @@ run() {
     ci) ci ;;
     graphics) graphics ;;
     pins) pins ;;
+    check) (cd "$ROOT" && python3 eng/audit-unity-packages.py --check-reviewed eng/unity-package-review.txt) ;;
     n|ne|net|dotnet|nte|.net) net ;;
     q|quit) return 0 ;;
     *) bad "unknown key '$1'"; return 64 ;;
