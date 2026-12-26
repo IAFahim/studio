@@ -145,8 +145,8 @@ namespace Studio.PyDemo
         void OnGUI()
         {
             if (Yard == null || !Settings.ShowControls) return;
-            label ??= new GUIStyle(GUI.skin.box) { alignment = TextAnchor.MiddleCenter, richText = true };
-            label.fontSize = Mathf.Clamp(Screen.width / 64, 10, 24);
+            label ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, richText = true };
+            label.fontSize = Mathf.Clamp(Screen.width / 55, 10, 28);
             float height = label.fontSize * 1.8f;
             var shown = replaying ? Yard.LastTool : Selected;
             if (heading == null || shownTool != shown || showingReplay != replaying)
@@ -156,9 +156,18 @@ namespace Studio.PyDemo
                 heading = "<b>SMASH YARD    /    <color=#FFCE52>" + shown.ToString().ToUpperInvariant() +
                     "</color></b>      " + (replaying ? "REPLAY" : "Click to fire");
             }
-            GUI.Box(new Rect(0, 0, Screen.width, height), heading, label);
-            GUI.Box(new Rect(0, Screen.height - height, Screen.width, height),
-                "1  Boulder     2  Grenade     3  Arrow       Space  Blast       R  Repair       T  Replay", label);
+            var top = new Rect(0, 0, Screen.width, height);
+            var bottom = new Rect(0, Screen.height - height, Screen.width, height);
+            var previous = GUI.color;
+            GUI.color = Settings.Steel;
+            GUI.DrawTexture(top, Texture2D.whiteTexture);
+            GUI.DrawTexture(bottom, Texture2D.whiteTexture);
+            GUI.color = Color.white;
+            label.normal.textColor = Color.white;
+            GUI.Label(top, heading, label);
+            GUI.Label(bottom,
+                "<b>1</b> Boulder    <b>2</b> Grenade    <b>3</b> Arrow     <b>Space</b> Blast     <b>R</b> Repair     <b>T</b> Replay", label);
+            GUI.color = previous;
         }
 
         void OnDestroy()

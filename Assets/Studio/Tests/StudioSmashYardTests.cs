@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using NUnit.Framework;
 using Py;
@@ -7,6 +8,8 @@ using UnityEngine;
 using UnityEngine.TestTools;
 #if UNITY_EDITOR
 using UnityEditor.SceneManagement;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.SceneManagement;
 #endif
 
@@ -110,6 +113,112 @@ namespace Studio.Showcase.Tests
         }
 
 #if UNITY_EDITOR
+        static HashSet<Mesh> GlassOf(StudioSmashYard demo)
+        {
+            var shards = new HashSet<Mesh>();
+            foreach (var filter in demo.GetComponentsInChildren<MeshFilter>(true))
+            {
+                var mesh = filter.sharedMesh;
+                if (mesh && mesh.name == "Yard glass")
+                {
+                    Assert.That(mesh.vertexCount, Is.Positive);
+                    shards.Add(mesh);
+                }
+            }
+            Assert.That(shards.Count, Is.EqualTo(demo.Yard.Walls[SmashSimulation.Glass].PieceCount));
+            return shards;
+        }
+
+        static void Blast(Gamepad pad)
+        {
+            InputSystem.QueueStateEvent(pad, new GamepadState().WithButton(GamepadButton.South));
+            InputSystem.QueueStateEvent(pad, new GamepadState());
+        }
+
+        [UnityTest]
+        public IEnumerator RebuildingOneYardKeepsItsNeighborPlayable()
+        {
+            const string path = "Assets/Smash Yard/Smash Yard.unity";
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode(path, new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            var demo = Object.FindAnyObjectByType<StudioSmashYard>();
+            var owner = demo.gameObject;
+            var view = demo.View;
+            var glass = GlassOf(demo);
+            var neighbor = new GameObject("Second yard").AddComponent<StudioSmashYard>();
+            neighbor.Settings = demo.Settings;
+            neighbor.View = neighbor.gameObject.AddComponent<Camera>();
+            neighbor.View.enabled = false;
+            var pad = InputSystem.AddDevice<Gamepad>();
+            try
+            {
+                yield return null;
+                var other = neighbor.Yard;
+                var otherGlass = GlassOf(neighbor);
+                Assert.That(glass.Overlaps(otherGlass), Is.False);
+                for (int cycle = 0; cycle < 2; cycle++)
+                {
+                    demo.enabled = false;
+                    var paused = demo.Yard.Digest;
+                    Blast(pad);
+                    yield return null;
+                    Assert.That(other.LastTool, Is.EqualTo(YardTool.Blast));
+                    Assert.That(other.Bursts, Is.Positive);
+                    Assert.That(demo.Yard.Digest, Is.EqualTo(paused));
+                    demo.enabled = true;
+                    Blast(pad);
+                    yield return null;
+                    Assert.That(demo.Yard.Bursts, Is.Positive);
+                    demo.Repair();
+                    neighbor.Repair();
+                }
+                demo.Fire(YardTool.Arrow, new Vector3(4, 1.5f, -0.08f));
+                Assert.That(demo.Yard.Shots.Count, Is.EqualTo(1));
+                neighbor.Fire(YardTool.Blast, new Vector3(0, 1.5f, -0.25f));
+                neighbor.Step(1);
+                Object.Destroy(demo);
+                yield return null;
+                yield return null;
+                Assert.That(demo == null, Is.True);
+                Assert.That(demo.Yard, Is.Null);
+                Assert.That(owner.transform.childCount, Is.Zero);
+                foreach (var mesh in glass) Assert.That(mesh == null, Is.True);
+                Assert.That(neighbor.Yard, Is.SameAs(other));
+                Assert.That(other.Walls[1].IsIntact, Is.False);
+                foreach (var mesh in otherGlass) Assert.That(mesh != null, Is.True);
+
+                var replacement = owner.AddComponent<StudioSmashYard>();
+                replacement.Settings = neighbor.Settings;
+                replacement.View = view;
+                yield return null;
+                Assert.That(replacement.Yard.CanReplay, Is.False);
+                Assert.That(replacement.Yard.Walls[1].IsIntact, Is.True);
+                var fresh = GlassOf(replacement);
+                neighbor.Repair();
+                Blast(pad);
+                yield return null;
+                Assert.That(replacement.Yard.Bursts, Is.Positive);
+                Assert.That(other.Bursts, Is.Positive);
+                replacement.Fire(YardTool.Grenade, new Vector3(0, 1.5f, -0.25f));
+                yield return EditorSceneManager.LoadSceneAsyncInPlayMode(path, new LoadSceneParameters(LoadSceneMode.Single));
+                yield return null;
+                Assert.That(replacement == null, Is.True);
+                Assert.That(neighbor == null, Is.True);
+                foreach (var mesh in fresh) Assert.That(mesh == null, Is.True);
+                foreach (var mesh in otherGlass) Assert.That(mesh == null, Is.True);
+                var last = Object.FindAnyObjectByType<StudioSmashYard>();
+                Assert.That(last.Yard.CanReplay, Is.False);
+                Object.Destroy(last.gameObject);
+                yield return null;
+                yield return null;
+                LogAssert.NoUnexpectedReceived();
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(pad);
+            }
+        }
+
         [UnityTest]
         public IEnumerator TheSceneCanCloseMidFlightAndLoadAgain()
         {

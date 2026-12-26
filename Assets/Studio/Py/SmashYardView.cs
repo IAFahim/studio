@@ -89,18 +89,27 @@ namespace Studio.PyDemo
 
         void BuildYard()
         {
-            Box(root, new Vector3(0, -0.1f, 0), new Vector3(40, 0.2f, 40), style.Concrete);
-            for (int i = -10; i <= 10; i++)
+            Box(root, new Vector3(0, -0.1f, -8), new Vector3(40, 0.2f, 24), style.Concrete);
+            Box(root, new Vector3(0, 0.005f, -10), new Vector3(40, 0.01f, 12), style.Steel);
+            Box(root, new Vector3(0, 0.015f, -4), new Vector3(40, 0.01f, 0.16f), style.Honey);
+            var track = Color.Lerp(style.Steel, style.Sky, 0.2f);
+            for (int lane = -1; lane <= 1; lane++)
             {
-                Box(root, new Vector3(i * 2, 0.003f, 0), new Vector3(0.018f, 0.005f, 40), style.Timber);
-                Box(root, new Vector3(0, 0.003f, i * 2), new Vector3(40, 0.005f, 0.018f), style.Timber);
+                float x = lane * 5;
+                Box(root, new Vector3(x, 0.02f, -8), new Vector3(4.7f, 0.01f, 7.5f), track);
+                for (int sign = -1; sign <= 1; sign += 2)
+                {
+                    Box(root, new Vector3(x + sign * 2.3f, 0.03f, -8), new Vector3(0.06f, 0.01f, 7.5f), style.Honey);
+                    Box(root, new Vector3(x + sign * 2.3f, 0.01f, -1.9f), new Vector3(0.08f, 0.01f, 3.8f), Color.white);
+                    for (int row = 0; row < 2; row++)
+                    {
+                        var stripe = Box(root, new Vector3(x + sign * 0.55f, 0.04f, -6 - row * 1.35f),
+                            new Vector3(1.38f, 0.01f, 0.32f), row == 0 ? style.Honey : Color.white);
+                        stripe.localRotation = Quaternion.Euler(0, sign * 35, 0);
+                    }
+                }
             }
-            for (int i = -18; i <= 18; i++)
-            {
-                float height = 1.8f + Mathf.Sin(i * 2.7f) * 1.2f;
-                Box(root, new Vector3(i * 1.3f, height / 2, 9), new Vector3(1.4f, height, 1), Color.Lerp(style.Sky, style.Steel, 0.35f));
-                Box(root, new Vector3(i, 0.012f, -3), new Vector3(0.7f, 0.01f, 0.13f), Color.white);
-            }
+            BuildSkyline();
             Box(root, new Vector3(0, 0.6f, 4), new Vector3(40, 1.2f, 0.25f), style.Steel);
             Box(root, new Vector3(0, 1.23f, 4), new Vector3(40, 0.08f, 0.3f), style.Honey);
             for (int i = -24; i <= 24; i++)
@@ -111,8 +120,38 @@ namespace Studio.PyDemo
                 Box(root, new Vector3(x, 2.4f, 4), new Vector3(0.18f, 4.8f, 0.2f), style.Steel);
                 Box(root, new Vector3(x - side * 0.68f, 4.45f, 4), new Vector3(1.32f, 0.69f, 0.1f), style.Clay);
                 Box(root, new Vector3(x - side * 0.68f, 4.45f, 3.92f), new Vector3(1.32f, 0.13f, 0.05f), Color.white);
-                for (int i = 0; i < 4; i++)
-                    Make(root, "Cloud", PrimitiveType.Sphere, new Vector3(side * (4.3f + i), 3.1f, 6), new Vector3(2.1f, i == 1 ? 1.6f : 0.84f, 1), Color.white);
+            }
+        }
+
+        void BuildSkyline()
+        {
+            for (int layer = 0; layer < 2; layer++)
+            {
+                var facade = Color.Lerp(style.Sky, layer == 0 ? Color.white : style.Steel, 0.28f);
+                for (int i = -10; i <= 10; i++)
+                {
+                    float x = i * 1.4f + layer * 0.7f;
+                    float z = 10 - layer * 3;
+                    float height = 1.2f + Mathf.Sin(i * 2.7f + layer) * 0.72f;
+                    Box(root, new Vector3(x, height / 2, z), new Vector3(1.42f, height, 1), facade);
+                    if (layer == 0 || height < 1.4f) continue;
+                    for (int window = -1; window <= 1; window++)
+                        Box(root, new Vector3(x + window * 0.35f, height - 0.28f, z - 0.52f),
+                            new Vector3(0.2f, 0.25f, 0.04f), style.Sky);
+                }
+            }
+            var sun = Make(root, "Sun", PrimitiveType.Cylinder, new Vector3(2.7f, 2.5f, 8),
+                new Vector3(1.46f, 0.05f, 1.46f), Color.Lerp(style.Honey, Color.white, 0.4f));
+            sun.localRotation = Quaternion.Euler(73, 0, 0);
+            sun.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            for (int side = -1; side <= 1; side += 2)
+            {
+                for (int i = 0; i < 3; i++)
+                {
+                    var cloud = Make(root, "Cloud", PrimitiveType.Sphere, new Vector3(side * (4.8f + i), 3.2f, 6),
+                        new Vector3(1.95f, i == 1 ? 1.24f : 0.62f, 0.8f), Color.white);
+                    cloud.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                }
             }
         }
 
