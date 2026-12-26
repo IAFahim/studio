@@ -108,6 +108,7 @@ namespace Studio.Frent.Probe
                 }
             }
             failures += LoopReal.Run("player");
+            LoopEntities.Run("player");
             Debug.Log("FRENT_PROBE done failures=" + failures);
             Application.Quit(failures == 0 ? 0 : 3);
         }
