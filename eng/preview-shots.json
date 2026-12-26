@@ -29,6 +29,10 @@
       {"At": 3.55, "Keys": "R"},
       {"At": 3.75, "Keys": ""}
     ]},
+    {"Preview": "py - Raft Rapids", "Width": 1600, "Start": 0.25, "Seconds": 5, "Steps": [
+      {"At": 0.35, "Keys": "Space"},
+      {"At": 0.65, "Keys": ""}
+    ]},
     {"Preview": "py - Py Grab", "Width": 2000, "Start": 0.5, "Seconds": 6, "CropX": 0.285, "CropY": 0.225, "CropWidth": 0.43, "Steps": [
       {"At": 0, "Pointer": true, "X": 0.463, "Y": 0.524},
       {"At": 0.25, "Pointer": true, "X": 0.463, "Y": 0.524, "Press": true},
