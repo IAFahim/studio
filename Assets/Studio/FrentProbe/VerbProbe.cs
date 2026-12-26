@@ -11,7 +11,6 @@ namespace Studio.Frent.Probe
 {
     /// <summary>1 when managed code ran the job, 2 when Burst's did.</summary>
     public struct Seen { public int By; }
-    public struct SeenOnEcs : Ecs.IComponentData { public int By; public Entity Frent; }
     public struct Speed { public float Value; }
 
     public static class Who
@@ -34,37 +33,6 @@ namespace Studio.Frent.Probe
         public void Execute(in ChunkView chunk, int i) { Seen* s = chunk.GetComponents<Seen>(Type); for (int row = 0; row < chunk.Count; row++) s[row].By = Who.Runs(); }
     }
     public struct Forget : IForEach<Seen> { public void Execute(ref Seen s) => s.By = 0; }
-
-    /// <summary>Unity's own per-entity job, reading the Frent world.</summary>
-    [BurstCompile]
-    public partial struct SeeFromEcs : Ecs.IJobEntity
-    {
-        [ReadOnly, NativeDisableUnsafePtrRestriction] public ComponentLookup<Seen> Seen;
-        void Execute(ref SeenOnEcs s) => s.By = Seen[s.Frent].By == 2 ? Who.Runs() : 0;
-    }
-
-    [Ecs.DisableAutoCreation]
-    public partial struct FrentSideSystem : Ecs.ISystem
-    {
-        NativeQuery all;
-        public void OnCreate(ref Ecs.SystemState state) => all = state.World.GetOrCreateFrentWorld().Query().With<Seen>().Build();
-        public void OnUpdate(ref Ecs.SystemState state)
-        {
-            Ecs.SystemAPI.GetSingletonRW<FrentWorldSingleton>();
-            state.Dependency = new SeeEach().ScheduleParallel(all, state.Dependency);
-        }
-    }
-
-    [Ecs.DisableAutoCreation]
-    public partial struct EcsSideSystem : Ecs.ISystem
-    {
-        public void OnUpdate(ref Ecs.SystemState state)
-        {
-            NativeWorld world = Ecs.SystemAPI.GetSingleton<FrentWorldSingleton>().World;
-            state.Dependency = new SeeFromEcs { Seen = world.GetComponentLookup<Seen>(readOnly: true) }.ScheduleParallel(state.Dependency);
-            world.AddDependency(ComponentAccess.Read<Seen>(), state.Dependency);
-        }
-    }
 
     /// <summary>Every kind of job through Unity's three verbs, and a Frent world inside an ECS world, in a player.</summary>
     public static class VerbProbe
