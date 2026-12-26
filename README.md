@@ -1190,11 +1190,13 @@ Nobody has followed every step on this page from top to bottom yet. If one is wr
 On 26 December 2026 we tested Studio commit `e71c3ec`.
 
 - [Linux without graphics](https://github.com/IAFahim/studio/actions/runs/51945011053) passed 2,936 tests and skipped 184.
-- [Windows without graphics](https://github.com/IAFahim/studio/actions/runs/51945011057) passed 2,939 tests and skipped 181.
+- [Windows](https://github.com/IAFahim/studio/actions/runs/51945011057) passed 2,939 tests and skipped 181 in the first run without graphics.
 - **Graphics** tests passed on Linux with a Radeon 740M using Vulkan and on Windows with an RTX 3060 using Direct3D 11. On each, all 81 Edit Mode and 18 Play Mode tests passed. They covered 98 skipped tests and repeated one earlier pass.
 - **Timeline** skipped 38 tests because Studio has more timeline kinds than TL allows. All 38 [passed in TL’s own project](https://github.com/IAFahim/tl/actions/runs/51934380613).
+- **Bond** produced the same final number on Windows and Linux after 300 frames of the same recording.
 
-- **The same result on both:** a bond recording of 300 frames ended on the same number on Windows and on Linux.
-- **Phone:** it was an Android phone with Vulkan.
+Other skipped tests require extra assets, a clean scene or Windows, or run only on request.
+
+An earlier test ran the demos on one Android phone using Vulkan.
 
 </details>
