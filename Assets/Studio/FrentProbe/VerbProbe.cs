@@ -26,6 +26,7 @@ namespace Studio.Frent.Probe
         [ReadOnly] public ComponentLookup<Speed> Speeds;
         void Execute(Entity e, [EntityIndexInQuery] int index, ref Seen s) => s.By = Speeds.HasComponent(e) && index >= 0 ? Who.Runs() : 0;
     }
+    public partial struct SeeOne : IJobEntity { void Execute(ref Seen s) => s.By = Who.Runs(); }
     public unsafe struct SeeChunk : IChunkJob
     {
         public ComponentType Type;
@@ -84,10 +85,47 @@ namespace Studio.Frent.Probe
             Try("typed IChunkJob.Schedule", () => new SeeRun().Schedule(typed));
             Try("typed IChunkJob.Run", () => new SeeRun().Run(typed));
             world.Dispose();
+            ScheduleCost();
 
             try { TogetherProbe.Run(expected, Check); }
             catch (Exception e) { Check("Frent inside an ECS world", false, e.ToString().Replace("\n", " | ")); }
             return failures;
+        }
+
+        /// <summary>What one schedule and complete costs on the main thread, over a query with one chunk.</summary>
+        static void ScheduleCost()
+        {
+            NativeWorld world = FrentWorlds.Create("Cost");
+            for (int i = 0; i < 4; i++)
+                world.CreateEntity(new Seen(), new Speed());
+            NativeQuery all = world.Query().With<Seen>().Build();
+            NativeQuery changed = SeeOne.CreateQuery(world);
+            string line = "FRENT_PROBE schedule cost, ns for one schedule and complete:";
+            line += " IForEach " + Best(() => new SeeEach().Schedule(all).Complete());
+            line += ", IJobEntity " + Best(() => new SeeOne().Schedule(changed).Complete());
+            line += ", IForEach parallel " + Best(() => new SeeEach().ScheduleParallel(all).Complete());
+            line += ", ten in a row " + Best(() =>
+            {
+                global::Unity.Jobs.JobHandle h = default;
+                for (int i = 0; i < 10; i++)
+                    h = new SeeEach().Schedule(all, h);
+                h.Complete();
+            }, 10);
+            world.Dispose();
+            Debug.Log(line + ", in Entities " + TogetherProbe.ScheduleCost());
+        }
+
+        internal static string Best(Action action, int per = 1)
+        {
+            long best = long.MaxValue;
+            for (int sample = 0; sample < 200; sample++)
+            {
+                long start = System.Diagnostics.Stopwatch.GetTimestamp();
+                for (int i = 0; i < 20; i++)
+                    action();
+                best = Math.Min(best, System.Diagnostics.Stopwatch.GetTimestamp() - start);
+            }
+            return (best * 1e9 / System.Diagnostics.Stopwatch.Frequency / 20 / per).ToString("F0");
         }
     }
 }

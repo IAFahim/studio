@@ -44,6 +44,19 @@ namespace Studio.Frent.Probe
         }
     }
 
+    [BurstCompile]
+    public partial struct EcsOne : IJobEntity { void Execute(ref SeenOnEcs s) => s.By = Who.Runs(); }
+
+    [DisableAutoCreation]
+    public partial struct EcsOneSystem : ISystem
+    {
+        public void OnUpdate(ref SystemState state)
+        {
+            state.Dependency = new EcsOne().Schedule(state.Dependency);
+            state.Dependency.Complete();
+        }
+    }
+
     /// <summary>A Frent world inside an ECS world, with a system of each library per frame.</summary>
     public static class TogetherProbe
     {
@@ -74,6 +87,17 @@ namespace Studio.Frent.Probe
             foreach (FrentWorldInfo info in FrentWorlds.All)
                 if (info.Name == "Together")
                     check("Frent world disposed with its ECS world", false, "still listed");
+        }
+
+        public static string ScheduleCost()
+        {
+            var ecs = new World("Cost");
+            for (int i = 0; i < 4; i++)
+                ecs.EntityManager.CreateEntity(typeof(SeenOnEcs));
+            SystemHandle system = ecs.CreateSystem<EcsOneSystem>();
+            string cost = VerbProbe.Best(() => system.Update(ecs.Unmanaged));
+            ecs.Dispose();
+            return cost;
         }
     }
 }
