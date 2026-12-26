@@ -24,6 +24,13 @@ using Debug = UnityEngine.Debug;
 [assembly: RegisterGenericJobType(typeof(LoopShapeJob<LoopNormalize, LoopFloat3A, LoopFloat3B>))]
 [assembly: RegisterGenericJobType(typeof(LoopShapeJob<LoopSpeed, LoopP3, LoopH1>))]
 [assembly: RegisterGenericJobType(typeof(LoopShapeJob<LoopMatrix, LoopM16, LoopT8>))]
+[assembly: RegisterGenericJobType(typeof(LoopShapeJob<LoopMoveMathFlat, LoopFloat3A, LoopFloat3B>))]
+[assembly: RegisterGenericJobType(typeof(LoopShapeJob<LoopGravityFlat, LoopP3, LoopV3>))]
+[assembly: RegisterGenericJobType(typeof(LoopShapeJob<LoopGravitySelect, LoopP3, LoopV3>))]
+[assembly: RegisterGenericJobType(typeof(LoopShapeJob<LoopGravityMath, LoopFloat3A, LoopFloat3B>))]
+[assembly: RegisterGenericJobType(typeof(LoopShapeJob<LoopSin3Flat, LoopFloat3A, LoopFloat3B>))]
+[assembly: RegisterGenericJobType(typeof(LoopShapeJob<LoopBounceFlat, LoopP3, LoopV3>))]
+[assembly: RegisterGenericJobType(typeof(LoopShapeJob<LoopNormalizeFlat, LoopFloat3A, LoopFloat3B>))]
 
 namespace Studio.Frent.Probe
 {
@@ -133,6 +140,119 @@ namespace Studio.Frent.Probe
     {
         public float Dt;
         public void Execute(ref LoopM16 m, ref LoopT8 t) => m.Value = float4x4.TRS(t.Position * Dt, t.Rotation, t.Scale);
+    }
+
+    // The same work as the jobs above, written the way a generator would: one plain number at a time and no branches.
+    public struct LoopMoveMathFlat : IForEach<LoopFloat3A, LoopFloat3B>
+    {
+        public float Dt;
+        public void Execute(ref LoopFloat3A p, ref LoopFloat3B v)
+        {
+            float px = p.Value.x, py = p.Value.y, pz = p.Value.z, vx = v.Value.x, vy = v.Value.y, vz = v.Value.z;
+            p.Value.x = px + vx * Dt;
+            p.Value.y = py + vy * Dt;
+            p.Value.z = pz + vz * Dt;
+        }
+    }
+
+    public struct LoopGravityFlat : IForEach<LoopP3, LoopV3>
+    {
+        public float Dt;
+        public void Execute(ref LoopP3 p, ref LoopV3 v)
+        {
+            float px = p.X, py = p.Y, pz = p.Z, vx = v.X, vy = v.Y, vz = v.Z;
+            vy = vy - 9.81f * Dt;
+            vx = vx - vx * 0.0001f * Dt;
+            vy = vy - vy * 0.0001f * Dt;
+            vz = vz - vz * 0.0001f * Dt;
+            px = px + vx * Dt;
+            py = py + vy * Dt;
+            pz = pz + vz * Dt;
+            bool low = py < 0;
+            p.X = px;
+            p.Y = low ? -py : py;
+            p.Z = pz;
+            v.X = vx;
+            v.Y = low ? -vy * 0.5f : vy;
+            v.Z = vz;
+        }
+    }
+
+    public struct LoopGravitySelect : IForEach<LoopP3, LoopV3>
+    {
+        public float Dt;
+        public void Execute(ref LoopP3 p, ref LoopV3 v)
+        {
+            float px = p.X, py = p.Y, pz = p.Z, vx = v.X, vy = v.Y, vz = v.Z;
+            vy = vy - 9.81f * Dt;
+            vx = vx - vx * 0.0001f * Dt;
+            vy = vy - vy * 0.0001f * Dt;
+            vz = vz - vz * 0.0001f * Dt;
+            px = px + vx * Dt;
+            py = py + vy * Dt;
+            pz = pz + vz * Dt;
+            bool low = py < 0;
+            p.X = px;
+            p.Y = math.select(py, -py, low);
+            p.Z = pz;
+            v.X = vx;
+            v.Y = math.select(vy, -vy * 0.5f, low);
+            v.Z = vz;
+        }
+    }
+
+    public struct LoopSin3Flat : IForEach<LoopFloat3A, LoopFloat3B>
+    {
+        public float Dt;
+        public void Execute(ref LoopFloat3A p, ref LoopFloat3B v)
+        {
+            float px = p.Value.x, py = p.Value.y, pz = p.Value.z, vx = v.Value.x, vy = v.Value.y, vz = v.Value.z;
+            p.Value.x = math.sin(px + vx * Dt);
+            p.Value.y = math.sin(py + vy * Dt);
+            p.Value.z = math.sin(pz + vz * Dt);
+        }
+    }
+
+    public struct LoopBounceFlat : IForEach<LoopP3, LoopV3>
+    {
+        public float Floor;
+        public void Execute(ref LoopP3 p, ref LoopV3 v)
+        {
+            float py = p.Y, vy = v.Y;
+            v.Y = py < Floor ? -vy : vy;
+        }
+    }
+
+    public struct LoopNormalizeFlat : IForEach<LoopFloat3A, LoopFloat3B>
+    {
+        public float Dt;
+        public void Execute(ref LoopFloat3A p, ref LoopFloat3B v)
+        {
+            float px = p.Value.x, py = p.Value.y, pz = p.Value.z, vx = v.Value.x, vy = v.Value.y, vz = v.Value.z;
+            px = px + vx * Dt;
+            py = py + vy * Dt;
+            pz = pz + vz * Dt;
+            float scale = 1.0f / math.sqrt(px * px + py * py + pz * pz);
+            p.Value.x = scale * px;
+            p.Value.y = scale * py;
+            p.Value.z = scale * pz;
+        }
+    }
+
+    public struct LoopGravityMath : IForEach<LoopFloat3A, LoopFloat3B>
+    {
+        public float Dt;
+        public void Execute(ref LoopFloat3A p, ref LoopFloat3B v)
+        {
+            v.Value += new float3(0, -9.81f, 0) * Dt;
+            v.Value -= v.Value * 0.0001f * Dt;
+            p.Value += v.Value * Dt;
+            if (p.Value.y < 0)
+            {
+                p.Value.y = -p.Value.y;
+                v.Value.y = -v.Value.y * 0.5f;
+            }
+        }
     }
 
     public unsafe struct LoopRun
@@ -338,6 +458,13 @@ namespace Studio.Frent.Probe
                 Measure<LoopNormalize, LoopFloat3A, LoopFloat3B>("normalize", new LoopNormalize { Dt = 0.0001f }, count);
                 Measure<LoopSpeed, LoopP3, LoopH1>("speed", new LoopSpeed { Dt = 0.0001f }, count);
                 Measure<LoopMatrix, LoopM16, LoopT8>("matrix", new LoopMatrix { Dt = 1.0001f }, count);
+                Measure<LoopMoveMathFlat, LoopFloat3A, LoopFloat3B>("move f3 flat", new LoopMoveMathFlat { Dt = 0.0001f }, count);
+                Measure<LoopGravityFlat, LoopP3, LoopV3>("gravity flat", new LoopGravityFlat { Dt = 0.0001f }, count);
+                Measure<LoopGravitySelect, LoopP3, LoopV3>("gravity select", new LoopGravitySelect { Dt = 0.0001f }, count);
+                Measure<LoopGravityMath, LoopFloat3A, LoopFloat3B>("gravity f3", new LoopGravityMath { Dt = 0.0001f }, count);
+                Measure<LoopSin3Flat, LoopFloat3A, LoopFloat3B>("sin f3 flat", new LoopSin3Flat { Dt = 0.0001f }, count);
+                Measure<LoopBounceFlat, LoopP3, LoopV3>("bounce flat", new LoopBounceFlat { Floor = 1.6f }, count);
+                Measure<LoopNormalizeFlat, LoopFloat3A, LoopFloat3B>("norm f3 flat", new LoopNormalizeFlat { Dt = 0.0001f }, count);
             }
         }
 
@@ -393,7 +520,7 @@ namespace Studio.Frent.Probe
                 Array.Sort(times[shape]);
                 line += "  " + times[shape][0].ToString("F3", CultureInfo.InvariantCulture) + "/" + times[shape][rounds / 2].ToString("F3", CultureInfo.InvariantCulture);
             }
-            Debug.Log("FRENT_PROBE loop " + (name + (*managed != 0 ? " MANAGED" : "")).PadRight(14) + count.ToString().PadLeft(8) + line);
+            Debug.Log("FRENT_PROBE loop " + (name + (*managed != 0 ? " MANAGED" : "")).PadRight(15) + count.ToString().PadLeft(8) + line);
             UnsafeUtility.Free(runs, Allocator.Persistent);
             UnsafeUtility.Free(managed, Allocator.Persistent);
             FrentJobSafety.DisposeWorld(ref world);
