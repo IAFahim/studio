@@ -415,6 +415,19 @@ namespace Studio.Editor
                     result.Add("Could not build Raft Rapids. " + error.Message, true);
                 }
 
+            if (StudioPipsIslandBuilder.IsBuilt)
+                result.Add("Kept the existing Pip's Island.");
+            else
+                try
+                {
+                    StudioPipsIslandBuilder.BuildMissing();
+                    result.Add("Built Pip's Island.");
+                }
+                catch (Exception error)
+                {
+                    result.Add("Could not build Pip's Island. " + error.Message, true);
+                }
+
             if (StudioPySurfacesBuilder.IsBuilt)
                 result.Add("Kept the existing Py Surfaces Demo.");
             else
@@ -686,7 +699,7 @@ namespace Studio.Editor
                 var readme = Readme(Path.GetFullPath(folder));
                 yield return new StudioDemo
                 {
-                    Library = physicsFolder || folder == StudioPyDemoBuilder.Folder || folder == StudioStuntDummiesBuilder.Folder || folder == StudioSmashYardBuilder.Folder || folder == StudioRaftRapidsBuilder.Folder || folder == StudioPyGrabBuilder.Folder || folder == StudioPySurfacesBuilder.Folder ? "py" :
+                    Library = physicsFolder || folder == StudioPyDemoBuilder.Folder || folder == StudioStuntDummiesBuilder.Folder || folder == StudioSmashYardBuilder.Folder || folder == StudioPipsIslandBuilder.Folder || folder == StudioRaftRapidsBuilder.Folder || folder == StudioPyGrabBuilder.Folder || folder == StudioPySurfacesBuilder.Folder ? "py" :
                         folder == StudioInputLabBuilder.Folder ? "inp" : MoreDemosLibrary,
                     Title = physicsFolder && scenes.Count == 1 ? Path.GetFileNameWithoutExtension(scenes[0]) :
                         ObjectNames.NicifyVariableName(Path.GetFileName(folder)),

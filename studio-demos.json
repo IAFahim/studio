@@ -438,6 +438,32 @@
       ]
     },
     {
+      "sample": "Pip's Island",
+      "scene": "Pip's Island",
+      "shows": "Pip races from a beach to a flag on the far side of a tiny moon.",
+      "changes": "One py character climbs vines, glides, swims, swings and runs along a wall before gravity turns beneath his feet.",
+      "tryIt": "Press 2 to watch the route or hold D to climb and hold Space at the rim to glide.",
+      "media": [
+        {
+          "kind": "video",
+          "url": "https://github.com/IAFahim/studio/releases/download/media/py-pips-island-v1.jpg",
+          "title": "Watch",
+          "seconds": 8,
+          "captions": [
+            {"start": 0, "end": 2.5, "text": "Climb the vines and glide"},
+            {"start": 2.5, "end": 4.9, "text": "Swim to the rope and swing"},
+            {"start": 4.9, "end": 6.2, "text": "Wall jump and pull up"},
+            {"start": 6.2, "end": 8, "text": "Walk around the moon"}
+          ]
+        },
+        {
+          "kind": "image",
+          "url": "https://github.com/IAFahim/studio/releases/download/media/py-pips-island-v1.png",
+          "title": "Still"
+        }
+      ]
+    },
+    {
       "sample": "Py Grab",
       "scene": "Py Grab",
       "shows": "A soft grab drags crates with a spring that has a force cap.",
