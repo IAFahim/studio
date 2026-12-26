@@ -37,6 +37,10 @@ using JobHandle = Unity.Jobs.JobHandle;
 [assembly: RegisterGenericJobType(typeof(ForEachJob<RealFieldsRow, LoopP3, LoopV3>))]
 [assembly: RegisterGenericJobType(typeof(ForEachJob<RealHealth, LoopH1, LoopG1>))]
 [assembly: RegisterGenericJobType(typeof(ForEachJob<RealHealthRow, LoopH1, LoopG1>))]
+[assembly: RegisterGenericJobType(typeof(ForEachJob<RealFloor, LoopH1, LoopG1>))]
+[assembly: RegisterGenericJobType(typeof(ForEachJob<RealFloorRow, LoopH1, LoopG1>))]
+[assembly: RegisterGenericJobType(typeof(ForEachJob<RealFlag, Pos, LoopH1>))]
+[assembly: RegisterGenericJobType(typeof(ForEachJob<RealFlagRow, Pos, LoopH1>))]
 [assembly: RegisterGenericJobType(typeof(ForEachJob<RealColor, Tint, Tint2>))]
 [assembly: RegisterGenericJobType(typeof(ForEachJob<RealColorRow, Tint, Tint2>))]
 [assembly: RegisterGenericJobType(typeof(ForEachJob<RealVector, OldPos, OldVel>))]
@@ -247,6 +251,36 @@ namespace Studio.Frent.Probe
         [BurstDiscard] static void Keep() { }
     }
 
+    public struct RealFloor : IForEach<LoopH1, LoopG1>
+    {
+        public float Dt;
+        public float3 Target;
+        public void Execute(ref LoopH1 p, ref LoopG1 v) { if (p.Value < v.Value) p.Value = v.Value; }
+    }
+
+    public struct RealFloorRow : IForEach<LoopH1, LoopG1>
+    {
+        public float Dt;
+        public float3 Target;
+        public void Execute(ref LoopH1 p, ref LoopG1 v) { Keep(); if (p.Value < v.Value) p.Value = v.Value; }
+        [BurstDiscard] static void Keep() { }
+    }
+
+    public struct RealFlag : IForEach<Pos, LoopH1>
+    {
+        public float Dt;
+        public float3 Target;
+        public void Execute(ref Pos p, ref LoopH1 v) { if (p.Value.y < 0.5f) v.Value = p.Value.x; }
+    }
+
+    public struct RealFlagRow : IForEach<Pos, LoopH1>
+    {
+        public float Dt;
+        public float3 Target;
+        public void Execute(ref Pos p, ref LoopH1 v) { Keep(); if (p.Value.y < 0.5f) v.Value = p.Value.x; }
+        [BurstDiscard] static void Keep() { }
+    }
+
     public struct RealColor : IForEach<Tint, Tint2>
     {
         public float Dt;
@@ -391,6 +425,8 @@ namespace Studio.Frent.Probe
                 Pair<RealBounceRow, RealBounce, LoopP3, LoopV3>("Bounce", new RealBounceRow { Dt = 0.001f, Target = 2f }, new RealBounce { Dt = 0.001f, Target = 2f }, count, true);
                 Pair<RealFieldsRow, RealFields, LoopP3, LoopV3>("Fields", new RealFieldsRow { Dt = 0.001f, Target = 2f }, new RealFields { Dt = 0.001f, Target = 2f }, count, true);
                 Pair<RealHealthRow, RealHealth, LoopH1, LoopG1>("Health", new RealHealthRow { Dt = 0.001f, Target = 2f }, new RealHealth { Dt = 0.001f, Target = 2f }, count, true);
+                Pair<RealFloorRow, RealFloor, LoopH1, LoopG1>("Floor", new RealFloorRow { Dt = 0.001f, Target = 2f }, new RealFloor { Dt = 0.001f, Target = 2f }, count, true);
+                Pair<RealFlagRow, RealFlag, Pos, LoopH1>("Flag", new RealFlagRow { Dt = 0.001f, Target = 2f }, new RealFlag { Dt = 0.001f, Target = 2f }, count, true);
                 Pair<RealColorRow, RealColor, Tint, Tint2>("Color", new RealColorRow { Dt = 0.001f, Target = 2f }, new RealColor { Dt = 0.001f, Target = 2f }, count, true);
                 Pair<RealVectorRow, RealVector, OldPos, OldVel>("Vector", new RealVectorRow { Dt = 0.001f, Target = 2f }, new RealVector { Dt = 0.001f, Target = 2f }, count, true);
                 Pair<RealCellsRow, RealCells, Cell, Step>("Cells", new RealCellsRow { Dt = 0.001f, Target = 2f }, new RealCells { Dt = 0.001f, Target = 2f }, count, true);

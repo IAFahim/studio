@@ -603,7 +603,7 @@ frent_player() {
   grep -E 'FRENT_BUILD|[Bb]urst error|error BC' "$log" | sort -u | head -20
   timeout --kill-after=10s 400 "$player" -batchmode -nographics -logFile "$run"
   code=$?
-  grep -E 'FRENT_PROBE|Exception|Crash|SIGSEGV' "$run" | head -80
+  grep -E 'FRENT_PROBE|Exception|Crash|SIGSEGV' "$run" | head -160
   if [ "$code" != 0 ] || ! grep -q 'FRENT_PROBE done' "$run" || grep -q 'FRENT_PROBE FAIL' "$run"; then
     bad "$backend player: failed (exit $code, log: $run)"
     return 1
