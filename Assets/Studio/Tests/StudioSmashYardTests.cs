@@ -1,0 +1,123 @@
+using System.Collections;
+using System.IO;
+using NUnit.Framework;
+using Py;
+using Studio.PyDemo;
+using UnityEngine;
+using UnityEngine.TestTools;
+#if UNITY_EDITOR
+using UnityEditor.SceneManagement;
+using UnityEngine.SceneManagement;
+#endif
+
+namespace Studio.Showcase.Tests
+{
+    public sealed class StudioSmashYardTests
+    {
+        static void Advance(SmashSimulation yard, int ticks)
+        {
+            for (int i = 0; i < ticks; i++) yard.Step();
+        }
+
+        [TestCase(YardTool.Boulder)]
+        [TestCase(YardTool.Grenade)]
+        [TestCase(YardTool.Arrow)]
+        [TestCase(YardTool.Blast)]
+        public void ReplayMatchesEveryTickEvenAfterRepair(YardTool tool)
+        {
+            using var yard = new SmashSimulation(new YardPhysics());
+            var start = yard.Digest;
+            Advance(yard, 90);
+            bool glass = tool == YardTool.Arrow;
+            yard.Throw(tool, glass ? new V3(4, 1.5f, -0.08f) : new V3(0, 1.5f, -0.25f));
+            var history = new ulong[120];
+            for (int i = 0; i < history.Length; i++)
+            {
+                yard.Step();
+                history[i] = yard.Digest;
+            }
+            Assert.That(yard.Walls[0].IsIntact, Is.True);
+            Assert.That(yard.Walls[1].IsIntact, Is.EqualTo(glass));
+            Assert.That(yard.Walls[2].IsIntact, Is.EqualTo(!glass));
+            if (glass)
+            {
+                Assert.That(yard.ArrowHits, Is.EqualTo(1));
+                Assert.That(yard.Walls[2].PieceCount, Is.EqualTo(24));
+                Assert.That(yard.Rock, Is.EqualTo(-1));
+            }
+            else
+            {
+                Assert.That(yard.Walls[1].PieceCount, Is.EqualTo(48));
+                Assert.That(yard.AnchoredBricks(1), Is.EqualTo(8));
+            }
+            if (tool == YardTool.Boulder) Assert.That(yard.World.BodyRef(yard.Rock).Pose.pos.z, Is.GreaterThan(0));
+            if (tool == YardTool.Grenade)
+            {
+                Assert.That(yard.Bounces, Is.EqualTo(2));
+                Assert.That(yard.Shots.Count, Is.Zero);
+            }
+            Assert.That(yard.Bursts, Is.EqualTo(tool == YardTool.Grenade || tool == YardTool.Blast ? 1 : 0));
+            yard.Reset();
+            Assert.That(yard.Digest, Is.EqualTo(start));
+            yard.Replay();
+            for (int i = 0; i < history.Length; i++)
+            {
+                yard.Step();
+                Assert.That(yard.Digest, Is.EqualTo(history[i]), "Replay tick " + i);
+            }
+        }
+
+        [Test]
+        public void RepeatingTheSecondThrowPreservesTheFirstBreach()
+        {
+            using var yard = new SmashSimulation(new YardPhysics());
+            yard.Throw(YardTool.Boulder, new V3(-5, 1.5f, -0.25f));
+            Advance(yard, 55);
+            yard.Throw(YardTool.Grenade, new V3(0, 1.5f, -0.25f));
+            Advance(yard, 120);
+            Assert.That(yard.Walls[0].IsIntact || yard.Walls[1].IsIntact, Is.False);
+            var digest = yard.Digest;
+            yard.Replay();
+            Assert.That(yard.Walls[0].IsIntact, Is.False);
+            Assert.That(yard.Walls[1].IsIntact, Is.True);
+            Advance(yard, 120);
+            Assert.That(yard.Digest, Is.EqualTo(digest));
+        }
+
+#if UNITY_EDITOR
+        [UnityTest]
+        public IEnumerator TheSceneCanCloseMidFlightAndLoadAgain()
+        {
+            const string path = "Assets/Smash Yard/Smash Yard.unity";
+            if (!File.Exists(path)) Assert.Ignore("Studio > Build Smash Yard creates the scene.");
+            for (int i = 0; i < 2; i++)
+            {
+                yield return EditorSceneManager.LoadSceneAsyncInPlayMode(path, new LoadSceneParameters(LoadSceneMode.Single));
+                yield return null;
+                var demo = Object.FindAnyObjectByType<StudioSmashYard>();
+                Assert.That(demo, Is.Not.Null);
+                Assert.That(demo.Settings.Paint && demo.Settings.Point && demo.Settings.Press && demo.Settings.Blast, Is.True);
+                Assert.That(demo.View.orthographic, Is.True);
+                Assert.That(demo.Yard, Is.Not.Null);
+                var visuals = demo.transform.GetChild(0);
+                demo.enabled = false;
+                demo.Fire(YardTool.Grenade, new Vector3(0, 1.5f, -0.25f));
+                demo.Step(120);
+                var first = demo.Yard.Digest;
+                demo.Repair();
+                demo.Replay();
+                demo.Step(120);
+                Assert.That(demo.Yard.Digest, Is.EqualTo(first));
+                demo.Fire(YardTool.Arrow, new Vector3(4, 1.5f, -0.08f));
+                demo.Step(1);
+                Assert.That(demo.Yard.Shots.Count, Is.EqualTo(1));
+                Object.Destroy(demo);
+                yield return null;
+                yield return null;
+                Assert.That(visuals == null, Is.True);
+                Assert.That(Object.FindAnyObjectByType<StudioSmashYard>() == null, Is.True);
+            }
+        }
+#endif
+    }
+}

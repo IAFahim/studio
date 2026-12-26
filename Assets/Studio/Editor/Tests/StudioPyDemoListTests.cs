@@ -6,6 +6,19 @@ namespace Studio.Editor.Tests
     public sealed class StudioPyDemoListTests
     {
         [Test]
+        public void SmashYardAppearsOnThePyShelf()
+        {
+            var scene = StudioSmashYardBuilder.ScenePath;
+            var card = StudioManifest.Load(".").Match("Smash Yard", scene);
+            Assert.That(card, Is.Not.Null);
+            if (!StudioSmashYardBuilder.IsBuilt) return;
+            var demo = StudioDemos.All(StudioSettings.LoadOrCreate()).Single(d => d.Scenes.Contains(scene));
+            Assert.That(demo.Library, Is.EqualTo("py"));
+            Assert.That(demo.Title, Is.EqualTo("Smash Yard"));
+            Assert.That(demo.Description, Is.Not.Empty);
+        }
+
+        [Test]
         public void PyGrabAndPySurfacesAreListedUnderPyWithTheirCards()
         {
             if (!StudioPyGrabBuilder.IsBuilt || !StudioPySurfacesBuilder.IsBuilt)
