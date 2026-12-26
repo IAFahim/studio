@@ -70,6 +70,88 @@ namespace Studio.Showcase.Tests
             }
         }
 
+        static int FlyingBricks(SmashSimulation yard)
+        {
+            var wall = yard.Walls[1];
+            int flying = 0;
+            for (int i = wall.FirstPiece; i < wall.FirstPiece + wall.PieceCount; i++)
+            {
+                var body = yard.World.BodyRef(yard.Walls.PieceBodies[i]);
+                var offset = body.Pose.pos - (new V3(0, 1.5f, 0) + yard.Walls.Pieces[i].Local.pos);
+                if (body.IsDynamic && M.LengthSq(offset) > 1f) flying++;
+                if (!body.IsDynamic) Assert.That(M.LengthSq(offset), Is.Zero);
+            }
+            return flying;
+        }
+
+        [TestCase(YardTool.Grenade, 82)]
+        [TestCase(YardTool.Blast, 0)]
+        public void TheExplosionSendsBricksFlyingOnBothRuns(YardTool tool, int detonation)
+        {
+            using var yard = new SmashSimulation(new YardPhysics());
+            var initial = yard.Digest;
+            yard.Throw(tool, new V3(0, 1.5f, -0.25f));
+            var history = new ulong[detonation + 31];
+            for (int run = 0; run < 2; run++)
+            {
+                for (int tick = 0; tick < history.Length; tick++)
+                {
+                    if (tick > 0) yard.Step();
+                    Assert.That(yard.Bursts, Is.EqualTo(tick < detonation ? 0 : 1));
+                    Assert.That(yard.Walls[1].IsIntact, Is.EqualTo(tick < detonation));
+                    if (tick == detonation)
+                    {
+                        Assert.That(yard.Bounces, Is.EqualTo(tool == YardTool.Grenade ? 2 : 0));
+                        Assert.That(FlyingBricks(yard), Is.Zero);
+                    }
+                    if (run == 0) history[tick] = yard.Digest;
+                    else Assert.That(yard.Digest, Is.EqualTo(history[tick]));
+                }
+                Assert.That(FlyingBricks(yard), Is.GreaterThanOrEqualTo(20));
+                Assert.That(yard.AnchoredBricks(1), Is.EqualTo(8));
+                Assert.That(yard.Walls[0].IsIntact && yard.Walls[2].IsIntact, Is.True);
+                yard.Reset();
+                Assert.That(yard.Digest, Is.EqualTo(initial));
+                if (run == 0) yard.Replay();
+            }
+        }
+
+        [Test]
+        public void ReplayOwnsThePendingHitsAtTheSecondThrow()
+        {
+            using var yard = new SmashSimulation(new YardPhysics());
+            yard.Throw(YardTool.Arrow, new V3(4, 1.5f, -0.08f));
+            var hit = new DestructionHit { Body = yard.Walls[0].Body, Point = new V3(-5, 1.5f, 0), Impulse = 150f };
+            for (int i = 0; i < yard.Walls.Items.Length; i++) yard.Walls.Hit(hit);
+            yard.Throw(YardTool.Grenade, new V3(0, 1.5f, -0.25f));
+            yard.Step();
+            Assert.That(yard.Walls[0].IsIntact, Is.False);
+            var digest = yard.Digest;
+            yard.Reset();
+            yard.Replay();
+            Assert.That(yard.Walls.Hits.Length, Is.EqualTo(3));
+            yard.Step();
+            Assert.That(yard.Digest, Is.EqualTo(digest));
+        }
+
+        [Test]
+        public void ASecondThrowBeforeSteppingKeepsBothBlasts()
+        {
+            using var yard = new SmashSimulation(new YardPhysics());
+            yard.Throw(YardTool.Blast, new V3(-5, 1.5f, -0.25f));
+            yard.Replay();
+            Assert.That(yard.Walls.Hits.Length, Is.Zero);
+            yard.Throw(YardTool.Blast, new V3(0, 1.5f, -0.25f));
+            Advance(yard, 30);
+            Assert.That(yard.Walls[0].IsIntact || yard.Walls[1].IsIntact, Is.False);
+            Assert.That(FlyingBricks(yard), Is.Positive);
+            var digest = yard.Digest;
+            yard.Reset();
+            yard.Replay();
+            Advance(yard, 30);
+            Assert.That(yard.Digest, Is.EqualTo(digest));
+        }
+
         [Test]
         public void RepeatingTheSecondThrowPreservesTheFirstBreach()
         {

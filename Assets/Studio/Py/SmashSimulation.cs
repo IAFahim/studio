@@ -159,15 +159,20 @@ namespace Studio.PyDemo
             }
         }
 
+        static byte[] SnapshotBuffer(byte[] buffer, int size)
+        {
+            return buffer != null && buffer.Length >= size ? buffer : new byte[size];
+        }
+
         public void Throw(YardTool tool, V3 target)
         {
             if (Rock >= 0) World.Remove(Rock);
             Rock = -1;
             Shots.Clear();
             World.UpdateBroadphase();
-            if (bodies == null || bodies.Length < World.SnapshotSize) bodies = new byte[World.SnapshotSize];
-            walls ??= new byte[Walls.SnapshotSize];
-            shots ??= new byte[Shots.SnapshotSize];
+            bodies = SnapshotBuffer(bodies, World.SnapshotSize);
+            walls = SnapshotBuffer(walls, Walls.SnapshotSize);
+            shots = SnapshotBuffer(shots, Shots.SnapshotSize);
             Capture(bodies, walls, shots);
             CanReplay = true;
             LastTool = tool;
@@ -187,7 +192,11 @@ namespace Studio.PyDemo
             Bounces = Bursts = ArrowHits = 0;
             Rock = -1;
             var start = new V3(Target.x, 1.6f, Target.z - tuning.ThrowDistance);
-            if (LastTool == YardTool.Blast) Bang(Target);
+            if (LastTool == YardTool.Blast)
+            {
+                World.Events.Clear();
+                Bang(Target);
+            }
             else if (LastTool == YardTool.Grenade)
             {
                 Shots.Spawn(new ProjectileDesc(start, V3.Forward * tuning.GrenadeSpeed, Filter.Default)
@@ -217,6 +226,9 @@ namespace Studio.PyDemo
                 Up = V3.Up, UpwardBias = 0.4f, Falloff = Falloff.Linear, Filter = Filter.Default
             };
             Walls.Explode(World, blast);
+            UpdateWalls();
+            if (LastTool == YardTool.Blast && Walls.Breaks.Length > 0 && Walls.Breaks[0].Destructible != Glass)
+                blast.Center -= V3.Forward * blast.InnerRadius;
             volumes.Explode(ref World, blast);
             Bursts++;
             Impact?.Invoke(point, blast.Impulse);
@@ -236,10 +248,19 @@ namespace Studio.PyDemo
                         Walls.Hit(new DestructionHit { Body = hit.Body, Point = hit.Position, Impulse = tuning.ArrowImpulse });
                         ArrowHits++;
                     }
-                    else if (hit.Killed != 0) Bang(hit.Position);
+                    else if (hit.Killed != 0)
+                    {
+                        Bang(hit.Position);
+                        return;
+                    }
                     else Bounces++;
                 }
             }
+            UpdateWalls();
+        }
+
+        void UpdateWalls()
+        {
             Walls.Update(ref World);
             for (int i = 0; i < Walls.Breaks.Length; i++)
             {

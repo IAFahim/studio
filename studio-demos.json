@@ -371,7 +371,7 @@
       "media": [
         {
           "kind": "video",
-          "url": "https://github.com/IAFahim/studio/releases/download/media/py-smash-yard-v1.jpg",
+          "url": "https://github.com/IAFahim/studio/releases/download/media/py-smash-yard-v2.jpg",
           "title": "Watch",
           "seconds": 4,
           "captions": [
@@ -382,7 +382,7 @@
         },
         {
           "kind": "image",
-          "url": "https://github.com/IAFahim/studio/releases/download/media/py-smash-yard-v1.png",
+          "url": "https://github.com/IAFahim/studio/releases/download/media/py-smash-yard-v2.png",
           "title": "Still"
         }
       ]
