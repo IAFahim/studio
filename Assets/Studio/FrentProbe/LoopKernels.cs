@@ -10,16 +10,13 @@ using Unity.Jobs;
 using Unity.Mathematics;
 using Debug = UnityEngine.Debug;
 
-[assembly: RegisterGenericJobType(typeof(LoopKernelJob<BounceLane24>))]
-[assembly: RegisterGenericJobType(typeof(LoopKernelJob<BounceLane48>))]
-[assembly: RegisterGenericJobType(typeof(LoopKernelJob<BounceLaneTrip>))]
-[assembly: RegisterGenericJobType(typeof(LoopKernelJob<BounceRowAll>))]
-[assembly: RegisterGenericJobType(typeof(LoopKernelJob<BounceRowOne>))]
-[assembly: RegisterGenericJobType(typeof(LoopKernelJob<SingleLane24>))]
-[assembly: RegisterGenericJobType(typeof(LoopKernelJob<SingleLane48>))]
-[assembly: RegisterGenericJobType(typeof(LoopKernelJob<SingleLaneTrip>))]
-[assembly: RegisterGenericJobType(typeof(LoopKernelJob<SingleRowAll>))]
-[assembly: RegisterGenericJobType(typeof(LoopKernelJob<SingleRowOne>))]
+[assembly: RegisterGenericJobType(typeof(LoopKernelJob<BounceNow>))]
+[assembly: RegisterGenericJobType(typeof(LoopKernelJob<BounceTimes>))]
+[assembly: RegisterGenericJobType(typeof(LoopKernelJob<BounceXor>))]
+[assembly: RegisterGenericJobType(typeof(LoopKernelJob<BounceZero>))]
+[assembly: RegisterGenericJobType(typeof(LoopKernelJob<BounceNested>))]
+[assembly: RegisterGenericJobType(typeof(LoopKernelJob<BounceOther>))]
+[assembly: RegisterGenericJobType(typeof(LoopKernelJob<BounceSelect>))]
 
 namespace Studio.Frent.Probe
 {
@@ -29,14 +26,13 @@ namespace Studio.Frent.Probe
         void Rows([NoAlias] float* p, [NoAlias] float* v, int count);
     }
 
-    public unsafe struct BounceLane24 : ILoopKernel
+    public unsafe struct BounceNow : ILoopKernel
     {
         public void Rows([NoAlias] float* p1, [NoAlias] float* p2, int count)
         {
-            float u0 = 1.6f, dt = 0.0001f;
+            float u0 = 1.6f, dt = 0.0001f, one = 1f, minus = -1f;
             uint m = 0x492492u | (uint)(count >> 31);
             int done = count & ~7;
-            
             for (int row = 0; row < done; row += 8, p1 += 24, p2 += 24)
                 for (int i = 0; i < 24; i++)
                 {
@@ -46,193 +42,132 @@ namespace Studio.Frent.Probe
                     float n2 = p2[i];
                     float n3 = -n2;
                     bool n4 = at & n1;
-                    float n5 = n4 ? n3 : n2;
-                    p2[i] = n5;
+                    p2[i] = n4 ? n3 : n2;
                 }
         }
     }
 
-    public unsafe struct BounceLane48 : ILoopKernel
+    public unsafe struct BounceTimes : ILoopKernel
     {
         public void Rows([NoAlias] float* p1, [NoAlias] float* p2, int count)
         {
-            float u0 = 1.6f, dt = 0.0001f;
-            ulong m = 0x492492492492ul | (ulong)(count >> 31);
-            int done = count & ~15;
-            
-            for (int row = 0; row < done; row += 16, p1 += 48, p2 += 48)
-                for (int i = 0; i < 48; i++)
-                {
-                    bool at = ((m >> i) & 1) != 0;
-                    float n0 = p1[i];
-                    bool n1 = n0 < u0;
-                    float n2 = p2[i];
-                    float n3 = -n2;
-                    bool n4 = at & n1;
-                    float n5 = n4 ? n3 : n2;
-                    p2[i] = n5;
-                }
-        }
-    }
-
-    public unsafe struct BounceLaneTrip : ILoopKernel
-    {
-        public void Rows([NoAlias] float* p1, [NoAlias] float* p2, int count)
-        {
-            float u0 = 1.6f, dt = 0.0001f;
+            float u0 = 1.6f, dt = 0.0001f, one = 1f, minus = -1f;
             uint m = 0x492492u | (uint)(count >> 31);
             int done = count & ~7;
-            int places = 24 + (count >> 31);
-            for (int row = 0; row < done; row += 8, p1 += 24, p2 += 24)
-                for (int i = 0; i < places; i++)
-                {
-                    bool at = ((m >> i) & 1) != 0;
-                    float n0 = p1[i];
-                    bool n1 = n0 < u0;
-                    float n2 = p2[i];
-                    float n3 = -n2;
-                    bool n4 = at & n1;
-                    float n5 = n4 ? n3 : n2;
-                    p2[i] = n5;
-                }
-        }
-    }
-
-    public unsafe struct BounceRowAll : ILoopKernel
-    {
-        public void Rows([NoAlias] float* p1, [NoAlias] float* p2, int count)
-        {
-            float u0 = 1.6f, dt = 0.0001f;
-            for (int row = 0; row < count; row++, p1 += 3, p2 += 3)
-            {
-                float n0 = p1[1];
-                bool n1 = n0 < u0;
-                float n2 = p2[1];
-                float n3 = -n2;
-                float n4 = n1 ? n3 : n2;
-                float a = p2[0], b = p2[2];
-                p2[0] = a;
-                p2[1] = n4;
-                p2[2] = b;
-            }
-        }
-    }
-
-    public unsafe struct BounceRowOne : ILoopKernel
-    {
-        public void Rows([NoAlias] float* p1, [NoAlias] float* p2, int count)
-        {
-            float u0 = 1.6f, dt = 0.0001f;
-            for (int row = 0; row < count; row++, p1 += 3, p2 += 3)
-            {
-                float n0 = p1[1];
-                bool n1 = n0 < u0;
-                float n2 = p2[1];
-                float n3 = -n2;
-                float n4 = n1 ? n3 : n2;
-                p2[1] = n4;
-            }
-        }
-    }
-
-    public unsafe struct SingleLane24 : ILoopKernel
-    {
-        public void Rows([NoAlias] float* p1, [NoAlias] float* p2, int count)
-        {
-            float u0 = 1.6f, dt = 0.0001f;
-            uint m = 0x492492u | (uint)(count >> 31);
-            int done = count & ~7;
-            
             for (int row = 0; row < done; row += 8, p1 += 24, p2 += 24)
                 for (int i = 0; i < 24; i++)
                 {
                     bool at = ((m >> i) & 1) != 0;
                     float n0 = p1[i];
-                    float n1 = p2[i];
-                    float n2 = n1 * dt;
-                    float n3 = n0 + n2;
-                    float n4 = at ? n3 : n0;
-                    p1[i] = n4;
+                    bool n1 = n0 < u0;
+                    float n2 = p2[i];
+                    bool n4 = at & n1;
+                    p2[i] = n2 * (n4 ? minus : one);
                 }
         }
     }
 
-    public unsafe struct SingleLane48 : ILoopKernel
+    public unsafe struct BounceXor : ILoopKernel
     {
         public void Rows([NoAlias] float* p1, [NoAlias] float* p2, int count)
         {
-            float u0 = 1.6f, dt = 0.0001f;
-            ulong m = 0x492492492492ul | (ulong)(count >> 31);
-            int done = count & ~15;
-            
-            for (int row = 0; row < done; row += 16, p1 += 48, p2 += 48)
-                for (int i = 0; i < 48; i++)
-                {
-                    bool at = ((m >> i) & 1) != 0;
-                    float n0 = p1[i];
-                    float n1 = p2[i];
-                    float n2 = n1 * dt;
-                    float n3 = n0 + n2;
-                    float n4 = at ? n3 : n0;
-                    p1[i] = n4;
-                }
-        }
-    }
-
-    public unsafe struct SingleLaneTrip : ILoopKernel
-    {
-        public void Rows([NoAlias] float* p1, [NoAlias] float* p2, int count)
-        {
-            float u0 = 1.6f, dt = 0.0001f;
+            float u0 = 1.6f, dt = 0.0001f, one = 1f, minus = -1f;
             uint m = 0x492492u | (uint)(count >> 31);
             int done = count & ~7;
-            int places = 24 + (count >> 31);
             for (int row = 0; row < done; row += 8, p1 += 24, p2 += 24)
-                for (int i = 0; i < places; i++)
+                for (int i = 0; i < 24; i++)
                 {
                     bool at = ((m >> i) & 1) != 0;
                     float n0 = p1[i];
-                    float n1 = p2[i];
-                    float n2 = n1 * dt;
-                    float n3 = n0 + n2;
-                    float n4 = at ? n3 : n0;
-                    p1[i] = n4;
+                    bool n1 = n0 < u0;
+                    float n2 = p2[i];
+                    bool n4 = at & n1;
+                    p2[i] = math.asfloat(math.asuint(n2) ^ (n4 ? 0x80000000u : 0u));
                 }
         }
     }
 
-    public unsafe struct SingleRowAll : ILoopKernel
+    public unsafe struct BounceZero : ILoopKernel
     {
         public void Rows([NoAlias] float* p1, [NoAlias] float* p2, int count)
         {
-            float u0 = 1.6f, dt = 0.0001f;
-            for (int row = 0; row < count; row++, p1 += 3, p2 += 3)
-            {
-                float n0 = p1[1];
-                float n1 = p2[1];
-                float n2 = n1 * dt;
-                float n3 = n0 + n2;
-                float a = p1[0], b = p1[2];
-                p1[0] = a;
-                p1[1] = n3;
-                p1[2] = b;
-            }
+            float u0 = 1.6f, dt = 0.0001f, one = 1f, minus = -1f;
+            uint m = 0x492492u | (uint)(count >> 31);
+            int done = count & ~7;
+            for (int row = 0; row < done; row += 8, p1 += 24, p2 += 24)
+                for (int i = 0; i < 24; i++)
+                {
+                    bool at = ((m >> i) & 1) != 0;
+                    float n0 = p1[i];
+                    bool n1 = n0 < u0;
+                    float n2 = p2[i];
+                    float n3 = 0f - n2;
+                    bool n4 = at & n1;
+                    p2[i] = n4 ? n3 : n2;
+                }
         }
     }
 
-    public unsafe struct SingleRowOne : ILoopKernel
+    public unsafe struct BounceNested : ILoopKernel
     {
         public void Rows([NoAlias] float* p1, [NoAlias] float* p2, int count)
         {
-            float u0 = 1.6f, dt = 0.0001f;
-            for (int row = 0; row < count; row++, p1 += 3, p2 += 3)
-            {
-                float n0 = p1[1];
-                float n1 = p2[1];
-                float n2 = n1 * dt;
-                float n3 = n0 + n2;
-                p1[1] = n3;
-            }
+            float u0 = 1.6f, dt = 0.0001f, one = 1f, minus = -1f;
+            uint m = 0x492492u | (uint)(count >> 31);
+            int done = count & ~7;
+            for (int row = 0; row < done; row += 8, p1 += 24, p2 += 24)
+                for (int i = 0; i < 24; i++)
+                {
+                    bool at = ((m >> i) & 1) != 0;
+                    float n0 = p1[i];
+                    bool n1 = n0 < u0;
+                    float n2 = p2[i];
+                    float n3 = -n2;
+                    float n4 = n1 ? n3 : n2;
+                    p2[i] = at ? n4 : n2;
+                }
+        }
+    }
+
+    public unsafe struct BounceOther : ILoopKernel
+    {
+        public void Rows([NoAlias] float* p1, [NoAlias] float* p2, int count)
+        {
+            float u0 = 1.6f, dt = 0.0001f, one = 1f, minus = -1f;
+            uint m = 0x492492u | (uint)(count >> 31);
+            int done = count & ~7;
+            for (int row = 0; row < done; row += 8, p1 += 24, p2 += 24)
+                for (int i = 0; i < 24; i++)
+                {
+                    bool at = ((m >> i) & 1) != 0;
+                    float n0 = p1[i];
+                    bool n1 = n0 < u0;
+                    float n2 = p2[i];
+                    float n3 = n2 * dt;
+                    bool n4 = at & n1;
+                    p2[i] = n4 ? n3 : n2;
+                }
+        }
+    }
+
+    public unsafe struct BounceSelect : ILoopKernel
+    {
+        public void Rows([NoAlias] float* p1, [NoAlias] float* p2, int count)
+        {
+            float u0 = 1.6f, dt = 0.0001f, one = 1f, minus = -1f;
+            uint m = 0x492492u | (uint)(count >> 31);
+            int done = count & ~7;
+            for (int row = 0; row < done; row += 8, p1 += 24, p2 += 24)
+                for (int i = 0; i < 24; i++)
+                {
+                    bool at = ((m >> i) & 1) != 0;
+                    float n0 = p1[i];
+                    bool n1 = n0 < u0;
+                    float n2 = p2[i];
+                    float n3 = -n2;
+                    bool n4 = at & n1;
+                    p2[i] = math.select(n2, n3, n4);
+                }
         }
     }
 
@@ -260,16 +195,13 @@ namespace Studio.Frent.Probe
             Debug.Log("FRENT_PROBE loop kernels where=" + where + " columns=kernel entities best/median ns per entity, 582 rows in every 16 KiB chunk");
             foreach (int chunks in new[] { 17, 172 })
             {
-                Measure<BounceLane24>(chunks);
-                Measure<BounceLane48>(chunks);
-                Measure<BounceLaneTrip>(chunks);
-                Measure<BounceRowAll>(chunks);
-                Measure<BounceRowOne>(chunks);
-                Measure<SingleLane24>(chunks);
-                Measure<SingleLane48>(chunks);
-                Measure<SingleLaneTrip>(chunks);
-                Measure<SingleRowAll>(chunks);
-                Measure<SingleRowOne>(chunks);
+                Measure<BounceNow>(chunks);
+                Measure<BounceTimes>(chunks);
+                Measure<BounceXor>(chunks);
+                Measure<BounceZero>(chunks);
+                Measure<BounceNested>(chunks);
+                Measure<BounceOther>(chunks);
+                Measure<BounceSelect>(chunks);
             }
         }
 
