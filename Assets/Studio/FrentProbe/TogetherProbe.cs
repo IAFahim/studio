@@ -1,3 +1,4 @@
+using System;
 using Frent.Native.UnityBridge;
 using Unity.Burst;
 using Unity.Collections;
@@ -40,6 +41,39 @@ namespace Studio.Frent.Probe
             NativeWorld world = SystemAPI.GetSingleton<FrentWorldSingleton>().World;
             state.Dependency = new SeeFromEcs { Seen = world.GetComponentLookup<Seen>(readOnly: true) }.ScheduleParallel(state.Dependency);
             world.AddDependency(ComponentAccess.Read<Seen>(), state.Dependency);
+        }
+    }
+
+    /// <summary>A Frent world inside an ECS world, with a system of each library per frame.</summary>
+    public static class TogetherProbe
+    {
+        const int Count = 20000;
+
+        public static void Run(int expected, Action<string, bool, string> check)
+        {
+            var ecs = new World("Together");
+            ecs.CreateSystemManaged<InitializationSystemGroup>();
+            var simulation = ecs.CreateSystemManaged<SimulationSystemGroup>();
+            NativeWorld world = ecs.GetOrCreateFrentWorld();
+            simulation.AddSystemToUpdateList(ecs.CreateSystem<FrentSideSystem>());
+            simulation.AddSystemToUpdateList(ecs.CreateSystem<EcsSideSystem>());
+            for (int i = 0; i < Count; i++)
+                ecs.EntityManager.AddComponentData(ecs.EntityManager.CreateEntity(), new SeenOnEcs { Frent = world.CreateEntity(new Seen()) });
+            for (int frame = 0; frame < 3; frame++)
+            {
+                ecs.GetExistingSystemManaged<InitializationSystemGroup>().Update();
+                simulation.Update();
+            }
+            int right = 0;
+            using (EntityQuery query = ecs.EntityManager.CreateEntityQuery(typeof(SeenOnEcs)))
+            using (NativeArray<SeenOnEcs> seen = query.ToComponentDataArray<SeenOnEcs>(Allocator.Temp))
+                foreach (SeenOnEcs s in seen)
+                    right += s.By == expected ? 1 : 0;
+            check("Frent inside an ECS world", expected == 2 ? right == Count : right == 0, right + " of " + Count + " read by Unity's job after Frent's");
+            ecs.Dispose();
+            foreach (FrentWorldInfo info in FrentWorlds.All)
+                if (info.Name == "Together")
+                    check("Frent world disposed with its ECS world", false, "still listed");
         }
     }
 }
