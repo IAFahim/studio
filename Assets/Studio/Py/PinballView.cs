@@ -39,8 +39,7 @@ namespace Studio.PyDemo
                 Disc(cap, 0, 0, 0, 1.2f, style.Ink);
                 Disc(cap, 0, 0, -0.03f, 1.12f, color);
                 Disc(cap, 0, 0, -0.06f, 1, style.Pearl);
-                Disc(cap, 0, 0, -0.09f, 0.89f, color);
-                faces[i] = cap.GetChild(3).GetComponent<MeshRenderer>();
+                faces[i] = Disc(cap, 0, 0, -0.09f, 0.89f, color).GetComponent<MeshRenderer>();
                 Disc(cap, 0, 0, -0.12f, 0.68f, style.Ink);
                 Star(cap, 0, 0, -0.15f, 0.52f, color);
             }
@@ -99,10 +98,11 @@ namespace Studio.PyDemo
             return item;
         }
 
-        void Disc(Transform parent, float x, float y, float z, float diameter, Color color)
+        Transform Disc(Transform parent, float x, float y, float z, float diameter, Color color)
         {
             var item = Piece(parent, PrimitiveType.Cylinder, new Vector3(x, y, z), new Vector3(diameter, 0.01f, diameter), color);
             item.localRotation = Quaternion.Euler(90, 0, 0);
+            return item;
         }
 
         void Star(Transform parent, float x, float y, float z, float size, Color color)

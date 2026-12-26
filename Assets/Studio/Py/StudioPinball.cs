@@ -17,8 +17,8 @@ namespace Studio.PyDemo
         bool multi;
         bool tap;
         GUIStyle label;
-        string controls;
-        string heading;
+        readonly GUIContent controls = new GUIContent();
+        readonly GUIContent heading = new GUIContent();
         int lastScore = -1;
         int lastCount;
         int lastNudges;
@@ -51,7 +51,7 @@ namespace Studio.PyDemo
             PlaceCamera();
             Table = new PinballSimulation(Settings.Rules);
             cabinet = new PinballView(transform, Settings, Table);
-            controls = $"{Settings.Launch} launch    {Settings.Left} / {Settings.Right} flip    {Settings.Nudge} nudge    {Settings.Multiball} multiball";
+            controls.text = $"{Settings.Launch} launch    {Settings.Left} / {Settings.Right} flip    {Settings.Nudge} nudge    {Settings.Multiball} multiball";
             cabinet.Draw();
         }
 
@@ -100,7 +100,7 @@ namespace Studio.PyDemo
                 lastReady = Table.Ready;
                 string state = Table.Tilt ? "TILT" : Table.Ready ? "HOLD & RELEASE" :
                     Table.Count > 1 ? "MULTIBALL" : $"NUDGE   {Table.Nudges} / {Settings.Rules.TiltAt}";
-                heading = $"PINBALL      {DisplayScore:D6}      {state}";
+                heading.text = $"PINBALL      {DisplayScore:D6}      {state}";
             }
             var previous = GUI.color;
             float strip = Screen.height * 0.085f;
@@ -109,13 +109,16 @@ namespace Studio.PyDemo
             GUI.color = previous;
         }
 
-        void DrawStrip(float top, float height, string title, Color color)
+        void DrawStrip(float top, float height, GUIContent title, Color color)
         {
             var rect = new Rect(0, top, Screen.width, height);
             GUI.color = color;
             GUI.DrawTexture(rect, Texture2D.whiteTexture);
             GUI.color = Color.white;
-            label.fontSize = Mathf.FloorToInt(Mathf.Min(height * 0.62f, Screen.width * 1.45f / title.Length));
+            label.fontSize = Mathf.Max(1, Mathf.FloorToInt(height * 0.62f));
+            var size = label.CalcSize(title);
+            float fit = Mathf.Min((rect.width - 12) / size.x, rect.height / size.y);
+            if (fit < 1) label.fontSize = Mathf.Max(1, Mathf.FloorToInt(label.fontSize * fit));
             GUI.Label(rect, title, label);
         }
 

@@ -63,7 +63,9 @@ namespace Studio.Editor
             StudioDemoAssets.MakeFolder(Folder, Readme);
             var settings = StudioDemoAssets.LoadOrCreate<StudioPinballSettings>(SettingsPath, "Pinball", fresh =>
             {
+                bool newPaint = !File.Exists(Folder + "/Pinball Paint.mat");
                 fresh.Paint = StudioDemoAssets.LoadOrCreateMaterial(Folder, "Pinball Paint", Color.white);
+                if (!newPaint) return;
                 fresh.Paint.shader = Shader.Find("Universal Render Pipeline/Unlit") ?? fresh.Paint.shader;
                 EditorUtility.SetDirty(fresh.Paint);
             });
