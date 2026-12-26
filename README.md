@@ -158,7 +158,7 @@ You don't have to press Play for these. Click **Build and open** on the card and
 </tr>
 <tr>
 <td valign="top" width="33%"><a href="https://github.com/IAFahim/bond/blob/main/packages/com.bond.unity/README.md#try-it"><img src="https://github.com/IAFahim/studio/releases/download/media/bondplayground-v2.png" width="270" alt="A blue unit in the middle of rows of small red units"></a><br><b><a href="https://github.com/IAFahim/bond/blob/main/packages/com.bond.unity/README.md#try-it">Bond playground</a></b><br>Give one unit an order and watch the squad react.</td>
-<td valign="top" width="33%"><b><a href="https://github.com/IAFahim/bond/blob/main/docs/ELEMENTS.md">Elements playground</a></b><br>The torch sets the grass on fire, the wind spreads it, and the wet crate survives. (No picture yet.)</td>
+<td valign="top" width="33%"><a href="https://github.com/IAFahim/bond/blob/main/docs/ELEMENTS.md"><img src="https://github.com/IAFahim/studio/releases/download/media/elements-playground-v1.png" width="270" alt="Fire spreading through the grass around a wet crate beside the pond"></a><br><b><a href="https://github.com/IAFahim/bond/blob/main/docs/ELEMENTS.md">Elements playground</a></b><br>The torch sets the grass on fire, the wind spreads it, and the wet crate survives.</td>
 </tr>
 </table>
 
@@ -183,8 +183,8 @@ You don't have to press Play for these. Click **Build and open** on the card and
 <td valign="top" width="50%"><a href="https://github.com/IAFahim/py/blob/main/unity/com.iafahim.py/Samples~/Playground/README.md"><img src="https://github.com/IAFahim/py/releases/download/media/playground-v2.png" width="380" alt="A runner and a yellow car near a ramp and loose balls"></a><br><b><a href="https://github.com/IAFahim/py/blob/main/unity/com.iafahim.py/Samples~/Playground/README.md">Playground</a></b><br>Run with WASD, jump with Space and drive with the arrow keys.</td>
 </tr>
 <tr>
-<td valign="top" width="50%"><b>Py Grab</b><br>Pick up crates with the mouse. The 150 kg one won't lift. (No picture yet.)</td>
-<td valign="top" width="50%"><b>Py Surfaces</b><br>Crates and cars race over ice, mud and grass. (No picture yet.)</td>
+<td valign="top" width="50%"><img src="https://github.com/IAFahim/studio/releases/download/media/py-grab-v2.png" width="380" alt="The orange crate hangs above the floor beside the heavy grey crate"><br><b>Py Grab</b><br>Pick up crates with the mouse. The 150 kg one won't lift.</td>
+<td valign="top" width="50%"><img src="https://github.com/IAFahim/studio/releases/download/media/py-surfaces-v1.png" width="380" alt="Cars and crates braking on blue ice, brown mud and green grass"><br><b>Py Surfaces</b><br>Crates and cars race over ice, mud and grass.</td>
 </tr>
 </table>
 
