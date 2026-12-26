@@ -3,6 +3,7 @@ using Py;
 using Py.Character;
 #if UNITY_5_3_OR_NEWER
 using Unity.Burst;
+using Unity.Collections;
 using Unity.Collections.LowLevel.Unsafe;
 using Unity.Jobs;
 #endif
@@ -114,7 +115,17 @@ namespace Studio.PyDemo
             fixed (World* scene = &world)
             fixed (CharacterSystem* system = &crowd)
             {
-                var ranges = new Ranges { Scene = scene, Crowd = system, Rules = rules, Scratch = contexts.Ptr, Workers = Workers };
+                var ranges = new Ranges
+                {
+                    Scene = scene,
+                    Crowd = system,
+                    Scratch = contexts.Ptr,
+                    Inputs = rules.Inputs.Ptr,
+                    Base = rules.Base,
+                    Control = rules.Control,
+                    InputCount = rules.Inputs.Length,
+                    Workers = Workers
+                };
 #if UNITY_5_3_OR_NEWER
                 ranges.Schedule(Workers, 1).Complete();
 #else
@@ -139,22 +150,32 @@ namespace Studio.PyDemo
             [NativeDisableUnsafePtrRestriction] public World* Scene;
             [NativeDisableUnsafePtrRestriction] public CharacterSystem* Crowd;
             [NativeDisableUnsafePtrRestriction] public CharacterContext* Scratch;
+            [ReadOnly, NativeDisableUnsafePtrRestriction] public BasicInput* Inputs;
 #else
         struct Ranges
         {
             public World* Scene;
             public CharacterSystem* Crowd;
             public CharacterContext* Scratch;
+            public BasicInput* Inputs;
 #endif
-            public BasicRules Rules;
+            public DefaultRules Base;
+            public BasicControlParams Control;
+            public int InputCount;
             public int Workers;
 
             public void Execute(int index)
             {
-                var local = Rules;
+                var local = new BasicRules
+                {
+                    Base = Base,
+                    Control = Control,
+                    Inputs = new Buf<BasicInput> { Ptr = Inputs, Length = InputCount, Capacity = InputCount }
+                };
                 int count = Crowd->Count;
-                Crowd->UpdateRange(ref *Scene, ref local, ref Scratch[index],
-                    count * index / Workers, count * (index + 1) / Workers, Delta);
+                int start = (int)((long)count * index / Workers);
+                int end = (int)((long)count * (index + 1) / Workers);
+                Crowd->UpdateRange(ref *Scene, ref local, ref Scratch[index], start, end, Delta);
             }
         }
 

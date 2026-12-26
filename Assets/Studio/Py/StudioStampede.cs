@@ -107,7 +107,22 @@ namespace Studio.PyDemo
             Restart();
         }
 
-        static string Names(InputAction button) => button.GetBindingDisplayString().Replace(" | "," or ");
+        internal string ControlsLabel => controls.text;
+        internal string RestLabel => restNames;
+
+        internal static string Names(InputAction button)
+        {
+            string names = "";
+            foreach (var binding in button.bindings)
+            {
+                if (binding.isComposite || string.IsNullOrEmpty(binding.effectivePath)) continue;
+                string text = binding.ToDisplayString();
+                if (string.IsNullOrEmpty(text)) continue;
+                if (names.Length > 0) names += " or ";
+                names += text;
+            }
+            return names.Length == 0 ? "Unbound" : names;
+        }
 
         void OnDisable()
         {

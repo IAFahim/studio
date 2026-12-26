@@ -102,7 +102,9 @@ namespace Studio.Showcase.Tests
         Keyboard keyboard;
         Mouse mouse;
         Gamepad pad;
-        InputSettings original;
+        InputSettings input;
+        InputSettings.BackgroundBehavior background;
+        InputSettings.EditorInputBehaviorInPlayMode routing;
         InputAction jump, rest;
         bool jumpEnabled, restEnabled;
         float pace;
@@ -112,19 +114,13 @@ namespace Studio.Showcase.Tests
         IEnumerator OpenPaused()
         {
             Assert.That(File.Exists(ScenePath),Is.True,"Build Stampede with Studio > Build Stampede or ./s d first.");
-            original = InputSystem.settings;
-            var active = Object.Instantiate(original);
-            active.hideFlags = HideFlags.HideAndDontSave;
-            active.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
-            active.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
-            if (original.hideFlags == HideFlags.HideAndDontSave)
-            {
-                original = Object.Instantiate(original);
-                original.hideFlags = HideFlags.HideAndDontSave;
-            }
-            InputSystem.settings = active;
+            input = InputSystem.settings;
+            background = input.backgroundBehavior;
+            routing = input.editorInputBehaviorInPlayMode;
             pace = Time.timeScale;
             rate = Time.captureFramerate;
+            input.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            input.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
             Time.captureFramerate = 60;
             keyboard = InputSystem.AddDevice<Keyboard>("Stampede keyboard");
             mouse = InputSystem.AddDevice<Mouse>("Stampede mouse");
@@ -147,7 +143,7 @@ namespace Studio.Showcase.Tests
         [TearDown]
         public void RestoreControls()
         {
-            if (!original) return;
+            if (!input) return;
             Time.timeScale = pace;
             Time.captureFramerate = rate;
             if (jump != null)
@@ -159,8 +155,9 @@ namespace Studio.Showcase.Tests
             }
             foreach (var device in new InputDevice[] { keyboard, mouse, pad })
                 if (device != null && device.added) InputSystem.RemoveDevice(device);
-            InputSystem.settings = original;
-            original = null;
+            input.editorInputBehaviorInPlayMode = routing;
+            input.backgroundBehavior = background;
+            input = null;
             jump = rest = null;
         }
 
@@ -176,10 +173,56 @@ namespace Studio.Showcase.Tests
         void Pointer(Vector2 place, bool held) =>
             InputSystem.QueueStateEvent(mouse,new MouseState { position = place }.WithButton(MouseButton.Left,held));
 
+        [Test]
+        public void ButtonNamesReflectBindingsRebindsAndUnboundActions()
+        {
+            var action = new InputAction("Jump", InputActionType.Button);
+            try
+            {
+                Assert.That(StudioStampede.Names(action), Is.EqualTo("Unbound"));
+                action.AddBinding("<Keyboard>/j");
+                action.AddBinding("<Gamepad>/buttonSouth");
+                string expected = $"{action.bindings[0].ToDisplayString()} or {action.bindings[1].ToDisplayString()}";
+                Assert.That(StudioStampede.Names(action), Is.EqualTo(expected));
+                action.ApplyBindingOverride(0, "<Keyboard>/o");
+                string rebound = $"{action.bindings[0].ToDisplayString()} or {action.bindings[1].ToDisplayString()}";
+                Assert.That(rebound, Is.Not.EqualTo(expected));
+                Assert.That(StudioStampede.Names(action), Is.EqualTo(rebound));
+                action.ApplyBindingOverride(0, "");
+                Assert.That(StudioStampede.Names(action), Is.EqualTo(action.bindings[1].ToDisplayString()));
+                action.ApplyBindingOverride(1, "");
+                Assert.That(StudioStampede.Names(action), Is.EqualTo("Unbound"));
+            }
+            finally
+            {
+                action.Dispose();
+            }
+            var composite = new InputAction("Move", InputActionType.Value);
+            try
+            {
+                composite.AddCompositeBinding("1DAxis")
+                    .With("Negative", "<Keyboard>/a")
+                    .With("Positive", "<Keyboard>/d");
+                string expected = $"{composite.bindings[1].ToDisplayString()} or {composite.bindings[2].ToDisplayString()}";
+                Assert.That(StudioStampede.Names(composite), Is.EqualTo(expected));
+            }
+            finally
+            {
+                composite.Dispose();
+            }
+        }
+
         [UnityTest]
         public IEnumerator EachButtonPressCountsOnceAndTheSharedActionsStayEnabled()
         {
             yield return OpenPaused();
+            string jumpExpected = $"{jump.bindings[0].ToDisplayString()} or {jump.bindings[1].ToDisplayString()}";
+            string restExpected = $"{rest.bindings[0].ToDisplayString()} or {rest.bindings[1].ToDisplayString()}";
+            Assert.That(StudioStampede.Names(jump), Is.EqualTo(jumpExpected));
+            Assert.That(StudioStampede.Names(rest), Is.EqualTo(restExpected));
+            Assert.That(restExpected, Is.Not.EqualTo(jumpExpected));
+            Assert.That(demo.ControlsLabel, Does.Contain(jumpExpected));
+            Assert.That(demo.RestLabel, Is.EqualTo(restExpected));
             for (int i = 0; i < 8; i++) demo.Step();
             Keys(Key.L,Key.J);
             Keys();
@@ -220,6 +263,10 @@ namespace Studio.Showcase.Tests
             demo.enabled = false;
             rest.ApplyBindingOverride(0,"<Keyboard>/o");
             demo.enabled = true;
+            string restRebound = $"{rest.bindings[0].ToDisplayString()} or {rest.bindings[1].ToDisplayString()}";
+            Assert.That(restRebound, Is.Not.EqualTo(restExpected));
+            Assert.That(StudioStampede.Names(rest), Is.EqualTo(restRebound));
+            Assert.That(demo.RestLabel, Is.EqualTo(restRebound));
             Keys(Key.L);
             yield return Until(() => keyboard.lKey.isPressed,"Press the old key.");
             Assert.That(demo.Rest,Is.False);
