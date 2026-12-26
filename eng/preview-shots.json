@@ -48,6 +48,10 @@
       {"At": 3.14, "Keys": "LeftArrow"},
       {"At": 3.41, "Keys": ""}
     ]},
+    {"Preview": "py - Stampede", "Width": 1600, "Start": 0.15, "Seconds": 4, "Steps": [
+      {"At": 2.85, "Keys": "J"},
+      {"At": 3, "Keys": ""}
+    ]},
     {"Preview": "py - Smash Yard", "Width": 1600, "Start": 0.2, "Seconds": 4, "Steps": [
       {"At": 0, "Pointer": true, "X": 0.244, "Y": 0.5},
       {"At": 0.35, "Pointer": true, "X": 0.244, "Y": 0.5, "Press": true},

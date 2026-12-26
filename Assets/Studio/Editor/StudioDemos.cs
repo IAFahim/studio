@@ -415,6 +415,19 @@ namespace Studio.Editor
                     result.Add("Could not build Pinball. " + error.Message, true);
                 }
 
+            if (StudioStampedeBuilder.IsBuilt)
+                result.Add("Kept the existing Stampede.");
+            else
+                try
+                {
+                    StudioStampedeBuilder.BuildMissing();
+                    result.Add("Built Stampede.");
+                }
+                catch (Exception error)
+                {
+                    result.Add("Could not build Stampede. " + error.Message, true);
+                }
+
             if (StudioSmashYardBuilder.IsBuilt)
                 result.Add("Kept the existing Smash Yard.");
             else
@@ -738,7 +751,7 @@ namespace Studio.Editor
                 var readme = Readme(Path.GetFullPath(folder));
                 yield return new StudioDemo
                 {
-                    Library = physicsFolder || folder == StudioPyDemoBuilder.Folder || folder == StudioTimeLabBuilder.Folder || folder == StudioStuntDummiesBuilder.Folder || folder == StudioParcelFactoryBuilder.Folder || folder == StudioPinballBuilder.Folder || folder == StudioSmashYardBuilder.Folder || folder == StudioPipsIslandBuilder.Folder || folder == StudioRaftRapidsBuilder.Folder || folder == StudioPyGrabBuilder.Folder || folder == StudioPySurfacesBuilder.Folder ? "py" :
+                    Library = physicsFolder || folder == StudioPyDemoBuilder.Folder || folder == StudioTimeLabBuilder.Folder || folder == StudioStuntDummiesBuilder.Folder || folder == StudioParcelFactoryBuilder.Folder || folder == StudioPinballBuilder.Folder || folder == StudioStampedeBuilder.Folder || folder == StudioSmashYardBuilder.Folder || folder == StudioPipsIslandBuilder.Folder || folder == StudioRaftRapidsBuilder.Folder || folder == StudioPyGrabBuilder.Folder || folder == StudioPySurfacesBuilder.Folder ? "py" :
                         folder == StudioInputLabBuilder.Folder ? "inp" : MoreDemosLibrary,
                     Title = physicsFolder && scenes.Count == 1 ? Path.GetFileNameWithoutExtension(scenes[0]) :
                         ObjectNames.NicifyVariableName(Path.GetFileName(folder)),

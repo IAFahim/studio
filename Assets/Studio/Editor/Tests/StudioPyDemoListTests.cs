@@ -55,6 +55,19 @@ namespace Studio.Editor.Tests
         }
 
         [Test]
+        public void StampedeAppearsOnThePyShelf()
+        {
+            var scene = StudioStampedeBuilder.ScenePath;
+            var card = StudioManifest.Load(".").Match("Stampede", scene);
+            Assert.That(card, Is.Not.Null);
+            if (!StudioStampedeBuilder.IsBuilt) return;
+            var demo = StudioDemos.All(StudioSettings.LoadOrCreate()).Single(d => d.Scenes.Contains(scene));
+            Assert.That(demo.Library, Is.EqualTo("py"));
+            Assert.That(demo.Title, Is.EqualTo("Stampede"));
+            Assert.That(demo.Description, Is.Not.Empty);
+        }
+
+        [Test]
         public void SmashYardAppearsOnThePyShelf()
         {
             var scene = StudioSmashYardBuilder.ScenePath;
