@@ -41,6 +41,10 @@ using JobHandle = Unity.Jobs.JobHandle;
 [assembly: RegisterGenericJobType(typeof(ForEachJob<RealColorRow, Tint, Tint2>))]
 [assembly: RegisterGenericJobType(typeof(ForEachJob<RealVector, OldPos, OldVel>))]
 [assembly: RegisterGenericJobType(typeof(ForEachJob<RealVectorRow, OldPos, OldVel>))]
+[assembly: RegisterGenericJobType(typeof(ForEachJob<RealCells, Cell, Step>))]
+[assembly: RegisterGenericJobType(typeof(ForEachJob<RealCellsRow, Cell, Step>))]
+[assembly: RegisterGenericJobType(typeof(ForEachJob<RealDouble, Big, BigVel>))]
+[assembly: RegisterGenericJobType(typeof(ForEachJob<RealDoubleRow, Big, BigVel>))]
 [assembly: RegisterGenericJobType(typeof(ForEachJob<RealWave, Pos, Vel>))]
 [assembly: RegisterGenericJobType(typeof(ForEachJob<RealWaveRow, Pos, Vel>))]
 [assembly: RegisterGenericJobType(typeof(ForEachJob<RealAccelerate, Pos, Vel, Acc>))]
@@ -55,6 +59,10 @@ namespace Studio.Frent.Probe
     public struct Acc { public float3 Value; }
     public struct Tint { public float4 Value; }
     public struct Tint2 { public float4 Value; }
+    public struct Cell { public int3 Value; }
+    public struct Step { public int3 Value; }
+    public struct Big { public double3 Value; }
+    public struct BigVel { public double3 Value; }
     public struct OldPos { public Vector3 Value; }
     public struct OldVel { public Vector3 Value; }
 
@@ -269,6 +277,36 @@ namespace Studio.Frent.Probe
         [BurstDiscard] static void Keep() { }
     }
 
+    public struct RealCells : IForEach<Cell, Step>
+    {
+        public float Dt;
+        public float3 Target;
+        public void Execute(ref Cell p, ref Step v) { p.Value += v.Value; if (p.Value.y > 1000000) p.Value.y = 0; }
+    }
+
+    public struct RealCellsRow : IForEach<Cell, Step>
+    {
+        public float Dt;
+        public float3 Target;
+        public void Execute(ref Cell p, ref Step v) { Keep(); p.Value += v.Value; if (p.Value.y > 1000000) p.Value.y = 0; }
+        [BurstDiscard] static void Keep() { }
+    }
+
+    public struct RealDouble : IForEach<Big, BigVel>
+    {
+        public float Dt;
+        public float3 Target;
+        public void Execute(ref Big p, ref BigVel v) { p.Value += v.Value * Dt; if (p.Value.y < 0.0) p.Value.y = 0.0; }
+    }
+
+    public struct RealDoubleRow : IForEach<Big, BigVel>
+    {
+        public float Dt;
+        public float3 Target;
+        public void Execute(ref Big p, ref BigVel v) { Keep(); p.Value += v.Value * Dt; if (p.Value.y < 0.0) p.Value.y = 0.0; }
+        [BurstDiscard] static void Keep() { }
+    }
+
     public struct RealWave : IForEach<Pos, Vel>
     {
         public float Dt;
@@ -355,6 +393,8 @@ namespace Studio.Frent.Probe
                 Pair<RealHealthRow, RealHealth, LoopH1, LoopG1>("Health", new RealHealthRow { Dt = 0.001f, Target = 2f }, new RealHealth { Dt = 0.001f, Target = 2f }, count, true);
                 Pair<RealColorRow, RealColor, Tint, Tint2>("Color", new RealColorRow { Dt = 0.001f, Target = 2f }, new RealColor { Dt = 0.001f, Target = 2f }, count, true);
                 Pair<RealVectorRow, RealVector, OldPos, OldVel>("Vector", new RealVectorRow { Dt = 0.001f, Target = 2f }, new RealVector { Dt = 0.001f, Target = 2f }, count, true);
+                Pair<RealCellsRow, RealCells, Cell, Step>("Cells", new RealCellsRow { Dt = 0.001f, Target = 2f }, new RealCells { Dt = 0.001f, Target = 2f }, count, true);
+                Pair<RealDoubleRow, RealDouble, Big, BigVel>("Double", new RealDoubleRow { Dt = 0.001f, Target = 2f }, new RealDouble { Dt = 0.001f, Target = 2f }, count, true);
                 Pair<RealWaveRow, RealWave, Pos, Vel>("Wave", new RealWaveRow { Dt = 0.001f, Target = 2f }, new RealWave { Dt = 0.001f, Target = 2f }, count, false);
                 Three(count);
                 Entity(count);
@@ -367,7 +407,7 @@ namespace Studio.Frent.Probe
 
         static NativeWorld World<T1, T2, T3>(int count, out NativeQuery query) where T1 : unmanaged where T2 : unmanaged where T3 : unmanaged
         {
-            NativeWorld world = new FrentUnityAllocator(FrentHugePages.Off).CreateWorld(1024);
+            NativeWorld world = new FrentUnityAllocator().CreateWorld(1024);
             for (int i = 0; i < count; i++)
                 world.CreateEntity(default(T1), default(T2), default(T3));
             query = world.Query().With<T1>().With<T2>().With<T3>().Build();
@@ -375,15 +415,27 @@ namespace Studio.Frent.Probe
             for (int i = 0; i < chunks; i++)
             {
                 ChunkView chunk = query.GetChunk(i);
-                seed = Fill((float*)chunk.GetComponents<T1>(ComponentType<T1>.Value), chunk.Count * sizeof(T1) / 4, seed);
-                seed = Fill((float*)chunk.GetComponents<T2>(ComponentType<T2>.Value), chunk.Count * sizeof(T2) / 4, seed);
-                seed = Fill((float*)chunk.GetComponents<T3>(ComponentType<T3>.Value), chunk.Count * sizeof(T3) / 4, seed);
+                seed = Fill((float*)chunk.GetComponents<T1>(ComponentType<T1>.Value), chunk.Count * sizeof(T1) / 4, seed, typeof(T1));
+                seed = Fill((float*)chunk.GetComponents<T2>(ComponentType<T2>.Value), chunk.Count * sizeof(T2) / 4, seed, typeof(T2));
+                seed = Fill((float*)chunk.GetComponents<T3>(ComponentType<T3>.Value), chunk.Count * sizeof(T3) / 4, seed, typeof(T3));
             }
             return world;
         }
 
-        static int Fill(float* f, int n, int seed)
+        static int Fill(float* f, int n, int seed, Type type)
         {
+            if (type == typeof(Big) || type == typeof(BigVel))
+            {
+                for (int i = 0; i < n / 2; i++)
+                    ((double*)f)[i] = (seed++ * 7919 % 1000) * 0.004 - 1;
+                return seed;
+            }
+            if (type == typeof(Cell) || type == typeof(Step))
+            {
+                for (int i = 0; i < n; i++)
+                    ((int*)f)[i] = seed++ * 7919 % 1000;
+                return seed;
+            }
             for (int i = 0; i < n; i++)
                 f[i] = (seed++ * 7919 % 1000) * 0.004f - 1f;
             return seed;
