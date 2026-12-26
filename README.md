@@ -410,13 +410,16 @@ Choose **Studio > Build Input Lab** and press **Play**. Press **J**, then **K**.
 
 ### needle-cs: tell the squad what to do
 
-![The Needle arena from above. The squad stands together after walking to the place it was told to go.](docs/images/needle-move.png)
-
 Needle has a Unity project of its own. In Unity Hub, add `libs/needle-cs/unity/NeedleDemo`.
 
-- **[Playground](https://github.com/IAFahim/needle-cs/tree/master/unity/com.needle.inference/Samples~/Playground):** type `move to 10, 8` and press **Send**. The squad walks there.
-- **[Speak](https://github.com/IAFahim/needle-cs/blob/master/unity/com.needle.inference/Samples~/Speak/README.md):** type a line, choose a voice and press **Speak**. It all happens on your computer.
-- **[Designer Agent](https://github.com/IAFahim/needle-cs/blob/master/unity/com.needle.inference/Samples~/DesignerAgent/README.md):** connect the AI to buttons and doors in your own scene, in the Inspector.
+<table>
+<tr>
+<td valign="top" width="50%"><a href="https://github.com/IAFahim/needle-cs/tree/master/unity/com.needle.inference/Samples~/Playground"><img src="docs/images/needle-move.png" width="380" alt="The Needle arena from above. The squad stands together after walking to the place it was told to go."></a><br><b><a href="https://github.com/IAFahim/needle-cs/tree/master/unity/com.needle.inference/Samples~/Playground">Playground</a></b><br>Type <code>move to 10, 8</code> and press <b>Send</b>. The squad walks there.</td>
+<td valign="top" width="50%"><a href="https://github.com/IAFahim/needle-cs/blob/master/unity/com.needle.inference/Samples~/Speak/README.md"><img src="https://github.com/IAFahim/needle-cs/releases/download/media/speak-v2.png" width="380" alt="A text box that says Hello, traveller, eight voices to choose from, and a Speak button"></a><br><b><a href="https://github.com/IAFahim/needle-cs/blob/master/unity/com.needle.inference/Samples~/Speak/README.md">Speak</a></b><br>Type a line, choose a voice and press <b>Speak</b>. It all happens on your computer.</td>
+</tr>
+</table>
+
+Want it in your own scene? [Designer Agent](https://github.com/IAFahim/needle-cs/blob/master/unity/com.needle.inference/Samples~/DesignerAgent/README.md) connects the AI to buttons and doors, in the Inspector.
 
 <details>
 <summary><b>Set it up, then change something</b></summary>
