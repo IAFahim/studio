@@ -18,6 +18,22 @@
       {"At": 5.75}
     ]},
     {"Preview": "py - Py Demo", "Start": 0, "Seconds": 3},
+    {"Preview": "py - Time Lab", "Width": 1600, "Start": 0, "Seconds": 5, "Steps": [
+      {"At": 0, "Pointer": true, "X": 0.1765, "Y": 0.32},
+      {"At": 0.14, "Keys": "F"},
+      {"At": 0.32},
+      {"At": 0.43, "Pointer": true, "X": 0.1765, "Y": 0.32, "Press": true},
+      {"At": 0.58, "Pointer": true, "X": 0.1765, "Y": 0.32},
+      {"At": 0.75, "Pointer": true, "X": 0.1765, "Y": 0.32, "Press": true},
+      {"At": 0.90, "Pointer": true, "X": 0.1765, "Y": 0.32},
+      {"At": 1.07, "Pointer": true, "X": 0.1765, "Y": 0.32, "Press": true},
+      {"At": 1.22, "Pointer": true, "X": 0.1765, "Y": 0.32},
+      {"At": 1.39, "Pointer": true, "X": 0.1765, "Y": 0.32, "Press": true},
+      {"At": 1.54, "Pointer": true, "X": 0.1765, "Y": 0.32},
+      {"At": 1.71, "Pointer": true, "X": 0.1765, "Y": 0.32, "Press": true},
+      {"At": 1.86, "Pointer": true, "X": 0.1765, "Y": 0.32},
+      {"At": 3.46, "Keys": "LeftShift R"}
+    ]},
     {"Preview": "py - Stunt Dummies", "Width": 1600, "Zoom": 1.32, "Start": 0.2, "Seconds": 4, "Steps": [
       {"At": 0, "Pointer": true, "X": 0.14, "Y": 0.4},
       {"At": 0.12, "Pointer": true, "X": 0.14, "Y": 0.4, "Press": true},

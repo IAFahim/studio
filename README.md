@@ -194,6 +194,9 @@ You don't have to press Play for these. Click **Build and open** on the card and
 <td valign="top" width="50%"><img src="https://github.com/IAFahim/studio/releases/download/media/py-stunt-dummies-v1.png" width="380" alt="A yellow crash dummy flies over the spinning arm towards a red and gold net"><br><b>Stunt Dummies</b><br>Clip the spinning arm and land in the net for a double score.</td>
 <td valign="top" width="50%"><img src="https://github.com/IAFahim/studio/releases/download/media/py-pips-island-v1.png" width="380" alt="Pip approaching the rope from the rocks"><br><b><a href="#pips-island">Pip's Island</a></b><br>Race up a cliff, across the bay and around a moon to reach the flag.</td>
 </tr>
+<tr>
+<td valign="top" width="50%"><img src="https://github.com/IAFahim/studio/releases/download/media/py-time-lab-v1.png" width="380" alt="A blue boulder stores five hits on a brass ramp facing the red door"><br><b>Time Lab</b><br>Freeze a falling boulder, hit it five times and watch it knock the door off its hinges.</td>
+</tr>
 </table>
 
 ### inp: buttons and combos
@@ -444,6 +447,14 @@ If you built this demo a while ago, **Studio > Enable Motion Matching Foot Lock*
 2. Play. The other capsules fall, but this one stays in the air, because an object with no mass never moves.
 
 To add something new, duplicate any object under **Py Demo**, then move it, resize it, and change its **Friction** and its **Restitution**, which is how much it bounces. **Studio > Rebuild Py Demo...** makes a fresh scene and throws your changes away.
+
+**Break out of the clock room** (Time Lab, **Studio > Build Time Lab**)
+
+You control the mint ball. Point at the falling boulder and press **F**. It turns blue for two seconds. Click it five times before the clock runs out. The arrow grows with each click. When the boulder flies through the door, roll onto the green pad with **WASD**. You can also press **G** to roll through the striped wall for one second.
+
+Point at a moving object and hold **R** to send it back along its trail while its neighbours keep moving. Hold **Shift + R** to rewind the entire room, including the door and any hits you saved. Release to play forwards from there. **Space** starts over.
+
+Stop Play and choose **Lab settings** on the card. Py runs at 60 ticks per second. **Freeze Ticks** controls how long you have to click, **Hit Impulse** changes the strength of each click and **Break Speed** sets how fast the boulder has to strike. **History Ticks** sets how far back you can go. **Studio > Rebuild Time Lab...** keeps your edits in `Assets/Time Lab/Time Lab Settings.asset`.
 
 **Catch a crash dummy** (Stunt Dummies, **Studio > Build Stunt Dummies**)
 
@@ -1091,7 +1102,7 @@ The folders directly under `libs/` are real git repositories, and Unity uses the
 | `Assets/Studio/AnimationLab` | Animation Studio. |
 | `Assets/Studio/InputLab` | Input Lab. |
 | `Assets/Studio/MotionMatching` | The Motion Matching Demo. |
-| `Assets/Studio/Py` | Py Demo, Py Grab, Py Surfaces, Stunt Dummies, Smash Yard, Raft Rapids and Pip's Island. |
+| `Assets/Studio/Py` | Py Demo, Py Grab, Py Surfaces, Time Lab, Stunt Dummies, Smash Yard, Raft Rapids and Pip's Island. |
 | `Assets/Studio/Editor` | The Studio window, the demo builders and the preview recorder. |
 | `Assets/Phone` | The Android app's launcher. |
 | `Packages/com.iafahim.studio.editor` | The Editor window and interface for [JSON export](docs/export-guide.md). |

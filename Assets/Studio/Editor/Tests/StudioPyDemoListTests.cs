@@ -6,6 +6,18 @@ namespace Studio.Editor.Tests
     public sealed class StudioPyDemoListTests
     {
         [Test]
+        public void TimeLabHasAPyCardAndAPlayableScene()
+        {
+            var scene = StudioTimeLabBuilder.ScenePath;
+            Assert.That(StudioManifest.Load(".").Match("Time Lab", scene), Is.Not.Null);
+            if (!StudioTimeLabBuilder.IsBuilt) return;
+            var demo = StudioDemos.All(StudioSettings.LoadOrCreate()).Single(d => d.Scenes.Contains(scene));
+            Assert.That(demo.Library, Is.EqualTo("py"));
+            Assert.That(demo.Title, Is.EqualTo("Time Lab"));
+            Assert.That(demo.Description, Is.Not.Empty);
+        }
+
+        [Test]
         public void StuntDummiesHasAPyCardAndAPlayableScene()
         {
             var scene = StudioStuntDummiesBuilder.ScenePath;
