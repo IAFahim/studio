@@ -105,14 +105,49 @@ namespace Studio.Showcase.Tests
         }
 
 #if UNITY_EDITOR
+        static WaitUntil ChangeKeys(Keyboard keyboard, Key key, bool pressed, params Key[] held)
+        {
+            var state = new KeyboardState(held);
+            state.Set(key, pressed);
+            InputSystem.QueueStateEvent(keyboard, state);
+            float deadline = Time.realtimeSinceStartup + 5;
+            return new WaitUntil(() =>
+            {
+                var button = keyboard[key];
+                if (pressed ? button.wasPressedThisFrame : button.wasReleasedThisFrame)
+                {
+                    Assert.That(Keyboard.current, Is.SameAs(keyboard));
+                    Assert.That(button.isPressed, Is.EqualTo(pressed));
+                    return true;
+                }
+                if (Time.realtimeSinceStartup >= deadline)
+                    Assert.Fail($"No gameplay input update for {key} (pressed = {pressed}).");
+                return false;
+            });
+        }
+
+        static IEnumerator Advance(PinballSimulation table, int ticks)
+        {
+            int target = table.Tick + ticks;
+            float deadline = Time.realtimeSinceStartup + 5;
+            while (table.Tick < target && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.That(table.Tick, Is.GreaterThanOrEqualTo(target));
+        }
+
         [UnityTest]
         public IEnumerator HeldFlippersAndOneShotKeysSurviveReloadWithoutLeavingATable()
         {
             const string scene = "Assets/Pinball/Pinball.unity";
             if (!File.Exists(scene)) Assert.Ignore("Build Pinball with Studio > Build Pinball or ./s d.");
-            var keyboard = InputSystem.AddDevice<Keyboard>();
+            var input = InputSystem.settings;
+            var background = input.backgroundBehavior;
+            var routing = input.editorInputBehaviorInPlayMode;
+            Keyboard keyboard = null;
             try
             {
+                input.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+                input.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+                keyboard = InputSystem.AddDevice<Keyboard>();
                 PinballSimulation previous = null;
                 Transform oldView = null;
                 for (int round = 0; round < 2; round++)
@@ -130,18 +165,24 @@ namespace Studio.Showcase.Tests
                     Assert.That(demo.transform.childCount, Is.EqualTo(1));
                     Assert.That(demo.Table.Ready, Is.True);
                     var settings = demo.Settings;
-                    InputSystem.QueueStateEvent(keyboard, new KeyboardState(settings.Launch, settings.Left, settings.Right));
-                    int before = demo.Table.Tick;
-                    for (int frame = 0; frame < 120 && demo.Table.Tick < before + 3; frame++) yield return null;
+                    yield return ChangeKeys(keyboard, settings.Launch, true, settings.Left, settings.Right);
+                    yield return Advance(demo.Table, 3);
                     Assert.That(demo.Table.Charge, Is.Positive);
                     Assert.That(demo.Table.World.Joints[0].MotorSpeed, Is.Positive);
                     Assert.That(demo.Table.World.Joints[1].MotorSpeed, Is.Negative);
-                    InputSystem.QueueStateEvent(keyboard, new KeyboardState(settings.Multiball, settings.Nudge));
-                    for (int frame = 0; frame < 120 && demo.Table.Count == 1; frame++) yield return null;
+                    yield return ChangeKeys(keyboard, settings.Launch, false);
+                    yield return Advance(demo.Table, 1);
+                    Assert.That(demo.Table.Ready, Is.False);
+                    Assert.That(demo.Table.Charge, Is.Zero);
+                    Assert.That(demo.Table.World.Joints[0].MotorSpeed, Is.Negative);
+                    Assert.That(demo.Table.World.Joints[1].MotorSpeed, Is.Positive);
+                    yield return ChangeKeys(keyboard, settings.Multiball, true, settings.Nudge);
+                    yield return Advance(demo.Table, 1);
                     Assert.That(demo.Table.Count, Is.EqualTo(3));
                     Assert.That(demo.Table.Nudges, Is.EqualTo(1));
-                    InputSystem.QueueStateEvent(keyboard, new KeyboardState());
-                    yield return null;
+                    yield return ChangeKeys(keyboard, settings.Multiball, false);
+                    yield return Advance(demo.Table, 1);
+                    Assert.That(demo.Table.Nudges, Is.EqualTo(1));
                     previous = demo.Table;
                     oldView = demo.transform.GetChild(0);
                     if (round == 0) continue;
@@ -156,7 +197,9 @@ namespace Studio.Showcase.Tests
             }
             finally
             {
-                InputSystem.RemoveDevice(keyboard);
+                if (keyboard != null && keyboard.added) InputSystem.RemoveDevice(keyboard);
+                input.editorInputBehaviorInPlayMode = routing;
+                input.backgroundBehavior = background;
             }
         }
 #endif
