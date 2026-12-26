@@ -154,8 +154,39 @@ namespace Studio.Showcase.Tests
             original = null;
         }
 
-        [UnityTest]
-        public IEnumerator ControlsSurviveDisableAndSceneReloadDuringAGrab()
+        [TestCase(640, 480)]
+        [TestCase(854, 480)]
+        [TestCase(1600, 896)]
+        [TestCase(1920, 1080)]
+        [TestCase(3840, 2160)]
+        public void SpeedBarAndThumbStayBesideTheCaption(int width, int height)
+        {
+            var hud = new StudioParcelFactory.Hud(width, height);
+            Assert.That(hud.Header.yMin, Is.Zero);
+            Assert.That(hud.Header.yMax, Is.LessThanOrEqualTo(height*.12f));
+            Assert.That(hud.Footer.yMin, Is.GreaterThanOrEqualTo(height*.92f));
+            Assert.That(hud.Caption.Contains(new Vector2(width*.595f, height*.06f)), Is.True);
+            Assert.That(hud.Bar.xMin, Is.EqualTo(width*.67f).Within(.01f));
+            Assert.That(hud.Bar.xMax, Is.EqualTo(width*.94f).Within(.01f));
+            Assert.That(hud.Bar.yMin, Is.EqualTo(height*.05f).Within(.01f));
+            Assert.That(hud.Bar.yMax, Is.EqualTo(height*.10f).Within(.01f));
+            Assert.That(hud.Thumb(0).Contains(hud.Bar.min), Is.True);
+            Assert.That(hud.Thumb(1).Contains(hud.Bar.max), Is.True);
+            foreach (var area in new[] { hud.Bar, hud.Thumb(0), hud.Thumb(1) })
+            {
+                Assert.That(area.xMin, Is.GreaterThan(hud.Caption.xMax));
+                Assert.That(area.xMax, Is.LessThan(width));
+                Assert.That(area.yMin, Is.GreaterThan(hud.Header.yMin));
+                Assert.That(area.yMax, Is.LessThan(hud.Header.yMax));
+                Assert.That(area.Overlaps(hud.Footer), Is.False);
+            }
+            Assert.That(hud.HitArea.xMin, Is.EqualTo(hud.Bar.xMin));
+            Assert.That(hud.HitArea.xMax, Is.EqualTo(hud.Bar.xMax));
+            Assert.That(height - hud.HitArea.yMax, Is.EqualTo(hud.Bar.yMin).Within(.01f));
+            Assert.That(height - hud.HitArea.yMin, Is.EqualTo(hud.Bar.yMax).Within(.01f));
+        }
+
+        void SetUpControls()
         {
             Assert.That(File.Exists(ScenePath), Is.True, "Run Studio > Build Parcel Factory first.");
             original = InputSystem.settings;
@@ -173,6 +204,40 @@ namespace Studio.Showcase.Tests
             Time.captureFramerate = 60;
             keyboard = InputSystem.AddDevice<Keyboard>("Factory keyboard");
             mouse = InputSystem.AddDevice<Mouse>("Factory mouse");
+        }
+
+        [UnityTest]
+        public IEnumerator OnlyDraggingTheVisibleBarChangesSpeed()
+        {
+            SetUpControls();
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode(ScenePath, new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            var demo = Object.FindAnyObjectByType<StudioParcelFactory>();
+            var line = demo.Line;
+            var rules = demo.Settings.Rules;
+            var hud = new StudioParcelFactory.Hud(Screen.width, Screen.height);
+            var pointer = new MouseState { position = new Vector2(Screen.width*.8f, Screen.height*.03f) };
+            InputSystem.QueueStateEvent(mouse, pointer.WithButton(MouseButton.Left, true));
+            yield return Until(() => mouse.leftButton.isPressed, "Press the footer");
+            yield return null;
+            Assert.That(line.Speed, Is.EqualTo(rules.Speed));
+            InputSystem.QueueStateEvent(mouse, pointer.WithButton(MouseButton.Left, false));
+            yield return Until(() => !mouse.leftButton.isPressed, "Release the footer");
+
+            pointer.position = new Vector2(hud.Bar.x + hud.Bar.width*.25f, Screen.height - hud.Bar.center.y);
+            InputSystem.QueueStateEvent(mouse, pointer.WithButton(MouseButton.Left, true));
+            yield return Until(() => Mathf.Approximately(line.Speed, Mathf.Lerp(rules.Speed, rules.MaxSpeed, .25f)), "Press the visible track");
+            pointer.position.x = hud.Bar.x + hud.Bar.width*.75f;
+            InputSystem.QueueStateEvent(mouse, pointer.WithButton(MouseButton.Left, true));
+            yield return Until(() => Mathf.Approximately(line.Speed, Mathf.Lerp(rules.Speed, rules.MaxSpeed, .75f)), "Drag right along the track");
+            InputSystem.QueueStateEvent(mouse, pointer.WithButton(MouseButton.Left, false));
+            yield return Until(() => !mouse.leftButton.isPressed, "Release the track");
+        }
+
+        [UnityTest]
+        public IEnumerator ControlsSurviveDisableAndSceneReloadDuringAGrab()
+        {
+            SetUpControls();
 
             ParcelSimulation previous = null;
             Transform oldRoot = null;

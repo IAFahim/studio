@@ -3,15 +3,42 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
 
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("Studio.Showcase.Tests")]
+
 namespace Studio.PyDemo
 {
     public sealed class StudioParcelFactory : MonoBehaviour
     {
+        internal readonly struct Hud
+        {
+            public readonly Rect Header, Score, Caption, Bar, Footer;
+            readonly float screenHeight;
+
+            public Hud(float width, float height)
+            {
+                screenHeight = height;
+                Header = new Rect(0, 0, width, height*.12f);
+                Score = new Rect(0, 0, width*.53f, height*.12f);
+                Caption = new Rect(width*.53f, 0, width*.13f, height*.12f);
+                Bar = new Rect(width*.67f, height*.05f, width*.27f, height*.05f);
+                Footer = new Rect(0, height*.92f, width, height*.08f);
+            }
+
+            public Rect HitArea => new Rect(Bar.x, screenHeight - Bar.yMax, Bar.width, Bar.height);
+
+            public Rect Thumb(float fraction)
+            {
+                float halfWidth = Mathf.Min(4, Header.width*.005f);
+                float inset = Mathf.Min(3, Bar.height*.25f);
+                return new Rect(Bar.x + Bar.width*fraction - halfWidth, Bar.y - inset, 2*halfWidth, Bar.height + 2*inset);
+            }
+        }
+
         public StudioParcelFactorySettings Settings;
         public Camera View;
         public ParcelSimulation Line { get; private set; }
         public Vector2 Hopper => View.WorldToScreenPoint(new Vector3(-5.4f, 1.6f, 0));
-        public Rect Slider => new Rect(Screen.width*.67f, Screen.height*.05f, Screen.width*.27f, Screen.height*.05f);
+        public Rect Slider => new Hud(Screen.width, Screen.height).HitArea;
         ParcelWorkshop workshop;
         InputAction point, click, exchange;
         float clock;
@@ -121,7 +148,11 @@ namespace Studio.PyDemo
                 Line.Release();
             }
             else if (adjusting)
-                Line.Speed = Mathf.Lerp(Settings.Rules.Speed, Settings.Rules.MaxSpeed, Mathf.InverseLerp(Slider.xMin, Slider.xMax, mouse.x));
+            {
+                var slider = Slider;
+                float fraction = Mathf.InverseLerp(slider.xMin, slider.xMax, mouse.x);
+                Line.Speed = Mathf.Lerp(Settings.Rules.Speed, Settings.Rules.MaxSpeed, fraction);
+            }
             else if (Line.Holding)
             {
                 var ray = View.ScreenPointToRay(mouse);
@@ -144,19 +175,19 @@ namespace Studio.PyDemo
                 lastSwap = Line.Swap;
                 score = $"SORTED  {lastRight}     MISSED  {lastWrong}       E   /   {(lastSwap ? "BLUE" : "RED")} TO SLIDE";
             }
-            float w = Screen.width, h = Screen.height;
-            Fill(new Rect(0, 0, w, h*.12f), Settings.Ink);
+            var hud = new Hud(Screen.width, Screen.height);
+            Fill(hud.Header, Settings.Ink);
             label.normal.textColor = Settings.Cream;
-            GUI.Label(new Rect(0, 0, w*.53f, h*.12f), score, label);
-            GUI.Label(new Rect(w*.53f, 0, w*.13f, h*.12f), "SPEED", label);
-            var bar = Slider;
-            bar.y = h - bar.yMax;
+            GUI.Label(hud.Score, score, label);
+            GUI.Label(hud.Caption, "SPEED", label);
+            var bar = hud.Bar;
             Fill(bar, Settings.Cream);
-            bar.width *= Mathf.InverseLerp(Settings.Rules.Speed, Settings.Rules.MaxSpeed, Line.Speed);
+            float fraction = Mathf.InverseLerp(Settings.Rules.Speed, Settings.Rules.MaxSpeed, Line.Speed);
+            bar.width *= fraction;
             Fill(bar, Settings.Gold);
-            Fill(new Rect(bar.xMax-4, bar.y-3, 8, bar.height+6), Settings.Mint);
-            Fill(new Rect(0, h*.92f, w, h*.08f), Settings.Ink);
-            GUI.Label(new Rect(0, h*.92f, w, h*.08f), "Click the hopper to feed    /    Drag a box to lift it    /    E swaps the flap", label);
+            Fill(hud.Thumb(fraction), Settings.Mint);
+            Fill(hud.Footer, Settings.Ink);
+            GUI.Label(hud.Footer, "Click the hopper to feed    /    Drag a box to lift it    /    E swaps the flap", label);
         }
 
         static void Fill(Rect area, Color colour)
