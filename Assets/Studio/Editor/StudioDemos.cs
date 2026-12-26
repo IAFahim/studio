@@ -389,6 +389,19 @@ namespace Studio.Editor
                     result.Add("Could not build Stunt Dummies. " + error.Message, true);
                 }
 
+            if (StudioTimeLabBuilder.IsBuilt)
+                result.Add("Kept the existing Time Lab.");
+            else
+                try
+                {
+                    StudioTimeLabBuilder.BuildMissing();
+                    result.Add("Built Time Lab.");
+                }
+                catch (Exception error)
+                {
+                    result.Add("Could not build Time Lab. " + error.Message, true);
+                }
+
             if (StudioSmashYardBuilder.IsBuilt)
                 result.Add("Kept the existing Smash Yard.");
             else
@@ -699,7 +712,7 @@ namespace Studio.Editor
                 var readme = Readme(Path.GetFullPath(folder));
                 yield return new StudioDemo
                 {
-                    Library = physicsFolder || folder == StudioPyDemoBuilder.Folder || folder == StudioStuntDummiesBuilder.Folder || folder == StudioSmashYardBuilder.Folder || folder == StudioPipsIslandBuilder.Folder || folder == StudioRaftRapidsBuilder.Folder || folder == StudioPyGrabBuilder.Folder || folder == StudioPySurfacesBuilder.Folder ? "py" :
+                    Library = physicsFolder || folder == StudioPyDemoBuilder.Folder || folder == StudioTimeLabBuilder.Folder || folder == StudioStuntDummiesBuilder.Folder || folder == StudioSmashYardBuilder.Folder || folder == StudioPipsIslandBuilder.Folder || folder == StudioRaftRapidsBuilder.Folder || folder == StudioPyGrabBuilder.Folder || folder == StudioPySurfacesBuilder.Folder ? "py" :
                         folder == StudioInputLabBuilder.Folder ? "inp" : MoreDemosLibrary,
                     Title = physicsFolder && scenes.Count == 1 ? Path.GetFileNameWithoutExtension(scenes[0]) :
                         ObjectNames.NicifyVariableName(Path.GetFileName(folder)),

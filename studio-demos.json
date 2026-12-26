@@ -363,6 +363,32 @@
       ]
     },
     {
+      "sample": "Time Lab",
+      "scene": "Time Lab",
+      "shows": "A boulder hangs above a ramp in a clockwork room with a sealed exit.",
+      "changes": "Each hit on a frozen object grows an arrow until two seconds run out and the stored force sends it flying.",
+      "tryIt": "Point at the boulder, press F and click five times to break the door. Roll with WASD, press G to cross a wall, or hold R over an object to rewind it and Shift + R to rewind the room.",
+      "media": [
+        {
+          "kind": "video",
+          "url": "https://github.com/IAFahim/studio/releases/download/media/py-time-lab-v1.jpg",
+          "title": "Watch",
+          "seconds": 5,
+          "captions": [
+            { "start": 0, "end": 0.45, "text": "Freeze" },
+            { "start": 0.45, "end": 2.1, "text": "Save up five hits" },
+            { "start": 2.1, "end": 3.5, "text": "Go!" },
+            { "start": 3.5, "end": 5, "text": "And back" }
+          ]
+        },
+        {
+          "kind": "image",
+          "url": "https://github.com/IAFahim/studio/releases/download/media/py-time-lab-v1.png",
+          "title": "Still"
+        }
+      ]
+    },
+    {
       "sample": "Stunt Dummies",
       "scene": "Stunt Dummies",
       "shows": "A striped cannon faces a spinning arm, a swinging ball and a square safety net at the fair.",
