@@ -8,11 +8,14 @@ namespace Studio.PyDemo
         [Header("Table and player")]
         public PinballRules Rules = new PinballRules();
         [Min(1)] public int MaxSteps = 24;
-        public Key Launch = Key.Space;
-        public Key Left = Key.LeftArrow;
-        public Key Right = Key.RightArrow;
-        public Key Nudge = Key.UpArrow;
-        public Key Multiball = Key.M;
+
+        [Header("Pinball buttons")]
+        public InputActionReference Launch;
+        public InputActionReference Left;
+        public InputActionReference Right;
+        public InputActionReference Nudge;
+        public InputActionReference Multiball;
+        [HideInInspector] public bool ButtonsAssigned;
 
         [Header("Midnight arcade")]
         public Material Paint;

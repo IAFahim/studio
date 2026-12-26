@@ -13,6 +13,7 @@ namespace Studio.PyDemo
         PinballView cabinet;
         float remainder;
         float score;
+        InputAction launch, leftFlipper, rightFlipper, push, multiball;
         bool nudge;
         bool multi;
         bool tap;
@@ -50,14 +51,60 @@ namespace Studio.PyDemo
                 Debug.LogError("Assign a camera, Pinball Settings and Pinball Paint before playing.", this);
                 return;
             }
+            if (Settings.Launch?.action == null || Settings.Left?.action == null || Settings.Right?.action == null ||
+                Settings.Nudge?.action == null || Settings.Multiball?.action == null)
+            {
+                Debug.LogError("Assign all five Pinball buttons in Pinball Settings or rebuild an older table with Studio > Rebuild Pinball.", this);
+                return;
+            }
             PlaceCamera();
             Table = new PinballSimulation(Settings.Rules);
             cabinet = new PinballView(transform, Settings, Table);
-            controls.text = $"{Settings.Launch} launch    {Settings.Left} / {Settings.Right} flip    {Settings.Nudge} nudge    {Settings.Multiball} multiball";
+            if (isActiveAndEnabled) EnableButtons();
             cabinet.Draw();
         }
 
-        void OnDisable() => ClearPresses();
+        void OnEnable()
+        {
+            if (Table != null) EnableButtons();
+        }
+
+        void EnableButtons()
+        {
+            launch = Settings.Launch.action.Clone();
+            leftFlipper = Settings.Left.action.Clone();
+            rightFlipper = Settings.Right.action.Clone();
+            push = Settings.Nudge.action.Clone();
+            multiball = Settings.Multiball.action.Clone();
+            launch.Enable();
+            leftFlipper.Enable();
+            rightFlipper.Enable();
+            push.Enable();
+            multiball.Enable();
+            controls.text = $"{Binding(launch)} launch    {Binding(leftFlipper)} / {Binding(rightFlipper)} flip    {Binding(push)} nudge    {Binding(multiball)} multiball";
+        }
+
+        static string Binding(InputAction action)
+        {
+            string names = "";
+            foreach (var binding in action.bindings)
+            {
+                if (string.IsNullOrEmpty(binding.effectivePath)) continue;
+                if (names.Length > 0) names += " or ";
+                names += binding.ToDisplayString();
+            }
+            return names.Length == 0 ? "Unbound" : names;
+        }
+
+        void OnDisable()
+        {
+            launch?.Dispose();
+            leftFlipper?.Dispose();
+            rightFlipper?.Dispose();
+            push?.Dispose();
+            multiball?.Dispose();
+            ClearPresses();
+        }
 
         void ClearPresses()
         {
@@ -73,18 +120,14 @@ namespace Studio.PyDemo
 
         internal void Advance(float elapsed)
         {
-            var keys = Keyboard.current;
-            bool held = keys != null && keys[Settings.Launch].isPressed;
-            bool left = keys != null && keys[Settings.Left].isPressed;
-            bool right = keys != null && keys[Settings.Right].isPressed;
-            if (keys != null)
-            {
-                tap |= keys[Settings.Launch].wasPressedThisFrame;
-                leftTap |= keys[Settings.Left].wasPressedThisFrame;
-                rightTap |= keys[Settings.Right].wasPressedThisFrame;
-                nudge |= keys[Settings.Nudge].wasPressedThisFrame;
-                multi |= keys[Settings.Multiball].wasPressedThisFrame;
-            }
+            bool held = launch.IsPressed();
+            bool left = leftFlipper.IsPressed();
+            bool right = rightFlipper.IsPressed();
+            tap |= launch.WasPressedThisFrame();
+            leftTap |= leftFlipper.WasPressedThisFrame();
+            rightTap |= rightFlipper.WasPressedThisFrame();
+            nudge |= push.WasPressedThisFrame();
+            multi |= multiball.WasPressedThisFrame();
             float delta = Table.World.FixedDelta;
             remainder = Mathf.Min(remainder + elapsed, Settings.MaxSteps * delta);
             int ticks = (int)(remainder / delta);

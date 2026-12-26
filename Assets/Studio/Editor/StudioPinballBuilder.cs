@@ -44,6 +44,7 @@ namespace Studio.Editor
         public static void Open(bool play)
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode) return;
+            if (IsBuilt) AssignButtons(AssetDatabase.LoadAssetAtPath<StudioPinballSettings>(SettingsPath));
             if (SceneManager.GetActiveScene().path != ScenePath)
             {
                 if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
@@ -58,6 +59,21 @@ namespace Studio.Editor
             if (!IsBuilt) BuildScene();
         }
 
+        static void AssignButtons(StudioPinballSettings settings)
+        {
+            if (settings && !settings.ButtonsAssigned)
+            {
+                settings.Launch ??= StudioDemoAssets.ActionReference("Pinball", "Launch");
+                settings.Left ??= StudioDemoAssets.ActionReference("Pinball", "LeftFlipper");
+                settings.Right ??= StudioDemoAssets.ActionReference("Pinball", "RightFlipper");
+                settings.Nudge ??= StudioDemoAssets.ActionReference("Pinball", "Nudge");
+                settings.Multiball ??= StudioDemoAssets.ActionReference("Pinball", "Multiball");
+                settings.ButtonsAssigned = true;
+                EditorUtility.SetDirty(settings);
+                AssetDatabase.SaveAssets();
+            }
+        }
+
         static void BuildScene()
         {
             StudioDemoAssets.MakeFolder(Folder, Readme);
@@ -69,6 +85,7 @@ namespace Studio.Editor
                 fresh.Paint.shader = Shader.Find("Universal Render Pipeline/Unlit") ?? fresh.Paint.shader;
                 EditorUtility.SetDirty(fresh.Paint);
             });
+            AssignButtons(settings);
             var view = StudioDemoAssets.NewScene(out var scene);
             var demo = new GameObject("Pinball").AddComponent<StudioPinball>();
             demo.Settings = settings;
