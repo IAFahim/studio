@@ -17,6 +17,26 @@ namespace Studio.Showcase.Tests
     public sealed class StudioStampedeTests
     {
         [Test]
+        public void RunnerIndicesStayWithinTheActiveCrowd()
+        {
+            using var run = new StampedeRun(new ParkRules(),100);
+            Assert.Throws<System.ArgumentOutOfRangeException>(() => run.Fan(-1));
+            Assert.Throws<System.ArgumentOutOfRangeException>(() => run.Fan(run.Count));
+            Assert.Throws<System.ArgumentOutOfRangeException>(() => run.Interval(-1));
+            Assert.Throws<System.ArgumentOutOfRangeException>(() => run.Interval(run.Count));
+        }
+
+        static void CheckDisposed(StampedeRun run)
+        {
+            Assert.That(run.Disposed,Is.True);
+            run.Dispose();
+            Assert.Throws<System.ObjectDisposedException>(() => run.Fan(0));
+            Assert.Throws<System.ObjectDisposedException>(() => run.Interval(0));
+            Assert.Throws<System.ObjectDisposedException>(() => _ = run.Bench);
+            Assert.Throws<System.ObjectDisposedException>(() => run.Step(V3.Zero,false,false));
+        }
+
+        [Test]
         public void FrontRowSlidesAlongTheWallWithoutStackingInOneSpot()
         {
             using var run = new StampedeRun(new ParkRules(),100);
@@ -244,6 +264,8 @@ namespace Studio.Showcase.Tests
             var first = demo.Run;
             demo.enabled = false;
             Assert.That(first.Disposed,Is.True);
+            CheckDisposed(first);
+            demo.Step();
             demo.Begin();
             Assert.That(demo.Run,Is.Null);
             yield return null;
@@ -329,7 +351,9 @@ namespace Studio.Showcase.Tests
             demo.enabled = false;
             long live = PyMemory.Live;
             demo.enabled = true;
+            var original = demo.Run;
             demo.SetCount(500);
+            CheckDisposed(original);
             for (int i = 0; i < 60; i++) demo.Step();
             long bytes = System.GC.GetAllocatedBytesForCurrentThread();
             for (int i = 0; i < 30; i++) demo.Step();
@@ -339,6 +363,7 @@ namespace Studio.Showcase.Tests
             yield return EditorSceneManager.LoadSceneAsyncInPlayMode(ScenePath,new LoadSceneParameters(LoadSceneMode.Single));
             yield return null;
             Assert.That(second.Disposed,Is.True);
+            CheckDisposed(second);
             Assert.That(park == null,Is.True);
             demo = Object.FindAnyObjectByType<StudioStampede>();
             Assert.That(demo.transform.childCount,Is.EqualTo(1));
