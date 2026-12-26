@@ -196,6 +196,7 @@ You don't have to press Play for these. Click **Build and open** on the card and
 </tr>
 <tr>
 <td valign="top" width="50%"><img src="https://github.com/IAFahim/studio/releases/download/media/py-time-lab-v1.png" width="380" alt="A blue boulder stores five hits on a brass ramp facing the red door"><br><b>Time Lab</b><br>Freeze a falling boulder, hit it five times and watch it knock the door off its hinges.</td>
+<td valign="top" width="50%"><img src="https://github.com/IAFahim/studio/releases/download/media/py-parcel-factory-v1.png" width="380" alt="A striped flap diverts a red box from a belt beside a blue lift and truck"><br><b>Parcel Factory</b><br>Sort a batch of ten boxes, then race the belt and rescue a stray with the crane.</td>
 </tr>
 </table>
 
@@ -464,6 +465,14 @@ Stop Play and choose **Lab settings** on the card. Py runs at 60 ticks per secon
 4. Click the standing dummy under **ROOKIE**. A ball knocks it off balance and its powered joints pull it upright. Press **R** to restore the opening shot.
 
 Each dummy has twelve rounded bodies with joint limits. Py steps the 40 by 40 net sixteen times per physics tick and feeds its impulses back into the bodies. Stop Play and choose **Stunt settings** on the card to tune the launch speed, arm length, net mass or recovery spring. **Studio > Rebuild Stunt Dummies...** keeps your edits in `Assets/Stunt Dummies/Stunt Settings.asset`.
+
+**Sort ten parcels** (Parcel Factory, **Studio > Build Parcel Factory**)
+
+Press **Play**. The yellow hopper drops alternating red and blue boxes. Watch the beam change colour when it reads a label. The striped flap sends red boxes down the slide. Blue boxes ride the lift up to the truck. At the starting speed the counter should reach ten sorted and zero missed in about 31 seconds.
+
+Click the plus on the hopper to add a box. Drag **Speed** to the right to crowd the belt. The flap takes time to turn and the lift can still be on its way down when the next box arrives. Hold the mouse button on a box to pick it up with the crane. Move slowly, then release it over the red slide or the blue platform. Press **E** to swap which colour the scanner diverts. The truck still expects blue, so press **E** again to switch back.
+
+Stop Play and select **Factory settings** on the card. **Speed** sets metres per second. **Interval** sets the seconds between drops at that speed. The defaults leave about four metres between parcels. Try **Interval** at `1.67` to close the gap to two and a half metres. **Torque** limits how hard the flap pushes, **Lift Speed** sets the platform speed in metres per second and **Crane Force** caps the pull in newtons. Set it to `1` and try lifting a box. **Studio > Rebuild Parcel Factory...** keeps `Assets/Parcel Factory/Factory Settings.asset`.
 
 **Break a wall twice** (Smash Yard, **Studio > Build Smash Yard**)
 1. Press **Play** and click the left bullseye. A 300 kg boulder punches through the wall. Look for the eight bricks still fixed to the floor.
@@ -1102,7 +1111,7 @@ The folders directly under `libs/` are real git repositories, and Unity uses the
 | `Assets/Studio/AnimationLab` | Animation Studio. |
 | `Assets/Studio/InputLab` | Input Lab. |
 | `Assets/Studio/MotionMatching` | The Motion Matching Demo. |
-| `Assets/Studio/Py` | Py Demo, Py Grab, Py Surfaces, Time Lab, Stunt Dummies, Smash Yard, Raft Rapids and Pip's Island. |
+| `Assets/Studio/Py` | Py Demo, Py Grab, Py Surfaces, Time Lab, Stunt Dummies, Parcel Factory, Smash Yard, Raft Rapids and Pip's Island. |
 | `Assets/Studio/Editor` | The Studio window, the demo builders and the preview recorder. |
 | `Assets/Phone` | The Android app's launcher. |
 | `Packages/com.iafahim.studio.editor` | The Editor window and interface for [JSON export](docs/export-guide.md). |
