@@ -289,6 +289,8 @@ namespace Studio.Editor
                     buttons.Add(EditModeButton("Open older scene", () => OpenScene(demo.PreviousScene, false)));
                 if (scene == StudioPyGrabBuilder.ScenePath)
                     buttons.Add(EditModeButton("Grab settings", () => SelectAsset(StudioPyGrabBuilder.SettingsPath)));
+                if (scene == StudioStuntDummiesBuilder.ScenePath)
+                    buttons.Add(EditModeButton("Stunt settings", () => SelectAsset(StudioStuntDummiesBuilder.SettingsPath)));
                 if (scene == StudioSmashYardBuilder.ScenePath)
                     buttons.Add(EditModeButton("Yard settings", () => SelectAsset(StudioSmashYardBuilder.SettingsPath)));
                 if (scene == StudioRaftRapidsBuilder.ScenePath)

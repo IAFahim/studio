@@ -190,6 +190,9 @@ You don't have to press Play for these. Click **Build and open** on the card and
 <td valign="top" width="50%"><img src="https://github.com/IAFahim/studio/releases/download/media/py-smash-yard-v2.png" width="380" alt="A boulder punches through a brick target beside a blue window and a stack of crates"><br><b>Smash Yard</b><br>Knock a hole in a wall, then replay the throw and watch the same bricks fly.</td>
 <td valign="top" width="50%"><img src="https://github.com/IAFahim/studio/releases/download/media/py-raft-rapids-v1.png" width="380" alt="A red sail on a log raft approaching a rock in a sandstone canyon"><br><b>Raft Rapids</b><br>Catch the wind, tow a crate and put the raft back together after a crash.</td>
 </tr>
+<tr>
+<td valign="top" width="50%"><img src="https://github.com/IAFahim/studio/releases/download/media/py-stunt-dummies-v1.png" width="380" alt="A yellow crash dummy flies over the spinning arm towards a red and gold net"><br><b>Stunt Dummies</b><br>Clip the spinning arm and land in the net for a double score.</td>
+</tr>
 </table>
 
 ### inp: buttons and combos
@@ -440,6 +443,15 @@ If you built this demo a while ago, **Studio > Enable Motion Matching Foot Lock*
 2. Play. The other capsules fall, but this one stays in the air, because an object with no mass never moves.
 
 To add something new, duplicate any object under **Py Demo**, then move it, resize it, and change its **Friction** and its **Restitution**, which is how much it bounces. **Studio > Rebuild Py Demo...** makes a fresh scene and throws your changes away.
+
+**Catch a crash dummy** (Stunt Dummies, **Studio > Build Stunt Dummies**)
+
+1. Press Play and click once in the sky. Watch the yellow dummy brush the arm for 250 points. The net dips under its weight, gives it 100 more points and throws it back into the air.
+2. Hold **Space** to slow the bounce. Press **5** to fire five dummies side by side. Press **Left** or **Right** to change the arm speed. The ball swings from the tip on four loose links.
+3. Drag up and right to aim the barrel. A longer drag gives the shot more speed. Release to start a new round with the selected number of dummies. Each shot starts the arm from the same angle so you can repeat it.
+4. Click the standing dummy under **ROOKIE**. A ball knocks it off balance and its powered joints pull it upright. Press **R** to restore the opening shot.
+
+Each dummy has twelve rounded bodies with joint limits. Py steps the 40 by 40 net sixteen times per physics tick and feeds its impulses back into the bodies. Stop Play and choose **Stunt settings** on the card to tune the launch speed, arm length, net mass or recovery spring. **Studio > Rebuild Stunt Dummies...** keeps your edits in `Assets/Stunt Dummies/Stunt Settings.asset`.
 
 **Break a wall twice** (Smash Yard, **Studio > Build Smash Yard**)
 1. Press **Play** and click the left bullseye. A 300 kg boulder punches through the wall. Look for the eight bricks still fixed to the floor.
@@ -1061,7 +1073,7 @@ The folders directly under `libs/` are real git repositories, and Unity uses the
 | `Assets/Studio/AnimationLab` | Animation Studio. |
 | `Assets/Studio/InputLab` | Input Lab. |
 | `Assets/Studio/MotionMatching` | The Motion Matching Demo. |
-| `Assets/Studio/Py` | Py Demo, Py Grab, Py Surfaces, Smash Yard and Raft Rapids. |
+| `Assets/Studio/Py` | Py Demo, Py Grab, Py Surfaces, Stunt Dummies, Smash Yard and Raft Rapids. |
 | `Assets/Studio/Editor` | The Studio window, the demo builders and the preview recorder. |
 | `Assets/Phone` | The Android app's launcher. |
 | `Packages/com.iafahim.studio.editor` | The Editor window and interface for [JSON export](docs/export-guide.md). |
