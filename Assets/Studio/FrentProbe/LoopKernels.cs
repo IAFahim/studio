@@ -1,4 +1,4 @@
-#pragma warning disable CS0219
+#pragma warning disable
 using System;
 using System.Diagnostics;
 using System.Globalization;
