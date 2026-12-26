@@ -562,6 +562,7 @@ ci_batch() {
   printf 'Unity gate logs: %s\n' "$OUT"
   plugins="$package/Runtime/Plugins"
   if [ -f "$ROOT/eng/frent/Frent.Native.dll" ]; then cp "$ROOT/eng/frent/Frent.Native.dll" "$plugins/" || return 1; fi
+  mkdir -p "$package/Runtime/Analyzers" && cp "$ROOT/eng/frent/analyzers/"* "$package/Runtime/Analyzers/" || return 1
   mkdir -p "$ROOT/Assets/Studio/FrentSamples" && cp -R "$package/Samples~/." "$ROOT/Assets/Studio/FrentSamples/" || return 1
   compile_batch "$exe" || return 1
   if [ -n "${S_TEST_FILTER:-}${S_TEST_PLATFORM:-}" ]; then run_tests "$exe" "$OUT"; return; fi
