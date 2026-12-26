@@ -14,13 +14,13 @@ using Object = UnityEngine.Object;
 
 namespace Py.Timeline
 {
-    public sealed class PyShapePreviewTests
+    public sealed class PyShapePreviewTests : PyTimelineSceneFixture
     {
         readonly List<Object> made = new List<Object>();
 
         T Asset<T>(string name) where T : ScriptableObject
         {
-            var asset = ScriptableObject.CreateInstance<T>();
+            var asset = CreateTransient<T>();
             asset.name = name;
             made.Add(asset);
             return asset;
@@ -28,7 +28,7 @@ namespace Py.Timeline
 
         PyTimelineScene Scene()
         {
-            var root = new GameObject("Preview geometry");
+            var root = Spawn("Preview geometry");
             made.Add(root);
             var scene = root.AddComponent<PyTimelineScene>();
             var settings = Asset<PyWorldAsset>("Settings");
@@ -37,9 +37,9 @@ namespace Py.Timeline
             return scene;
         }
 
-        static GameObject Actor(PyTimelineScene scene, string name, Vector3 position)
+        GameObject Actor(PyTimelineScene scene, string name, Vector3 position)
         {
-            var actor = new GameObject(name);
+            var actor = Spawn(name);
             actor.transform.SetParent(scene.transform, false);
             actor.transform.localPosition = position;
             return actor;
@@ -69,9 +69,7 @@ namespace Py.Timeline
         [TearDown]
         public void TearDown()
         {
-            for (int i = made.Count - 1; i >= 0; i--)
-                if (made[i] != null) Object.DestroyImmediate(made[i]);
-            made.Clear();
+            DestroyTransientObjects(made);
         }
 
         [Test]

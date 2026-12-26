@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using Studio.Authoring;
 using Studio.PyDemo;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -32,7 +33,7 @@ namespace Studio.Editor
         public static void Build() => Open(false);
 
         [MenuItem(BuildMenu, true)]
-        static bool CanBuild() => !EditorApplication.isPlayingOrWillChangePlaymode;
+        static bool CanBuild() => !EditorApplication.isPlayingOrWillChangePlaymode && !DemoScenes.HasDemo;
 
         [MenuItem(RebuildMenu, priority = 23)]
         static void Rebuild()
@@ -45,7 +46,7 @@ namespace Studio.Editor
         }
 
         [MenuItem(RebuildMenu, true)]
-        static bool CanRebuild() => !EditorApplication.isPlayingOrWillChangePlaymode && IsBuilt;
+        static bool CanRebuild() => CanBuild() && IsBuilt;
 
         public static void Open(bool play)
         {

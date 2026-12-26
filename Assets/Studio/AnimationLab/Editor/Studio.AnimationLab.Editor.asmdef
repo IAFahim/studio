@@ -2,6 +2,11 @@
   "name": "Studio.AnimationLab.Editor",
   "rootNamespace": "Studio.AnimationLab.Editor",
   "references": [
+    "SA.Animation",
+    "SA.Animation.Content",
+    "SA.Humanoid",
+    "SA.Motion",
+    "SA.Shape",
     "Studio.AnimationLab",
     "SA.Runtime",
     "SA.Inbetween.Clips",
@@ -20,6 +25,6 @@
   ],
   "includePlatforms": ["Editor"],
   "overrideReferences": true,
-  "precompiledReferences": ["SA.Animation.dll", "SA.Animation.Content.dll", "SA.Motion.dll", "SA.Shape.dll", "SA.Humanoid.dll"],
+  "precompiledReferences": [],
   "autoReferenced": false
 }

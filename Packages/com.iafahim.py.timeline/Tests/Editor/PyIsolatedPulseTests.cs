@@ -37,7 +37,7 @@ namespace Py.Timeline
         }
     }
 
-    public sealed class PyIsolatedPulseTests
+    public sealed class PyIsolatedPulseTests : PyTimelineSceneFixture
     {
         readonly List<Object> made = new List<Object>();
         PyTimelineScene scene;
@@ -46,7 +46,7 @@ namespace Py.Timeline
 
         T Asset<T>(string label) where T : ScriptableObject
         {
-            var asset = ScriptableObject.CreateInstance<T>();
+            var asset = CreateTransient<T>();
             asset.name = label;
             made.Add(asset);
             return asset;
@@ -67,20 +67,20 @@ namespace Py.Timeline
         [SetUp]
         public void SetUp()
         {
-            var root = new GameObject("Pulse rig");
+            var root = Spawn("Pulse rig");
             made.Add(root);
             scene = root.AddComponent<PyTimelineScene>();
             var settings = Asset<PyWorldAsset>("World");
             settings.Capacity = 32;
             root.GetComponent<PyWorldAuthoring>().Settings = settings;
-            var floor = new GameObject("Ground");
+            var floor = Spawn("Ground");
             floor.transform.SetParent(root.transform, false);
             floor.transform.localPosition = Vector3.down * 0.5f;
             var platform = Asset<PyBodyAsset>("Floor");
             platform.Mode = PyBodyMode.Static;
             platform.BoxSize = new Vector3(40, 1, 40);
             floor.AddComponent<PyBodyAuthoring>().Body = platform;
-            var actor = new GameObject("Rider");
+            var actor = Spawn("Rider");
             actor.transform.SetParent(root.transform, false);
             actor.transform.localPosition = Vector3.up * 0.01f;
             var character = actor.AddComponent<PyCharacterAuthoring>();
@@ -99,9 +99,7 @@ namespace Py.Timeline
         public void TearDown()
         {
             TlPreview.Clear();
-            for (int i = made.Count - 1; i >= 0; i--)
-                if (made[i]) Object.DestroyImmediate(made[i]);
-            made.Clear();
+            DestroyTransientObjects(made);
         }
 
         static SystemHandle Observe(PyTimelineSimulation simulation, Entity actor)

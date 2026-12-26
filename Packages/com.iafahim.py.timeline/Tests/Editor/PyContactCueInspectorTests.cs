@@ -9,7 +9,7 @@ using UnityEngine.Timeline;
 
 namespace Py.Timeline
 {
-    public sealed class PyContactCueInspectorTests
+    public sealed class PyContactCueInspectorTests : PyTimelineSceneFixture
     {
         readonly List<Object> created = new List<Object>();
         PyContactCueAuthoring cue;
@@ -28,15 +28,15 @@ namespace Py.Timeline
         [SetUp]
         public void SetUp()
         {
-            var zone = Keep(new GameObject("Gate"));
+            var zone = Keep(Spawn("Gate"));
             cue = zone.AddComponent<PyContactCueAuthoring>();
             cue.Sensor = Keep(ScriptableObject.CreateInstance<PyBodyAsset>());
             cue.Sensor.Mode = PyBodyMode.Static;
             rule = cue.Rules[0];
-            rule.OnlyOther = Keep(new GameObject("Mover"));
+            rule.OnlyOther = Keep(Spawn("Mover"));
             mover = Keep(ScriptableObject.CreateInstance<PyBodyAsset>());
             rule.OnlyOther.AddComponent<PyBodyAuthoring>().Body = mover;
-            timeline = Keep(ScriptableObject.CreateInstance<TimelineAsset>());
+            timeline = Keep(CreateTransient<TimelineAsset>());
             Keep(timeline.CreateTrack<TlTrack>(null, "Reaction"));
             rule.Timeline = timeline;
             director = zone.AddComponent<PlayableDirector>();
@@ -48,9 +48,7 @@ namespace Py.Timeline
         public void TearDown()
         {
             foreach (var go in created.OfType<GameObject>()) Object.DestroyImmediate(go);
-            for (int i = created.Count - 1; i >= 0; i--)
-                if (created[i]) Object.DestroyImmediate(created[i]);
-            created.Clear();
+            DestroyTransientObjects(created);
         }
 
         [Test]
@@ -92,7 +90,7 @@ namespace Py.Timeline
         {
             rule.Receiver = PyContactReceiver.Target;
             StringAssert.Contains("Assign the Target", Issues);
-            rule.Target = Keep(new GameObject("Door"));
+            rule.Target = Keep(Spawn("Door"));
             StringAssert.Contains("Playable Director to Door", Issues);
             rule.Target.AddComponent<PlayableDirector>().playOnAwake = false;
             StringAssert.Contains("Register a Tl Timeline on Door", Issues);
@@ -102,7 +100,7 @@ namespace Py.Timeline
             also.Timelines.Clear();
             also.PlayOnAwake.Add(timeline);
             Assert.IsEmpty(Issues);
-            rule.Timeline = Keep(ScriptableObject.CreateInstance<TimelineAsset>());
+            rule.Timeline = Keep(CreateTransient<TimelineAsset>());
             StringAssert.Contains("Tl track or Tl marker", Issues);
         }
 

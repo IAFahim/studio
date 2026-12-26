@@ -1,0 +1,45 @@
+{
+  "name": "Studio.TimelineSv.Editor.Tests",
+  "rootNamespace": "Studio.TimelineSv.Tests",
+  "references": [
+    "Tl.Core",
+    "Tl.Unity",
+    "Unity.Burst",
+    "Tl.Unity.Tracks",
+    "Tl.Unity.Tracks.Editor",
+    "Unity.Collections",
+    "Unity.Entities",
+    "Unity.Entities.Hybrid",
+    "Unity.Mathematics",
+    "Unity.Timeline",
+    "UnityEngine.TestRunner",
+    "UnityEditor.TestRunner",
+    "Sv.Columns.Entities.Authoring",
+    "Sv.Columns.Entities.Editor"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "nunit.framework.dll"
+  ],
+  "autoReferenced": false,
+  "defineConstraints": [
+    "UNITY_INCLUDE_TESTS",
+    "STUDIO_TEST_TL",
+    "STUDIO_TEST_SV_COLUMNS"
+  ],
+  "versionDefines": [
+    {
+      "name": "com.tl.unity",
+      "expression": "",
+      "define": "STUDIO_TEST_TL"
+    },
+    {
+      "name": "com.sv.columns.entities",
+      "expression": "",
+      "define": "STUDIO_TEST_SV_COLUMNS"
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "name": "com.iafahim.studio.editor",
+  "version": "0.1.0",
+  "displayName": "Studio JSON Export",
+  "description": "Choose a compatible JSON exporter for the current selection or editing context in the Unity Editor.",
+  "unity": "7000.0"
+}

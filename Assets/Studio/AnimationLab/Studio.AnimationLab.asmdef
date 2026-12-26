@@ -2,6 +2,10 @@
   "name": "Studio.AnimationLab",
   "rootNamespace": "Studio.AnimationLab",
   "references": [
+    "SA.Animation",
+    "SA.Humanoid",
+    "SA.Motion",
+    "SA.Shape",
     "SA.Runtime",
     "SA.Inbetween.Clips",
     "SA.IK",
@@ -19,6 +23,6 @@
     "Unity.Transforms"
   ],
   "overrideReferences": true,
-  "precompiledReferences": ["SA.Animation.dll", "SA.Motion.dll", "SA.Shape.dll", "SA.Humanoid.dll"],
+  "precompiledReferences": [],
   "autoReferenced": false
 }

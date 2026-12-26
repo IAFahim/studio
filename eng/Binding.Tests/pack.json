@@ -1,0 +1,35 @@
+{
+  "lanes": [
+    {
+      "name": "Health",
+      "default": 100
+    },
+    {
+      "name": "ImmuneMask"
+    }
+  ],
+  "channels": [
+    "Physical"
+  ],
+  "templates": [
+    {
+      "name": "Hero"
+    }
+  ],
+  "rules": [
+    {
+      "denyByMask": {
+        "lane": "ImmuneMask",
+        "byKind": false
+      }
+    },
+    {
+      "flow": {
+        "lane": "Health",
+        "subtract": [
+          "Physical"
+        ]
+      }
+    }
+  ]
+}

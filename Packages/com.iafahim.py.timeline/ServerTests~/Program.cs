@@ -14,6 +14,17 @@ static class Program
     {
         try
         {
+            if (args is ["--json", var directory])
+            {
+                JsonProof.Run(directory);
+                return 0;
+            }
+            if (args is ["--json-proof"])
+            {
+                JsonProof.Verify();
+                return 0;
+            }
+
             string? library = null, rig = null, pose = null, trace = null, expect = null;
             string? timeline = null;
             int? requestedTicks = null;

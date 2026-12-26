@@ -45,7 +45,7 @@
       "source": "local",
       "dependencies": {
         "com.iafahim.inp": "0.1.0",
-        "com.tl.unity": "0.3.0-preview.2"
+        "com.tl.unity": "0.4.0-preview.1"
       }
     },
     "com.iafahim.py": {
@@ -58,80 +58,97 @@
         "com.unity.mathematics": "1.3.1"
       }
     },
+    "com.iafahim.py.timeline": {
+      "version": "file:com.iafahim.py.timeline",
+      "depth": 0,
+      "source": "embedded",
+      "dependencies": {
+        "com.iafahim.py": "0.1.0-alpha.1",
+        "com.tl.unity": "0.3.0-preview.2"
+      }
+    },
+    "com.iafahim.studio.editor": {
+      "version": "file:com.iafahim.studio.editor",
+      "depth": 0,
+      "source": "embedded",
+      "dependencies": {}
+    },
     "com.sa.inbetween.sa": {
-      "version": "file:../libs/sa-inbetween/unity/com.sa.inbetween.sa",
+      "version": "file:../libs/sa/inbetween/unity/com.sa.inbetween.sa",
       "depth": 0,
       "source": "local",
       "dependencies": {
-        "com.sa.unity": "0.3.7"
+        "com.sa.motion.unity": "0.1.4",
+        "com.sa.unity": "0.4.2"
       }
     },
     "com.sa.inbetween.sa.timeline": {
-      "version": "file:../libs/sa-inbetween/unity/com.sa.inbetween.sa.timeline",
+      "version": "file:../libs/sa/inbetween/unity/com.sa.inbetween.sa.timeline",
       "depth": 0,
       "source": "local",
       "dependencies": {
+        "com.sa.motion.unity": "0.1.4",
+        "com.sa.unity": "0.4.2",
         "com.sa.inbetween.sa": "0.10.0",
         "com.unity.timeline": "6.7.0"
       }
     },
     "com.sa.motion.unity": {
-      "version": "file:../libs/sa-motion/packages/com.sa.motion.unity",
+      "version": "file:../libs/sa/packages/com.sa.motion.unity",
       "depth": 0,
       "source": "local",
       "dependencies": {}
     },
     "com.sa.unity": {
-      "version": "file:../libs/com.sa.unity",
+      "version": "file:../libs/sa/packages/com.sa.unity",
       "depth": 0,
       "source": "local",
       "dependencies": {
-        "com.sa.motion.unity": "0.1.2",
+        "com.sa.motion.unity": "0.1.4",
         "com.unity.entities": "6.7.0",
         "com.unity.entities.graphics": "6.7.0",
         "com.unity.nuget.newtonsoft-json": "3.2.1"
       }
     },
     "com.sa.unity.ik": {
-      "version": "file:../libs/sa-motion/packages/com.sa.unity.ik",
+      "version": "file:../libs/sa/packages/com.sa.unity.ik",
       "depth": 0,
       "source": "local",
       "dependencies": {
         "com.sa.unity": "0.4.0",
-        "com.sa.motion.unity": "0.1.2"
+        "com.sa.motion.unity": "0.1.4"
       }
     },
     "com.sa.unity.layers": {
-      "version": "file:../libs/sa-motion/packages/com.sa.unity.layers",
+      "version": "file:../libs/sa/packages/com.sa.unity.layers",
       "depth": 0,
       "source": "local",
       "dependencies": {
         "com.sa.unity": "0.4.2",
-        "com.sa.motion.unity": "0.1.3",
+        "com.sa.motion.unity": "0.1.4",
         "com.sa.unity.ik": "0.1.2",
         "com.sa.unity.reactions": "0.2.2",
-        "com.sa.unity.tl": "0.1.3",
         "com.unity.physics": "6.7.0"
       }
     },
     "com.sa.unity.reactions": {
-      "version": "file:../libs/sa-motion/packages/com.sa.unity.reactions",
+      "version": "file:../libs/sa/packages/com.sa.unity.reactions",
       "depth": 0,
       "source": "local",
       "dependencies": {
         "com.sa.unity": "0.4.0",
-        "com.sa.motion.unity": "0.1.2",
+        "com.sa.motion.unity": "0.1.4",
         "com.sa.unity.ik": "0.1.2",
         "com.unity.physics": "6.7.0"
       }
     },
     "com.sa.unity.tl": {
-      "version": "file:../libs/sa-motion/packages/com.sa.unity.tl",
+      "version": "file:../libs/sa/packages/com.sa.unity.tl",
       "depth": 0,
       "source": "local",
       "dependencies": {
         "com.sa.unity": "0.4.0",
-        "com.sa.motion.unity": "0.1.2",
+        "com.sa.motion.unity": "0.1.4",
         "com.tl.unity": "0.3.0-preview.2"
       }
     },
@@ -206,15 +223,15 @@
       "dependencies": {}
     },
     "com.tl.ui": {
-      "version": "file:../libs/tl.unity.ui/com.tl.ui",
+      "version": "file:../libs/tl/unity/com.tl.ui",
       "depth": 0,
       "source": "local",
       "dependencies": {
-        "com.tl.unity": "0.3.0-preview.1"
+        "com.tl.unity": "0.4.0-preview.1"
       }
     },
     "com.tl.unity": {
-      "version": "file:../libs/tl.unity/com.tl.unity",
+      "version": "file:../libs/tl/unity/com.tl.unity",
       "depth": 0,
       "source": "local",
       "dependencies": {
@@ -225,12 +242,12 @@
       }
     },
     "com.tl.unity.ui": {
-      "version": "file:../libs/tl.unity.ui/com.tl.unity.ui",
+      "version": "file:../libs/tl/unity/com.tl.unity.ui",
       "depth": 0,
       "source": "local",
       "dependencies": {
         "com.tl.ui": "0.3.0-preview.6",
-        "com.tl.unity": "0.3.0-preview.1",
+        "com.tl.unity": "0.4.0-preview.1",
         "com.unity.entities": "6.7.0",
         "com.unity.inputsystem": "7.0.0",
         "com.unity.timeline": "6.7.0",

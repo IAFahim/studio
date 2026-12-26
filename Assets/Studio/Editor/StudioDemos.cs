@@ -27,6 +27,8 @@ namespace Studio.Editor
         public string Folder;
         public List<string> Scenes = new List<string>();
         public string Readme;
+        public string TimelineScene;
+        public Action BuildTimeline;
         public Action OpenTimeline;
         public string SampleScene;
         public string PreviousScene;
@@ -93,6 +95,8 @@ namespace Studio.Editor
                     HasBuilder = true,
                     Folder = folder,
                     Readme = Readme(Path.GetFullPath(folder)),
+                    TimelineScene = timeline.stage,
+                    BuildTimeline = timeline.build,
                     OpenTimeline = timeline.open
                 };
                 if (timeline.exists) demo.Scenes.Add(timeline.stage);

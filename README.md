@@ -1,6 +1,6 @@
 # Studio
 
-Studio is a Unity project full of small demos you can play and change. There are more than 40, and they show what thirteen libraries for making games can do.
+Studio is a Unity project full of small demos you can play and change. There are more than 40, and they show what nine game libraries can do.
 
 ![Finn the courier lands on the far pier and a green tick pops up. The scene is Puff Post, one of the demos in Studio.](https://github.com/IAFahim/studio/releases/download/media/py-post-delivery-v1.png)
 
@@ -36,19 +36,19 @@ If you'd rather use Unity Hub, run `./s i` first. Then choose **Add project from
 
 ## The libraries
 
-Click a name to open that library's own page, with its install steps and code examples.
+The tl and SA libraries each include several packages. Click a name to see its install steps and code examples.
 
 | Library | What it does | Demos |
 |---|---|---|
 | [**tl**](https://github.com/IAFahim/tl) | Makes things happen at the right moment, like a jump or a hit, and can play them backwards. | [Small programs](https://github.com/IAFahim/tl/blob/main/demos/README.md) and a [3 minute film](https://github.com/IAFahim/tl/blob/main/demos/film/release.mp4) |
-| [**tl.unity**](https://github.com/IAFahim/tl.unity) | Puts tl in Unity's Timeline window. | [9 demos](#tlunity-timelines) |
-| [**tl.unity.ui**](https://github.com/IAFahim/tl.unity.ui) | Animates menus, health bars and other screens. | [5 demos](#tlunityui-menus-and-screens) |
+| [**tl.unity**](https://github.com/IAFahim/tl/tree/main/unity) | Puts tl in Unity's Timeline window. | [9 demos](#tlunity-timelines) |
+| [**tl.unity.ui**](https://github.com/IAFahim/tl/tree/main/unity/ui) | Animates menus, health bars and other screens. | [5 demos](#tlunityui-menus-and-screens) |
 | [**sv**](https://github.com/IAFahim/sv) | Keeps track of health, shields and stats. | [2 demos](#sv-health-and-damage) |
 | [**grid-influence**](https://github.com/IAFahim/grid-influence) | Lays an invisible heat map over your level, for crowds to follow and guards to hear with. Its menu is called **Gi**. | [4 demos](#grid-influence-crowds-and-guards) |
 | [**bond**](https://github.com/IAFahim/bond) | Lets you write game rules as sentences, and connects the other libraries. | [5 demos](#bond-game-rules) |
-| [**com.sa.unity**](https://github.com/IAFahim/com.sa.unity) | Animates characters, from one hero to thousands. Its menu is called **SA**. | [Animation Studio](#character-animation) |
-| [**sa-motion**](https://github.com/IAFahim/sa-motion) | Lets characters look, reach, plant their feet and take a hit. | [3 demos](#character-animation) |
-| [**sa-inbetween**](https://github.com/IAFahim/sa-inbetween) | Creates the movement between two poses. | [A first try, step by step](https://github.com/IAFahim/sa-inbetween/blob/main/docs/designer-guide.md) |
+| [**com.sa.unity**](https://github.com/IAFahim/sa/tree/main/packages/com.sa.unity) | Animates characters, from one hero to thousands. Its menu is called **SA**. | [Animation Studio](#character-animation) |
+| [**sa**](https://github.com/IAFahim/sa) | Lets characters look, reach, plant their feet and take a hit. | [3 demos](#character-animation) |
+| [**SA Inbetween**](https://github.com/IAFahim/sa/tree/main/inbetween) | Creates the movement between two poses. | [A first try, step by step](https://github.com/IAFahim/sa/blob/main/inbetween/docs/designer-guide.md) |
 | [**humanoid-clips**](https://github.com/IAFahim/humanoid-clips) | 84 ready-made moves and two mannequins, made by Quaternius and free to use (CC0). | [What's in it](https://github.com/IAFahim/humanoid-clips/blob/main/com.humanoid.clips/README.md) |
 | [**py**](https://github.com/IAFahim/py) | Physics that comes out exactly the same every time, so you can rewind it. | [5 scenes](#five-physics-scenes) and [4 more](#py-physics) |
 | [**inp**](https://github.com/IAFahim/inp) | Reads buttons and combos, for one fighter or a hundred at once. | [Input Lab](#inp-buttons-and-combos) |
@@ -56,7 +56,15 @@ Click a name to open that library's own page, with its install steps and code ex
 
 ## The demos
 
-In Unity, open **Studio > Demos**. Every demo has a card there with a short preview. Press **Play** to run it, or **Open** to look at its scene first.
+To take settings from a demo into your own code, see [Export JSON](docs/export-guide.md).
+
+Open **Studio > Demos** and search by library or mechanic. Click **Import** to copy a package sample into the project. If its scene needs building, use **Set Up All Demos** first.
+
+1. Save all open scenes, including any untitled ones. Choose **Open** to inspect a scene or **Play** to run it. Stop Play mode before switching demos.
+2. Open another card to switch. **Unload demo** brings back your original scenes in order, including which were loaded and which was active. The imported files stay on disk.
+3. To make the open scenes your new starting point, choose **Keep scenes...** and confirm. Cancel keeps the return point.
+
+Studio remembers one return point across script reloads and Play mode in this Editor session. If you change the scene list by hand, put it back or choose **Keep scenes...**. If a scene is missing, restore it with its original `.meta` file. Save edits before switching. Selection, Undo history and file contents are outside the return point.
 
 These are all of them. A blue name opens that demo's own page. If you want to change one, see [Change a demo](#change-a-demo).
 
@@ -88,19 +96,19 @@ You don't have to press Play for these. Click **Build and open** on the card and
 
 <table>
 <tr>
-<td valign="top" width="33%"><a href="https://github.com/IAFahim/tl.unity/blob/main/com.tl.unity/Samples~/HelloTl/README.md"><img src="https://github.com/IAFahim/tl.unity/releases/download/media/hello-v2.png" width="270" alt="A blue cube standing on a grey floor at X 5"></a><br><b><a href="https://github.com/IAFahim/tl.unity/blob/main/com.tl.unity/Samples~/HelloTl/README.md">Hello Tl</a></b><br>A cube jumps on time. A good one to start with.</td>
-<td valign="top" width="33%"><a href="https://github.com/IAFahim/tl.unity/blob/main/com.tl.unity/Samples~/MotionDemo/README.md"><img src="https://github.com/IAFahim/tl.unity/releases/download/media/motion-demo-v2.png" width="270" alt="A red ball, a blue cube and a green capsule on a floor"></a><br><b><a href="https://github.com/IAFahim/tl.unity/blob/main/com.tl.unity/Samples~/MotionDemo/README.md">Motion Demo</a></b><br>Objects slide, grow, spin and change colour.</td>
-<td valign="top" width="33%"><a href="https://github.com/IAFahim/tl.unity/blob/main/com.tl.unity/Samples~/ManyAtOnce/README.md"><img src="https://github.com/IAFahim/tl.unity/releases/download/media/many-at-once-v2.png" width="270" alt="An orange platform floating above the floor"></a><br><b><a href="https://github.com/IAFahim/tl.unity/blob/main/com.tl.unity/Samples~/ManyAtOnce/README.md">Many At Once</a></b><br>One platform shakes, bobs and rises together.</td>
+<td valign="top" width="33%"><a href="https://github.com/IAFahim/tl/blob/main/unity/com.tl.unity/Samples~/HelloTl/README.md"><img src="https://github.com/IAFahim/tl.unity/releases/download/media/hello-v2.png" width="270" alt="A blue cube standing on a grey floor at X 5"></a><br><b><a href="https://github.com/IAFahim/tl/blob/main/unity/com.tl.unity/Samples~/HelloTl/README.md">Hello Tl</a></b><br>A cube jumps on time. A good one to start with.</td>
+<td valign="top" width="33%"><a href="https://github.com/IAFahim/tl/blob/main/unity/com.tl.unity/Samples~/MotionDemo/README.md"><img src="https://github.com/IAFahim/tl.unity/releases/download/media/motion-demo-v2.png" width="270" alt="A red ball, a blue cube and a green capsule on a floor"></a><br><b><a href="https://github.com/IAFahim/tl/blob/main/unity/com.tl.unity/Samples~/MotionDemo/README.md">Motion Demo</a></b><br>Objects slide, grow, spin and change colour.</td>
+<td valign="top" width="33%"><a href="https://github.com/IAFahim/tl/blob/main/unity/com.tl.unity/Samples~/ManyAtOnce/README.md"><img src="https://github.com/IAFahim/tl.unity/releases/download/media/many-at-once-v2.png" width="270" alt="An orange platform floating above the floor"></a><br><b><a href="https://github.com/IAFahim/tl/blob/main/unity/com.tl.unity/Samples~/ManyAtOnce/README.md">Many At Once</a></b><br>One platform shakes, bobs and rises together.</td>
 </tr>
 <tr>
-<td valign="top" width="33%"><a href="https://github.com/IAFahim/tl.unity/blob/main/com.tl.unity/Samples~/EventsDemo/README.md"><img src="https://github.com/IAFahim/tl.unity/releases/download/media/events-demo-v2.png" width="270" alt="A red capsule hits a yellow dummy and a spark appears"></a><br><b><a href="https://github.com/IAFahim/tl.unity/blob/main/com.tl.unity/Samples~/EventsDemo/README.md">Events Demo</a></b><br>One hit gives a flash, a spark and damage.</td>
-<td valign="top" width="33%"><a href="https://github.com/IAFahim/tl.unity/blob/main/com.tl.unity/Samples~/ForceDemo/README.md"><img src="https://github.com/IAFahim/tl.unity/releases/download/media/force-four-v2.png" width="270" alt="A blue cube at the four metre mark on a ruled floor"></a><br><b><a href="https://github.com/IAFahim/tl.unity/blob/main/com.tl.unity/Samples~/ForceDemo/README.md">Force Demo</a></b><br>Push a cube twice as hard, and it goes twice as far.</td>
-<td valign="top" width="33%"><a href="https://github.com/IAFahim/tl.unity/blob/main/com.tl.unity/Samples~/ForceDemo/README.md"><img src="https://github.com/IAFahim/tl.unity/releases/download/media/control-demo-v2.png" width="270" alt="A blue cube halfway across the floor"></a><br><b><a href="https://github.com/IAFahim/tl.unity/blob/main/com.tl.unity/Samples~/ForceDemo/README.md">Control Demo</a></b><br>The cube crosses a line, and the push becomes a dash.</td>
+<td valign="top" width="33%"><a href="https://github.com/IAFahim/tl/blob/main/unity/com.tl.unity/Samples~/EventsDemo/README.md"><img src="https://github.com/IAFahim/tl.unity/releases/download/media/events-demo-v2.png" width="270" alt="A red capsule hits a yellow dummy and a spark appears"></a><br><b><a href="https://github.com/IAFahim/tl/blob/main/unity/com.tl.unity/Samples~/EventsDemo/README.md">Events Demo</a></b><br>One hit gives a flash, a spark and damage.</td>
+<td valign="top" width="33%"><a href="https://github.com/IAFahim/tl/blob/main/unity/com.tl.unity/Samples~/ForceDemo/README.md"><img src="https://github.com/IAFahim/tl.unity/releases/download/media/force-four-v2.png" width="270" alt="A blue cube at the four metre mark on a ruled floor"></a><br><b><a href="https://github.com/IAFahim/tl/blob/main/unity/com.tl.unity/Samples~/ForceDemo/README.md">Force Demo</a></b><br>Push a cube twice as hard, and it goes twice as far.</td>
+<td valign="top" width="33%"><a href="https://github.com/IAFahim/tl/blob/main/unity/com.tl.unity/Samples~/ForceDemo/README.md"><img src="https://github.com/IAFahim/tl.unity/releases/download/media/control-demo-v2.png" width="270" alt="A blue cube halfway across the floor"></a><br><b><a href="https://github.com/IAFahim/tl/blob/main/unity/com.tl.unity/Samples~/ForceDemo/README.md">Control Demo</a></b><br>The cube crosses a line, and the push becomes a dash.</td>
 </tr>
 <tr>
-<td valign="top" width="33%"><a href="https://github.com/IAFahim/tl.unity/blob/main/com.tl.unity/Samples~/StatsDemo/README.md"><img src="https://github.com/IAFahim/tl.unity/releases/download/media/stats-demo-v2.png" width="270" alt="A blue capsule beside a readout that says Health 61 of 100"></a><br><b><a href="https://github.com/IAFahim/tl.unity/blob/main/com.tl.unity/Samples~/StatsDemo/README.md">Stats Demo</a></b><br>A hero takes hits, gets poisoned and recovers.</td>
-<td valign="top" width="33%"><a href="https://github.com/IAFahim/tl.unity/blob/main/com.tl.unity/Samples~/InventoryDemo/README.md"><img src="https://github.com/IAFahim/tl.unity/releases/download/media/inventory-demo-v2.png" width="270" alt="A brown cube beside a list of wood, stone, planks and potions"></a><br><b><a href="https://github.com/IAFahim/tl.unity/blob/main/com.tl.unity/Samples~/InventoryDemo/README.md">Inventory Demo</a></b><br>Pick up loot, spend it and craft with it.</td>
-<td valign="top" width="33%"><a href="https://github.com/IAFahim/tl.unity/blob/main/com.tl.unity/Samples~/CrowdDemo/README.md"><img src="https://github.com/IAFahim/tl.unity/releases/download/media/crowd-demo-v2.png" width="270" alt="Thousands of dancers forming blue and yellow waves"></a><br><b><a href="https://github.com/IAFahim/tl.unity/blob/main/com.tl.unity/Samples~/CrowdDemo/README.md">Crowd Demo</a></b><br>10,000 dancers do a wave. Press <b>100k</b> for more.</td>
+<td valign="top" width="33%"><a href="https://github.com/IAFahim/tl/blob/main/unity/com.tl.unity/Samples~/StatsDemo/README.md"><img src="https://github.com/IAFahim/tl.unity/releases/download/media/stats-demo-v2.png" width="270" alt="A blue capsule beside a readout that says Health 61 of 100"></a><br><b><a href="https://github.com/IAFahim/tl/blob/main/unity/com.tl.unity/Samples~/StatsDemo/README.md">Stats Demo</a></b><br>A hero takes hits, gets poisoned and recovers.</td>
+<td valign="top" width="33%"><a href="https://github.com/IAFahim/tl/blob/main/unity/com.tl.unity/Samples~/InventoryDemo/README.md"><img src="https://github.com/IAFahim/tl.unity/releases/download/media/inventory-demo-v2.png" width="270" alt="A brown cube beside a list of wood, stone, planks and potions"></a><br><b><a href="https://github.com/IAFahim/tl/blob/main/unity/com.tl.unity/Samples~/InventoryDemo/README.md">Inventory Demo</a></b><br>Pick up loot, spend it and craft with it.</td>
+<td valign="top" width="33%"><a href="https://github.com/IAFahim/tl/blob/main/unity/com.tl.unity/Samples~/CrowdDemo/README.md"><img src="https://github.com/IAFahim/tl.unity/releases/download/media/crowd-demo-v2.png" width="270" alt="Thousands of dancers forming blue and yellow waves"></a><br><b><a href="https://github.com/IAFahim/tl/blob/main/unity/com.tl.unity/Samples~/CrowdDemo/README.md">Crowd Demo</a></b><br>10,000 dancers do a wave. Press <b>100k</b> for more.</td>
 </tr>
 </table>
 
@@ -108,13 +116,13 @@ You don't have to press Play for these. Click **Build and open** on the card and
 
 <table>
 <tr>
-<td valign="top" width="33%"><a href="https://github.com/IAFahim/tl.unity.ui#try-it-in-five-minutes"><img src="https://github.com/IAFahim/tl.unity.ui/releases/download/media/basics-v2.png" width="270" alt="A small screen with captions, a Go button and a progress bar"></a><br><b><a href="https://github.com/IAFahim/tl.unity.ui#try-it-in-five-minutes">Basics</a></b><br>Text appears and a progress bar fills up.</td>
-<td valign="top" width="33%"><a href="https://github.com/IAFahim/tl.unity.ui#try-it-in-five-minutes"><img src="https://github.com/IAFahim/tl.unity.ui/releases/download/media/hud-v2.png" width="270" alt="A panel showing health, coins, time and three buttons"></a><br><b><a href="https://github.com/IAFahim/tl.unity.ui#try-it-in-five-minutes">Hud</a></b><br>Your health keeps dropping. Press <b>Heal</b> in time.</td>
-<td valign="top" width="33%"><a href="https://github.com/IAFahim/tl.unity.ui#try-it-in-five-minutes"><img src="https://github.com/IAFahim/tl.unity.ui/releases/download/media/menu-v2.png" width="270" alt="A settings screen with a volume slider and a Back button"></a><br><b><a href="https://github.com/IAFahim/tl.unity.ui#try-it-in-five-minutes">Menu</a></b><br>Settings slide in over the main menu.</td>
+<td valign="top" width="33%"><a href="https://github.com/IAFahim/tl/blob/main/unity/ui/README.md#try-it-in-five-minutes"><img src="https://github.com/IAFahim/tl.unity.ui/releases/download/media/basics-v2.png" width="270" alt="A small screen with captions, a Go button and a progress bar"></a><br><b><a href="https://github.com/IAFahim/tl/blob/main/unity/ui/README.md#try-it-in-five-minutes">Basics</a></b><br>Text appears and a progress bar fills up.</td>
+<td valign="top" width="33%"><a href="https://github.com/IAFahim/tl/blob/main/unity/ui/README.md#try-it-in-five-minutes"><img src="https://github.com/IAFahim/tl.unity.ui/releases/download/media/hud-v2.png" width="270" alt="A panel showing health, coins, time and three buttons"></a><br><b><a href="https://github.com/IAFahim/tl/blob/main/unity/ui/README.md#try-it-in-five-minutes">Hud</a></b><br>Your health keeps dropping. Press <b>Heal</b> in time.</td>
+<td valign="top" width="33%"><a href="https://github.com/IAFahim/tl/blob/main/unity/ui/README.md#try-it-in-five-minutes"><img src="https://github.com/IAFahim/tl.unity.ui/releases/download/media/menu-v2.png" width="270" alt="A settings screen with a volume slider and a Back button"></a><br><b><a href="https://github.com/IAFahim/tl/blob/main/unity/ui/README.md#try-it-in-five-minutes">Menu</a></b><br>Settings slide in over the main menu.</td>
 </tr>
 <tr>
-<td valign="top" width="33%"><a href="https://github.com/IAFahim/tl.unity.ui#6-cards-inventory-drag-and-drop"><img src="https://github.com/IAFahim/tl.unity.ui/releases/download/media/cards-v2.png" width="270" alt="A green card table with four cards in hand"></a><br><b><a href="https://github.com/IAFahim/tl.unity.ui#6-cards-inventory-drag-and-drop">Cards</a></b><br>Drag a card to the table, if you can afford it.</td>
-<td valign="top" width="33%"><a href="https://github.com/IAFahim/tl.unity.ui#6-cards-inventory-drag-and-drop"><img src="https://github.com/IAFahim/tl.unity.ui/releases/download/media/inventory-v2.png" width="270" alt="A bag, equipment slots and a shop list"></a><br><b><a href="https://github.com/IAFahim/tl.unity.ui#6-cards-inventory-drag-and-drop">Inventory</a></b><br>A bag, an equipment slot and a shop.</td>
+<td valign="top" width="33%"><a href="https://github.com/IAFahim/tl/blob/main/unity/ui/README.md#6-cards-inventory-drag-and-drop"><img src="https://github.com/IAFahim/tl.unity.ui/releases/download/media/cards-v2.png" width="270" alt="A green card table with four cards in hand"></a><br><b><a href="https://github.com/IAFahim/tl/blob/main/unity/ui/README.md#6-cards-inventory-drag-and-drop">Cards</a></b><br>Drag a card to the table, if you can afford it.</td>
+<td valign="top" width="33%"><a href="https://github.com/IAFahim/tl/blob/main/unity/ui/README.md#6-cards-inventory-drag-and-drop"><img src="https://github.com/IAFahim/tl.unity.ui/releases/download/media/inventory-v2.png" width="270" alt="A bag, equipment slots and a shop list"></a><br><b><a href="https://github.com/IAFahim/tl/blob/main/unity/ui/README.md#6-cards-inventory-drag-and-drop">Inventory</a></b><br>A bag, an equipment slot and a shop.</td>
 </tr>
 </table>
 
@@ -158,11 +166,11 @@ You don't have to press Play for these. Click **Build and open** on the card and
 
 <table>
 <tr>
-<td valign="top" width="50%"><a href="https://github.com/IAFahim/com.sa.unity/blob/main/Samples~/Showcase/README.md"><img src="https://github.com/IAFahim/com.sa.unity/releases/download/media/showcase-v2.png" width="380" alt="A purple mannequin in front of a grid of a hundred more"></a><br><b><a href="https://github.com/IAFahim/com.sa.unity/blob/main/Samples~/Showcase/README.md">Animation Studio</a></b><br>Pose one mannequin in front of a crowd. Its card says <b>Showcase and Crowd</b>.</td>
-<td valign="top" width="50%"><a href="https://github.com/IAFahim/sa-motion/blob/main/packages/com.sa.unity.tl/Samples~/ClipSwitcher/README.md"><img src="https://github.com/IAFahim/sa-motion/releases/download/media/clip-switcher-v2.png" width="380" alt="A mannequin standing beside a long list of moves"></a><br><b><a href="https://github.com/IAFahim/sa-motion/blob/main/packages/com.sa.unity.tl/Samples~/ClipSwitcher/README.md">Clip Switcher</a></b><br>Pick a move and see how smoothly it changes.</td>
+<td valign="top" width="50%"><a href="https://github.com/IAFahim/sa/blob/main/packages/com.sa.unity/Samples~/Showcase/README.md"><img src="https://github.com/IAFahim/com.sa.unity/releases/download/media/showcase-v2.png" width="380" alt="A purple mannequin in front of a grid of a hundred more"></a><br><b><a href="https://github.com/IAFahim/sa/blob/main/packages/com.sa.unity/Samples~/Showcase/README.md">Animation Studio</a></b><br>Pose one mannequin in front of a crowd. Its card says <b>Showcase and Crowd</b>.</td>
+<td valign="top" width="50%"><a href="https://github.com/IAFahim/sa/blob/main/packages/com.sa.unity.tl/Samples~/ClipSwitcher/README.md"><img src="https://github.com/IAFahim/sa-motion/releases/download/media/clip-switcher-v2.png" width="380" alt="A mannequin standing beside a long list of moves"></a><br><b><a href="https://github.com/IAFahim/sa/blob/main/packages/com.sa.unity.tl/Samples~/ClipSwitcher/README.md">Clip Switcher</a></b><br>Pick a move and see how smoothly it changes.</td>
 </tr>
 <tr>
-<td valign="top" width="50%"><a href="https://github.com/IAFahim/sa-motion/blob/main/packages/com.sa.unity.reactions/README.md#demo"><img src="https://github.com/IAFahim/sa-motion/releases/download/media/reactionsdemoual-v2.png" width="380" alt="One mannequin stands while another crumples after a hit"></a><br><b><a href="https://github.com/IAFahim/sa-motion/blob/main/packages/com.sa.unity.reactions/README.md#demo">Reactions Demo</a></b><br>Push a mannequin. Press <b>4</b> to knock it down.</td>
+<td valign="top" width="50%"><a href="https://github.com/IAFahim/sa/blob/main/packages/com.sa.unity.reactions/README.md#demo"><img src="https://github.com/IAFahim/sa-motion/releases/download/media/reactionsdemoual-v2.png" width="380" alt="One mannequin stands while another crumples after a hit"></a><br><b><a href="https://github.com/IAFahim/sa/blob/main/packages/com.sa.unity.reactions/README.md#demo">Reactions Demo</a></b><br>Push a mannequin. Press <b>4</b> to knock it down.</td>
 <td valign="top" width="50%"><img src="https://github.com/IAFahim/studio/releases/download/media/motion-matching-demo-v2.png" width="380" alt="A mannequin in the middle of a run"><br><b>Motion Matching Demo</b><br>A mannequin goes from standing still to a full run.</td>
 </tr>
 </table>
@@ -210,7 +218,7 @@ These two need [a few extra steps](#change-a-demo). To use the AI in your own sc
 - **A demo has no Play button.** You set that one up by hand. **Read how it works** on its card has the steps.
 - **An object in a demo doesn't show up.** Check that its SubScene is loaded, that its components have no red boxes, and that the Console has no baking errors.
 - **It says "Missing or differing sample code".** The library has changed since you imported that demo. Copy anything you want to keep to a place outside `Assets`, then use **Reset Sample...** on the card.
-- **You want Robot Kyle in the Reactions demo.** You have to add Kyle yourself, and [the demo's page](https://github.com/IAFahim/sa-motion/blob/main/packages/com.sa.unity.reactions/README.md#demo) shows where.
+- **You want Robot Kyle in the Reactions demo.** You have to add Kyle yourself, and [the demo's page](https://github.com/IAFahim/sa/blob/main/packages/com.sa.unity.reactions/README.md#demo) shows where.
 
 </details>
 
@@ -628,7 +636,7 @@ If you mistype a name, like `heroo`, the Console tells you and lists the names i
 
 ## Use the libraries without Unity
 
-Most of the code is plain C#, so it also runs without Unity, for example on a game server. You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
+Most of the code is plain C#, so it also runs without Unity, for example on a game server. You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). See the [library folder map](#where-each-library-lives) to find the source and its Unity package.
 
 <details>
 <summary><b>What works without Unity</b></summary>
@@ -640,8 +648,8 @@ Most of the code is plain C#, so it also runs without Unity, for example on a ga
 | tl.unity.ui | what each clip does and how clips mix | drawing the screen |
 | sv | the engine, rules, rewind and the web designer | the Unity connection |
 | grid-influence | grids, layers, stamps, sensing and files | components and drawing |
-| sa-motion | blending, balance and hit reactions | IK, ragdolls, Timeline clips, motion matching |
-| sa-inbetween | the generator and its command line tool | the Editor window and playback |
+| sa | blending, balance and hit reactions | IK, ragdolls, Timeline clips, motion matching |
+| SA Inbetween | the generator and its command line tool | the Editor window and playback |
 | com.sa.unity, humanoid-clips | nothing | all of it |
 | bond | rules, checks and the links to the other libraries | the playgrounds |
 | inp | combos, recording, prediction and replay | key bindings and the Input Lab |
@@ -650,7 +658,9 @@ Most of the code is plain C#, so it also runs without Unity, for example on a ga
 
 </details>
 
-To try one library, follow its own README. To test them together, run `./s n`, which takes about 35 minutes. It needs Python 3 and .NET SDK 10.0.404 or a later 10.0.4xx, and leaves out com.sa.unity, humanoid-clips and sa-inbetween.
+To try one library, follow its own README. To test them together, run `./s n`, which takes about 35 minutes. It needs Python 3 and .NET SDK 10.0.404 or a later 10.0.4xx, and leaves out com.sa.unity and humanoid-clips.
+
+`./s n` also runs the [optional TL and SV example](eng/Binding.Tests/README.md). To check which hits the guard clip blocks, run `dotnet test eng/Binding.Tests -c Release -m:1`.
 
 ### Run a physics scene on a server
 
@@ -931,15 +941,18 @@ You'll mostly need `./s g` to set everything up and `./s o` to open it again. Ty
 | `./s o` | Opens Unity on the Showcase. |
 | `./s i` | Gets the libraries into `libs/`. |
 | `./s d` | Imports the samples and builds the demos that aren't built yet. |
-| `./s s` | Shows which version of each library you have, and whether you've changed it. |
-| `./s u` | Updates every library to its newest version. |
+| `./s s` | Shows your edits and compares each library with the last version you fetched from its default branch. Needs Python 3. |
+| `./s u` | Asks each repository for its default branch and checks out the latest commit on that branch. |
 | `./s c` | Compiles everything and counts the errors and warnings. |
 | `./s t` | Runs all the Unity tests. Needs Python 3. |
 | `./s n` | Tests the libraries that run without Unity. |
 | `./s p` | Records the short previews on the cards. |
-| `./s pins` | Checks that you have exactly the library versions Studio asks for. |
+| `./s check` | Checks the local package paths, dependencies and shared sources offline with Python 3 and Git. |
+| `./s pins` | Checks that every library matches its pinned commit and has no local edits. Needs Python 3. |
 | `./s ci` | Compiles, builds the demos and runs all the tests. |
 | `./s graphics` | Does the same, then runs the tests that need a graphics card. |
+
+Unity names its IDE files after the assembly declared inside a tracked `.asmdef`. For example, `com.tl.unity.asmdef` declares `Tl.Unity`. The pin and edit checks skip untracked `Tl.Unity.gen.csproj` and `Tl.Unity.Analyzers.gen.props` beside it. In a Unity project with a tracked `ProjectSettings/ProjectVersion.txt`, they also recognize those two file types for `Assembly-CSharp` and `Assembly-CSharp-Editor` directly in `Assets/`. Before switching versions, `./s u` checks every library and stops if Git reports any edits, including these files.
 
 </details>
 
@@ -947,23 +960,80 @@ You'll mostly need `./s g` to set everything up and `./s o` to open it again. Ty
 
 This part is for programmers who want to change Studio or one of the libraries.
 
+### Where each library lives
+
+Run `./s i` from Studio’s root to fetch the pinned versions. Studio includes the export window. Pick a library’s [standalone menu](docs/export-guide.md#find-a-writer) to export without it.
+
+In your own Unity project, follow the [library’s installation steps](#the-libraries) for its dependencies. In Package Manager choose **Install package from disk** and select `package.json` inside the library’s Unity package. To add **Studio > Export JSON...**, install [`Packages/com.iafahim.studio.editor/package.json`](Packages/com.iafahim.studio.editor/package.json) the same way.
+
+Begin in `libs/<repository>/`. The next two paths start there. The final two start inside the named Unity package. For the optional adapter, look in `Editor/Studio/` inside the package.
+
+| Repository | Shared C# or assets | Unity package | Unity runtime or assets | Standalone JSON writer |
+|---|---|---|---|---|
+| `tl` | `src/Tl.Core` | `unity/com.tl.unity` | `Core` and `Runtime` | `Editor/Timeline` |
+| `sv` | `src/Sv.Core` and `src/Sv.Columns` | `packages/com.sv.unity.v4` and `packages/com.sv.columns.entities` | `Runtime` in each | `Editor` in each |
+| `grid-influence` | `src/Gi` and `samples/profile` | `unity/com.gi.entities` | `Runtime` and `Authoring` | `Editor/Profile` and `Editor/Samples` |
+| `sa` | `src/SA.Animation` and `src/SA.Motion` | `packages/com.sa.unity` | `Runtime` | `Editor` |
+| `bond` | `src/Bond.Core` | `packages/com.bond.unity` | `Runtime/Core` | `Editor`, `Editor/Sv` and `Editor/Elements` |
+| `inp` | `Packages/com.iafahim.inp/Runtime/Core` also builds via `src/Inp` | `Packages/com.iafahim.inp` | `Runtime/Unity` | `Editor` |
+| `py` | `src/Py` | `unity/com.iafahim.py` | `Runtime` | `Editor/Bakers` |
+| `humanoid-clips` | `com.humanoid.clips/Models` | `com.humanoid.clips` | Imported FBX assets | `Editor` |
+| `needle-cs` | `src/Needle` | `unity/com.needle.inference` (optional) | `Runtime` | `Editor/Agents` |
+
+Optional connections have their own packages or assemblies. Input’s TL package is `Packages/com.iafahim.inp.tl`. SA Layers enables `packages/com.sa.unity.layers/Runtime/Timeline` with `packages/com.sa.unity.tl` version 0.1.3 or later. The two sv packages above put their TL assemblies in `Tl/`. Bond groups integrations under `Runtime/`, including `SvTl/`.
+
+Studio's [Py Timeline](Packages/com.iafahim.py.timeline/README.md) package connects Py and TL. Its [standalone reader](Packages/com.iafahim.py.timeline/ServerTests~/JsonProof.cs) lives beside the Unity code.
+
+The [shared export window](Packages/com.iafahim.studio.editor/Editor/JsonExportWindow.cs) and its adapters compile for the Editor only. Clicking **Export...** writes the files. Your program chooses what to load and when to step each library. Studio adds no per-frame export or shared simulation to player builds. [Try Gi and Py](docs/export-guide.md#two-exports-to-try) with .NET 10.
+
+### Add a library to the Editor tools
+
+**Studio > Demos** uses the installed packages' `samples` entries in `package.json`. Add a scene to a sample and describe it in the package's `studio-demos.json` for its preview and instructions. The [manifest reader](Assets/Studio/Editor/StudioManifest.cs) matches the sample and scene. Another Editor window can use [DemoScenes](Packages/com.iafahim.studio.editor/Editor/DemoScenes.cs) directly.
+
+See [Export JSON and return from a demo](docs/export-guide.md) for the selection and files each writer needs, the standalone menus and examples you can run with .NET 10.
+
+To opt in, put a public, sealed, stateless [`Studio.Authoring.IJsonExport`](Packages/com.iafahim.studio.editor/Editor/IJsonExport.cs) adapter with a public parameterless constructor in `Editor/Studio/`. Give its assembly definition **Editor** as its only platform, disable **Auto Referenced** and reference `Studio.Authoring.Editor` and your library's Editor assembly. Define `STUDIO_AUTHORING` for `com.iafahim.studio.editor` version `0.1.0` or later and require that symbol in **Define Constraints**.
+
+Use a unique lowercase package ID for `Id`, a readable `DisplayName` and a quick read-only `CanExport`. In `Write(directory)`, recheck the input and call the standalone writer to produce at least one UTF-8 `.json` file in the supplied empty folder. Use stable keys for external objects. Report missing bindings with an exception. Keep dialogs, asset changes and saving out of the writer.
+
+### Update an older checkout
+
+Studio now gets the Timeline player and UI from the same checkout as tl. The SA animation packages and Inbetween share one checkout too. After you pull Studio, Git can leave the old folders in `libs/`. Unity reads the new paths from the package list. The old folders can still contain local work.
+
+1. Close Unity. Back up your entire old Studio folder, including hidden `.git` files and folders. Run `git status` in Studio and in each library you edited. If you committed changes while the library was detached, run `git branch before-upgrade HEAD` in that library to give your work a name.
+2. From the folder containing your old Studio folder, make a fresh checkout beside it.
+
+   ```sh
+   git clone https://github.com/IAFahim/studio.git studio-new && cd studio-new && ./s i && ./s check
+   ```
+
+3. Copy your own assets together with their `.meta` files into the new checkout. Review your Studio changes with `git diff HEAD` in the old checkout and bring over the edits you need. Reapply library edits on a new branch in the matching folder below. Compare each change with the new sources before bringing it over.
+
+   | Old folder under `libs/` | New folder under `libs/` |
+   |---|---|
+   | `tl.unity` | `tl/unity` |
+   | `tl.unity.ui` | The two packages live under `tl/unity`. The UI guide and pictures live in `tl/unity/ui`. |
+   | `sa-motion` | `sa` |
+   | `com.sa.unity` | `sa/packages/com.sa.unity` |
+   | `sa-inbetween` | `sa/inbetween` |
+
+4. Run `./s g` in the new checkout and try your demos. Keep the old folder and the backup until you've verified your work. To store the old checkout elsewhere, move the whole Studio folder so Git can still find the library histories under `.git/modules`.
+
 ### Change a library
 
-The folders in `libs/` are real git repositories, and Unity uses them directly. If you change a file there, every demo and test uses your change.
+The folders directly under `libs/` are real git repositories, and Unity uses them directly. If you change a file there, every demo and test uses your change.
 
-1. In `libs/<library>`, run `git switch main`. Read the library's own rules in its `AGENTS.md`, then make your change.
+1. In `libs/<repository>`, start a branch at the version Studio uses with `git switch -c my-change`. Read the library's own rules in its `AGENTS.md`, then make your change.
 2. Go back to `studio` and run `./s t`.
 3. Commit and push in the library.
-4. In `studio`, run `git add libs/<library>` and commit. This tells Studio to use your new version.
-
-The libraries don't know about each other. Code that connects two of them belongs in bond or in Studio.
+4. In `studio`, run `git add libs/<repository>` and commit. This tells Studio to use your new version.
 
 <details>
 <summary><b>What's in each folder</b></summary>
 
 | Folder | What's inside |
 |---|---|
-| `libs/` | The thirteen libraries, each pinned to one version. |
+| `libs/` | Studio pins one version of each of the nine library repositories. |
 | `Assets/Studio/Showcase` | The Studio Showcase and its panel. |
 | `Assets/Studio/AnimationLab` | Animation Studio. |
 | `Assets/Studio/InputLab` | Input Lab. |
@@ -971,6 +1041,7 @@ The libraries don't know about each other. Code that connects two of them belong
 | `Assets/Studio/Py` | Py Demo, Py Grab and Py Surfaces. |
 | `Assets/Studio/Editor` | The Studio window, the demo builders and the preview recorder. |
 | `Assets/Phone` | The Android app's launcher. |
+| `Packages/com.iafahim.studio.editor` | The Editor window and interface for [JSON export](docs/export-guide.md). |
 | `Packages/com.iafahim.py.timeline` | The physics stories, the Physics Blocks window and the server version. |
 | `eng/` | Scripts for tests, phones, screenshots and the offline guide. |
 | `s` | The `./s` command. |
@@ -993,7 +1064,7 @@ Run `./s c` to check that everything compiles, and `./s t` to run the Unity test
 | everything in Unity | `./s t` |
 | only some tests | `S_TEST_FILTER='Inp.UnityHost.Tests' ./s t` |
 | only one kind of test | `S_TEST_PLATFORM=PlayMode ./s t` |
-| compile, demos and tests in one go | `./s pins && ./s ci` |
+| compile, demos and tests in one go | `./s pins && ./s check && ./s ci` |
 | the tests that need a graphics card | `./s graphics` |
 | the libraries without Unity | `./s n` |
 | that packages only use what they say they use | `python3 eng/audit-unity-packages.py --check-reviewed eng/unity-package-review.txt` |
@@ -1005,9 +1076,11 @@ The logs go to `Logs/s`, or to the folder you name in `STUDIO_LOG_DIR`. If you h
 <details>
 <summary><b>What the package check looks for</b></summary>
 
-It fails in three cases: a package isn't in the `testables` list, code uses another library without a guard, or there's a new link between libraries that isn't in [`eng/unity-package-review.txt`](eng/unity-package-review.txt).
+Unity builds the libraries' runtime code from C# source. The package check catches stray DLLs in local library packages, even when Git ignores them. The Roslyn generators in tl, sv and the optional Needle package help the compiler build that code. Their import settings carry the `RoslynAnalyzer` label and disable every platform.
 
-Only add a link to that list after you've compiled with and without the other library, and remove the lines it calls obsolete. Exit code 1 means there's something to look at, and 2 means it couldn't read the project. It only reads code, so it can't tell you whether a job really ran in Burst, Unity's fast compiler. `./s ci` can.
+The check also catches packages missing from `testables`, unguarded dependencies and new links between libraries missing from [`eng/unity-package-review.txt`](eng/unity-package-review.txt).
+
+Only add a link to that list after you've compiled with and without the other library, and remove the lines it calls obsolete. Exit code 1 means there's something to look at, and 2 means it couldn't read the project. Run `./s ci` to check whether a job actually ran in Burst, Unity's fast compiler.
 
 </details>
 
@@ -1112,7 +1185,7 @@ Nobody has followed every step on this page from top to bottom yet. If one is wr
 <details>
 <summary><b>The exact results</b></summary>
 
-- **Linux:** on 26 December 2026, [2,843 Unity tests passed and none failed](https://github.com/IAFahim/studio/actions/runs/51883843528), with the library versions Studio uses now.
+- **Linux:** on 26 December 2026, [2,843 Unity tests passed and none failed](https://github.com/IAFahim/studio/actions/runs/51883843528), with the library versions pinned for that run.
 - **Windows:** on 24 December 2026, [2,782 passed and none failed](https://github.com/IAFahim/studio/actions/runs/51542847902), with slightly older library versions.
 - **Skipped:** about 180 tests on each. Some need a graphics card, some need parts that don't fit in this project, and some only run when you ask for them.
 - **The same result on both:** a bond recording of 300 frames ended on the same number on Windows and on Linux.

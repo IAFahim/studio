@@ -1,11 +1,16 @@
 import json
+import runpy
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 AUDIT = Path(__file__).resolve().parents[1] / "audit-unity-packages.py"
+
+
+TOOLKIT = "com.iafahim.studio.editor"
 
 
 class UnityPackageAuditTests(unittest.TestCase):
@@ -37,6 +42,312 @@ class UnityPackageAuditTests(unittest.TestCase):
             [sys.executable, str(AUDIT), str(self.root), *options], check=False,
             capture_output=True, text=True, timeout=10,
         )
+
+    def toolkit(self):
+        root = self.root / "Packages" / TOOLKIT
+        editor = self.assembly(root / "Editor", "Studio.Authoring.Editor", includePlatforms=["Editor"], autoReferenced=False)
+        (root / "package.json").write_text(json.dumps({"name": TOOLKIT, "version": "0.1.0"}))
+        return editor
+
+    def test_optional_studio_adapter_is_isolated_with_or_without_toolkit(self):
+        library = self.package("engine", "engine")
+        self.assembly(library / "Editor", "Engine.Editor", includePlatforms=["Editor"])
+        guard = {"name": TOOLKIT, "expression": "0.1.0", "define": "STUDIO_AUTHORING"}
+        settings = dict(references=["Engine.Editor", "Studio.Authoring.Editor"], includePlatforms=["Editor"],
+                        autoReferenced=False, versionDefines=[guard], defineConstraints=["STUDIO_AUTHORING"])
+        folder = library / "Editor/Studio"
+        self.assembly(folder, "Adapter", **settings)
+        self.assertEqual(self.audit().returncode, 0)
+        self.toolkit()
+        review = self.root / "review.txt"
+        review.write_text("")
+        result = self.audit("--check-reviewed", review)
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("1 guarded", result.stdout)
+        for change in (dict(autoReferenced=True), dict(includePlatforms=[]), dict(versionDefines=[]),
+                       dict(versionDefines=[dict(guard, expression="")]), dict(defineConstraints=["STUDIO_AUTHORING || DEBUG"]),
+                       dict(references=["Studio.Authoring.Editor"])):
+            with self.subTest(change=change):
+                self.assembly(folder, "Adapter", **(settings | change))
+                self.assertIn("isolated Editor/Studio", self.audit().stdout)
+        (folder / "Adapter.asmdef").unlink()
+        adapter = self.assembly(folder / "Elements", "Adapter", **settings)
+        result = self.audit("--check-reviewed", review)
+        self.assertEqual(result.returncode, 0, result.stdout)
+        adapter.unlink()
+        self.assembly(library / "Runtime", "Mixin", **settings)
+        self.assertIn("isolated Editor/Studio", self.audit().stdout)
+
+    def test_studio_cannot_become_a_required_package_or_reverse_a_library_edge(self):
+        library = self.package("engine", "engine", **{TOOLKIT: "0.1.0"})
+        self.assembly(library, "Engine", references=["Studio.Showcase"])
+        editor = self.toolkit()
+        self.assembly(editor.parent, "Studio.Authoring.Editor", includePlatforms=["Editor"],
+                      autoReferenced=False, references=["Engine"])
+        result = self.audit()
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("remove it from dependencies", result.stdout)
+        self.assertIn("unexpected Studio host reference", result.stdout)
+        self.assertIn("must stay independent of Engine", result.stdout)
+
+    def test_library_sources_cannot_leak_into_the_toolkit_or_use_it_implicitly(self):
+        editor = self.toolkit()
+        core = self.package("engine", "engine")
+        self.assembly(core, "Engine")
+        source = core / "Engine.cs"
+        source.write_text('string example = "Studio.Authoring";')
+        self.assertEqual(self.audit().returncode, 0)
+        source.write_text("using Studio.Authoring;")
+        self.assertIn("explicit Studio.Authoring.Editor", self.audit().stdout)
+        (core / "Engine.asmref").write_text('{"reference":"Studio.Authoring.Editor"}')
+        self.assertIn("cannot add library sources", self.audit().stdout)
+        self.assembly(editor.parent, "Studio.Authoring.Editor")
+        (core / "Engine.asmref").unlink()
+        self.assertIn("Editor-only", self.audit().stdout)
+
+    def test_adapter_guid_does_not_bypass_the_constraint(self):
+        editor = self.toolkit()
+        guid = "a" * 32
+        editor.with_suffix(".asmdef.meta").write_text(f"guid: {guid}\n")
+        library = self.package("engine", "engine")
+        self.assembly(library / "Editor", "Engine.Editor", references=["GUID:" + guid],
+                      includePlatforms=["Editor"], defineConstraints=["STUDIO_AUTHORING"])
+        self.assertIn("isolated Editor/Studio", self.audit().stdout)
+
+    def test_embedded_bridge_and_unused_direct_dependencies_need_review(self):
+        self.assembly(self.package("physics", "physics"), "Physics")
+        self.package("core", "core", physics="1")
+        bridge = self.root / "Packages/optional"
+        self.assembly(bridge, "Bridge", references=["Physics"])
+        metadata = bridge / "package.json"
+        metadata.write_text('{"name":"optional"}')
+        self.assertIn("Bridge needs physics", self.audit().stdout)
+        metadata.write_text('{"name":"optional","dependencies":{"physics":"1"}}')
+        review = self.root / "review.txt"
+        review.write_text("optional -> physics\n")
+        result = self.audit("--check-reviewed", review, testables=["physics", "core", "optional"])
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("boundary: core -> physics", result.stdout)
+        self.assertNotIn("boundary: optional -> physics", result.stdout)
+
+    def test_guarded_cross_library_connections_still_need_review(self):
+        self.assembly(self.package("host", "host"), "Host")
+        core = self.package("core", "core")
+        self.assembly(core / "Integration", "Core.Host", references=["Host"],
+                      versionDefines=[{"name": "host", "define": "HOST"}], defineConstraints=["HOST"])
+        review = self.root / "review.txt"
+        review.write_text("")
+        result = self.audit("--check-reviewed", review)
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("optional core -> host", result.stdout)
+        review.write_text("optional core -> host\n")
+        self.assertEqual(self.audit("--check-reviewed", review).returncode, 0)
+
+    def test_source_project_edges_are_reviewed_per_consumer(self):
+        self.package("host", "host")
+        core = self.package("core", "core")
+        folder = core / "src/Core"
+        folder.mkdir(parents=True)
+        review = self.root / "review.txt"
+        review.write_text("")
+        for value in (r"..\..\..\host\src\Host.csproj", "$(HostRoot)/src/Host.csproj", "$(Libraries)/host/Core.csproj"):
+            with self.subTest(value=value):
+                (folder / "Core.csproj").write_text(
+                    f'<Project><ItemGroup><ProjectReference Include="{value}" /></ItemGroup></Project>')
+                result = self.audit("--check-reviewed", review)
+                self.assertEqual(result.returncode, 1, result.stdout)
+                self.assertIn("libs/core/src/Core/Core.csproj -> host", result.stdout)
+        review.write_text("libs/core/src/Core/Core.csproj -> host\n")
+        self.assertEqual(self.audit("--check-reviewed", review).returncode, 0)
+        (folder / "Other.csproj").write_text('<Project><ProjectReference Include="../Core/Core.csproj"/></Project>')
+        self.assertEqual(self.audit("--check-reviewed", review).returncode, 0)
+
+    def test_source_includes_review_linked_code_and_unknown_properties(self):
+        self.package("host", "host")
+        folder = self.package("core", "core") / "src/Core"
+        folder.mkdir(parents=True)
+        review = self.root / "review.txt"
+        review.write_text("")
+        project = folder / "Core.csproj"
+        for kind, value, expected in (
+            ("Compile", r"Local.cs; ..\..\..\host\src\**\*.cs", "host"),
+            ("Compile", r"$(Libraries)\host\Shared.cs", "host"),
+            ("Compile", "$(HostRoot)/Shared.cs", "host"),
+            ("Compile", "$(MSBuildThisFileDirectory)../../../host/F.cs", "host"),
+            ("Compile", r"C:\Shared\External.cs", "C:/Shared/External.cs"),
+            ("Compile", "$(UnityCore)/Unknown.cs", "$(UnityCore)/Unknown.cs"),
+            ("ProjectReference", "../$(Unknown)/../Hidden.csproj", "../$(Unknown)/../Hidden.csproj"),
+            ("ProjectReference", "$(UnknownRoot)/../core/Other.csproj", "$(UnknownRoot)/../core/Other.csproj"),
+            ("ProjectReference", "@(Shared)", "@(Shared)"),
+            ("Compile", "%(Metadata)", "%(Metadata)"),
+            ("Compile", "$(Libraries)/core/$(Other)/File.cs", "$(Libraries)/core/$(Other)/File.cs"),
+        ):
+            with self.subTest(kind=kind, value=value):
+                project.write_text(f'<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">'
+                                   f'<ItemGroup><{kind} Include="{value}" /></ItemGroup></Project>')
+                result = self.audit("--check-reviewed", review)
+                self.assertEqual(result.returncode, 1, result.stdout)
+                self.assertIn(f"libs/core/src/Core/Core.csproj -> {expected}", result.stdout)
+
+    def test_local_source_includes_follow_the_declared_unity_core(self):
+        self.package("host", "host")
+        folder = self.package("core", "core") / "src/Core"
+        folder.mkdir(parents=True)
+        review = self.root / "review.txt"
+        review.write_text("")
+        project = folder / "Core.csproj"
+        local = r"""<Project>
+            <PropertyGroup><UnityCore>..\..\Packages\Core</UnityCore></PropertyGroup>
+            <ItemGroup>
+                <Compile Include="$(UnityCore)/**/*.cs;$(Libraries)/core/Shared.cs;$(CoreRoot)/File.cs" />
+                <ProjectReference Include="$(MSBuildThisFileDirectory)..\Sibling\Sibling.csproj" />
+                <Compile Include="$(MSBuildProjectDirectory)/Local.cs" />
+            </ItemGroup>
+        </Project>"""
+        project.write_text(local)
+        result = self.audit("--check-reviewed", review)
+        self.assertEqual(result.returncode, 0, result.stdout)
+        project.write_text(local.replace(r"..\..\Packages\Core", "../../../host/src"))
+        result = self.audit("--check-reviewed", review)
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("libs/core/src/Core/Core.csproj -> host", result.stdout)
+
+    def test_source_assemblies_cannot_return_as_precompiled_references(self):
+        package = self.package("engine", "engine")
+        self.assembly(package, "Engine.Core")
+        self.assembly(package / "Tests", "Engine.Tests", defineConstraints=["UNITY_INCLUDE_TESTS"],
+                      precompiledReferences=["Needle.Inference.dll", "nunit.framework.dll"])
+        self.assembly(self.root / "Assets", "Game", precompiledReferences=["Engine.Core.dll"])
+        self.assembly(self.root / "Packages/bridge", "Bridge", precompiledReferences=["Gi.dll"])
+        review = self.root / "review.txt"
+        review.write_text("")
+        for options in [(), ("--check-reviewed", review)]:
+            result = self.audit(*options)
+            self.assertEqual(result.returncode, 1, result.stdout)
+            self.assertIn("Assets/Game.asmdef: reference Engine.Core", result.stdout)
+            self.assertIn("Packages/bridge/Bridge.asmdef: reference Gi", result.stdout)
+            self.assertIn("libs/engine/Tests/Engine.Tests.asmdef: reference Needle.Inference", result.stdout)
+            self.assertNotIn("nunit.framework", result.stdout)
+
+    def test_named_references_and_external_plugins_are_allowed(self):
+        self.assembly(self.package("engine", "engine"), "SA.Animation")
+        self.assembly(self.root / "Assets", "Game", references=["SA.Animation"],
+                      precompiledReferences=["Newtonsoft.Json.dll", "Mono.Cecil.dll"])
+        result = self.audit()
+        self.assertEqual(result.returncode, 0, result.stdout)
+
+    def test_disabled_roslyn_tools_are_allowed_in_both_unity_importer_layouts(self):
+        package = self.package("timeline", "tl/unity/host")
+        for name, platforms in {
+            "Plain": "    Any:\n      enabled: 0\n    Editor:\n      enabled: 0\n",
+            "Unity": "  - first:\n      Any:\n    second:\n      enabled: 0\n      settings: {}\n",
+        }.items():
+            dll = package / f"{name}.dll"
+            dll.touch()
+            dll.with_suffix(".dll.meta").write_text(
+                "labels:\n- RoslynAnalyzer\nPluginImporter:\n  platformData:\n" + platforms)
+        result = self.audit()
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("2 compiler DLLs", result.stdout)
+
+    def test_runtime_plugin_fails_even_without_a_precompiled_reference(self):
+        package = self.package("animation", "sa/packages/animation")
+        self.assembly(package, "Animation")
+        plugin = package / "Runtime/Plugins/AutoLoaded.DLL"
+        plugin.parent.mkdir(parents=True)
+        plugin.touch()
+        meta = plugin.with_suffix(".DLL.meta")
+        review = self.root / "review.txt"
+        review.write_text("")
+        for labels, settings in (("- RoslynAnalyzer", "    Any:\n      enabled: 0\n    Standalone:\n      enabled: 1"),
+                                 ("- Runtime", "    Any:\n      enabled: 0"),
+                                 ("- RoslynAnalyzer", "    Any: {}")):
+            with self.subTest(labels=labels, settings=settings):
+                meta.write_text(f"labels:\n{labels}\nPluginImporter:\n  platformData:\n{settings}\n")
+                result = self.audit("--check-reviewed", review)
+                self.assertEqual(result.returncode, 1, result.stdout)
+                self.assertIn("libs/sa/packages/animation/Runtime/Plugins/AutoLoaded.DLL", result.stdout)
+
+    def test_git_ignored_stale_dll_is_found_only_in_imported_package_directories(self):
+        package = self.package("animation", "sa/packages/animation")
+        (package / ".gitignore").write_text("*.dll\n")
+        for location in (package / "Samples~/Plugins", package / ".cache", package.parent / "elsewhere",
+                         self.root / "Assets/Plugins", self.root / "Packages/third-party"):
+            location.mkdir(parents=True)
+            (location / "Unrelated.dll").touch()
+        (package / ".Backup.dll").touch()
+        result = self.audit()
+        self.assertEqual(result.returncode, 0, result.stdout)
+        generated = package / "Runtime/obj/old/SA.Motion.dll"
+        generated.parent.mkdir(parents=True)
+        generated.touch()
+        result = self.audit()
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("Runtime/obj/old/SA.Motion.dll", result.stdout)
+        self.assertNotIn("Unrelated.dll", result.stdout)
+        self.assertIn("1 unexpected DLL", result.stdout)
+
+    def test_optional_needle_requires_the_source_version_and_bridge_assemblies(self):
+        self.assertEqual(self.audit().returncode, 0)
+        name = "com.needle.inference"
+        package = self.package(name, "needle-cs")
+        manifest = package / "package.json"
+        for version in ("0.2.0", "0.2.1-preview.1", "invalid"):
+            with self.subTest(version=version):
+                manifest.write_text(json.dumps({"name": name, "version": version}))
+                result = self.audit()
+                self.assertEqual(result.returncode, 2, result.stdout)
+                self.assertIn("0.2.1", result.stdout)
+        manifest.write_text(json.dumps({"name": name, "version": "0.2.1"}))
+        (package / "Needle.Inference.dll").touch()
+        result = self.audit()
+        self.assertEqual(result.returncode, 2, result.stdout)
+        self.assertIn("Needle.Inference", result.stdout)
+        (package / "Needle.Inference.dll").unlink()
+        self.assembly(package / "Runtime/Inference", "Needle.Inference")
+        result = self.audit()
+        self.assertEqual(result.returncode, 2, result.stdout)
+        self.assertIn("Needle.Unity", result.stdout)
+        self.assembly(package / "Runtime", "Needle.Unity", references=["Needle.Inference"])
+        result = self.audit()
+        self.assertEqual(result.returncode, 0, result.stdout)
+
+    def test_embedded_needle_cannot_hide_an_extra_runtime_plugin_beside_source(self):
+        name = "com.needle.inference"
+        embedded = self.root / "Packages" / name
+        self.assembly(embedded / "Runtime", "Needle.Unity")
+        self.assembly(embedded / "Runtime/Core", "Needle.Inference")
+        (embedded / "package.json").write_text(json.dumps({"name": name, "version": "0.2.1"}))
+        self.assertEqual(self.audit().returncode, 0)
+        (embedded / "Runtime/Leftover.dll").touch()
+        result = self.audit()
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("Runtime/Leftover.dll", result.stdout)
+
+    def test_nested_package_needs_a_matching_lock_and_library_pin(self):
+        self.package("com.example", "family/unity/com.example", core="1")
+        (self.root / "libs/family/.git").touch()
+        self.manifest.write_text(json.dumps({"dependencies": self.local_packages}))
+        audit = runpy.run_path(str(AUDIT))
+        packages, missing = audit["project_packages"](self.root, self.local_packages)
+        self.assertFalse(missing)
+        lock = self.root / "Packages/packages-lock.json"
+        entry = {"source": "local", "version": self.local_packages["com.example"], "dependencies": {"core": "1"}}
+        lock.write_text(json.dumps({"dependencies": {"com.example": entry}}))
+        modules = "submodule.libs/family.path libs/family\n"
+        tree = "160000 commit " + "1" * 40 + "\tlibs/family\n"
+
+        def check(pins):
+            with patch("subprocess.check_output", side_effect=[modules, pins]):
+                audit["check_layout"](self.root, packages, ["family"])
+
+        check(tree)
+        with self.assertRaisesRegex(ValueError, "Gitlinks"):
+            check(tree + tree.replace("libs/family", "libs/obsolete"))
+        entry["version"] = "file:../libs/obsolete/com.example"
+        lock.write_text(json.dumps({"dependencies": {"com.example": entry}}))
+        with self.assertRaisesRegex(ValueError, "manifest and lock"):
+            check(tree)
 
     def test_package_dependency_and_optional_transitive_guid_reference(self):
         core = self.package("core", "core")

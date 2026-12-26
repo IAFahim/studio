@@ -1,15 +1,30 @@
-# Cross-library dependencies of the animation, input and UI integration packages.
+# Cross-library dependencies of the animation, input and physics integration packages.
 com.iafahim.inp.tl -> com.tl.unity
-com.sa.inbetween.sa -> com.sa.unity
-com.sa.unity -> com.sa.motion.unity
-com.sa.unity.ik -> com.sa.unity
-com.sa.unity.layers -> com.sa.unity
-com.sa.unity.layers -> com.tl.unity
-com.sa.unity.reactions -> com.sa.unity
-com.sa.unity.tl -> com.sa.unity
+com.iafahim.py.timeline -> com.iafahim.py
+com.iafahim.py.timeline -> com.tl.unity
 com.sa.unity.tl -> com.tl.unity
-com.tl.ui -> com.tl.unity
-com.tl.unity.ui -> com.tl.unity
+
+# Optional assembly integrations by consumer and provider package.
+optional com.bond.unity -> com.gi.entities
+optional com.bond.unity -> com.iafahim.py
+optional com.bond.unity -> com.needle.inference
+optional com.bond.unity -> com.sa.motion.unity
+optional com.bond.unity -> com.sa.unity
+optional com.bond.unity -> com.sv.columns
+optional com.bond.unity -> com.sv.engine
+optional com.bond.unity -> com.sv.unity.v4
+optional com.bond.unity -> com.tl.pack.influence
+optional com.bond.unity -> com.tl.pack.motion
+optional com.bond.unity -> com.tl.unity
+optional com.sa.inbetween.sa.timeline -> com.tl.unity
+optional com.sa.unity.layers -> com.tl.unity
+optional com.sv.columns.entities -> com.tl.unity
+optional com.sv.unity.v4 -> com.tl.unity
+
+# Source projects that deliberately integrate sibling libraries.
+libs/bond/src/Bond.Elements/Bond.Elements.csproj -> grid-influence, py, sv
+libs/bond/src/Bond.Gen/Bond.Gen.csproj -> sv
+libs/bond/src/Sv.Bond/Sv.Bond.csproj -> grid-influence, needle-cs, py, sa, sv, tl
 
 # Optional providers. Recompile both ways when the source of a bridge changes.
 Bond.Unity.Sv.Tl -> com.tl.pack.motion (BOND_TL_MOTION) through Tl.Pack.Motion

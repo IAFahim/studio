@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "project": "tl.project.json",
+  "entities": [
+    {
+      "name": "Player",
+      "play": [
+        {
+          "timeline": "guard"
+        }
+      ]
+    }
+  ]
+}

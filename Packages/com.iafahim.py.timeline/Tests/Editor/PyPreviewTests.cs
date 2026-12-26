@@ -15,7 +15,7 @@ using Float3 = Tl.Mathematics.float3;
 
 namespace Py.Timeline
 {
-    public class PyPreviewTests
+    public class PyPreviewTests : PyTimelineSceneFixture
     {
         readonly List<Object> made = new List<Object>();
         PyTimelineScene scene;
@@ -27,7 +27,7 @@ namespace Py.Timeline
 
         T Asset<T>(string name) where T : ScriptableObject
         {
-            var value = ScriptableObject.CreateInstance<T>();
+            var value = CreateTransient<T>();
             value.name = name;
             made.Add(value);
             return value;
@@ -35,7 +35,7 @@ namespace Py.Timeline
 
         GameObject Body(string name, PyBodyAsset asset, Vector3 position)
         {
-            var go = new GameObject(name);
+            var go = Spawn(name);
             go.transform.SetParent(scene.transform, false);
             go.transform.localPosition = position;
             go.AddComponent<PyBodyAuthoring>().Body = asset;
@@ -58,7 +58,7 @@ namespace Py.Timeline
         [SetUp]
         public void SetUp()
         {
-            var root = new GameObject("Preview rig");
+            var root = Spawn("Preview rig");
             made.Add(root);
             scene = root.AddComponent<PyTimelineScene>();
             var settings = Asset<PyWorldAsset>("Preview settings");
@@ -88,9 +88,7 @@ namespace Py.Timeline
         {
             if (AnimationMode.InAnimationMode()) AnimationMode.StopAnimationMode();
             TlPreview.Clear();
-            for (int i = made.Count - 1; i >= 0; i--)
-                if (made[i] != null) Object.DestroyImmediate(made[i]);
-            made.Clear();
+            DestroyTransientObjects(made);
         }
 
         [Test]

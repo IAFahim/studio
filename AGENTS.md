@@ -17,7 +17,7 @@ Hard rules that bite here:
 
 One Unity project that holds every library of the stack, so they are built, tested and shown together.
 
-- **Libraries** are git submodules in `libs/`, each on a commit of its own `main`. `Packages/manifest.json` installs them with relative `file:` paths, so an edit in `libs/<repo>` is seen at once by every other library, demo and test here.
+- **Libraries** are git submodules in `libs/`, each pinned to a commit in its repository. `Packages/manifest.json` installs them with relative `file:` paths, so an edit in `libs/<repo>` is seen at once by every other library, demo and test here.
 - **Every library package is in `testables`.** `./s t` runs all their tests in one Editor: that is the proof the libraries work together.
 - **Demos** come from the libraries: their package samples and bond's playground builders. One is studio's own: *Studio > Build Motion Matching Demo* (`Assets/Studio/MotionMatching`, assemblies `Studio.MotionMatching` and `Studio.MotionMatching.Editor`) puts a Humanoid Clips mannequin on SA's layered motion matching, driven by a Walk Program asset, into `Assets/Motion Matching Demo` (derived, not committed). *Studio > Demos* lists them; *Set Up All Demos* (or `./s d`) imports and builds them.
 - **Py Timeline** lives in `Packages/com.iafahim.py.timeline`. This Studio bridge combines independent Py and Tl packages. Keep its five generated scenes out of git. See [authoring](README.md#build-a-physics-scene) and the [standalone .NET checks](README.md#run-a-physics-scene-on-a-server). Run the Editor and Play Mode suites together. The Editor suite enters Play Mode to compare streamed SubScenes to scrubbed physics. Only one Editor instance can have the project open.
@@ -36,12 +36,13 @@ Who uses it:
 | Library | Folder | Packages | Job |
 |---|---|---|---|
 | tl | `libs/tl` | `com.tl.pack.clock`, `.force`, `.influence`, `.inventory`, `.motion`, `.stats` | time: timelines, kinds, packs |
-| tl.unity | `libs/tl.unity` | `com.tl.unity` | the Unity host for tl |
-| tl.unity.ui | `libs/tl.unity.ui` | `com.tl.ui`, `com.tl.unity.ui` | UI Toolkit screens driven by tl timelines |
+| tl.unity | `libs/tl/unity` | `com.tl.unity` | the Unity host for tl |
+| tl.unity.ui | `libs/tl/unity` | `com.tl.ui`, `com.tl.unity.ui` | UI Toolkit screens driven by tl timelines |
 | sv | `libs/sv` | `com.sv.engine`, `com.sv.unity.v4`, `com.sv.columns`, `com.sv.columns.entities` | state: stats, events, rules |
 | grid-influence (Gi) | `libs/grid-influence` | `com.gi.entities` | space: influence fields |
-| sa-motion | `libs/sa-motion` | `com.sa.motion.unity`, `com.sa.unity.ik`, `com.sa.unity.reactions`, `com.sa.unity.tl`, `com.sa.unity.layers` | animation: IK, reactions, SA Timeline clips, and motion matching with eight animation layers (`com.sa.unity.layers`, whose `PostAnimBridgeSystem` also reads the Look At Weight, Reaction Drive, Event Marker, Motion Control and Motion Warp clips) |
-| com.sa.unity | `libs/com.sa.unity` | `com.sa.unity` | animation: skeletal playback and skinning |
+| sa | `libs/sa` | `com.sa.motion.unity`, `com.sa.unity.ik`, `com.sa.unity.reactions`, `com.sa.unity.tl`, `com.sa.unity.layers` | animation: IK, reactions, SA Timeline clips, and motion matching with eight animation layers (`com.sa.unity.layers`, whose `PostAnimBridgeSystem` also reads the Look At Weight, Reaction Drive, Event Marker, Motion Control and Motion Warp clips) |
+| com.sa.unity | `libs/sa/packages/com.sa.unity` | `com.sa.unity` | animation: skeletal playback and skinning |
+| sa-inbetween | `libs/sa/inbetween` | `com.sa.inbetween.sa`, `com.sa.inbetween.sa.timeline` | animation between poses and the Timeline bridge |
 | bond | `libs/bond` | `com.bond.unity` | glue: commands, rules, and the playgrounds that join the others |
 | inp | `libs/inp` | `com.iafahim.inp`, `com.iafahim.inp.tl` | Ordered input, independent history per listener, prediction and rollback. The optional host package joins Timeline windows to input. |
 | py | `libs/py` | `com.iafahim.py` | physics: deterministic rigid bodies, queries, characters and vehicles; references no other library (bond's `Sv.Bond` joins it to the rest) |
@@ -51,13 +52,13 @@ Who uses it:
 
 The Input Lab in `Assets/Studio/InputLab` uses the package's starter assets and a Burst system to deliver moves to two fighters or a squad. **Studio > Build Input Lab** creates `Assets/Input Lab` on demand. Keep the generated assets out of Git. Verify the virtual gamepad, check timing, filter controls and fanout in `InputLabTests` after building the scene. Run `dotnet run --project libs/inp/samples/Studio -c Release` for the rollback integration.
 
-`libs/tl.unity` has submodules of its own (`external/`); its Unity package does not need them, so `./s i` does not fetch them.
+Studio pins nine repositories. Run `./s check` to validate the package paths and shared sources offline. Both `TL_ROOT` and `TL_UNITY_ROOT` point to `libs/tl`.
 
 ## How work flows
 
-- **Change a library.** `cd libs/<repo>`, `git switch main` (a submodule starts detached), edit, run that library's gates and `./s t` here, commit and push in that repo by its rules. Then here: `git add libs/<repo>` and commit the new pin.
+- **Change a library.** `cd libs/<repo>`, `git switch -c <agent>/<issue>-<topic>` (a submodule starts detached), edit, run that library's gates and `./s t` here, commit and push in that repo by its rules. Then here: `git add libs/<repo>` and commit the new pin.
 - **Several PCs and vendors at once.** Read [Working across PCs](#working-across-pcs) below.
-- **Move every library to its latest main.** `./s u`, then `./s t`; commit the pins when green.
+- **Move each library to its current remote default branch.** `./s u`, then `./s t`; commit the pins when green.
 - **What git keeps in `Assets/`.** `.gitignore` is an allowlist: only `Assets/Studio`, `Assets/Settings` and the input actions. Imported samples, built demo scenes, `Tl Generated` (tl writes it on every load), and what tests leave behind are derived and stay out. Add a folder to the allowlist only when it is real studio content.
 
 ## Decisions
@@ -109,11 +110,11 @@ Rules every agent follows:
 
 - One branch and one worktree per task, named `<agent>/<issue>-<topic>`. Push the branch; never `--force` or `--force-with-lease`.
 - No code comments, zero warnings, never hand-edit `.meta`, `.asset`, `.prefab`, `.unity` or `.anim`.
-- tl and sv land through pull requests after green CI and a clean review. tl.unity, tl.unity.ui, bond, studio, Gi, needle-cs and humanoid-clips take direct pushes to main or master after the same checks.
+- tl and sv land through pull requests after green CI and a clean review. bond, studio, Gi, needle-cs and humanoid-clips take direct pushes to main or master after the same checks.
 - A reviewer from a different vendor than the writer reviews each change.
 - Releases, tags, licences, money and making anything public wait for the owner.
 
-Unity gate on llm, with the reviewed 40-character SHA. Append `libs/tl.unity=LIBRARY_SHA` inside the quotes to test a library commit:
+Unity gate on llm, with the reviewed 40-character SHA. Append `libs/tl=LIBRARY_SHA` inside the quotes to test a library commit:
 
 ```sh
 ssh llm 'bash -s -- studio-4 STUDIO_SHA' < eng/llm/gate.sh
@@ -137,7 +138,7 @@ Every core is plain .NET 10 and netstandard2.1 with no Unity; the Unity packages
 
 - One small patch per idea, on a stated commit, with tests that fail before it. No prebuilt binaries: name the repo script that rebuilds them.
 - Burst rejects `typeof`, so `MemoryMarshal.AsBytes`, `Cast` and `Read` and `BinaryPrimitives` cannot appear in Burst paths. Create ECS lookups in `OnCreate`, not `OnUpdate`.
-- sv ships a copy of tl.unity's `Tl.Gen.Plain.dll`: a tl API change needs an sv sync. Generator output and public signatures are API.
+- sv ships a copy of tl's `unity/com.tl.unity/Tests/Plain/Generator/Tl.Gen.Plain.dll`: a tl API change needs an sv sync. Generator output and public signatures are API.
 - No `DateTime`, no unseeded `Random`, no locks and no reordered float maths on warm paths. `Vector128` and `Vector256` need a scalar fallback with identical bits.
 - Respect each repo's size budget (tl: `benchmarks/source_budget.py`).
 
@@ -146,4 +147,4 @@ Build, test and speed commands are in each library's own `AGENTS.md`; `./s n` ru
 ## Still open
 
 - **tl performance work from the old main:** the library assembly and playback image patch predates tl#704's storage. Port it piece by piece; never replace `KindTable.cs` or `PlaybackModel.cs` wholesale.
-- **Grounded ragdoll recovery:** sa-motion `exp/grounded-recovery` has `GroundedRecoveryAnchor.TryFit` ready. Wiring it into the reactions demo waits for a get-up clip from the owner.
+- **Grounded ragdoll recovery:** The `exp/grounded-recovery` branch in `libs/sa` has `GroundedRecoveryAnchor.TryFit` ready. Wiring it into the reactions demo waits for a get-up clip from the owner.
