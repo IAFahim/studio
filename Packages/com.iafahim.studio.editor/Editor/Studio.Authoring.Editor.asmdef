@@ -1,0 +1,6 @@
+{
+  "name": "Studio.Authoring.Editor",
+  "rootNamespace": "Studio.Authoring",
+  "includePlatforms": ["Editor"],
+  "autoReferenced": false
+}

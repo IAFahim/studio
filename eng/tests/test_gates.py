@@ -34,8 +34,9 @@ with open(os.environ["UNITY_CALLS"], "a") as calls:
 log = arg("-logFile")
 project = arg("-projectPath")
 studio_assembly = project / "Library/ScriptAssemblies/Studio.Editor.dll"
-timeline_menu_assembly = studio_assembly.with_name("Assembly-CSharp-Editor.dll")
-timeline_menu = project / "Assets/Tl Generated/Editor/Example_TlMenu.cs"
+timeline_menu_assembly = studio_assembly.with_name("Tl.Generated.Menus.Editor.dll")
+timeline_menu = project / "Assets/Tl Generated/Editor/TlMenus/Example_TlMenu.cs"
+timeline_definition = timeline_menu.with_name("Tl.Generated.Menus.Editor.asmdef")
 if phase in {"import", "build", "open"}:
     if phase == os.environ.get("DEMO_EARLY"):
         log.write_text("Unity started")
@@ -62,14 +63,16 @@ if phase == "compile":
         while True:
             signal.pause()
     if scenario == "warn":
-        log.write_text("Assets/Studio/Demo.cs(1,2): warning CS1000: warning\\n")
+        source = os.environ.get("WARNING_SOURCE", "Assets/Studio/Demo.cs")
+        log.write_text(f"{source}(1,2): warning CS1000: warning\\n")
     generated = scenario == "menus-loop" or (scenario == "menus" and not log.name.endswith("-menus.log"))
     with log.open("a") as file:
         if generated:
             file.write("STUDIO_COMPILE Generated Timeline menu scripts.\\n")
         file.write("STUDIO_COMPILE Loaded the Studio Editor assembly in Unity 7000.0.0a22\\n")
-    if scenario == "menus":
+    if scenario in {"menus", "pass"}:
         timeline_menu.parent.mkdir(parents=True, exist_ok=True)
+        timeline_definition.write_text("generated menu assembly definition")
         timeline_menu.write_text("generated track menu")
         if not generated:
             studio_assembly.parent.mkdir(parents=True, exist_ok=True)
@@ -77,7 +80,7 @@ if phase == "compile":
             timeline_menu_assembly.write_text("compiled track menu")
     sys.exit(1 if scenario == "fail" else 0)
 
-if os.environ.get("REQUIRE_SETTLED_MENUS") and not (timeline_menu_assembly.is_file() and timeline_menu.is_file()):
+if os.environ.get("REQUIRE_SETTLED_MENUS") and not (timeline_menu_assembly.is_file() and timeline_menu.is_file() and timeline_definition.is_file()):
     log.write_text("Reloading scripts after generating Timeline menus")
     sys.exit(0)
 scenario = os.environ.get("TEST_SCENARIO", "pass")
@@ -100,13 +103,18 @@ if arg("-testPlatform").name == "EditMode" and scenario in ("pass", "showcase-sk
     cases += '<test-case fullname="Inp.UnityHost.Tests.StarterTests.StarterCreatesLinkedAssetsAndKeepsDesignerEdits" result="Passed" />'
     cases += f'<test-case fullname="{namespace}.SeveralWholeCyclesPreserveTheCurrentStepsElapsedTime" result="Passed" />'
     cases += f'<test-case fullname="{namespace}.ACorruptClockRecoversOnTheNextUpdate" result="Passed" />'
-    counts = counts.replace('total="2"', 'total="5"').replace('passed="1"', 'passed="4"')
+    cases += '<test-case fullname="Studio.Editor.Tests.StudioPyDemoListTests.PyGrabAndPySurfacesAreListedUnderPyWithTheirCards" result="Passed" />'
+    cases += '<test-case fullname="Studio.Editor.Tests.StudioBondElementsListTests.SetUpAllDemosBuildsTheElementsPlaygroundAndTheWindowShowsItsCard" result="Passed" />'
+    counts = counts.replace('total="2"', 'total="7"').replace('passed="1"', 'passed="6"')
 if arg("-testPlatform").name == "PlayMode" and scenario in ("pass", "showcase-skipped", "walk-missing", "retreat-missing", "input-missing"):
     namespace = "Studio.Showcase.Tests.StudioShowcaseTests"
     live_numbers = "Skipped" if scenario == "showcase-skipped" else "Passed"
     cases += '<test-case fullname="Studio.Showcase.Tests.MotionMatchingPlaybackTests.TheMotionMatchingDemoPlaysEveryRequestedGait" result="Passed" />'
     cases += f'<test-case fullname="{namespace}.EveryLibraryRunsTogether" result="Passed" />'
     cases += f'<test-case fullname="{namespace}.ThePanelDrawsTheLiveNumbers" result="{live_numbers}" />'
+    cases += '<test-case fullname="Studio.Showcase.Tests.StudioPyGrabTests.TheBuiltSceneGrabsWithItsSettingsAsset" result="Passed" />'
+    cases += '<test-case fullname="Studio.Showcase.Tests.StudioPySurfacesTests.TheBuiltSceneRunsWithItsSettingsAsset" result="Passed" />'
+    cases += '<test-case fullname="Studio.Showcase.Tests.StudioBondElementsTests.TheBuiltPlaygroundSpreadsFireAndKeepsTheSoakedCrateWet" result="Passed" />'
     if scenario != "input-missing":
         for method in ("AGamepadDrivesTheGeneratedActionsAndCombo", "BlockClearHoldAndMashReachTheLiveSession", "ShowComboDeliversToEverySquadMember"):
             cases += f'<test-case fullname="Studio.Showcase.Tests.InputLabTests.{method}" result="Passed" />'
@@ -171,7 +179,7 @@ class GateTests(unittest.TestCase):
         (self.project / "Packages/manifest.json").write_text('{"dependencies": {}}\n')
         (self.project / "ProjectSettings").mkdir()
         (self.project / "ProjectSettings/ProjectVersion.txt").write_text("m_EditorVersion: 7000.0.0a22\n")
-        for path in ("s", "eng/unity-test-results.py"):
+        for path in ("s", "eng/unity-test-results.py", "eng/library-edits.py"):
             destination = self.project / path
             destination.parent.mkdir(parents=True, exist_ok=True)
             if (ROOT / path).exists():
@@ -218,6 +226,86 @@ class GateTests(unittest.TestCase):
             '      "displayName": "Demo",\n      "path": "Samples~/Demo"\n    }\n  ]\n}\n'
         )
         return source, imported
+
+    def test_standalone_binding_reports_counts_and_propagates_failure(self):
+        script = """
+source ./s q
+check() { return 0; }
+dotnet_ready() { return 0; }
+net_together() { return 0; }
+bond_lock() { return 0; }
+sh() { return 0; }
+bash() { return 0; }
+env() { return 0; }
+needle_reference() { return 0; }
+dotnet() {
+  echo "$PWD $*"
+  echo "Passed! - Failed: 0, Passed: 9, Skipped: 0, Total: 9"
+  return "$RESULT"
+}
+for lib in $LIBS; do mkdir -p "libs/$lib"; done
+LIBS=""
+net
+"""
+        for code in (0, 1):
+            with self.subTest(code=code):
+                result = self.run_command(["bash", "-c", script], self.project, RESULT=str(code))
+                self.assertEqual(result.returncode, code, result.stdout)
+                self.assertIn("binding: 9 passed" if code == 0 else "binding: failed", result.stdout)
+                log = (self.logs / "net-binding.log").read_text()
+                self.assertIn(f"{self.project} test eng/Binding.Tests -c Release -m:1", log)
+                self.assertNotIn("Test run for", result.stdout)
+
+    def test_standalone_counts_include_vstest_and_testing_platform(self):
+        portable = self.root / "portable.log"
+        portable.write_text("Passed!  - Failed:     0, Passed:   297, Skipped:  0, Total: 297, Duration: 9 s\n")
+        inbetween = self.root / "inbetween.log"
+        inbetween.write_text("Test run summary: Passed!\n  total: 201\n  failed: 0\n  succeeded: 185\n  skipped: 16\n")
+        result = self.run_command(["bash", "-c", 'source ./s q && net_counts "$@"', "bash",
+                                   str(portable), str(inbetween)], self.project)
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(result.stdout, "482 passed, 0 failed, 16 skipped")
+
+    def test_sa_counts_only_current_projects_and_ignores_repeated_failure_output(self):
+        receipts = self.project / "libs/sa/artifacts/verify"
+        receipts.mkdir(parents=True)
+        stale = receipts / "dotnet-Old.Tests.log"
+        stale.write_text("Failed: 5, Passed: 99, Skipped: 7\n")
+        failed = "Failed! - Failed: 1, Passed: 3, Skipped: 2, Total: 6\n"
+        (receipts / "dotnet-Current.Tests.log").write_text(failed)
+        (receipts / "dotnet-Other.Tests.log").write_text("Passed! - Failed: 0, Passed: 7, Skipped: 0, Total: 7\n")
+        log = self.project / "sa.log"
+        log.write_text("dotnet-Current.Tests    FAIL    4s\n" + failed
+                       + "dotnet-Other.Tests    pass    1s\n"
+                       + "Test run summary: Passed!\n  total: 8\n  failed: 0\n  succeeded: 7\n  skipped: 1\n"
+                       + "Test run summary: Failed!\n  total: 3\n  failed: 1\n  succeeded: 2\n  skipped: 0\n")
+        result = self.run_command(["bash", "-c", 'source ./s q && net_counts <(sa_results sa.log)'], self.project)
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(result.stdout, "19 passed, 2 failed, 3 skipped")
+        self.assertTrue(stale.exists())
+
+    def test_update_refreshes_a_stale_default_but_status_stays_offline(self):
+        remote = self.root / "example origin"
+        remote.mkdir()
+        self.git(remote, "init", "-q", "-b", "master")
+        (remote / "fixture").write_text("base")
+        self.git(remote, "add", "fixture")
+        self.git(remote, "commit", "-qm", "Base")
+        self.git(remote, "branch", "unify/topic")
+        library = self.project / "libs/example"
+        self.git(self.project, "clone", "-q", str(remote), str(library))
+        self.git(library, "remote", "set-head", "origin", "unify/topic")
+        (remote / "fixture").write_text("updated")
+        self.git(remote, "commit", "-qam", "New default tip")
+        result = self.run_command(["bash", "-c", "source ./s q && LIBS=example && update"], self.project)
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(self.git(library, "rev-parse", "HEAD"), self.git(remote, "rev-parse", "HEAD"))
+        self.assertEqual(self.git(library, "symbolic-ref", "refs/remotes/origin/HEAD").strip(),
+                         "refs/remotes/origin/master")
+        remote.rename(self.root / "offline")
+        status = self.run_command(["bash", "-c", "source ./s q && LIBS=example && status"], self.project)
+        self.assertEqual(status.returncode, 0, status.stdout)
+        self.assertIn("0 behind master", status.stdout)
 
     def test_sample_check_preserves_authored_data_when_package_code_matches(self):
         source, imported = self.sample_folders()
@@ -276,6 +364,22 @@ class GateTests(unittest.TestCase):
         result = self.studio("c")
         self.assertEqual(result.returncode, 0, result.stdout)
 
+    def test_compile_counts_embedded_package_warnings(self):
+        for source in ("Packages/com.iafahim.studio.editor/Editor/JsonExportWindow.cs",
+                       r"C:\.studio\Packages\com.iafahim.py.timeline\Runtime\Demo.cs"):
+            with self.subTest(source=source):
+                result = self.studio("c", COMPILE_SCENARIO="warn", WARNING_SOURCE=source)
+                self.assertNotEqual(result.returncode, 0, result.stdout)
+                self.assertIn(source, result.stdout)
+
+    def test_compile_ignores_external_package_warnings(self):
+        for source in ("Library/PackageCache/com.iafahim.studio.editor@123/Editor/Demo.cs",
+                       r"Editor\Data\Resources\PackageManager\BuiltInPackages\com.iafahim.py.timeline\Demo.cs",
+                       "Packages/com.unity.timeline/Editor/Demo.cs"):
+            with self.subTest(source=source):
+                result = self.studio("c", COMPILE_SCENARIO="warn", WARNING_SOURCE=source)
+                self.assertEqual(result.returncode, 0, result.stdout)
+
     def test_generated_timeline_menus_compile_before_unity_tests(self):
         result = self.studio("ci", COMPILE_SCENARIO="menus")
         self.assertEqual(result.returncode, 0, result.stdout)
@@ -303,11 +407,27 @@ class GateTests(unittest.TestCase):
         self.assertEqual(self.calls.read_text().splitlines(), ["compile", "compile", "tests", "tests"])
         self.assertEqual(sentinel.read_text(), "keep")
 
-        (self.project / "Library/ScriptAssemblies/Assembly-CSharp-Editor.dll").unlink()
-        result = self.studio("t", **settings)
-        self.assertEqual(result.returncode, 0, result.stdout)
-        self.assertEqual(self.calls.read_text().splitlines(),
-                         ["compile", "compile", "tests", "tests", "compile", "compile", "tests"])
+        assemblies = self.project / "Library/ScriptAssemblies"
+        menus = self.project / "Assets/Tl Generated/Editor/TlMenus"
+        (assemblies / "Assembly-CSharp-Editor.dll").write_text("unrelated Editor code")
+        (menus.parent / "Legacy_TlMenu.cs").write_text("old track menu")
+        (menus / "Other.cs").write_text("unrelated script")
+        for output in (assemblies / "Tl.Generated.Menus.Editor.dll", assemblies / "Studio.Editor.dll",
+                       menus / "Example_TlMenu.cs", menus / "Tl.Generated.Menus.Editor.asmdef"):
+            with self.subTest(output=output.name):
+                self.calls.unlink()
+                output.unlink()
+                result = self.studio("t", **settings)
+                self.assertEqual(result.returncode, 0, result.stdout)
+                self.assertEqual(self.calls.read_text().splitlines(), ["compile", "compile", "tests"])
+                self.assertTrue(output.stat().st_size)
+                self.assertEqual(sentinel.read_text(), "keep")
+
+    def test_standalone_tests_fail_if_compilation_leaves_no_menu_output(self):
+        result = self.studio("t", COMPILE_SCENARIO="missing-menus")
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("Timeline menu outputs", result.stdout)
+        self.assertEqual(self.calls.read_text().splitlines(), ["compile"])
 
     def test_standalone_tests_stop_when_timeline_menus_do_not_settle(self):
         result = self.studio("t", COMPILE_SCENARIO="menus-loop")
@@ -325,7 +445,7 @@ class GateTests(unittest.TestCase):
                 self.assertNotEqual(result.returncode, 0, result.stdout)
         result = self.studio("t")
         self.assertEqual(result.returncode, 0, result.stdout)
-        self.assertIn("4 of 5 passed", result.stdout)
+        self.assertIn("6 of 7 passed", result.stdout)
 
     def test_fixture_teardown_failure_is_reported_even_if_every_case_passed(self):
         xml = self.project / "result.xml"
@@ -480,12 +600,35 @@ class GateTests(unittest.TestCase):
         library.mkdir()
         self.git(library, "init", "-q")
         (library / "fixture").write_text("pin")
-        self.git(library, "add", "fixture")
+        assembly = library / "Packages/com.example/Runtime/UI Tools/com.example.asmdef"
+        assembly.parent.mkdir(parents=True)
+        assembly.write_text('{"name":"Example.Core"}\n')
+        (assembly.parent / "Wrong.asmdef").write_text('{"name":"Assembly-CSharp"}')
+        (assembly.parent / "Invalid.asmdef").write_text("{")
+        (assembly.parent / "Tracked.asmdef").write_text('{"name":"Tracked"}')
+        (assembly.parent / "Tracked.gen.csproj").write_text("checked in")
+        (library / ".gitignore").write_text("Ignored.asmdef\n/Nested/ProjectSettings/ProjectVersion.txt\n")
+        demo = library / "unity/BondPlayground"
+        (demo / "Assets").mkdir(parents=True)
+        (demo / "Assets/Game.cs").write_text("class Game {}")
+        (demo / "ProjectSettings").mkdir()
+        (demo / "ProjectSettings/ProjectVersion.txt").write_text("m_EditorVersion: 7000.0.0b2")
+        self.git(library, "add", "fixture", ".gitignore", "Packages", "unity")
         self.git(library, "commit", "-qm", "Pin")
         self.pin = self.git(library, "rev-parse", "HEAD").strip()
         (library / "fixture").write_text("next")
         self.git(library, "commit", "-qam", "Override")
         self.override = self.git(library, "rev-parse", "HEAD").strip()
+        script = self.project / "s"
+        script.rename(self.project / "studio")
+        script.write_text("""#!/usr/bin/env bash
+if [ "$1" = check ]; then
+  cat libs/example/fixture
+else
+  exec ./studio "$@"
+fi
+""")
+        script.chmod(0o755)
         self.git(self.project, "init", "-q")
         self.git(self.project, "submodule", "add", "-q", str(library), "libs/example")
         self.git(self.project / "libs/example", "checkout", "-q", "--detach", self.pin)
@@ -502,6 +645,112 @@ class GateTests(unittest.TestCase):
 
     def gate(self, *args, **environment):
         return self.run_command(["bash", str(ROOT / "eng/llm/gate.sh"), *args], self.root, **environment)
+
+    def library_report(self, action):
+        return self.run_command(["bash", "-c", 'source ./studio q && LIBS=example && "$1"', "bash", action],
+                                self.project)
+
+    def test_pin_and_status_accept_only_adjacent_untracked_unity_ide_files(self):
+        self.prepare_llm()
+        library = self.project / "libs/example"
+        folder = library / "Packages/com.example/Runtime/UI Tools"
+        self.git(library, "config", "status.showUntrackedFiles", "no")
+        for suffix in (".gen.csproj", ".Analyzers.gen.props"):
+            project = folder / ("Example.Core" + suffix)
+            project.write_text("Unity IDE output")
+            result = self.studio("pins")
+            self.assertEqual(result.returncode, 0, result.stdout)
+            self.assertEqual(project.read_text(), "Unity IDE output")
+        self.assertIn("0 edited", self.library_report("status").stdout)
+        blocked = self.library_report("update")
+        self.assertNotEqual(blocked.returncode, 0, blocked.stdout)
+        self.assertIn("has edits", blocked.stdout)
+        self.assertEqual(self.git(library, "rev-parse", "HEAD").strip(), self.pin)
+
+    def test_default_ide_files_need_the_assets_root_of_a_tracked_unity_project(self):
+        self.prepare_llm()
+        library = self.project / "libs/example"
+        demo = library / "unity/BondPlayground"
+        assets = demo / "Assets"
+        for assembly in ("Assembly-CSharp", "Assembly-CSharp-Editor"):
+            for suffix in (".gen.csproj", ".Analyzers.gen.props"):
+                (assets / (assembly + suffix)).touch()
+        result = self.studio("pins")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("0 edited", self.library_report("status").stdout)
+        self.assertNotEqual(self.library_report("update").returncode, 0)
+        fake = library / "Nested/ProjectSettings/ProjectVersion.txt"
+        fake.parent.mkdir(parents=True)
+        fake.touch()
+        self.git(library, "config", "status.showUntrackedFiles", "no")
+        for path in (demo / "Assembly-CSharp.gen.csproj", assets / "Editor/Assembly-CSharp-Editor.gen.csproj",
+                     assets / "Assembly-CSharp-Extra.gen.csproj", assets / "Assembly-CSharp.gen.props",
+                     assets / "Assembly-CSharp.gen.csproj.meta", library / "Nested/Assets/Assembly-CSharp.gen.csproj"):
+            with self.subTest(path=path):
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.touch()
+                result = self.studio("pins")
+                self.assertNotEqual(result.returncode, 0, result.stdout)
+                self.assertIn("1 edited", self.library_report("status").stdout)
+                path.unlink()
+
+    def test_pin_and_status_keep_unrelated_untracked_files_and_folders_visible(self):
+        self.prepare_llm()
+        library = self.project / "libs/example"
+        folder = library / "Packages/com.example/Runtime/UI Tools"
+        (folder / "Example.Core.gen.csproj").touch()
+        (folder / "Ignored.asmdef").write_text('{"name":"Ignored"}')
+        self.git(library, "config", "status.showUntrackedFiles", "no")
+        for name in ("com.example.gen.csproj", "Other.gen.csproj", "Ignored.gen.csproj", "Example.Core.gen.props",
+                     "Invalid.gen.csproj", "Assembly-CSharp.gen.csproj",
+                     "Example.Core.Analyzers.gen.props.meta", "Example.Core.gen.csproj.dll",
+                     "nested/Example.Core.gen.csproj", ".cache/extra.cs", "Loose.gen.csproj/hidden.txt",
+                     "line\n?? Example.Core.gen.csproj", "extra.txt"):
+            with self.subTest(name=name):
+                extra = folder / name
+                extra.parent.mkdir(parents=True, exist_ok=True)
+                extra.touch()
+                result = self.studio("pins")
+                self.assertNotEqual(result.returncode, 0, result.stdout)
+                self.assertIn("local changes", result.stdout)
+                self.assertIn("1 edited", self.library_report("status").stdout)
+                extra.unlink()
+
+    def test_pin_check_rejects_ide_links_staged_files_and_tracked_changes(self):
+        self.prepare_llm()
+        library = self.project / "libs/example"
+        folder = library / "Packages/com.example/Runtime/UI Tools"
+        generated = folder / "Example.Core.gen.csproj"
+        generated.symlink_to(library / "fixture")
+        self.assertNotEqual(self.studio("pins").returncode, 0)
+        generated.unlink()
+        generated.write_text("staged")
+        self.git(library, "add", generated.relative_to(library).as_posix())
+        self.assertNotEqual(self.studio("pins").returncode, 0)
+        self.git(library, "restore", "--staged", generated.relative_to(library).as_posix())
+        self.assertEqual(self.studio("pins").returncode, 0)
+        (folder / "Tracked.gen.csproj").write_text("edited")
+        self.assertNotEqual(self.studio("pins").returncode, 0)
+        self.assertIn("1 edited", self.library_report("status").stdout)
+        (library / "fixture").write_text("changed")
+        self.assertIn("2 edited", self.library_report("status").stdout)
+
+    def test_pin_check_rejects_a_staged_pin_even_at_the_expected_checkout(self):
+        self.prepare_llm()
+        library = self.project / "libs/example"
+        self.git(library, "checkout", "-q", "--detach", self.override)
+        self.git(self.project, "add", "libs/example")
+        self.git(library, "checkout", "-q", "--detach", self.pin)
+        result = self.studio("pins")
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("staged library changes", result.stdout)
+
+    def test_pin_check_rejects_an_uninitialized_library(self):
+        self.prepare_llm()
+        (self.project / "libs/example").rename(self.root / "uninitialized")
+        result = self.studio("pins")
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("libs/example is missing", result.stdout)
 
     def test_pin_check_rejects_checkout_drift(self):
         self.prepare_llm()
@@ -570,6 +819,7 @@ class GateTests(unittest.TestCase):
         self.assertEqual(sum(bool(list(run.glob("logs/ci.*/PlayMode.xml"))) for run in runs), 1)
         self.assertEqual(sum((run / "project").exists() for run in runs), 1)
         self.assertEqual(sum(self.override in run.joinpath("pins.txt").read_text() for run in runs), 1)
+        self.assertCountEqual([run.joinpath("packages.log").read_text() for run in runs], ["pin", "next", "pin"])
         self.assertEqual(self.calls.read_text().splitlines(), ["compile", "compile", "import", "build", "compile", "tests", "tests"])
 
 

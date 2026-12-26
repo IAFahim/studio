@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "name": "guard",
+  "duration": 4,
+  "tracks": [
+    {
+      "name": "Immunity",
+      "namespace": "Tl",
+      "type": "TlNoSettings<Combat.ImmunityClip>",
+      "data": {},
+      "clips": [
+        {
+          "name": "Guard",
+          "namespace": "Combat",
+          "type": "ImmunityClip",
+          "start": 2,
+          "end": 4,
+          "data": { "ChannelMask": 1 }
+        }
+      ]
+    }
+  ]
+}

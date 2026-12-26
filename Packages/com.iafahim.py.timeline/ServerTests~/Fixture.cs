@@ -62,7 +62,7 @@ static class Fixture
         return LibraryAssembler.Assemble(parts, 60, settings);
     }
 
-    static unsafe void Add<TTrack, TClip>(TypedTimeline timeline, uint start, uint end, TClip value)
+    internal static unsafe void Add<TTrack, TClip>(TypedTimeline timeline, uint start, uint end, TClip value)
         where TClip : unmanaged where TTrack : struct, ITlTrack<TClip>
     {
         var track = new TypedTrack { Name = typeof(TTrack).Name, Type = typeof(TlNoSettings<TClip>) };

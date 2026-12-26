@@ -12,7 +12,7 @@ Play the defaults first, make the suggested change in Edit mode and play again. 
 | [sv](#sv--change-what-a-shield-absorbs) | A character template with a stronger shield |
 | [grid-influence](#grid-influence--make-a-scent-field) | A field a sensor can read to find a source |
 | [bond](#bond--give-one-button-a-temporary-buff) | A rule that grants a timed Power boost |
-| [sa-motion](#sa-motion--switch-blend-and-match-animation) | Clip transitions, motion matching, IK and reactions |
+| [sa](#sa--switch-blend-and-match-animation) | Clip transitions, motion matching, IK and reactions |
 | [com.sa.unity](#comsaunity--play-an-animation-on-an-ecs-character) | An ECS mannequin with a startup animation |
 | [humanoid-clips](#humanoid-clips--swap-a-retargeted-animation) | A different animation on the same humanoid |
 | [py](#py--make-a-body-dynamic-or-static) | Rigid bodies that can be pushed and replayed |
@@ -44,7 +44,7 @@ The Motion Matching and Py Demo camera views came from the [Linux](https://githu
 2. Stop Play. Open the **Motion Demo Objects** SubScene, select **Sphere**, and open **Window > Sequencing > Timeline**. Its Playable Director opens `Breathe.playable`. Select the clip on the **Scale** track and change **To** from `(1.5, 1.5, 1.5)` to `(2, 2, 2)`. Play again. The sphere reaches a larger peak at the same point in its loop.
 3. Stop and set **To** to `(1, 1, 1)`, the same as **From**. Play again. The sphere keeps a constant size and its colour still cycles. Restore `(1.5, 1.5, 1.5)` to reset. The sample builder regenerates its timelines and materials.
 
-The Motion pack supplies **Move**, **Step**, **Scale**, **Spin** and **Tint**. Its Unity adapter applies those clips to the entity's transform and URP colour. Check Tint in the Game view during Play. A developer supplies a new clip kind and its consumer when a mechanic needs to write a new kind of gameplay value. [Motion demo at the Studio pin](https://github.com/IAFahim/tl.unity/tree/bbdb916bab9b82435344b4c6aaa08b420ca254d8/com.tl.unity/Samples~/MotionDemo)
+The Motion pack supplies **Move**, **Step**, **Scale**, **Spin** and **Tint**. Its Unity adapter applies those clips to the entity's transform and URP colour. Check Tint in the Game view during Play. A developer supplies a new clip kind and its consumer when a mechanic needs to write a new kind of gameplay value. [Motion demo](https://github.com/IAFahim/tl/tree/main/unity/com.tl.unity/Samples~/MotionDemo)
 
 ### Turn clip events into damage
 
@@ -64,7 +64,7 @@ Open **Tl > Samples > Build Crowd Demo** and press Play. Choose **100k** to see 
 2. Stop Play. In the **Hello Objects** SubScene, select **Player**. On its **Playable Director**, check that **Playable** is `Teleport.playable` and **Play On Awake** is on. Open the Timeline window, select **Jump and stay** and set **Distance** to `3`. Play again. The jumps now end at `3`, `11` and `3` because the second jump adds eight and then returns.
 3. Stop and untick **Play On Awake** on the Director, then replay. The automatic jumps stop. Restore **Play On Awake** and **Distance** `5`. **Tl Hello > Rebuild Scene…** regenerates the two scenes and reuses the timeline and material. **Tl Hello > Reset Hello Tl Assets…** restores the timeline and material defaults. If the readout stays on the loading message with **Play On Awake** enabled, check the SubScene and look for baking errors in the Console.
 
-The Director is the authoring input for ECS playback. Sample code consumes **Teleport** and writes the transform. Use an existing input bridge such as [Bond's timeline playground](#combined-gameplay--scatter-a-crowd-with-a-button), or have a developer connect your game's trigger to tl playback. [Hello Tl sample at the Studio pin](https://github.com/IAFahim/tl.unity/tree/bbdb916bab9b82435344b4c6aaa08b420ca254d8/com.tl.unity/Samples~/HelloTl)
+The Director is the authoring input for ECS playback. Sample code consumes **Teleport** and writes the transform. Use an existing input bridge such as [Bond's timeline playground](#combined-gameplay--scatter-a-crowd-with-a-button), or have a developer connect your game's trigger to tl playback. [Hello Tl sample](https://github.com/IAFahim/tl/tree/main/unity/com.tl.unity/Samples~/HelloTl)
 
 ## tl.unity.ui · Animate a progress bar
 
@@ -73,7 +73,7 @@ The Director is the authoring input for ECS playback. Sample code consumes **Tel
 3. Set **To** to `0`, the same as **From**, and replay. The bar stays empty and the other UI clips still run. Restore **To** to `1`. The builder reuses `Basics.playable`, so restore the field directly to keep your other edits.
 4. If the screen is blank, select **UI** in the main scene and check that **Panel Renderer** has Panel Settings and `Basics.uxml` assigned. If only the bar is missing, check that `progress` is named in the layout and in **Target Names** on **Tl UI Timelines**. **Window > Tl UI > Monitor** shows the runtime bindings.
 
-Edit layout in UI Builder and sequence existing targets in Timeline. A developer provides the data binding for a bar fed by a new game stat. [Screen setup and game data](https://github.com/IAFahim/tl.unity.ui/tree/main/com.tl.unity.ui#game-data)
+Edit layout in UI Builder and sequence existing targets in Timeline. A developer provides the data binding for a bar fed by a new game stat. [Screen setup and game data](https://github.com/IAFahim/tl/tree/main/unity/com.tl.unity.ui#game-data)
 
 ## sv · Change what a shield absorbs
 
@@ -133,7 +133,7 @@ Use **Bond > Bond Studio** to check sentence rules in Edit mode. A developer add
 2. Press **HitButton** while the beast is healthy. It stays in place. Use **hit** to bring its Health below half, keeping it alive. Press **HitButton** again. The **Retreat** timeline moves it six units along Z over 1.5 seconds. Choose **Return** and use **play_tl** to bring it home.
 3. Stop Play. Open `Assets/BondTimelineUnit/Retreat.playable` and lower the **Move** clip’s **To** Z from `6` to `3`. Replay the low-health case and compare the distance. Restore `6` before using **Return**, which starts at the original endpoint.
 
-## sa-motion · Switch, blend and match animation
+## sa · Switch, blend and match animation
 
 ### Time a clip transition
 
@@ -161,7 +161,7 @@ On a licensed graphics runner, build the demos with `./s d` and run the PlayMode
 1. Import **Reactions Demo** from **SA Reactions** if needed, then choose **Tools > SA > Build Reactions Demo (UAL)**. Press **Play**. The scene shows scripted hits and a character looking and reaching toward moving targets.
 2. Stop Play, open the **Subscene** in the Hierarchy and select **UAL Inertial Head Target**. Change **Range** on **IK Target Motion Authoring** from `(0.6, 0.1, 0)` to `(0, 0, 0)`. Replay. The head target stays fixed and the hand target still moves. Restore the original **Range** to reset or check the **Head Target** reference on the character's **IK Authoring** if the head fails to follow the moving target.
 
-A developer supplies new sources for hits or movement intent. On a layered character, **Motion Control**, **Event Marker** and **Motion Warp** have Timeline consumers. **Look At Weight** also needs IK with a head target, and **Reaction Drive** needs ragdoll authoring. [SA Timeline sample](https://github.com/IAFahim/sa-motion/tree/main/packages/com.sa.unity.tl/Samples~/ClipSwitcher) · [Studio motion matching builder](../Assets/Studio/MotionMatching/Editor/StudioMotionMatchingBuilder.cs)
+A developer supplies new sources for hits or movement intent. On a layered character, **Motion Control**, **Event Marker** and **Motion Warp** have Timeline consumers. **Look At Weight** also needs IK with a head target, and **Reaction Drive** needs ragdoll authoring. [SA Timeline sample](https://github.com/IAFahim/sa/tree/main/packages/com.sa.unity.tl/Samples~/ClipSwitcher) · [Studio motion matching builder](../Assets/Studio/MotionMatching/Editor/StudioMotionMatchingBuilder.cs)
 
 ## com.sa.unity · Play an animation on an ECS character
 
@@ -169,7 +169,7 @@ A developer supplies new sources for hits or movement intent. On a layered chara
 2. On the prefab's **Rig Authoring**, choose `Walk_Loop` in **Start animation**. If clips are missing from **Resolved animations**, add `UAL1_Standard.fbx` under **Animation packs**. Leave **In place by default** on. Drag the prefab into a SubScene at `(0, 0, 0)` and save. With a Main Camera at `(0, 1.1, -4)` and zero rotation, enter Play and watch the mannequin walk in place.
 3. Stop Play, set **Advanced (optional) > Time Scale** to `0.5`, and replay. The gait runs at half speed. Set it to `0` and replay to hold the pose. Restore `1` to reset. If the character is absent, verify the SubScene is loaded and look at the character setup report for skin, Avatar and clip discovery.
 
-For game-controlled blends or decisions, use an existing Timeline or Layers driver, or have a developer supply ECS playback commands. [SA character setup and playback](https://github.com/IAFahim/com.sa.unity#setup)
+For game-controlled blends or decisions, use an existing Timeline or Layers driver, or have a developer supply ECS playback commands. [SA character setup and playback](https://github.com/IAFahim/sa/blob/main/packages/com.sa.unity/README.md#setup)
 
 ### Explore Animation Studio
 
@@ -187,7 +187,7 @@ animation on the current device. The [animation guide](../README.md#change-a-dem
 
 ![The default scene places the hero in front of a grid of 100 characters.](images/sa-crowd.png)
 
-[SA Showcase and Crowd authoring](https://github.com/IAFahim/com.sa.unity/tree/dcb43b85a082e0f73b7228f4a01b39928387f2b2/Samples~/Showcase)
+[SA Showcase and Crowd authoring](https://github.com/IAFahim/sa/tree/main/packages/com.sa.unity/Samples~/Showcase)
 
 ## humanoid-clips · Swap a retargeted animation
 
@@ -288,28 +288,28 @@ In a copy of the Leader's movement timeline, choose **+ > Motion > Step** and **
 
 ## Push your own prop with a Force clip
 
-This recipe needs the [Force adapter](https://github.com/IAFahim/tl.unity/pull/89) and the Force pack.
+This recipe needs the [Force adapter](https://github.com/IAFahim/tl/blob/main/unity/com.tl.unity/Samples~/ForceDemo/README.md) and the Force pack.
 
 1. In a saved URP scene, put a cube at the origin in a SubScene. Create a timeline with **Project > Create > Tl > Timeline**. Select the timeline asset and set **When it ends** to **Stop**. Assign the asset to the cube's **Playable Director** and tick **Play On Awake**.
 2. Select the cube and open **Window > Sequencing > Timeline**. Choose **+ > Force > Force**, then right-click that track and choose **Add Tl Clip**. Select the clip. Set **Start** to `0 s`, **Duration** to `2 s`, **Direction** to `(1, 0, 0)` and **Strength** to `2`. In **Falloff**, set the endpoints at time `0` and `1` to value `1` and keep the curve horizontal.
-3. Play. In **Window > Entities > Hierarchy**, inspect the cube's **Local Transform**. X reaches about `4 m` and then holds. Stop Play, set **Strength** to `0` and replay. X stays at its initial value. Restore `2` for the baseline. If the track is missing, check `com.tl.pack.force` in Package Manager. If the track exists and the cube stays still, check the Studio `tl.unity` pin, the SubScene, the Director's **Playable** reference and **Play On Awake**.
+3. Play. In **Window > Entities > Hierarchy**, inspect the cube's **Local Transform**. X reaches about `4 m` and then holds. Stop Play, set **Strength** to `0` and replay. X stays at its initial value. Restore `2` for the baseline. If the track is missing, check `com.tl.pack.force` in Package Manager. If the track exists and the cube stays still, check the Studio `tl` pin, the SubScene, the Director's **Playable** reference and **Play On Awake**.
 
 ![In the supplied Force demo the cube stops just past the four-metre line while the camera follows.](images/tl-force.png)
 
 The screenshot uses the packaged **Force Demo** with a shaped falloff and return timeline. The custom constant-strength clip above stops at four metres.
 
-This adapter moves the transform each tick. Game code supplies collision handling when this push must respect obstacles. [Force adapter and checks](https://github.com/IAFahim/tl.unity/pull/89)
+This adapter moves the transform each tick. Game code supplies collision handling when this push must respect obstacles. [Force adapter and checks](https://github.com/IAFahim/tl/tree/main/unity/com.tl.unity/Samples~/ForceDemo/Tests)
 
 ## Show live Stats or Bag values on a HUD
 
-Use a UI package with [Stats and Bag views](https://github.com/IAFahim/tl.unity.ui/pull/6) and install the corresponding pack.
+Use a UI package with [Stats and Bag views](https://github.com/IAFahim/tl/blob/main/unity/com.tl.unity.ui/README.md#game-data) and install the corresponding pack.
 
 1. Use **Tl > Samples > Build Stats Demo** or **Build Inventory Demo** after importing the corresponding sample. Keep a copy of the scene and timeline before editing. In the main scene, choose **GameObject > Tl UI > Screen** and create the screen. Select **Screen** and add **Tl UI > Tl UI Stats View** or **Tl UI > Tl UI Bag View** with **Add Component**. Drag the component into **Data Source** on **Tl UI Panel**. Leave **Show First Found** enabled in this one-entity sample.
 2. On **Screen**, choose **Layout** to open UI Builder. Use **To Target** bindings. On the Stats screen bind a Label's **Text** to `Health` with `tl-integer` and a ProgressBar's **Value** to `HealthFraction` with **High Value** `1`. On the Bag screen bind a Label's **Text** to `Coin` with `tl-integer`. Set the root's data source type to `TlUi.Packs.TlUiStats, Tl.Unity.UI.Pack.Stats` or `TlUi.Packs.TlUiBag, Tl.Unity.UI.Pack.Inventory` if UI Builder needs the field names.
 3. Play and compare the HUD with the sample readout. The first Stats hit takes health from `100` to `88` at about one second. Set its **Amount** in `Duel.playable` to `0` in Edit mode and replay. Health stays at `100` until the second hit. In Inventory, the `Pickup Coin` marker in `Loot Run.playable` raises **Coin** to `10` at seven seconds. Set that marker's **Count** to `3` and replay for a count of `3`. Restore **Amount** `12` or **Count** `10` when done.
-4. If the view component is absent, check its optional pack and the `tl.unity.ui` pin. If the sample's readout changes and your HUD stays blank, confirm the panel's **Data Source**, the binding path and **To Target** mode. Use a scene with one eligible entity for this recipe. Selecting a particular entity in a multi-player scene needs a game-side **Target** assignment.
+4. If the view component is absent, check its optional pack and the `tl` pin. If the sample's readout changes and your HUD stays blank, confirm the panel's **Data Source**, the binding path and **To Target** mode. Use a scene with one eligible entity for this recipe. Selecting a particular entity in a multi-player scene needs a game-side **Target** assignment.
 
-[Ready views and package requirements](https://github.com/IAFahim/tl.unity.ui/blob/d6a366f935cbe74913f9452ff19752dbf5550fc5/com.tl.unity.ui/README.md#game-data)
+[Ready views and package requirements](https://github.com/IAFahim/tl/blob/main/unity/com.tl.unity.ui/README.md#game-data)
 
 ## Spawn sv unit templates from a SubScene
 
@@ -328,12 +328,12 @@ These images come from the library checkouts. Each caption identifies the sample
 
 | Example | What to look for | Image |
 |---|---|---|
-| **tl.unity Force** | The blue cube moves right between the first and final frame of the dedicated Force sample. | [Local start](../libs/tl.unity/docs/design/phase4/force-demo-start.png), [local end](../libs/tl.unity/docs/design/phase4/force-demo-end.png) · [GitHub start](https://github.com/IAFahim/tl.unity/blob/450ea0cfdb3284493f381133946dc3e1353d370a/docs/design/phase4/force-demo-start.png), [GitHub end](https://github.com/IAFahim/tl.unity/blob/450ea0cfdb3284493f381133946dc3e1353d370a/docs/design/phase4/force-demo-end.png) |
-| **tl.unity.ui Animate clip** | In the Hello screen, the Inspector shows **From**, **To**, **Ease** and **Hold** while previewing opacity. **Progress fills** uses the same fields with **Property** set to **Value**. | [Local](../libs/tl.unity.ui/docs/images/unity-clip-and-scrub.png) · [GitHub](https://github.com/IAFahim/tl.unity.ui/blob/9b1ca9dbdcedfaf1365bac0bb8bc48d2abf0af81/docs/images/unity-clip-and-scrub.png) |
+| **tl.unity Force** | The blue cube moves right between the first and final frame of the dedicated Force sample. | [Local start](../libs/tl/unity/docs/design/phase4/force-demo-start.png), [local end](../libs/tl/unity/docs/design/phase4/force-demo-end.png) · [GitHub start](https://github.com/IAFahim/tl/blob/main/unity/docs/design/phase4/force-demo-start.png), [GitHub end](https://github.com/IAFahim/tl/blob/main/unity/docs/design/phase4/force-demo-end.png) |
+| **tl.unity.ui Animate clip** | In the Hello screen, the Inspector shows **From**, **To**, **Ease** and **Hold** while previewing opacity. **Progress fills** uses the same fields with **Property** set to **Value**. | [Local](../libs/tl/unity/ui/docs/images/unity-clip-and-scrub.png) · [GitHub](https://github.com/IAFahim/tl/blob/main/unity/ui/docs/images/unity-clip-and-scrub.png) |
 | **UI data binding** | The sv Weave notes use a separate tl.unity.ui HUD to show the **Data Source Path** picker listing Health, MaxHealth and HealthFraction. | [Local](../libs/sv/docs/consult/weave-params-ui-builder-picker.png) · [GitHub](https://github.com/IAFahim/sv/blob/0fa09a65fedf8c67bc5faac1337028c6fa862422/docs/consult/weave-params-ui-builder-picker.png) |
 | **Gi heatmap** | A GPU test image shows negative, partial and saturated cell values in the heatmap palette. | [Local](../libs/grid-influence/docs/images/gi-heatmap.png) · [GitHub](https://github.com/IAFahim/grid-influence/blob/343cfdc1bd53c67631697a37f6226d6fbc33b6dd/docs/images/gi-heatmap.png) |
-| **SA Reactions** | Six frames from the Robot Kyle edition show a ragdoll standing, falling and standing again. The recipe uses the UAL edition. | [Local](../libs/sa-motion/docs/demo/reactions-demo.png) · [GitHub](https://github.com/IAFahim/sa-motion/blob/d40b10e0e6bcacf0adfed15cd3c8cca5ab3a0291/docs/demo/reactions-demo.png) |
-| **SA skeletal playback** | Three recorded ECS frames show one Quaternius walk cycle on five body shapes. | [Local](../libs/com.sa.unity/Documentation~/body-shape-walk.png) · [GitHub](https://github.com/IAFahim/com.sa.unity/blob/3e1434eeb6b50129be38765e1e7873364a3fe485/Documentation~/body-shape-walk.png) |
+| **SA Reactions** | Six frames from the Robot Kyle edition show a ragdoll standing, falling and standing again. The recipe uses the UAL edition. | [Local](../libs/sa/docs/demo/reactions-demo.png) · [GitHub](https://github.com/IAFahim/sa/blob/main/docs/demo/reactions-demo.png) |
+| **SA skeletal playback** | Three recorded ECS frames show one Quaternius walk cycle on five body shapes. | [Local](../libs/sa/packages/com.sa.unity/Documentation~/body-shape-walk.png) · [GitHub](https://github.com/IAFahim/sa/blob/main/packages/com.sa.unity/Documentation~/body-shape-walk.png) |
 | **Humanoid Clips** | Two frames show the same female mannequin playing two clips in Clip Switcher. | [Local](../libs/humanoid-clips/docs/clip-switcher-gpu.png) · [GitHub](https://github.com/IAFahim/humanoid-clips/blob/f725b973780310160a4543e8eac26c29a43ae3cd/docs/clip-switcher-gpu.png) |
 
 ### Capture fresh Studio screenshots

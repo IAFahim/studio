@@ -77,6 +77,7 @@ run_gate() {
     printf '%s %s\n' "$path" "$actual"
   done | sort > "$out/pins.txt"
   cat "$out/pins.txt"
+  (cd "$project" && ./s check) | tee "$out/packages.log"
 
   if [ -n "${S_TEST_FILTER:-}${S_TEST_PLATFORM:-}" ]; then
     printf 'Test selection (diagnostic run): platform=%s filter=%s\n' "${S_TEST_PLATFORM:-both}" "${S_TEST_FILTER:-all}"

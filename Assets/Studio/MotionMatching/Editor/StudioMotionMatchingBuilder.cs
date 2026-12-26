@@ -229,7 +229,7 @@ namespace Studio.MotionMatching.Editor
             File.WriteAllText(ReadmePath, string.Join("\n",
                 "# Motion Matching Demo",
                 "",
-                "A mannequin whose clips are picked by motion matching (sa-motion's com.sa.unity.layers). A walk program asks it to stand, walk, jog and sprint in turn, and motion matching picks the clip from the Motion Database whose speed is closest, blending with inertialization.",
+                "A mannequin whose clips are picked by motion matching (sa's com.sa.unity.layers). A walk program asks it to stand, walk, jog and sprint in turn, and motion matching picks the clip from the Motion Database whose speed is closest, blending with inertialization.",
                 "",
                 "The two foot indicators read the live anchor weights. Foot locking needs CPU bones and both leg chains. The Reactions demo separately demonstrates ground raycasts.",
                 "",

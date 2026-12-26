@@ -2,6 +2,10 @@
   "name": "Studio.AnimationLab.Tests",
   "rootNamespace": "Studio.AnimationLab.Tests",
   "references": [
+    "SA.Animation",
+    "SA.Humanoid",
+    "SA.Motion",
+    "SA.Shape",
     "Studio.AnimationLab",
     "Studio.MotionMatching",
     "SA.Layers",
@@ -21,7 +25,7 @@
     "Unity.Transforms"
   ],
   "overrideReferences": true,
-  "precompiledReferences": ["nunit.framework.dll", "SA.Animation.dll", "SA.Motion.dll", "SA.Shape.dll", "SA.Humanoid.dll"],
+  "precompiledReferences": ["nunit.framework.dll"],
   "autoReferenced": false,
   "defineConstraints": ["UNITY_INCLUDE_TESTS"]
 }

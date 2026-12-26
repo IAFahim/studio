@@ -2,6 +2,8 @@
     "name": "Studio.MotionMatching",
     "rootNamespace": "Studio.MotionMatching",
     "references": [
+        "SA.Animation",
+        "SA.Motion",
         "SA.Layers",
         "SA.Runtime",
         "SA.Motion.Unity",
@@ -16,10 +18,7 @@
     "excludePlatforms": [],
     "allowUnsafeCode": false,
     "overrideReferences": true,
-    "precompiledReferences": [
-        "SA.Motion.dll",
-        "SA.Animation.dll"
-    ],
+    "precompiledReferences": [],
     "autoReferenced": false,
     "defineConstraints": [],
     "versionDefines": [],

@@ -58,7 +58,8 @@ namespace Py.Timeline
             if (restore) PyTimelinePreview.Clear();
             try
             {
-                Bake(scene, director, libraryPath, extended);
+                var pair = Bake(scene, director, extended);
+                Publish(libraryPath, pair.Library, pair.Rig);
             }
             finally
             {
@@ -66,7 +67,16 @@ namespace Py.Timeline
             }
         }
 
-        static void Bake(PyTimelineScene scene, PlayableDirector director, string libraryPath, bool extended)
+        internal static (byte[] Library, byte[] Rig, string[] Actors, string[] Joints) BakeJson(PyTimelineScene scene, PlayableDirector director)
+        {
+            if (!scene || !director || !director.playOnAwake || !director.isActiveAndEnabled || !director.transform.IsChildOf(scene.transform))
+                throw new ArgumentException("Choose an active child director with Play On Awake enabled.");
+            if (AnimationMode.InAnimationMode() || EditorApplication.isPlayingOrWillChangePlaymode)
+                throw new InvalidOperationException("Stop preview and enter Edit Mode before exporting JSON.");
+            return Bake(scene, director, CheckScene(scene));
+        }
+
+        static (byte[] Library, byte[] Rig, string[] Actors, string[] Joints) Bake(PyTimelineScene scene, PlayableDirector director, bool extended)
         {
             using var simulation = new PyTimelineSimulation(scene, director);
             var entities = simulation.Simulation.EntityManager;
@@ -164,7 +174,9 @@ namespace Py.Timeline
             using var sha = SHA256.Create();
             writer.Write(sha.ComputeHash(data.GetBuffer(), 0, (int)data.Length));
             writer.Flush();
-            Publish(libraryPath, library.Bytes, data.ToArray());
+            return (library.Bytes, data.ToArray(),
+                actors.Select(actor => AnimationUtility.CalculateTransformPath(actor.Transform, scene.transform)).ToArray(),
+                joints.Select(joint => AnimationUtility.CalculateTransformPath(joint.Owner.Transform, scene.transform)).ToArray());
         }
 
         static bool CheckScene(PyTimelineScene scene)

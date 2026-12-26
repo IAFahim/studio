@@ -145,16 +145,9 @@ jobs:
           fi
           ./s pins | tee "$STUDIO_LOG_DIR/pins.log"
 
-      - name: Check declared package dependencies and managed ECS systems
+      - name: Check local package paths, shared sources and ECS dependencies
         working-directory: ${{ env.STUDIO_CHECKOUT }}
-        run: |
-          interpreter=(python3)
-          if [ "$RUNNER_OS" = Windows ]; then
-            if command -v python >/dev/null 2>&1; then interpreter=(python)
-            elif command -v py >/dev/null 2>&1; then interpreter=(py -3)
-            fi
-          fi
-          "${interpreter[@]}" eng/audit-unity-packages.py --check-reviewed eng/unity-package-review.txt | tee "$STUDIO_LOG_DIR/packages.log"
+        run: ./s check | tee "$STUDIO_LOG_DIR/packages.log"
 
       - name: Compile, build demos, run EditMode and run PlayMode
         working-directory: ${{ env.STUDIO_CHECKOUT }}

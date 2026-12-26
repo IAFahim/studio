@@ -12,7 +12,7 @@ using Float3 = Tl.Mathematics.float3;
 
 namespace Py.Timeline
 {
-    public sealed class PyPreviewStressTests
+    public sealed class PyPreviewStressTests : PyTimelineSceneFixture
     {
         const int FarTick = 30000;
         readonly List<Object> made = new List<Object>();
@@ -27,7 +27,7 @@ namespace Py.Timeline
 
         T Asset<T>(string name) where T : ScriptableObject
         {
-            var item = ScriptableObject.CreateInstance<T>();
+            var item = CreateTransient<T>();
             item.name = name;
             made.Add(item);
             return item;
@@ -62,7 +62,7 @@ namespace Py.Timeline
 
         Rig Create(string name, float origin, int background = 0, double duration = 520d)
         {
-            var root = new GameObject(name);
+            var root = Spawn(name);
             made.Add(root);
             root.transform.position = Vector3.right * origin;
             var scene = root.AddComponent<PyTimelineScene>();
@@ -77,7 +77,7 @@ namespace Py.Timeline
                 obstacle.Mode = PyBodyMode.Static;
                 for (int i = 0; i < background; i++)
                 {
-                    var prop = new GameObject("Prop " + i);
+                    var prop = Spawn("Prop " + i);
                     prop.transform.SetParent(root.transform, false);
                     prop.transform.localPosition = new Vector3(2f * i, -20f, 0f);
                     prop.AddComponent<PyBodyAuthoring>().Body = obstacle;
@@ -86,7 +86,7 @@ namespace Py.Timeline
             var body = Asset<PyBodyAsset>(name + " mover");
             body.GravityFactor = 0f;
             body.LinearDamping = 0f;
-            var mover = new GameObject(name + " actor");
+            var mover = Spawn(name + " actor");
             mover.transform.SetParent(root.transform, false);
             mover.transform.localPosition = new Vector3(1f, 3f, 2f);
             mover.AddComponent<PyBodyAuthoring>().Body = body;
@@ -102,9 +102,7 @@ namespace Py.Timeline
             PyTimelinePreview.Clear();
             TlPreview.Clear();
             if (AnimationMode.InAnimationMode()) AnimationMode.StopAnimationMode();
-            for (int i = made.Count - 1; i >= 0; i--)
-                if (made[i]) Object.DestroyImmediate(made[i]);
-            made.Clear();
+            DestroyTransientObjects(made);
         }
 
         static PyPreviewCache Show(Rig rig, int tick, bool finish = true)
@@ -129,7 +127,7 @@ namespace Py.Timeline
         {
             var rig = Create("Nested", -3f);
             var child = rig.Director.transform;
-            var platform = new GameObject("Moving frame");
+            var platform = Spawn("Moving frame");
             var parent = platform.transform;
             parent.SetParent(rig.Scene.transform, false);
             parent.localScale = new Vector3(1.5f, 1f, 0.75f);
@@ -153,7 +151,7 @@ namespace Py.Timeline
             }
             Motion(new Py_Timeline_PlatformMoveClip_TlData { ToOffset = new Float3(4f, 1f, 0f) });
             Motion(new Py_Timeline_PlatformRotateClip_TlData { ToDegrees = new Float3(0f, 80f, 0f) });
-            var spacer = new GameObject("Offset pivot").transform;
+            var spacer = Spawn("Offset pivot").transform;
             spacer.SetParent(parent, false);
             spacer.localPosition = Vector3.forward;
             spacer.localRotation = Quaternion.Euler(0f, 20f, 0f);
@@ -333,7 +331,7 @@ namespace Py.Timeline
             int bakes = Worlds("Py Timeline Bake");
             int simulations = Worlds("Py Timeline Preview");
             var rig = Create("Repack", 2f, 95);
-            var shared = new GameObject("Same Timeline");
+            var shared = Spawn("Same Timeline");
             shared.transform.SetParent(rig.Scene.transform, false);
             shared.transform.localPosition = rig.Rest + Vector3.forward * 6f;
             shared.AddComponent<PyBodyAuthoring>().Body = rig.Body;
@@ -491,7 +489,7 @@ namespace Py.Timeline
             rig.Director.gameObject.AddComponent<PyTimelinePresets>().Presets = new[] { preset };
             var impulse = Clip(timeline, new Py_Timeline_ImpulseClip_TlData { NewtonSeconds = new Float3(4, 0, 0) }, 0, 1);
             Clip(timeline, new Py_Timeline_ColliderClip_TlData { Preset = 1 }, 4, 8);
-            var deck = new GameObject("Deck");
+            var deck = Spawn("Deck");
             deck.transform.SetParent(rig.Scene.transform, false);
             var body = Asset<PyBodyAsset>("Deck");
             body.Mode = PyBodyMode.Kinematic;
@@ -736,7 +734,7 @@ namespace Py.Timeline
         public void AddingMovingReparentingAndRemovingASiblingRebakesAtTheSameTick()
         {
             var rig = Create("Hierarchy", 4f);
-            var group = new GameObject("Group").transform;
+            var group = Spawn("Group").transform;
             group.SetParent(rig.Scene.transform, false);
             group.localPosition = new Vector3(0f, 0f, 6f);
             var obstacle = Asset<PyBodyAsset>("Static obstacle");
@@ -747,7 +745,7 @@ namespace Py.Timeline
             Assert.Greater(moved.x, rig.Rest.x);
             Assert.AreEqual(1, original.Actors.Length);
 
-            var sibling = new GameObject("Sibling").transform;
+            var sibling = Spawn("Sibling").transform;
             sibling.SetParent(rig.Scene.transform, false);
             sibling.localPosition = new Vector3(3f, -4f, 2f);
             sibling.gameObject.AddComponent<PyBodyAuthoring>().Body = obstacle;
@@ -772,7 +770,7 @@ namespace Py.Timeline
         public void MovingAnAncestorRebakesFromRestAndKeepsTheEditWhenPreviewStops()
         {
             var rig = Create("Ancestor", -4f);
-            var group = new GameObject("Group").transform;
+            var group = Spawn("Group").transform;
             group.SetParent(rig.Scene.transform, false);
             var actor = rig.Director.transform;
             actor.SetParent(group, false);

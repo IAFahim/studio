@@ -19,7 +19,7 @@ using Object = UnityEngine.Object;
 
 namespace Py.Timeline
 {
-    public class PyTimelineExportTests
+    public class PyTimelineExportTests : PyTimelineSceneFixture
     {
         const string Folder = "Library/Py Timeline/";
         readonly List<Object> made = new List<Object>();
@@ -31,7 +31,7 @@ namespace Py.Timeline
 
         T Asset<T>(string name) where T : ScriptableObject
         {
-            var asset = ScriptableObject.CreateInstance<T>();
+            var asset = CreateTransient<T>();
             asset.name = name;
             made.Add(asset);
             return asset;
@@ -39,7 +39,7 @@ namespace Py.Timeline
 
         GameObject Child(string name, Vector3 position)
         {
-            var go = new GameObject(name);
+            var go = Spawn(name);
             go.transform.SetParent(scene.transform, false);
             go.transform.localPosition = position;
             return go;
@@ -60,7 +60,7 @@ namespace Py.Timeline
         [SetUp]
         public void Setup()
         {
-            var root = new GameObject("Yard");
+            var root = Spawn("Yard");
             made.Add(root);
             scene = root.AddComponent<PyTimelineScene>();
             var settings = Asset<PyWorldAsset>("Yard world");
@@ -107,22 +107,109 @@ namespace Py.Timeline
         {
             if (AnimationMode.InAnimationMode()) AnimationMode.StopAnimationMode();
             TlPreview.Clear();
-            for (int i = made.Count - 1; i >= 0; i--)
-                if (made[i]) Object.DestroyImmediate(made[i]);
-            made.Clear();
+            DestroyTransientObjects(made);
+        }
+
+        static void CheckJson(PyTimelineScene source, params string[] fields)
+        {
+            var folder = Path.Combine(Path.GetTempPath(), "py-json-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(folder);
+            try
+            {
+                PyTimelineJson.Write(source, folder);
+                string json = File.ReadAllText(Path.Combine(folder, "py.rig.json"));
+                foreach (string field in fields) StringAssert.Contains("\"" + field + "\"", json);
+            }
+            finally
+            {
+                Directory.Delete(folder, true);
+            }
+        }
+
+        [Test]
+        public void JsonResolvesActorsAndClipsAndPreservesTheDestination()
+        {
+            var folder = Path.Combine(Path.GetTempPath(), "py-json-" + Guid.NewGuid().ToString("N"));
+            var previous = Selection.objects;
+            var previousActive = Selection.activeObject;
+            int? selectionGroup = null;
+            Directory.CreateDirectory(folder);
+            try
+            {
+                Undo.FlushUndoRecordObjects();
+                Undo.IncrementCurrentGroup();
+                selectionGroup = Undo.GetCurrentGroup();
+                Selection.activeGameObject = scene.gameObject;
+                Assert.IsTrue(PyTimelineJson.CanExport);
+                PyTimelineJson.Write(folder);
+                var files = new Dictionary<string, string>();
+                foreach (var file in Directory.GetFiles(folder)) files.Add(Path.GetFileName(file), File.ReadAllText(file));
+                CollectionAssert.AreEquivalent(new[] { "py.rig.json", "tl.project.json", "Launch.json", "Rise.json", "Lift.json" }, files.Keys);
+                StringAssert.Contains("\"key\": \"Ball\"", files["py.rig.json"]);
+                StringAssert.Contains("\"timeline\": \"Launch\"", files["py.rig.json"]);
+                StringAssert.Contains("\"timeline\": \"Rise\"", files["py.rig.json"]);
+                StringAssert.Contains("\"friction\": 0.85", files["py.rig.json"]);
+                StringAssert.Contains("NewtonSeconds", files["Launch.json"]);
+                StringAssert.Contains("Rise.json", files["tl.project.json"]);
+                Assert.Throws<ArgumentException>(() => PyTimelineJson.Write(folder));
+                foreach (var item in files)
+                {
+                    string path = Path.Combine(folder, item.Key);
+                    Assert.AreEqual(item.Value, File.ReadAllText(path));
+                    File.Delete(path);
+                }
+                PyTimelineJson.Write(scene, folder);
+                foreach (var item in files) Assert.AreEqual(item.Value, File.ReadAllText(Path.Combine(folder, item.Key)));
+            }
+            finally
+            {
+                try
+                {
+                    if (selectionGroup.HasValue)
+                    {
+                        Selection.activeObject = previousActive;
+                        if (previous.Length > 1) Selection.objects = previous;
+                        Undo.FlushUndoRecordObjects();
+                        Undo.RevertAllDownToGroup(selectionGroup.Value);
+                    }
+                }
+                finally
+                {
+                    Directory.Delete(folder, true);
+                }
+            }
+            CollectionAssert.AreEquivalent(previous, Selection.objects);
+            Assert.AreEqual(previousActive, Selection.activeObject);
+        }
+
+        [Test]
+        public void AmbiguousActorNamesLeaveTheJsonDirectoryEmpty()
+        {
+            var folder = Path.Combine(Path.GetTempPath(), "py-json-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(folder);
+            try
+            {
+                Child("Ball", Vector3.zero);
+                StringAssert.Contains("Ball", Assert.Throws<InvalidOperationException>(() => PyTimelineJson.Write(scene, folder)).Message);
+                Assert.IsEmpty(Directory.GetFileSystemEntries(folder));
+            }
+            finally
+            {
+                Directory.Delete(folder, true);
+            }
         }
 
         [Test]
         public void FieldSignalsEachPairAndStopsTheWindAfterExit()
         {
-            var root = new GameObject("Field");
+            var root = Spawn("Field");
             made.Add(root);
             var field = root.AddComponent<PyTimelineScene>();
             var settings = Asset<PyWorldAsset>("No gravity");
             settings.Capacity = 64;
             settings.Gravity = Vector3.zero;
             root.GetComponent<PyWorldAuthoring>().Settings = settings;
-            var ball = new GameObject("Ball");
+            var ball = Spawn("Ball");
             ball.transform.SetParent(root.transform, false);
             ball.transform.position = Vector3.left * 2;
             var body = ball.AddComponent<PyBodyAuthoring>().Body = Asset<PyBodyAsset>("Ball");
@@ -138,7 +225,7 @@ namespace Py.Timeline
             Clip(wind, new Py_Timeline_ImpulseClip_TlData { NewtonSeconds = new Float3(0, 3, 0) }, 0, 1);
             Clip(wind, new Py_Timeline_ForceClip_TlData { Newtons = new Float3(0, 6, 0) }, 0, 120);
             ball.AddComponent<TlAlsoPlays>().Timelines.Add(wind);
-            var zone = new GameObject("Fan").AddComponent<PyContactCueAuthoring>();
+            var zone = Spawn("Fan").AddComponent<PyContactCueAuthoring>();
             zone.transform.SetParent(root.transform, false);
             zone.Sensor = Asset<PyBodyAsset>("Wind zone");
             zone.Sensor.Mode = PyBodyMode.Static;
@@ -153,6 +240,7 @@ namespace Py.Timeline
                 new PyContactCueRule { Action = PyContactAction.Signal, SignalId = 42, OnlyOther = ball }
             };
             PyTimelineExport.Export(field, owner, Folder + "Field.tlib");
+            CheckJson(field, "action", "signalId");
             var rig = File.ReadAllBytes(Folder + "Field.pyrig");
             Assert.AreEqual(0x36475950u, BitConverter.ToUInt32(rig, 0));
             using var preview = new PyTimelineSimulation(field, owner);
@@ -508,6 +596,7 @@ namespace Py.Timeline
             duck.playableAsset = crouch;
             duck.playOnAwake = true;
             PyTimelineExport.Export(scene, driver, Folder + "Mixed.tlib");
+            CheckJson(scene, "character", "profile", "vehicle", "wheels", "table");
             using var preview = new PyTimelineSimulation(scene, driver);
             var frames = new PyPreviewFrame[preview.Actors.Length];
             var entities = preview.Simulation.EntityManager;
@@ -629,6 +718,7 @@ namespace Py.Timeline
             rope.BodyB = weight;
             rope.Maximum = 3;
             PyTimelineExport.Export(scene, director, Folder + "Hinge.tlib");
+            CheckJson(scene, "bodyA", "bodyB", "frameA", "motorSpeed");
             using var preview = new PyTimelineSimulation(scene, director);
             var frames = new PyPreviewFrame[preview.Actors.Length];
             int bob = Array.FindIndex(preview.Actors, a => a.Transform == weight.transform);

@@ -3,6 +3,7 @@ using System.IO;
 using Bond.Lego;
 using Bond.Unity.SvLego;
 using Gi.Entities.Authoring;
+using Studio.Authoring;
 using Studio.Showcase;
 using TlUi;
 using Unity.Scenes;
@@ -41,13 +42,15 @@ namespace Studio.Editor
         internal static void Rebuild()
         {
             if (!CanRebuild()) return;
-            if (!EditorUtility.DisplayDialog("Rebuild Studio Showcase?",
+            RebuildDemo(ScenePath, () => EditorUtility.DisplayDialog("Rebuild Studio Showcase?",
                 "This replaces the generated scene and its scene edits.\n\n" + ScenePath,
-                "Rebuild", "Cancel")) return;
-            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+                "Rebuild", "Cancel"), BuildScene, BuildDependencies);
+        }
 
-            BuildDependencies();
-            BuildScene(OpenExisting());
+        internal static void RebuildDemo(string path, Func<bool> confirm, Action<Scene> rebuild, Action buildDependencies = null)
+        {
+            if (!confirm()) return;
+            DemoScenes.Open(path, () => rebuild(SceneManager.GetActiveScene()), buildDependencies);
         }
 
         [MenuItem(RebuildMenu, true)]
@@ -173,6 +176,11 @@ namespace Studio.Editor
         public static void Open(bool play)
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode) return;
+            if (DemoScenes.HasDemo)
+            {
+                StudioWindow.OpenDemo(ScenePath, play, build: BuildMissing);
+                return;
+            }
             if (SceneManager.GetActiveScene().path != ScenePath)
             {
                 if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;

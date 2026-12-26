@@ -1,0 +1,10 @@
+{
+  "name": "Py.Timeline.Studio.Editor",
+  "references": ["Studio.Authoring.Editor", "Py.Timeline.Editor"],
+  "includePlatforms": ["Editor"],
+  "autoReferenced": false,
+  "versionDefines": [
+    { "name": "com.iafahim.studio.editor", "expression": "0.1.0", "define": "STUDIO_AUTHORING" }
+  ],
+  "defineConstraints": ["STUDIO_AUTHORING"]
+}

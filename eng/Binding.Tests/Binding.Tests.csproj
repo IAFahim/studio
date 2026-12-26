@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.10.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.0" PrivateAssets="all" />
+    <ProjectReference Include="../../libs/tl/src/Tl.Gen.CSharp/Tl.Gen.CSharp.csproj" ReferenceOutputAssembly="false" OutputItemType="Analyzer" AdditionalProperties="TargetFramework=netstandard2.0" />
+    <ProjectReference Include="../../libs/tl/tools/Tl.Gen.Tlb/Tl.Gen.Tlb.csproj" />
+    <ProjectReference Include="../../libs/sv/src/Sv.Columns/Sv.Columns.csproj" />
+    <Compile Include="../../Assets/Studio/Editor/Tests/TimelineSv/ImmunityClip.cs" Link="ImmunityClip.cs" />
+    <None Update="*.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <Import Project="../../libs/tl/src/Tl.Gen.CSharp/build/Tl.Gen.CSharp.targets" />
+</Project>

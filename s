@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)" || exit 1
-LIBS="tl tl.unity tl.unity.ui sv grid-influence sa-motion com.sa.unity sa-inbetween bond py inp humanoid-clips needle-cs"
+LIBS="tl sv grid-influence sa bond py inp humanoid-clips needle-cs"
 OUT="${STUDIO_LOG_DIR:-$ROOT/Logs/s}"
 
 ok() { printf 'ok  %s\n' "$*"; }
@@ -23,6 +23,7 @@ project_relative_path() {
 }
 
 OUT=$(project_relative_path "$OUT") || exit 1
+export TL_ROOT="$ROOT/libs/tl" TL_UNITY_ROOT="$ROOT/libs/tl"
 
 editor_in() {
   local path=$1 exe
@@ -119,10 +120,10 @@ init() {
   ok "libraries are in libs/: $LIBS"
 }
 
-main_of() {
-  local head
-  head=$(git -C "$1" symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null)
-  echo "${head#origin/}" | sed 's/^$/main/'
+library_edits() {
+  local -a python=(python3)
+  select_python
+  "${python[@]}" "$ROOT/eng/library-edits.py" "$1"
 }
 
 status() {
@@ -133,8 +134,9 @@ status() {
     local sha branch dirty behind main
     sha=$(git -C "$d" rev-parse --short HEAD)
     branch=$(git -C "$d" rev-parse --abbrev-ref HEAD)
-    dirty=$(git -C "$d" status --porcelain | wc -l | tr -d ' ')
-    main=$(main_of "$d")
+    dirty=$(library_edits "$d") || return 1
+    main=$(git -C "$d" symbolic-ref -q --short refs/remotes/origin/HEAD) || main="?"
+    main=${main#origin/}
     behind=$(git -C "$d" rev-list --count "HEAD..origin/$main" 2>/dev/null || echo "?")
     printf '%-15s %-9s %-22s %s edited, %s behind %s\n' "$lib" "$sha" "$branch" "$dirty" "$behind" "$main"
   done
@@ -142,16 +144,21 @@ status() {
 
 pins() {
   local entries entry mode expected path directory actual changes count=0
+  git -C "$ROOT" diff --cached --quiet --ignore-submodules=none HEAD -- libs || {
+    bad "Studio has staged library changes."
+    return 1
+  }
   entries=$(git -C "$ROOT" ls-tree -r HEAD -- libs) || return 1
   while IFS=$'\t' read -r entry path; do
     read -r mode _ expected <<< "$entry"
     [ "$mode" = 160000 ] || continue
     directory="$ROOT/$path"
+    if [ -L "$directory" ] || [ -L "$directory/.git" ]; then bad "$path is linked."; return 1; fi
     if [ ! -e "$directory/.git" ]; then bad "$path is missing. Run ./s i."; return 1; fi
     actual=$(git -C "$directory" rev-parse --verify HEAD) || return 1
     if [ "$actual" != "$expected" ]; then bad "$path is at $actual, expected $expected."; return 1; fi
-    changes=$(git -C "$directory" status --porcelain --ignore-submodules=none) || return 1
-    if [ -n "$changes" ]; then bad "$path has local changes."; return 1; fi
+    changes=$(library_edits "$directory") || return 1
+    if [ "$changes" != 0 ]; then bad "$path has local changes."; return 1; fi
     ok "$path $actual"
     count=$((count + 1))
   done <<< "$entries"
@@ -159,7 +166,7 @@ pins() {
 }
 
 update() {
-  local lib d top main dirty before after
+  local lib d top head branch dirty before after
   for lib in $LIBS; do
     d="$ROOT/libs/$lib"
     [ -e "$d/.git" ] &&
@@ -169,20 +176,23 @@ update() {
         bad "Libraries are missing. Run ./s i first."
         return 1
       }
+    dirty=$(git -C "$d" status --porcelain --untracked-files=all --ignore-submodules=none) || return 1
+    if [ -n "$dirty" ]; then bad "$lib: has edits, left as it is"; return 1; fi
   done
 
   for lib in $LIBS; do
     d="$ROOT/libs/$lib"
-    main=$(main_of "$d") || return 1
-    dirty=$(git -C "$d" status --porcelain) || return 1
-    if [ -n "$dirty" ]; then bad "$lib: has edits, left as it is"; return 1; fi
-    git -C "$d" fetch -q origin "$main" || { bad "$lib: fetch failed"; return 1; }
+    head=$(git -C "$d" ls-remote --symref origin HEAD) || { bad "$lib: could not read origin HEAD"; return 1; }
+    branch=$(awk '$1 == "ref:" && $3 == "HEAD" && sub(/^refs\/heads\//, "", $2) {print $2}' <<< "$head")
+    [ -n "$branch" ] || { bad "$lib: origin has no default branch"; return 1; }
+    git -C "$d" fetch -q origin "refs/heads/$branch:refs/remotes/origin/$branch" || { bad "$lib: fetch failed"; return 1; }
+    git -C "$d" remote set-head origin "$branch" || return 1
     before=$(git -C "$d" rev-parse --short HEAD) || return 1
-    git -C "$d" checkout -q --detach "origin/$main" || { bad "$lib: checkout failed"; return 1; }
+    git -C "$d" checkout -q --detach "refs/remotes/origin/$branch" || { bad "$lib: checkout failed"; return 1; }
     after=$(git -C "$d" rev-parse --short HEAD) || return 1
     if [ "$before" = "$after" ]; then ok "$lib $after"; else ok "$lib $before -> $after"; fi
   done
-  echo "Now run ./s t. When it is green, commit: git add libs && git commit -m 'Move libraries to main'"
+  echo "Now run ./s t. When it is green, commit: git add libs && git commit -m 'Update library pins'"
 }
 
 project_is_open() {
@@ -390,7 +400,7 @@ check_batch_log() {
   local code=$1 log=$2 phase=$3 errors warnings
   if [ ! -s "$log" ]; then bad "$phase: missing Unity log (exit $code, expected $log)"; return 1; fi
   errors=$(grep -icE 'error (CS|BC)[0-9]+|scripts have compiler errors|aborting batchmode due to failure|no valid Unity Editor license' "$log")
-  warnings=$(grep -E '(libs|Assets)[/\\].*warning [A-Z]+[0-9]+' "$log" | sort -u)
+  warnings=$(grep -E '(libs|Assets|(^|[[:space:]/\\])Packages[/\\]com\.iafahim\.(studio\.editor|py\.timeline))[/\\].*warning [A-Z]+[0-9]+' "$log" | sort -u)
   if [ "$code" != 0 ] || [ "$errors" != 0 ]; then
     bad "$phase: exit $code, $errors error lines (log: $log)"
     grep -im 12 -E 'error (CS|BC)[0-9]+|scripts have compiler errors|aborting batchmode due to failure|no valid Unity Editor license' "$log"
@@ -440,16 +450,36 @@ compile_batch() {
 
 tests() { with_batch_editor test_batch; }
 
+timeline_menus_ready() {
+  local assemblies="$ROOT/Library/ScriptAssemblies" menus="$ROOT/Assets/Tl Generated/Editor/TlMenus" stub
+  [ -s "$assemblies/Studio.Editor.dll" ] && [ -s "$assemblies/Tl.Generated.Menus.Editor.dll" ] &&
+    [ -s "$menus/Tl.Generated.Menus.Editor.asmdef" ] || return 1
+  for stub in "$menus/"*_TlMenu.cs; do
+    if [ -f "$stub" ] && [ -s "$stub" ]; then return 0; fi
+  done
+  return 1
+}
+
 test_batch() {
-  local exe=$1 results script_assemblies="$ROOT/Library/ScriptAssemblies"
-  local -a timeline_menus=("$ROOT/Assets/Tl Generated/Editor/"*_TlMenu.cs)
+  local exe=$1 results
   check_sample_sources || return 1
   results=$(mktemp -d "$OUT/tests.XXXXXX") || return 1
-  if [ ! -s "$script_assemblies/Studio.Editor.dll" ] || [ ! -s "$script_assemblies/Assembly-CSharp-Editor.dll" ] ||
-    [ ! -f "${timeline_menus[0]:-}" ]; then
+  if ! timeline_menus_ready; then
     compile_scripts "$exe" "$results/prepare.log" "Prepare Timeline menus for tests" || return 1
+    if ! timeline_menus_ready; then
+      bad "Timeline menu outputs are missing after preparation (log directory: $results)"
+      return 1
+    fi
   fi
   run_tests "$exe" "$results"
+}
+
+select_python() {
+  if windows; then
+    if command -v python >/dev/null 2>&1; then python=(python)
+    elif command -v py >/dev/null 2>&1; then python=(py -3)
+    fi
+  fi
 }
 
 run_tests() {
@@ -460,11 +490,7 @@ run_tests() {
     EditMode|PlayMode) platforms=("$S_TEST_PLATFORM") ;;
     *) bad "S_TEST_PLATFORM must be EditMode or PlayMode."; return 1 ;;
   esac
-  if windows; then
-    if command -v python >/dev/null 2>&1; then python=(python)
-    elif command -v py >/dev/null 2>&1; then python=(py -3)
-    fi
-  fi
+  select_python
   if ! command -v "${python[0]}" >/dev/null 2>&1; then
     bad "Python 3 is needed to validate Unity test results."
     return 1
@@ -660,10 +686,26 @@ dotnet_ready() {
 }
 
 net_counts() {
-  local passed failed
-  passed=$(cat "$@" 2>/dev/null | grep -oE 'Passed: +[0-9]+' | awk '{s+=$2} END {print s+0}')
-  failed=$(cat "$@" 2>/dev/null | grep -oE 'Failed: +[0-9]+' | awk '{s+=$2} END {print s+0}')
-  printf '%s passed, %s failed' "$passed" "$failed"
+  cat "$@" 2>/dev/null | awk '
+    {
+      for (i = 1; i < NF; i++) {
+        key = tolower($i)
+        if (key == "passed:" || key == "succeeded:") passed += $(i + 1)
+        if (key == "failed:") failed += $(i + 1)
+        if (key == "skipped:") skipped += $(i + 1)
+      }
+    }
+    END {printf "%d passed, %d failed, %d skipped", passed, failed, skipped}
+  '
+}
+
+sa_results() {
+  local log=$1 step status seconds extra
+  while read -r step status seconds extra; do
+    [[ "$step" = dotnet-* && "$status" =~ ^(pass|FAIL)$ && "$seconds" =~ ^[0-9]+s$ && -z "$extra" ]] || continue
+    cat "$ROOT/libs/sa/artifacts/verify/$step.log"
+  done < "$log"
+  sed -n '/^Test run summary:/,/^[[:space:]]*skipped:/p' "$log"
 }
 
 net_step() {
@@ -672,8 +714,11 @@ net_step() {
   echo "    $name: running"
   (cd "$ROOT/libs/$dir" && "$@") > "$log" 2>&1
   local code=$? secs=$((SECONDS - started)) counts
-  counts=$(net_counts "$log")
-  [ "$name" = sa-motion ] && counts=$(net_counts "$ROOT"/libs/sa-motion/artifacts/verify/dotnet-*.log)
+  if [ "$name" = sa ]; then
+    counts=$(net_counts <(sa_results "$log"))
+  else
+    counts=$(net_counts "$log")
+  fi
   if [ "$code" = 0 ]; then ok "$name: $counts, ${secs} s"; return; fi
   bad "$name: failed after ${secs} s, $counts (log: Logs/s/net-$name.log)"
   grep -v '^\s*$' "$log" | tail -1 | cut -c1-300 | sed 's/^/      /'
@@ -710,11 +755,7 @@ bond_lock() {
 needle_reference() {
   local venv=$1 venv_python
   local -a python=(python3)
-  if windows; then
-    if command -v python > /dev/null 2>&1; then python=(python)
-    elif command -v py > /dev/null 2>&1; then python=(py -3)
-    fi
-  fi
+  select_python
   bash tools/fetch.sh && "${python[@]}" -m venv "$venv" || return 1
   venv_python="$venv/bin/python"
   if [ -x "$venv/Scripts/python.exe" ]; then venv_python="$venv/Scripts/python.exe"; fi
@@ -725,22 +766,34 @@ needle_reference() {
     "$venv_python" tools/golden_tts.py
 }
 
+check() (
+  cd "$ROOT" || return 1
+  local -a python=(python3)
+  select_python
+  "${python[@]}" eng/audit-unity-packages.py --check-reviewed eng/unity-package-review.txt --libraries $LIBS || return 1
+  local lib
+  for lib in tl sv grid-influence sa bond needle-cs; do
+    echo "Checking libs/$lib against its Unity sources"
+    (cd "libs/$lib" && bash tools/sync-unity.sh --check) || return 1
+  done
+  bash libs/sv/eng/tl-plain-sync.sh check
+)
+
 net() {
+  check || return 1
   dotnet_ready || return 1
   mkdir -p "$OUT"
-  git -C "$ROOT" submodule update --init libs/needle-cs > /dev/null 2>&1
-  git -C "$ROOT/libs/tl.unity" submodule update --init external/tl-kinds > /dev/null 2>&1
-  for lib in tl tl.unity tl.unity.ui sv grid-influence sa-motion py inp bond needle-cs; do
-    [ -n "$(git -C "$ROOT/libs/$lib" status --porcelain 2>/dev/null)" ] && bad "$lib has edits: they are tested too"
+  local lib edits
+  for lib in $LIBS; do
+    edits=$(library_edits "$ROOT/libs/$lib") || return 1
+    [ "$edits" = 0 ] || bad "$lib has edits: they are tested too"
   done
   echo "Standalone .NET checks at the commits Studio pins (about 30 minutes)."
   NET_FAILED=0
   net_step tl tl sh -c 'dotnet build tl.slnx -c Release -m:1 -p:NuGetAudit=false -warnaserror && dotnet test tl.slnx -c Release --no-build -p:NuGetAudit=false'
-  net_step tl.unity tl.unity dotnet test tests/Tl.Gen.Plain.Tests -c Release -p:NuGetAudit=false -warnaserror
-  net_step tl.unity.ui tl.unity.ui dotnet test "com.tl.ui/Tests~/Tl.Ui.Tests" -c Release -p:NuGetAudit=false -warnaserror "-p:TlRoot=$ROOT/libs/tl/"
-  net_step sv sv env "TL_ROOT=$ROOT/libs/tl" "TL_UNITY_ROOT=$ROOT/libs/tl.unity" bash eng/v3-verify.sh
+  net_step sv sv bash eng/v3-verify.sh
   net_step grid-influence grid-influence sh -c 'dotnet build Gi.slnx -c Release -m:1 -warnaserror && dotnet test Gi.slnx -c Release --no-build'
-  net_step sa-motion sa-motion bash eng/verify.sh --no-unity
+  net_step sa sa bash scripts/verify-sa.sh --no-unity
   net_step py py sh -c 'dotnet build py.slnx -c Release && dotnet test py.slnx -c Release --no-build && dotnet test tests/Py.Tests -c Release -p:PyNetStandard=true'
   net_step inp inp sh -c 'dotnet build inp.slnx -c Release -warnaserror -p:NuGetAudit=false && dotnet test inp.slnx -c Release --no-build && dotnet run --project samples/Standalone -c Release --no-build && dotnet run --project samples/Studio -c Release -p:NuGetAudit=false'
   if [ ! -f "$ROOT/libs/needle-cs/ref/golden/whistle/test/meta.json" ] || [ ! -f "$ROOT/libs/needle-cs/ref/golden/golden.json" ] ||
@@ -750,6 +803,7 @@ net() {
   fi
   net_step needle-cs needle-cs sh -c 'bash tools/fetch.sh && dotnet test tests/Needle.Tests -c Release'
   net_step bond bond env BOND_SIBLINGS=any bash eng/bond-verify.sh integration
+  net_step binding .. dotnet test eng/Binding.Tests -c Release -m:1 -p:NuGetAudit=false --nologo
   net_together || NET_FAILED=1
   bond_lock || NET_FAILED=1
   if [ "$NET_FAILED" = 0 ]; then
@@ -774,11 +828,12 @@ studio: every library in one Unity project
   p  previews record the looping preview of each demo (STUDIO_PREVIEW_ONLY=name,name for some)
   o  open     open Unity on the showcase scene
   s  status   which commit each library is on
-  u  update   move every library to its latest main
+  u  update   move each library to its latest default branch commit
   c  compile  compile everything, count errors and warnings
   t  test     run every library's tests together
       ci      compile and test under one Unity lock
       graphics  run ci, then require every graphics skip to pass with a graphics device
+      check   validate the local packages and shared sources offline
       pins    verify libraries match the committed pins
   n  net      run standalone checks for libraries with .NET targets
   q  Quit
@@ -807,6 +862,7 @@ run() {
     ci) ci ;;
     graphics) graphics ;;
     pins) pins ;;
+    check) check ;;
     n|ne|net|dotnet|nte|.net) net ;;
     q|quit) return 0 ;;
     *) bad "unknown key '$1'"; return 64 ;;

@@ -6,13 +6,350 @@ using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using NUnit.Framework;
+using Studio.Authoring;
 using UnityEditor;
+using UnityEditor.Compilation;
+using UnityEditor.SceneManagement;
+using UnityEngine.SceneManagement;
 using UnityEngine;
 using UnityEngine.TestTools;
 using UnityEngine.UIElements;
 
 namespace Studio.Editor.Tests
 {
+    public sealed class StudioExportTests
+    {
+        [Test]
+        public void StudioJsonToolkitAndInstalledAdaptersStayOutOfPlayerAssemblies()
+        {
+            var excluded = JsonExportCatalog.Shared.Exporters
+                .Select(writer => writer.GetType().Assembly.GetName().Name)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            Assert.That(excluded, Is.Not.Empty);
+            excluded.Add(typeof(IJsonExport).Assembly.GetName().Name);
+
+            var editor = CompilationPipeline.GetAssemblies(AssembliesType.Editor);
+            CollectionAssert.IsSubsetOf(excluded, editor.Select(assembly => assembly.name).ToArray());
+            var sources = editor.Where(assembly => excluded.Contains(assembly.name))
+                .SelectMany(assembly => assembly.sourceFiles)
+                .Select(path => path.Replace('\\', '/')).ToHashSet(StringComparer.Ordinal);
+
+            var player = CompilationPipeline.GetAssemblies(AssembliesType.Player);
+            Assert.That(player, Is.Not.Empty);
+            foreach (var assembly in player)
+            {
+                Assert.That(excluded.Contains(assembly.name), Is.False, assembly.name);
+                foreach (var reference in assembly.allReferences)
+                    if (excluded.Contains(Path.GetFileNameWithoutExtension(reference)))
+                        Assert.Fail($"{assembly.name} references {reference}");
+                foreach (var source in assembly.sourceFiles)
+                    if (sources.Contains(source.Replace('\\', '/')))
+                        Assert.Fail($"{assembly.name} compiles Editor export code from {source}");
+            }
+        }
+
+        [Test]
+        public void InstalledStudioExportersRegisterById()
+        {
+            var catalog = JsonExportCatalog.Shared;
+            var expected = new[]
+            {
+                "com.bond.unity.armed-rules",
+                "com.bond.unity.elements",
+                "com.bond.unity.lego-world",
+                "com.bond.unity.playground",
+                "com.gi.entities",
+                "com.humanoid.clips",
+                "com.iafahim.inp",
+                "com.iafahim.py",
+                "com.iafahim.py.timeline",
+                "com.sa.unity",
+                "com.sv.columns.entities",
+                "com.sv.unity.v4",
+                "com.tl.unity.timeline",
+            };
+            CollectionAssert.IsSubsetOf(expected, catalog.Exporters.Select(writer => writer.Id).ToArray(),
+                string.Join(Environment.NewLine, catalog.Issues));
+            if (UnityEditor.PackageManager.PackageInfo.GetAllRegisteredPackages().Any(package => package.name == "com.needle.inference"))
+                Assert.That(catalog.TryGet("com.needle.inference", out _), Is.True, string.Join(Environment.NewLine, catalog.Issues));
+        }
+    }
+
+    public sealed class DemoSceneTests
+    {
+        SceneSetup[] previous;
+        string folder;
+        string first, second, original, inactive;
+
+        [SetUp]
+        public void CreateDemos()
+        {
+            previous = null;
+            folder = null;
+            var initial = EditorSceneManager.GetSceneManagerSetup();
+            var open = Enumerable.Range(0, SceneManager.sceneCount).Select(SceneManager.GetSceneAt).ToArray();
+            if (DemoScenes.HasDemo || open.Any(scene => scene.isDirty))
+                Assert.Fail("Save your work and unload any Studio demo before running these scene tests.");
+            if (open.Any(scene => string.IsNullOrEmpty(scene.path)) || initial.Any(scene => string.IsNullOrEmpty(scene.path)))
+                Assert.IsTrue(Application.isBatchMode && open.Length == 1 && string.IsNullOrEmpty(open[0].path),
+                    "Save the untitled scene before running these scene tests.");
+
+            previous = initial;
+            try
+            {
+                var id = AssetDatabase.CreateFolder("Assets", "DemoScenes-" + Guid.NewGuid().ToString("N"));
+                folder = AssetDatabase.GUIDToAssetPath(id);
+                Assert.IsTrue(folder.StartsWith("Assets/DemoScenes-", StringComparison.Ordinal));
+                original = Save("Home", NewSceneMode.Single);
+                first = Save("First");
+                second = Save("Second");
+                inactive = Save("Unloaded");
+                var active = EditorSceneManager.OpenScene(Save("Active"), OpenSceneMode.Additive);
+                Assert.IsTrue(SceneManager.SetActiveScene(active));
+                EditorSceneManager.OpenScene(inactive, OpenSceneMode.AdditiveWithoutLoading);
+            }
+            catch
+            {
+                RestoreEditor();
+                throw;
+            }
+        }
+
+        string Save(string title, NewSceneMode mode = NewSceneMode.Additive)
+        {
+            var path = folder + "/" + title + ".unity";
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, mode);
+            Assert.IsTrue(EditorSceneManager.SaveScene(scene, path), path);
+            Assert.AreEqual(path, scene.path);
+            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
+            Assert.IsTrue(AssetDatabase.LoadAssetAtPath<SceneAsset>(path), path);
+            Assert.IsNotEmpty(AssetDatabase.AssetPathToGUID(path, AssetPathToGUIDOptions.OnlyExistingAssets), path);
+            if (mode == NewSceneMode.Additive) Assert.IsTrue(EditorSceneManager.CloseScene(scene, true));
+            return path;
+        }
+
+        [TearDown]
+        public void RestoreEditor()
+        {
+            if (previous == null) return;
+            var initial = previous;
+            previous = null;
+            DemoScenes.KeepCurrent(() => true);
+            if (initial.Length == 0 || initial.Any(scene => string.IsNullOrEmpty(scene.path)))
+                EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+            else
+            {
+                EditorSceneManager.RestoreSceneManagerSetup(initial);
+                CollectionAssert.AreEqual(Describe(initial), Setup());
+            }
+            if (!string.IsNullOrEmpty(folder) && folder.StartsWith("Assets/DemoScenes-", StringComparison.Ordinal))
+                AssetDatabase.DeleteAsset(folder);
+            folder = null;
+        }
+
+        static string[] Setup() => Describe(EditorSceneManager.GetSceneManagerSetup());
+
+        static string[] Describe(SceneSetup[] scenes) => scenes
+            .Select(scene => $"{scene.path} loaded={scene.isLoaded} active={scene.isActive}").ToArray();
+
+        [Test]
+        public void OpenSwitchAndUnloadRestoresOrderedLoadedAndActiveScenesTwice()
+        {
+            var home = Setup();
+            Assert.That(home.Length, Is.EqualTo(3));
+            StringAssert.Contains("active=True", home[1]);
+            StringAssert.Contains("loaded=False", home[2]);
+            for (int i = 0; i < 2; i++)
+            {
+                DemoScenes.Open(first);
+                Assert.AreEqual(first, SceneManager.GetActiveScene().path);
+                Assert.IsTrue(DemoScenes.HasDemo);
+                DemoScenes.Open(first);
+                DemoScenes.Open(second);
+                Assert.AreEqual(second, SceneManager.GetActiveScene().path);
+                Assert.IsFalse(DemoScenes.KeepCurrent(() => false));
+                Assert.IsTrue(DemoScenes.HasDemo);
+                Assert.AreEqual(second, SceneManager.GetActiveScene().path);
+                DemoScenes.Unload();
+                CollectionAssert.AreEqual(home, Setup());
+                Assert.IsFalse(DemoScenes.HasDemo);
+                DemoScenes.Unload();
+                CollectionAssert.AreEqual(home, Setup());
+                Assert.IsTrue(AssetDatabase.LoadAssetAtPath<SceneAsset>(first));
+                Assert.IsTrue(AssetDatabase.LoadAssetAtPath<SceneAsset>(second));
+            }
+        }
+
+        [Test]
+        public void BuiltDemoIncludesItsEditingSceneButManualActiveSceneChangesBlockUnload()
+        {
+            var home = Setup();
+            var stage = folder + "/Generated.unity";
+            DemoScenes.Open(stage, () => EditorSceneManager.OpenScene(second, OpenSceneMode.Additive),
+                () => Save("Generated"));
+            var main = SceneManager.GetActiveScene();
+            Assert.AreEqual(stage, main.path);
+            var editing = SceneManager.GetSceneByPath(second);
+            Assert.IsTrue(editing.isLoaded);
+            Assert.IsTrue(SceneManager.SetActiveScene(editing));
+            Assert.AreEqual(second, SceneManager.GetActiveScene().path);
+            var changed = Setup();
+            Assert.Throws<InvalidOperationException>(DemoScenes.Unload);
+            CollectionAssert.AreEqual(changed, Setup());
+            Assert.IsTrue(SceneManager.SetActiveScene(main));
+            Assert.AreEqual(stage, SceneManager.GetActiveScene().path);
+            DemoScenes.Unload();
+            CollectionAssert.AreEqual(home, Setup());
+            Assert.IsTrue(AssetDatabase.LoadAssetAtPath<SceneAsset>(stage));
+        }
+
+        [Test]
+        public void ShowcaseRebuildCancelsBeforeSwitchAndReturnsHomeAfterSaving()
+        {
+            var home = Setup();
+            DemoScenes.Open(first, () => EditorSceneManager.OpenScene(inactive, OpenSceneMode.Additive));
+            var timeline = Setup();
+            StudioShowcaseBuilder.RebuildDemo(second, () => false, _ => Assert.Fail("Cancelled rebuild ran."),
+                () => Assert.Fail("Cancelled rebuild built dependencies."));
+            CollectionAssert.AreEqual(timeline, Setup());
+
+            Assert.Throws<OperationCanceledException>(() => StudioShowcaseBuilder.RebuildDemo(second, () => true,
+                _ => throw new OperationCanceledException()));
+            CollectionAssert.AreEqual(timeline, Setup());
+
+            StudioShowcaseBuilder.RebuildDemo(second, () => true, destination =>
+            {
+                Assert.AreEqual(second, destination.path);
+                EditorSceneManager.MarkSceneDirty(destination);
+            });
+            var showcase = SceneManager.GetActiveScene();
+            Assert.AreEqual(second, showcase.path);
+            Assert.IsTrue(showcase.isDirty);
+            Assert.Throws<InvalidOperationException>(DemoScenes.Unload);
+            Assert.IsTrue(showcase.isDirty);
+            Assert.IsTrue(EditorSceneManager.SaveScene(showcase));
+            DemoScenes.Unload();
+            CollectionAssert.AreEqual(home, Setup());
+        }
+
+        [Test]
+        public void MissingTargetAndCancelledBuildPreserveTheVisit()
+        {
+            DemoScenes.Open(first);
+            string missing = folder + "/Missing.unity";
+            var before = Setup();
+            Assert.Throws<InvalidOperationException>(() => DemoScenes.Open(missing));
+            Assert.Throws<OperationCanceledException>(() =>
+                DemoScenes.Open(missing, buildMissing: () => throw new OperationCanceledException()));
+            CollectionAssert.AreEqual(before, Setup());
+            Assert.IsTrue(DemoScenes.HasDemo);
+            DemoScenes.Unload();
+            Assert.AreEqual(original, SceneManager.GetSceneAt(0).path);
+        }
+
+        [Test]
+        public void FailedBuilderRestoresCleanScenesAndKeepsTheFirstReturnPoint()
+        {
+            var home = Setup();
+            var missing = folder + "/Unavailable.unity";
+            void Fail()
+            {
+                EditorSceneManager.OpenScene(second, OpenSceneMode.Single);
+                throw new InvalidOperationException("Build stopped.");
+            }
+
+            var failure = Assert.Throws<InvalidOperationException>(() => DemoScenes.Open(missing, buildMissing: Fail));
+            Assert.AreEqual("Build stopped.", failure.Message);
+            CollectionAssert.AreEqual(home, Setup());
+            Assert.IsFalse(DemoScenes.HasDemo);
+            DemoScenes.Open(first);
+            var before = Setup();
+            Assert.Throws<OperationCanceledException>(() => DemoScenes.Open(missing, buildMissing: () =>
+            {
+                EditorSceneManager.OpenScene(second, OpenSceneMode.Single);
+                throw new OperationCanceledException();
+            }));
+            CollectionAssert.AreEqual(before, Setup());
+            Assert.IsTrue(DemoScenes.HasDemo);
+            DemoScenes.Unload();
+            CollectionAssert.AreEqual(home, Setup());
+        }
+
+        [Test]
+        public void FailedPreparationLeavesDirtyWorkOpenAndAllowsReturnAfterSaving()
+        {
+            var home = Setup();
+            Assert.Throws<InvalidOperationException>(() => DemoScenes.Open(first, () =>
+            {
+                EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
+                throw new InvalidOperationException("Preparation failed.");
+            }));
+            var demo = SceneManager.GetActiveScene();
+            Assert.AreEqual(first, demo.path);
+            Assert.IsTrue(demo.isDirty);
+            Assert.IsTrue(DemoScenes.HasDemo);
+            Assert.Throws<InvalidOperationException>(DemoScenes.Unload);
+            Assert.IsTrue(demo.isDirty);
+            Assert.IsTrue(EditorSceneManager.SaveScene(demo));
+            DemoScenes.Unload();
+            CollectionAssert.AreEqual(home, Setup());
+        }
+
+        [Test]
+        public void ChangedSetupBlocksSwitchAndUnloadUntilTheUserKeepsIt()
+        {
+            DemoScenes.Open(first);
+            EditorSceneManager.OpenScene(second, OpenSceneMode.Additive);
+            var before = Setup();
+            Assert.Throws<InvalidOperationException>(() => DemoScenes.Open(original));
+            Assert.Throws<InvalidOperationException>(DemoScenes.Unload);
+            CollectionAssert.AreEqual(before, Setup());
+            Assert.IsTrue(DemoScenes.KeepCurrent(() => true));
+            Assert.IsFalse(DemoScenes.HasDemo);
+            CollectionAssert.AreEqual(before, Setup());
+        }
+
+        [Test]
+        public void DirtyOrUntitledScenesAreNeverReplaced()
+        {
+            DemoScenes.Open(first);
+            var active = SceneManager.GetActiveScene();
+            EditorSceneManager.MarkSceneDirty(active);
+            Assert.Throws<InvalidOperationException>(() => DemoScenes.Open(second));
+            Assert.Throws<InvalidOperationException>(DemoScenes.Unload);
+            Assert.IsTrue(active.isDirty);
+            Assert.AreEqual(active, SceneManager.GetActiveScene());
+            Assert.IsTrue(EditorSceneManager.SaveScene(active));
+            DemoScenes.Unload();
+            var untitled = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
+            try
+            {
+                Assert.Throws<InvalidOperationException>(() => DemoScenes.Open(second));
+                Assert.IsTrue(untitled.isLoaded);
+                Assert.IsFalse(DemoScenes.HasDemo);
+            }
+            finally
+            {
+                if (untitled.IsValid()) Assert.IsTrue(EditorSceneManager.CloseScene(untitled, true));
+            }
+        }
+
+        [Test]
+        public void MissingOriginalSceneBlocksUnloadWithoutClosingTheDemo()
+        {
+            DemoScenes.Open(first);
+            var moved = folder + "/Moved.unity";
+            Assert.IsEmpty(AssetDatabase.MoveAsset(inactive, moved));
+            var error = Assert.Throws<InvalidOperationException>(DemoScenes.Unload);
+            StringAssert.Contains(inactive, error.Message);
+            Assert.AreEqual(first, SceneManager.GetActiveScene().path);
+            Assert.IsTrue(DemoScenes.HasDemo);
+            Assert.IsEmpty(AssetDatabase.MoveAsset(moved, inactive));
+            DemoScenes.Unload();
+            Assert.IsFalse(DemoScenes.HasDemo);
+        }
+    }
+
     public sealed class StudioPreviewTests
     {
         const string Url = "https://github.com/example/library/releases/download/media/menu-v1.jpg";

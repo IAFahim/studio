@@ -1,11 +1,11 @@
 {
   "Shots": [
-    {"Preview": "tl.unity - Hello", "Width": 900, "Start": 0, "Seconds": 2.5, "Background": "#1e3048", "Zoom": 1.38, "ShiftX": 0},
-    {"Preview": "tl.unity - Control Demo", "Width": 1280, "Start": 0, "Seconds": 2.15, "Background": "#1e3048", "Zoom": 1.48, "CropX": 0.14, "CropY": 0.17, "CropWidth": 0.68},
-    {"Preview": "tl.unity - Force Demo", "Width": 1100, "Start": 0, "Seconds": 2.65, "Background": "#1e3048", "Zoom": 1.17, "ShiftX": 0.16},
-    {"Preview": "tl.unity - Inventory Demo", "Width": 816, "Start": 0, "Seconds": 9, "Background": "#1e3048", "Zoom": 1.26, "ShiftX": 0.215},
-    {"Preview": "tl.unity - Stats Demo", "Width": 804, "Start": 0, "Seconds": 10, "Background": "#1e3048", "Zoom": 1.28, "ShiftX": 0.22},
-    {"Preview": "tl.unity - Many At Once", "Width": 1600, "Start": 0.1, "Seconds": 2.25, "CropX": 0.2675, "CropY": 0.267, "CropWidth": 0.465, "Background": "#1e3048"},
+    {"Preview": "tl - Hello", "Width": 900, "Start": 0, "Seconds": 2.5, "Background": "#1e3048", "Zoom": 1.38, "ShiftX": 0},
+    {"Preview": "tl - Control Demo", "Width": 1280, "Start": 0, "Seconds": 2.15, "Background": "#1e3048", "Zoom": 1.48, "CropX": 0.14, "CropY": 0.17, "CropWidth": 0.68},
+    {"Preview": "tl - Force Demo", "Width": 1100, "Start": 0, "Seconds": 2.65, "Background": "#1e3048", "Zoom": 1.17, "ShiftX": 0.16},
+    {"Preview": "tl - Inventory Demo", "Width": 816, "Start": 0, "Seconds": 9, "Background": "#1e3048", "Zoom": 1.26, "ShiftX": 0.215},
+    {"Preview": "tl - Stats Demo", "Width": 804, "Start": 0, "Seconds": 10, "Background": "#1e3048", "Zoom": 1.28, "ShiftX": 0.22},
+    {"Preview": "tl - Many At Once", "Width": 1600, "Start": 0.1, "Seconds": 2.25, "CropX": 0.2675, "CropY": 0.267, "CropWidth": 0.465, "Background": "#1e3048"},
     {"Preview": "grid-influence - Read", "Field": "Read", "Start": 0, "Seconds": 8, "CropX": 0.1, "CropY": 0.1, "CropWidth": 0.8},
     {"Preview": "grid-influence - Territory", "Field": "Territory", "Start": 0, "Seconds": 8, "Width": 800},
     {"Preview": "grid-influence - Crowd", "Start": 1, "Seconds": 5, "CropX": 0.12, "CropY": 0.025, "CropWidth": 0.45},
@@ -84,15 +84,15 @@
       {"At": 1.15, "Pointer": true, "X": 0.045, "Y": 0.682, "Press": true},
       {"At": 1.33, "Pointer": true, "X": 0.045, "Y": 0.682}
     ]},
-    {"Preview": "com.sa.unity - Showcase", "Start": 1.5, "Seconds": 9},
-    {"Preview": "sa-motion - ReactionsDemoUAL", "Seconds": 5, "Steps": [
+    {"Preview": "sa - Showcase", "Start": 1.5, "Seconds": 9},
+    {"Preview": "sa - ReactionsDemoUAL", "Seconds": 5, "Steps": [
       {"At": 0.25, "Keys": "Digit2"},
       {"At": 0.4},
       {"At": 2.1, "Keys": "Digit4"},
       {"At": 2.3}
     ]},
     {"Preview": "more demos - Motion Matching Demo", "Start": 2, "Seconds": 7},
-    {"Preview": "sa-motion - Clip Switcher", "Start": 0.6, "Seconds": 8.4, "Steps": [
+    {"Preview": "sa - Clip Switcher", "Start": 0.6, "Seconds": 8.4, "Steps": [
       {"At": 0, "Pointer": true, "X": 0.104, "Y": 0.581},
       {"At": 0.2, "Pointer": true, "X": 0.104, "Y": 0.581, "Press": true},
       {"At": 0.36, "Pointer": true, "X": 0.104, "Y": 0.581},
@@ -116,7 +116,7 @@
     ]},
     {"Preview": "sv - Hello sv", "Start": 0, "Seconds": 6.8},
     {"Preview": "sv - Arena", "Start": 0, "Seconds": 4.75},
-    {"Preview": "tl.unity.ui - Basics", "CropWidth": 0.37, "Steps": [
+    {"Preview": "tl - Basics", "CropWidth": 0.37, "Steps": [
       {"At": 0.2, "Pointer": true, "X": 0.06, "Y": 0.07},
       {"At": 0.5, "Pointer": true, "X": 0.06, "Y": 0.07, "Press": true},
       {"At": 0.7, "Pointer": true, "X": 0.06, "Y": 0.07},
@@ -124,8 +124,8 @@
       {"At": 2.1, "Pointer": true, "X": 0.06, "Y": 0.2, "Press": true},
       {"At": 2.3, "Pointer": true, "X": 0.06, "Y": 0.2}
     ]},
-    {"Preview": "tl.unity.ui - Hud", "CropWidth": 0.46, "Seconds": 6},
-    {"Preview": "tl.unity.ui - Inventory", "Width": 1600, "CropWidth": 0.59, "Seconds": 7, "Steps": [
+    {"Preview": "tl - Hud", "CropWidth": 0.46, "Seconds": 6},
+    {"Preview": "tl - Inventory", "Width": 1600, "CropWidth": 0.59, "Seconds": 7, "Steps": [
       {"At": 0, "Pointer": true, "X": 0.107, "Y": 0.119},
       {"At": 1.22, "Pointer": true, "X": 0.107, "Y": 0.074},
       {"At": 1.35, "Pointer": true, "X": 0.107, "Y": 0.074, "Press": true},
@@ -138,7 +138,7 @@
       {"At": 4.6, "Pointer": true, "X": 0.04, "Y": 0.09, "Press": true},
       {"At": 4.74, "Pointer": true, "X": 0.04, "Y": 0.09}
     ]},
-    {"Preview": "tl.unity.ui - Cards", "Steps": [
+    {"Preview": "tl - Cards", "Steps": [
       {"At": 0, "Pointer": true, "X": 0.42, "Y": 0.89},
       {"At": 0.3, "Pointer": true, "X": 0.42, "Y": 0.89, "Press": true},
       {"At": 1.1, "Pointer": true, "X": 0.4, "Y": 0.42},
@@ -146,7 +146,7 @@
       {"At": 2, "Pointer": true, "X": 0.54, "Y": 0.89, "Press": true},
       {"At": 2.8, "Pointer": true, "X": 0.6, "Y": 0.48}
     ]},
-    {"Preview": "tl.unity.ui - Menu", "Start": 1.45, "Seconds": 4.7, "CropX": 0.365, "CropY": 0.365, "CropWidth": 0.27, "Steps": [
+    {"Preview": "tl - Menu", "Start": 1.45, "Seconds": 4.7, "CropX": 0.365, "CropY": 0.365, "CropWidth": 0.27, "Steps": [
       {"At": 0.43, "Pointer": true, "X": 0.438, "Y": 0.54},
       {"At": 0.55, "Pointer": true, "X": 0.438, "Y": 0.54, "Press": true},
       {"At": 0.69, "Pointer": true, "X": 0.438, "Y": 0.54},
@@ -158,8 +158,8 @@
       {"At": 3.2, "Pointer": true, "X": 0.438, "Y": 0.573, "Press": true},
       {"At": 3.38, "Pointer": true, "X": 0.438, "Y": 0.573}
     ]},
-    {"Preview": "tl.unity - Events Demo", "Background": "#1e3048", "Zoom": 1.1, "ShiftX": 0.12, "Width": 1180},
-    {"Preview": "tl.unity - Motion Demo", "Background": "#1e3048", "Zoom": 1.13, "ShiftX": 0.09, "Width": 1280},
-    {"Preview": "tl.unity - Crowd Demo", "Background": "#1e3048", "Zoom": 1, "ShiftX": 0, "Width": 1280}
+    {"Preview": "tl - Events Demo", "Background": "#1e3048", "Zoom": 1.1, "ShiftX": 0.12, "Width": 1180},
+    {"Preview": "tl - Motion Demo", "Background": "#1e3048", "Zoom": 1.13, "ShiftX": 0.09, "Width": 1280},
+    {"Preview": "tl - Crowd Demo", "Background": "#1e3048", "Zoom": 1, "ShiftX": 0, "Width": 1280}
   ]
 }

@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using Studio.Authoring;
+using Studio.MotionMatching.Editor;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEditor.UIElements;
@@ -26,13 +28,21 @@ namespace Studio.Editor
         [MenuItem("Studio/Set Up All Demos", priority = 1)]
         public static void SetUpAllDemos()
         {
-            if (!CanSetUpDemos()) return;
+            if (!CanChangeScenesFromMenu()) return;
             Open();
             StudioDemos.SetUpAll();
         }
 
         [MenuItem("Studio/Set Up All Demos", true)]
-        static bool CanSetUpDemos() => !EditorApplication.isPlayingOrWillChangePlaymode;
+        [MenuItem("Studio/Build Animation Studio", true)]
+        [MenuItem(StudioMotionMatchingBuilder.BuildMenu, true)]
+        [MenuItem("Studio/Enable Motion Matching Foot Lock", true)]
+        [MenuItem("Studio/Build Py Timeline Demo", true)]
+        [MenuItem("Studio/Build Py Joint Demo", true)]
+        [MenuItem("Studio/Build Py Drive Demo", true)]
+        [MenuItem("Studio/Build Py Runner Demo", true)]
+        [MenuItem("Studio/Build Py Post Demo", true)]
+        static bool CanChangeScenesFromMenu() => !EditorApplication.isPlayingOrWillChangePlaymode && !DemoScenes.HasDemo;
 
         [MenuItem("Studio/Settings", priority = 2)]
         public static void SelectSettings()
@@ -86,7 +96,12 @@ namespace Studio.Editor
 
             page.Add(Paragraph("Search for a library or mechanic. Open a physics Timeline and drag the playhead in Edit mode."));
             var actions = Row();
-            actions.Add(EditModeButton("Set Up All Demos", SetUpAllDemos));
+            if (DemoScenes.HasDemo)
+            {
+                actions.Add(EditModeButton("Unload demo", () => ChangeScenes(DemoScenes.Unload)));
+                actions.Add(EditModeButton("Keep scenes...", KeepScenes));
+            }
+            else actions.Add(EditModeButton("Set Up All Demos", SetUpAllDemos));
             actions.Add(new Button(Rebuild) { text = "Refresh" });
             actions.Add(new Button(SelectSettings) { text = "Settings" });
             var animate = new Toggle("Play previews") { value = StudioPreview.Animate };
@@ -98,6 +113,8 @@ namespace Studio.Editor
 
             if (EditorApplication.isPlayingOrWillChangePlaymode)
                 page.Add(new HelpBox("Stop Play mode to open another demo.", HelpBoxMessageType.Info));
+            else if (DemoScenes.HasDemo)
+                page.Add(new HelpBox("Open another demo to switch. Unload demo returns to your original scenes.", HelpBoxMessageType.Info));
             AddSetupResult(page);
 
             var manifests = StudioManifest.Installed();
@@ -214,16 +231,16 @@ namespace Studio.Editor
             var row = Row();
             if (StudioShowcaseBuilder.IsBuilt)
             {
-                row.Add(EditModeButton("Open", () => StudioShowcaseBuilder.Open(false)));
-                row.Add(EditModeButton("Play", () => StudioShowcaseBuilder.Open(true)));
-                var rebuild = EditModeButton("Rebuild...", StudioShowcaseBuilder.Rebuild);
+                row.Add(EditModeButton("Open", () => OpenScene(StudioShowcaseBuilder.ScenePath, false)));
+                row.Add(EditModeButton("Play", () => OpenScene(StudioShowcaseBuilder.ScenePath, true)));
+                var rebuild = EditModeButton("Rebuild...", () => ChangeScenes(StudioShowcaseBuilder.Rebuild));
                 rebuild.tooltip = "Rebuild the scene. Save it to keep the changes.";
                 row.Add(rebuild);
             }
             else
             {
                 row.Add(new Label("Not built yet."));
-                row.Add(EditModeButton("Build", () => { StudioShowcaseBuilder.Build(); Rebuild(); }));
+                row.Add(EditModeButton("Build", () => OpenScene(StudioShowcaseBuilder.ScenePath, false, build: StudioShowcaseBuilder.BuildMissing)));
             }
 
             card.Add(row);
@@ -259,10 +276,7 @@ namespace Studio.Editor
             if (demo.OpenTimeline != null)
             {
                 buttons.Add(EditModeButton(scene == null ? "Build and open" : "Open", () =>
-                {
-                    demo.OpenTimeline();
-                    if (scene == null) Rebuild();
-                }));
+                    OpenScene(demo.TimelineScene, false, demo.OpenTimeline, scene == null ? demo.BuildTimeline : null)));
                 if (scene != null) buttons.Add(EditModeButton("Play", () => OpenScene(scene, true)));
             }
             else if (scene != null)
@@ -367,11 +381,43 @@ namespace Studio.Editor
             return button;
         }
 
-        static void OpenScene(string scene, bool play)
+        void OpenScene(string scene, bool play, System.Action prepare = null, System.Action build = null)
         {
-            if (EditorApplication.isPlayingOrWillChangePlaymode || !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
-            EditorSceneManager.OpenScene(scene);
+            ChangeScenes(() => OpenDemo(scene, play, prepare, build));
+        }
+
+        internal static void OpenDemo(string scene, bool play, System.Action prepare = null, System.Action build = null)
+        {
+            if (play && EditorSceneManager.playModeStartScene != null &&
+                AssetDatabase.GetAssetPath(EditorSceneManager.playModeStartScene) != scene)
+                throw new System.InvalidOperationException("Clear the Play Mode start scene override before playing this demo.");
+            DemoScenes.Open(scene, prepare, build);
             if (play) EditorApplication.EnterPlaymode();
+        }
+
+        void KeepScenes()
+        {
+            if (!DemoScenes.KeepCurrent(() => EditorUtility.DisplayDialog("Keep current scenes?",
+                "This forgets the return point. Your open scenes and imported files stay in place.",
+                "Keep scenes", "Cancel"))) return;
+            Rebuild();
+        }
+
+        void ChangeScenes(System.Action change)
+        {
+            try
+            {
+                change();
+            }
+            catch (System.OperationCanceledException)
+            {
+                return;
+            }
+            catch (System.Exception error)
+            {
+                EditorUtility.DisplayDialog("Studio demos", error.Message, "OK");
+            }
+            Rebuild();
         }
 
         static Label Heading(string text, int size)

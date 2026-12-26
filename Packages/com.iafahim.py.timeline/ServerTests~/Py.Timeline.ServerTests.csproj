@@ -12,6 +12,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Server~/Py.Timeline.csproj" />
+    <Compile Include="../Editor/PyRigJson.cs" Link="PyRigJson.cs" />
     <ProjectReference Include="$(TlRoot)/tools/Tl.Gen.Tlb/Tl.Gen.Tlb.csproj" />
   </ItemGroup>
 </Project>

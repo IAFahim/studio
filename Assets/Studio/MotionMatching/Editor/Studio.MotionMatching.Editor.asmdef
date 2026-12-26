@@ -2,6 +2,8 @@
     "name": "Studio.MotionMatching.Editor",
     "rootNamespace": "Studio.MotionMatching.Editor",
     "references": [
+        "SA.Animation",
+        "SA.Motion",
         "Studio.MotionMatching",
         "SA.Layers",
         "SA.Layers.Editor",
@@ -18,10 +20,7 @@
     "excludePlatforms": [],
     "allowUnsafeCode": false,
     "overrideReferences": true,
-    "precompiledReferences": [
-        "SA.Motion.dll",
-        "SA.Animation.dll"
-    ],
+    "precompiledReferences": [],
     "autoReferenced": false,
     "defineConstraints": [],
     "versionDefines": [],

@@ -14,13 +14,13 @@ from urllib.parse import quote, unquote, urlsplit
 HERE = Path(__file__).resolve().parent
 VOID = {'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr'}
 ARCHIVE = {
-    'tl.unity/docs/design/phase4/force-demo-start.png': ('push-your-own-prop-with-a-force-clip', 'Start frame'),
-    'tl.unity/docs/design/phase4/force-demo-end.png': ('push-your-own-prop-with-a-force-clip', 'Final frame'),
-    'tl.unity.ui/docs/images/unity-clip-and-scrub.png': ('tlunityui--animate-a-progress-bar', ''),
+    'tl/unity/docs/design/phase4/force-demo-start.png': ('push-your-own-prop-with-a-force-clip', 'Start frame'),
+    'tl/unity/docs/design/phase4/force-demo-end.png': ('push-your-own-prop-with-a-force-clip', 'Final frame'),
+    'tl/unity/ui/docs/images/unity-clip-and-scrub.png': ('tlunityui--animate-a-progress-bar', ''),
     'sv/docs/consult/weave-params-ui-builder-picker.png': ('show-live-stats-or-bag-values-on-a-hud', ''),
     'grid-influence/docs/images/gi-heatmap.png': ('grid-influence--make-a-scent-field', ''),
-    'sa-motion/docs/demo/reactions-demo.png': ('try-ik-and-reactions', ''),
-    'com.sa.unity/Documentation~/body-shape-walk.png': ('comsaunity--play-an-animation-on-an-ecs-character', ''),
+    'sa/docs/demo/reactions-demo.png': ('try-ik-and-reactions', ''),
+    'sa/packages/com.sa.unity/Documentation~/body-shape-walk.png': ('comsaunity--play-an-animation-on-an-ecs-character', ''),
     'humanoid-clips/docs/clip-switcher-gpu.png': ('humanoid-clips--swap-a-retargeted-animation', ''),
 }
 

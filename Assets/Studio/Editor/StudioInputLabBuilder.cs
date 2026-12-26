@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using Inp.UnityHost;
 using Inp.UnityHost.Editor;
+using Studio.Authoring;
 using Studio.InputLab;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -27,7 +28,7 @@ namespace Studio.Editor
         }
 
         [MenuItem(Menu, true)]
-        static bool CanOpen() => !EditorApplication.isPlayingOrWillChangePlaymode;
+        static bool CanOpen() => !EditorApplication.isPlayingOrWillChangePlaymode && !DemoScenes.HasDemo;
 
         public static void BuildMissing()
         {
