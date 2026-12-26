@@ -1,7 +1,7 @@
 {
     "name": "Studio.Frent.Probe",
     "rootNamespace": "Studio.Frent.Probe",
-    "references": ["Frent.Native.Unity", "Unity.Burst", "Unity.Collections", "Unity.Entities", "Unity.Mathematics"],
+    "references": ["Frent.Native.Unity", "Frent.Native.Unity.Entities", "Unity.Burst", "Unity.Collections", "Unity.Entities", "Unity.Mathematics"],
     "allowUnsafeCode": true,
     "overrideReferences": true,
     "precompiledReferences": ["Frent.Native.dll"],
