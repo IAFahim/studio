@@ -18,6 +18,18 @@ namespace Studio.Editor.Tests
         }
 
         [Test]
+        public void ParcelFactoryHasAPyCardAndAPlayableScene()
+        {
+            var scene = StudioParcelFactoryBuilder.ScenePath;
+            Assert.That(StudioManifest.Load(".").Match("Parcel Factory", scene), Is.Not.Null);
+            if (!StudioParcelFactoryBuilder.IsBuilt) return;
+            var demo = StudioDemos.All(StudioSettings.LoadOrCreate()).Single(d => d.Scenes.Contains(scene));
+            Assert.That(demo.Library, Is.EqualTo("py"));
+            Assert.That(demo.Title, Is.EqualTo("Parcel Factory"));
+            Assert.That(demo.Description, Is.Not.Empty);
+        }
+
+        [Test]
         public void StuntDummiesHasAPyCardAndAPlayableScene()
         {
             var scene = StudioStuntDummiesBuilder.ScenePath;

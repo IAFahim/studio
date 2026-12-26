@@ -414,6 +414,31 @@
       ]
     },
     {
+      "sample": "Parcel Factory",
+      "scene": "Parcel Factory",
+      "shows": "Red and blue parcels roll under a scanner on a motorised sorting line.",
+      "changes": "A hinged flap guides red parcels down the slide while a lift takes blue ones to the truck.",
+      "tryIt": "Click the hopper, turn up the speed and drag a stray box back onto the belt.",
+      "media": [
+        {
+          "kind": "video",
+          "url": "https://github.com/IAFahim/studio/releases/download/media/py-parcel-factory-v1.jpg",
+          "title": "Watch",
+          "seconds": 7,
+          "captions": [
+            { "start": 0, "end": 1.2, "text": "The beam sees red" },
+            { "start": 1.2, "end": 3.2, "text": "The flap swings out" },
+            { "start": 5.45, "end": 7, "text": "Blue rides up" }
+          ]
+        },
+        {
+          "kind": "image",
+          "url": "https://github.com/IAFahim/studio/releases/download/media/py-parcel-factory-v1.png",
+          "title": "Still"
+        }
+      ]
+    },
+    {
       "sample": "Smash Yard",
       "scene": "Smash Yard",
       "shows": "Two brick walls, a sheet of glass and a pyramid of crates fill a sunny demolition yard.",

@@ -293,6 +293,8 @@ namespace Studio.Editor
                     buttons.Add(EditModeButton("Lab settings", () => SelectAsset(StudioTimeLabBuilder.SettingsPath)));
                 if (scene == StudioStuntDummiesBuilder.ScenePath)
                     buttons.Add(EditModeButton("Stunt settings", () => SelectAsset(StudioStuntDummiesBuilder.SettingsPath)));
+                if (scene == StudioParcelFactoryBuilder.ScenePath)
+                    buttons.Add(EditModeButton("Factory settings", () => SelectAsset(StudioParcelFactoryBuilder.SettingsPath)));
                 if (scene == StudioSmashYardBuilder.ScenePath)
                     buttons.Add(EditModeButton("Yard settings", () => SelectAsset(StudioSmashYardBuilder.SettingsPath)));
                 if (scene == StudioRaftRapidsBuilder.ScenePath)
