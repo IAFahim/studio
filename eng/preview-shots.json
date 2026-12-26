@@ -18,6 +18,20 @@
       {"At": 5.75}
     ]},
     {"Preview": "py - Py Demo", "Start": 0, "Seconds": 3},
+    {"Preview": "py - Py Grab", "Width": 2000, "Start": 0.5, "Seconds": 6, "CropX": 0.285, "CropY": 0.225, "CropWidth": 0.43, "Steps": [
+      {"At": 0, "Pointer": true, "X": 0.463, "Y": 0.524},
+      {"At": 0.25, "Pointer": true, "X": 0.463, "Y": 0.524, "Press": true},
+      {"At": 0.95, "Pointer": true, "X": 0.455, "Y": 0.362, "Press": true},
+      {"At": 1.75, "Pointer": true, "X": 0.555, "Y": 0.328, "Press": true},
+      {"At": 2.7, "Pointer": true, "X": 0.442, "Y": 0.38, "Press": true},
+      {"At": 3.1, "Pointer": true, "X": 0.442, "Y": 0.38},
+      {"At": 3.65, "Pointer": true, "X": 0.635, "Y": 0.52},
+      {"At": 3.85, "Pointer": true, "X": 0.635, "Y": 0.52, "Press": true},
+      {"At": 4.7, "Pointer": true, "X": 0.635, "Y": 0.328, "Press": true},
+      {"At": 5.6, "Pointer": true, "X": 0.55, "Y": 0.36, "Press": true},
+      {"At": 5.85, "Pointer": true, "X": 0.55, "Y": 0.36}
+    ]},
+    {"Preview": "py - Py Surfaces", "Width": 1600, "Start": 0, "Seconds": 4, "Zoom": 2.1, "ShiftY": 0.15},
     {"Preview": "inp - Input Lab", "Start": 0.3, "Seconds": 5, "Width": 1440, "Steps": [
       {"At": 0.05, "Keys": "J"},
       {"At": 0.18},
@@ -50,6 +64,7 @@
       {"At": 0.9, "Keys": "UpArrow W"},
       {"At": 2.2, "Keys": "W"}
     ]},
+    {"Preview": "more demos - ElementsPlayground", "Width": 1600, "Start": 1.1, "Seconds": 8.6, "Zoom": 1.4},
     {"Preview": "more demos - BondPlayground", "Steps": [
       {"At": 0.38, "Pointer": true, "X": 0.047, "Y": 0.105},
       {"At": 0.5, "Pointer": true, "X": 0.047, "Y": 0.105, "Press": true},
