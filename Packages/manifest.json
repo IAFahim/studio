@@ -25,7 +25,7 @@
     "com.tl.pack.motion": "file:../libs/tl/packs/Motion",
     "com.tl.pack.stats": "file:../libs/tl/packs/Stats",
     "com.tl.ui": "file:../libs/tl.unity.ui/com.tl.ui",
-    "com.tl.unity": "file:../libs/tl.unity/com.tl.unity",
+    "com.tl.unity": "file:../libs/tl/unity/com.tl.unity",
     "com.tl.unity.ui": "file:../libs/tl.unity.ui/com.tl.unity.ui",
     "com.unity.ide.rider": "3.1.1",
     "com.unity.ide.visualstudio": "2.0.29",

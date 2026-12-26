@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)" || exit 1
-LIBS="tl tl.unity tl.unity.ui sv grid-influence sa-motion com.sa.unity sa-inbetween bond py inp humanoid-clips needle-cs"
+LIBS="tl tl.unity.ui sv grid-influence sa-motion com.sa.unity sa-inbetween bond py inp humanoid-clips needle-cs"
 OUT="${STUDIO_LOG_DIR:-$ROOT/Logs/s}"
 
 ok() { printf 'ok  %s\n' "$*"; }
@@ -729,16 +729,14 @@ net() {
   dotnet_ready || return 1
   mkdir -p "$OUT"
   git -C "$ROOT" submodule update --init libs/needle-cs > /dev/null 2>&1
-  git -C "$ROOT/libs/tl.unity" submodule update --init external/tl-kinds > /dev/null 2>&1
-  for lib in tl tl.unity tl.unity.ui sv grid-influence sa-motion py inp bond needle-cs; do
+  for lib in tl tl.unity.ui sv grid-influence sa-motion py inp bond needle-cs; do
     [ -n "$(git -C "$ROOT/libs/$lib" status --porcelain 2>/dev/null)" ] && bad "$lib has edits: they are tested too"
   done
   echo "Standalone .NET checks at the commits Studio pins (about 30 minutes)."
   NET_FAILED=0
   net_step tl tl sh -c 'dotnet build tl.slnx -c Release -m:1 -p:NuGetAudit=false -warnaserror && dotnet test tl.slnx -c Release --no-build -p:NuGetAudit=false'
-  net_step tl.unity tl.unity dotnet test tests/Tl.Gen.Plain.Tests -c Release -p:NuGetAudit=false -warnaserror
   net_step tl.unity.ui tl.unity.ui dotnet test "com.tl.ui/Tests~/Tl.Ui.Tests" -c Release -p:NuGetAudit=false -warnaserror "-p:TlRoot=$ROOT/libs/tl/"
-  net_step sv sv env "TL_ROOT=$ROOT/libs/tl" "TL_UNITY_ROOT=$ROOT/libs/tl.unity" bash eng/v3-verify.sh
+  net_step sv sv env "TL_ROOT=$ROOT/libs/tl" "TL_UNITY_ROOT=$ROOT/libs/tl/unity" bash eng/v3-verify.sh
   net_step grid-influence grid-influence sh -c 'dotnet build Gi.slnx -c Release -m:1 -warnaserror && dotnet test Gi.slnx -c Release --no-build'
   net_step sa-motion sa-motion bash eng/verify.sh --no-unity
   net_step py py sh -c 'dotnet build py.slnx -c Release && dotnet test py.slnx -c Release --no-build && dotnet test tests/Py.Tests -c Release -p:PyNetStandard=true'

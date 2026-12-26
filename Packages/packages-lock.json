@@ -214,7 +214,7 @@
       }
     },
     "com.tl.unity": {
-      "version": "file:../libs/tl.unity/com.tl.unity",
+      "version": "file:../libs/tl/unity/com.tl.unity",
       "depth": 0,
       "source": "local",
       "dependencies": {

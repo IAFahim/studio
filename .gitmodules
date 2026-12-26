@@ -1,9 +1,6 @@
 [submodule "libs/tl"]
 	path = libs/tl
 	url = https://github.com/IAFahim/tl.git
-[submodule "libs/tl.unity"]
-	path = libs/tl.unity
-	url = https://github.com/IAFahim/tl.unity.git
 [submodule "libs/tl.unity.ui"]
 	path = libs/tl.unity.ui
 	url = https://github.com/IAFahim/tl.unity.ui.git
