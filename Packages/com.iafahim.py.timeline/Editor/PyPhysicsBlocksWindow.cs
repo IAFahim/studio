@@ -67,6 +67,11 @@ namespace Py.Timeline
 
         void OnInspectorUpdate()
         {
+            if (actor && selectedTrack && selectedTrack.timelineAsset == actor.playableAsset)
+            {
+                var bound = PyPhysicsBlocks.TargetOf(actor, selectedTrack);
+                if (bound != target) ChooseTarget(bound);
+            }
             if (!actor || !follow) return;
             int tick = TlPreview.TickOf(actor);
             if (lastTick == tick) return;
@@ -141,7 +146,11 @@ namespace Py.Timeline
             if (selectedTrack && selectedTrack.timelineAsset == actor.playableAsset)
                 PyPhysicsBlocks.DrawTargetProblem(actor, selectedTrack);
             var receiver = (GameObject)EditorGUILayout.ObjectField("Target", target, typeof(GameObject), true);
-            if (receiver != target) ChooseTarget(receiver);
+            if (receiver != target)
+            {
+                selectedTrack = null;
+                ChooseTarget(receiver);
+            }
             if (!target || target.GetComponentInParent<PyTimelineScene>() != actor.GetComponentInParent<PyTimelineScene>())
             {
                 EditorGUILayout.HelpBox("Drag a physics object from this py Timeline Scene to Target.", MessageType.Info);

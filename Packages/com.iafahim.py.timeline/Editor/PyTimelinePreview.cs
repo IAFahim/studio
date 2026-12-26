@@ -6,6 +6,8 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Playables;
 using UnityEngine.SceneManagement;
+using UnityEngine.Timeline;
+using Tl.Unity;
 
 namespace Py.Timeline
 {
@@ -16,6 +18,24 @@ namespace Py.Timeline
         static PyPreviewCache current;
         static PlayableDirector failure;
         static string message;
+        static int failedRevision;
+
+        static int Revision(PlayableDirector owner)
+        {
+            int value = EditorUtility.GetDirtyCount(owner);
+            if (!(owner.playableAsset is TimelineAsset timeline)) return value;
+            foreach (var track in timeline.GetOutputTracks())
+            {
+                if (!(track is TlTrack tl)) continue;
+                var receiver = owner.GetGenericBinding(tl) as GameObject;
+                value = HashCode.Combine(value, receiver ? receiver.GetEntityId().GetHashCode() : 0,
+                    receiver && receiver.activeInHierarchy, receiver ? receiver.GetComponentCount() : 0,
+                    EditorUtility.GetDirtyCount(tl));
+                if (receiver && PyPhysicsBlocks.BlockFor(tl) is PyPhysicsBlock block)
+                    value = HashCode.Combine(value, PyPhysicsBlocks.Supports(receiver, block));
+            }
+            return value;
+        }
         static bool invalidated;
         static bool scheduled;
         static bool evaluating;
@@ -77,7 +97,11 @@ namespace Py.Timeline
                 if (current?.Director == director) Clear();
                 return false;
             }
-            if (failure == director) return true;
+            if (failure == director)
+            {
+                if (failedRevision == Revision(director)) return true;
+                Invalidate();
+            }
             evaluating = true;
             bool read = !showOnObject && current != null && current.Visible && AnimationMode.InAnimationMode();
             try
@@ -161,6 +185,7 @@ namespace Py.Timeline
         {
             Clear();
             failure = director;
+            failedRevision = Revision(director);
             message = (error.InnerException ?? error).Message;
             Debug.LogWarning("Py Timeline preview stopped. " + message, director);
         }
