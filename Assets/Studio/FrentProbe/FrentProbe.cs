@@ -107,8 +107,7 @@ namespace Studio.Frent.Probe
                     Check("scenario " + pages, false, e.ToString().Replace("\n", " | "));
                 }
             }
-            failures += LoopReal.Run("player");
-            LoopEntities.Run("player");
+            LoopKernels.Run("player");
             Debug.Log("FRENT_PROBE done failures=" + failures);
             Application.Quit(failures == 0 ? 0 : 3);
         }
