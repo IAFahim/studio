@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using NUnit.Framework;
 using Studio.Authoring;
 using UnityEditor;
+using UnityEditor.Compilation;
 using UnityEditor.SceneManagement;
 using UnityEngine.SceneManagement;
 using UnityEngine;
@@ -18,6 +19,35 @@ namespace Studio.Editor.Tests
 {
     public sealed class StudioExportTests
     {
+        [Test]
+        public void StudioJsonToolkitAndInstalledAdaptersStayOutOfPlayerAssemblies()
+        {
+            var excluded = JsonExportCatalog.Shared.Exporters
+                .Select(writer => writer.GetType().Assembly.GetName().Name)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            Assert.That(excluded, Is.Not.Empty);
+            excluded.Add(typeof(IJsonExport).Assembly.GetName().Name);
+
+            var editor = CompilationPipeline.GetAssemblies(AssembliesType.Editor);
+            CollectionAssert.IsSubsetOf(excluded, editor.Select(assembly => assembly.name).ToArray());
+            var sources = editor.Where(assembly => excluded.Contains(assembly.name))
+                .SelectMany(assembly => assembly.sourceFiles)
+                .Select(path => path.Replace('\\', '/')).ToHashSet(StringComparer.Ordinal);
+
+            var player = CompilationPipeline.GetAssemblies(AssembliesType.Player);
+            Assert.That(player, Is.Not.Empty);
+            foreach (var assembly in player)
+            {
+                Assert.That(excluded.Contains(assembly.name), Is.False, assembly.name);
+                foreach (var reference in assembly.allReferences)
+                    if (excluded.Contains(Path.GetFileNameWithoutExtension(reference)))
+                        Assert.Fail($"{assembly.name} references {reference}");
+                foreach (var source in assembly.sourceFiles)
+                    if (sources.Contains(source.Replace('\\', '/')))
+                        Assert.Fail($"{assembly.name} compiles Editor export code from {source}");
+            }
+        }
+
         [Test]
         public void InstalledStudioExportersRegisterById()
         {
