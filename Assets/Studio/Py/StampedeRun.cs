@@ -85,12 +85,41 @@ namespace Studio.PyDemo
             world.AddStatic(shape, Pose.Identity, Filter.Default);
         }
 
-        public CharacterState Fan(int i) => crowd.States[i];
-        public int Interval(int i) => crowd.UpdateEvery(i);
-        public Pose Bench => world.Bodies[bench].Pose;
+        void RequireLive()
+        {
+            if (Disposed) throw new ObjectDisposedException(nameof(StampedeRun));
+        }
+
+        void CheckIndex(int i)
+        {
+            RequireLive();
+            if (i < 0 || i >= Count) throw new ArgumentOutOfRangeException(nameof(i));
+        }
+
+        public CharacterState Fan(int i)
+        {
+            CheckIndex(i);
+            return crowd.States[i];
+        }
+
+        public int Interval(int i)
+        {
+            CheckIndex(i);
+            return crowd.UpdateEvery(i);
+        }
+
+        public Pose Bench
+        {
+            get
+            {
+                RequireLive();
+                return world.Bodies[bench].Pose;
+            }
+        }
 
         public void Step(V3 goal, bool jump, bool rest)
         {
+            RequireLive();
             Truck = goal;
             Resting = 0;
             for (int i = 0; i < Count; i++)

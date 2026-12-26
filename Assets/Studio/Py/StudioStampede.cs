@@ -35,6 +35,7 @@ namespace Studio.PyDemo
         public StudioStampedeSettings Settings;
         public Camera View;
         public StampedeRun Run { get; private set; }
+        bool Running => Run != null && !Run.Disposed;
         public bool Rest { get; private set; }
         public double Milliseconds { get; private set; }
         public Vector3 Target { get; private set; }
@@ -142,7 +143,7 @@ namespace Studio.PyDemo
         {
             if (Run == null) return;
             requested = Mathf.Clamp(count,Fewest,Most);
-            if (requested != Run.Count) Restart();
+            if (!Running || requested != Run.Count) Restart();
         }
 
         void Restart()
@@ -223,6 +224,7 @@ namespace Studio.PyDemo
 
         public void Step()
         {
+            if (!Running) return;
             if (guided && elapsed < Settings.Pullback)
             {
                 var end = Settings.Destination;
@@ -244,7 +246,7 @@ namespace Studio.PyDemo
 
         void Update()
         {
-            if (Run == null) return;
+            if (!Running) return;
             Controls();
             accumulator = Mathf.Min(accumulator + Time.deltaTime,Settings.MaxSteps * StampedeRun.Delta);
             while (accumulator >= StampedeRun.Delta)
@@ -256,7 +258,7 @@ namespace Studio.PyDemo
 
         void LateUpdate()
         {
-            if (Run == null) return;
+            if (!Running) return;
             if (!dragging)
             {
                 float ease = guided ? 1 : 1 - Mathf.Exp(-Time.deltaTime / Settings.CameraEase);
@@ -269,7 +271,7 @@ namespace Studio.PyDemo
 
         void OnGUI()
         {
-            if (Run == null || Event.current.type != EventType.Repaint) return;
+            if (!Running || Event.current.type != EventType.Repaint) return;
             label ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleLeft, fontStyle = FontStyle.Bold, wordWrap = false };
             label.normal.textColor = Color.white;
             if (stale)
