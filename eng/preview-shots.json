@@ -42,6 +42,12 @@
       {"At": 3.7, "Keys": ""}
     ]},
     {"Preview": "py - Parcel Factory", "Width": 1600, "Start": 2.6, "Seconds": 7, "Steps": []},
+    {"Preview": "py - Pinball", "Width": 1600, "Start": 0.23, "Seconds": 4, "Steps": [
+      {"At": 0.09, "Keys": "Space"},
+      {"At": 0.39, "Keys": ""},
+      {"At": 3.14, "Keys": "LeftArrow"},
+      {"At": 3.41, "Keys": ""}
+    ]},
     {"Preview": "py - Smash Yard", "Width": 1600, "Start": 0.2, "Seconds": 4, "Steps": [
       {"At": 0, "Pointer": true, "X": 0.244, "Y": 0.5},
       {"At": 0.35, "Pointer": true, "X": 0.244, "Y": 0.5, "Press": true},

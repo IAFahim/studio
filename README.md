@@ -198,6 +198,9 @@ You don't have to press Play for these. Click **Build and open** on the card and
 <td valign="top" width="50%"><img src="https://github.com/IAFahim/studio/releases/download/media/py-time-lab-v1.png" width="380" alt="A blue boulder stores five hits on a brass ramp facing the red door"><br><b>Time Lab</b><br>Freeze a falling boulder, hit it five times and watch it knock the door off its hinges.</td>
 <td valign="top" width="50%"><img src="https://github.com/IAFahim/studio/releases/download/media/py-parcel-factory-v1.png" width="380" alt="A striped flap diverts a red box from a belt beside a blue lift and truck"><br><b>Parcel Factory</b><br>Sort a batch of ten boxes, then race the belt and rescue a stray with the crane.</td>
 </tr>
+<tr>
+<td valign="top" width="50%"><img src="https://github.com/IAFahim/studio/releases/download/media/py-pinball-v1.png" width="380" alt="A silver ball between pink and gold bumpers above two flippers on a midnight blue pinball table"><br><b>Pinball</b><br>Light all three bumpers and catch the ball with the left flipper.</td>
+</tr>
 </table>
 
 ### inp: buttons and combos
@@ -473,6 +476,16 @@ Press **Play**. The yellow hopper drops alternating red and blue boxes. Watch th
 Click the plus on the hopper to add a box. Drag **Speed** to the right to crowd the belt. The flap takes time to turn and the lift can still be on its way down when the next box arrives. Hold the mouse button on a box to pick it up with the crane. Move slowly, then release it over the red slide or the blue platform. Press **E** to swap which colour the scanner diverts. The truck still expects blue, so press **E** again to switch back.
 
 Stop Play and select **Factory settings** on the card. **Speed** sets metres per second. **Interval** sets the seconds between drops at that speed. The defaults leave about four metres between parcels. Try **Interval** at `1.67` to close the gap to two and a half metres. **Torque** limits how hard the flap pushes, **Lift Speed** sets the platform speed in metres per second and **Crane Force** caps the pull in newtons. Set it to `1` and try lifting a box. **Studio > Rebuild Parcel Factory...** keeps `Assets/Parcel Factory/Factory Settings.asset`.
+
+**Save the ball** (Pinball, **Studio > Build Pinball**)
+
+Pinball is a flat arcade table. Each bumper flashes, swells and adds 100 points when the ball hits it. The score carries over when the next ball rolls into the launch lane.
+
+1. Press **Play** and click the Game view. Hold **Space** to fill the pink bar on the right. Release to fire. A short press gives a gentler launch.
+2. Press **Left** or **Right** just before the ball reaches that flipper. Try a short launch and a late left flip to send the ball back up the ramp.
+3. Press **M** for three balls. **Up** nudges every ball at once. A third nudge lights **TILT** and cuts power to the flippers and bumpers until the last ball drains.
+
+Stop Play and choose **Pinball settings** on the card. Under **Rules**, lower **Kick** to soften bumper hits or raise **Points** to make the score climb faster. The same asset holds the colours and five button references. To change a button, open the **Pinball** map in [InputSystem_Actions](Assets/InputSystem_Actions.inputactions), edit its binding and save. On a gamepad, hold and release the bottom face button to launch, use the shoulder buttons to flip, press up on the D-pad to nudge and press the top face button for multiball. **Studio > Rebuild Pinball...** keeps `Assets/Pinball/Pinball Settings.asset` and connects the five actions on older tables. Reapply any custom keys from the older settings in the Pinball map. The table uses py to lock the balls to one plane and drive each flipper on its own hinge.
 
 **Break a wall twice** (Smash Yard, **Studio > Build Smash Yard**)
 1. Press **Play** and click the left bullseye. A 300 kg boulder punches through the wall. Look for the eight bricks still fixed to the floor.
@@ -1114,7 +1127,7 @@ The folders directly under `libs/` are real git repositories, and Unity uses the
 | `Assets/Studio/AnimationLab` | Animation Studio. |
 | `Assets/Studio/InputLab` | Input Lab. |
 | `Assets/Studio/MotionMatching` | The Motion Matching Demo. |
-| `Assets/Studio/Py` | Py Demo, Py Grab, Py Surfaces, Time Lab, Stunt Dummies, Parcel Factory, Smash Yard, Raft Rapids and Pip's Island. |
+| `Assets/Studio/Py` | Py Demo, Py Grab, Py Surfaces, Time Lab, Stunt Dummies, Parcel Factory, Pinball, Smash Yard, Raft Rapids and Pip's Island. |
 | `Assets/Studio/Editor` | The Studio window, the demo builders and the preview recorder. |
 | `Assets/Phone` | The Android app's launcher. |
 | `Packages/com.iafahim.studio.editor` | The Editor window and interface for [JSON export](docs/export-guide.md). |
