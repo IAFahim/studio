@@ -92,6 +92,77 @@ namespace Py.Timeline
         }
 
         [Test]
+        public void WalkRunsTheSameMovementOnTwoCharactersAndRewindsWithoutMovingTheChild()
+        {
+            var rig = Spawn("Raider");
+            rig.transform.SetParent(scene.transform, false);
+            var walk = Spawn("Walk").AddComponent<PlayableDirector>();
+            walk.transform.SetParent(rig.transform, false);
+            walk.playableAsset = timeline = Asset<TimelineAsset>("Walk");
+            walk.playOnAwake = true;
+            var profile = Asset<PyCharacterAsset>("Runner");
+            GameObject Character(Transform parent, float x)
+            {
+                var actor = Spawn("Character");
+                actor.transform.SetParent(parent, false);
+                actor.transform.localPosition = new Vector3(x, 2f, 0f);
+                actor.AddComponent<PyCharacterAuthoring>().Character = profile;
+                return actor;
+            }
+            var local = Character(rig.transform, 10f);
+            var remote = Character(scene.transform, -10f);
+            var neighbor = Character(rig.transform, 20f);
+            var right = Add(new Py_Timeline_MovementClip_TlData { Right = 1f }, 0, 60);
+            var left = Add(new Py_Timeline_MovementClip_TlData { Right = -1f }, 0, 60);
+            walk.SetGenericBinding(right.GetParentTrack(), local);
+            walk.SetGenericBinding(left.GetParentTrack(), remote);
+            using var preview = new PyPreviewCache(scene, walk);
+            int Slot(GameObject actor) => System.Array.FindIndex(preview.Actors, item => item.Transform == actor.transform);
+            preview.Seek(25, false, false);
+            var a = preview.Frame(25, Slot(local)).Position;
+            var b = preview.Frame(25, Slot(remote)).Position;
+            Assert.Greater(a.x, 10f);
+            Assert.Less(b.x, -10f);
+            Assert.AreEqual(20f, preview.Frame(25, Slot(neighbor)).Position.x);
+            preview.Seek(0, false, false);
+            preview.Seek(25, false, false);
+            Assert.AreEqual(a, preview.Frame(25, Slot(local)).Position);
+            Assert.AreEqual(b, preview.Frame(25, Slot(remote)).Position);
+            Assert.AreEqual(Vector3.zero, walk.transform.position);
+        }
+
+        [Test]
+        public void BrokenImpulseBindingCannotFallBackToTheBodyOnTheDirector()
+        {
+            var track = impulse.GetParentTrack();
+            var other = Body("Remote", ball, Vector3.right * 12);
+            void Reject()
+            {
+                Assert.Throws<System.InvalidOperationException>(() =>
+                {
+                    using var sample = new PyTimelineSimulation(scene, director);
+                });
+            }
+            director.SetGenericBinding(track, other);
+            other.SetActive(false);
+            Reject();
+            other.SetActive(true);
+            other.GetComponent<PyBodyAuthoring>().enabled = false;
+            Reject();
+            director.SetGenericBinding(track, scene.gameObject);
+            Reject();
+            director.SetGenericBinding(track, other);
+            Object.DestroyImmediate(other);
+            Reject();
+            director.SetGenericBinding(track, null);
+            Reject();
+            director.ClearGenericBinding(track);
+            using var restored = new PyPreviewCache(scene, director);
+            restored.Seek(15, false, false);
+            Assert.Greater(restored.Frame(15, restored.DirectorIndex).Position.x, 0f);
+        }
+
+        [Test]
         public void RebindingAnImpulseRebuildsThePreviewWithoutMovingTheDirector()
         {
             var a = Body("A", ball, new Vector3(10, 2, 0));

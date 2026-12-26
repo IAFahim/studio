@@ -47,8 +47,8 @@ namespace Py.Timeline
         void Assign(PlayableDirector next)
         {
             actor = next;
-            selectedTrack = null;
-            ChooseTarget(next ? next.gameObject : null);
+            selectedTrack = next && TimelineEditor.inspectedDirector == next ? SelectedTrack() : null;
+            ChooseTarget(selectedTrack ? PyPhysicsBlocks.TargetOf(next, selectedTrack) : next ? next.gameObject : null);
             start = actor ? Mathf.Max(0, TlPreview.TickOf(actor)) : 0;
         }
 
@@ -74,10 +74,15 @@ namespace Py.Timeline
             Repaint();
         }
 
+        static TlTrack SelectedTrack()
+        {
+            return Selection.activeObject as TlTrack ?? TimelineEditor.selectedClip?.GetParentTrack() as TlTrack;
+        }
+
         void OnSelectionChange()
         {
-            if (actor && TimelineEditor.inspectedDirector == actor && Selection.activeObject is TlTrack row &&
-                row != selectedTrack && row.timelineAsset == actor.playableAsset)
+            if (actor && TimelineEditor.inspectedDirector == actor && SelectedTrack() is TlTrack row &&
+                row.timelineAsset == actor.playableAsset)
             {
                 selectedTrack = row;
                 ChooseTarget(PyPhysicsBlocks.TargetOf(actor, row));
@@ -133,6 +138,8 @@ namespace Py.Timeline
                     GUILayout.Label((start / (double)TlProjectSettings.instance.TicksPerSecond).ToString("0.00") + " s", GUILayout.Width(65));
                 }
             }
+            if (selectedTrack && selectedTrack.timelineAsset == actor.playableAsset)
+                PyPhysicsBlocks.DrawTargetProblem(actor, selectedTrack);
             var receiver = (GameObject)EditorGUILayout.ObjectField("Target", target, typeof(GameObject), true);
             if (receiver != target) ChooseTarget(receiver);
             if (!target || target.GetComponentInParent<PyTimelineScene>() != actor.GetComponentInParent<PyTimelineScene>())

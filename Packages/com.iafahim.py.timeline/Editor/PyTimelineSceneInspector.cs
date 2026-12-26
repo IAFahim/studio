@@ -1,6 +1,8 @@
 using System;
 using Py.Unity;
+using Tl.Unity;
 using Tl.Unity.Editor;
+using UnityEngine.Timeline;
 using UnityEditor;
 using UnityEditor.Timeline;
 using UnityEngine;
@@ -54,6 +56,9 @@ namespace Py.Timeline
                         GUIUtility.ExitGUI();
                     }
                 }
+                if (director.playableAsset is TimelineAsset timeline)
+                    foreach (var track in timeline.GetOutputTracks())
+                        if (track is TlTrack tl) PyPhysicsBlocks.DrawTargetProblem(director, tl);
             }
             if (current != null && current.Scene == scene && current.Displayed >= current.FirstAvailable)
             {

@@ -137,6 +137,69 @@ namespace Py.Timeline
 
         static AnimationCurve Ease() => AnimationCurve.EaseInOut(0, 0, 1, 1);
 
+        internal static PyPhysicsBlock BlockFor(TlTrack track)
+        {
+            var type = track.Template?.GetType();
+            return All.FirstOrDefault(item => item.Type == type);
+        }
+
+        internal static Type RequiredComponent(PyPhysicsBlock block) => block.Group switch
+        {
+            PyBlockGroup.Character or PyBlockGroup.Platformer => typeof(PyCharacterAuthoring),
+            PyBlockGroup.Vehicle => typeof(PyVehicleAuthoring),
+            PyBlockGroup.Joint or PyBlockGroup.Drive or PyBlockGroup.Limits => typeof(PyJointAuthoring),
+            _ => typeof(PyBodyAuthoring)
+        };
+
+        internal static string TargetProblem(GameObject target, PyPhysicsBlock block, out Type missing)
+        {
+            missing = null;
+            if (!target) return $"Assign a Target to {block.Menu} or reset the track to its director.";
+            if (!target.activeInHierarchy) return $"Activate {target.name} to use {block.Menu}.";
+            var required = RequiredComponent(block);
+            if (!(target.GetComponent(required) is Behaviour component))
+            {
+                if (required != typeof(PyJointAuthoring) && (target.GetComponent<PyBodyAuthoring>() ||
+                    target.GetComponent<PyCharacterAuthoring>() || target.GetComponent<PyVehicleAuthoring>()))
+                    return $"{block.Menu} needs {required.Name}. Choose a different Target than {target.name}.";
+                missing = required;
+                return $"{block.Menu} needs {required.Name} on {target.name}.";
+            }
+            if (!component.isActiveAndEnabled) return $"Enable {required.Name} on {target.name} for {block.Menu}.";
+            if (Supports(target, block)) return null;
+            string setup = block.Group switch
+            {
+                PyBlockGroup.Character => "Assign the Character asset",
+                PyBlockGroup.Platformer => "Assign Character and Platformer assets",
+                PyBlockGroup.Vehicle => "Assign the Vehicle asset",
+                PyBlockGroup.Drive => "Choose a hinge or prismatic joint",
+                PyBlockGroup.Limits => "Choose a joint that supports limits",
+                PyBlockGroup.Dynamic => "Assign a dynamic Body asset",
+                PyBlockGroup.Kinematic => "Assign a kinematic Body asset",
+                _ => "Assign the Body asset"
+            };
+            return $"{setup} on {target.name} for {block.Menu}.";
+        }
+
+        internal static void DrawTargetProblem(PlayableDirector director, TlTrack track)
+        {
+            var block = BlockFor(track);
+            if (block == null || track.mutedInHierarchy) return;
+            var target = TargetOf(director, track);
+            var problem = TargetProblem(target, block, out var missing);
+            if (problem == null) return;
+            EditorGUILayout.HelpBox(problem, MessageType.Warning);
+            if (missing == null || EditorApplication.isPlayingOrWillChangePlaymode ||
+                target.GetComponentInParent<PyTimelineScene>() != director.GetComponentInParent<PyTimelineScene>()) return;
+            if (GUILayout.Button($"Add {missing.Name} to {target.name}"))
+            {
+                var component = Undo.AddComponent(target, missing);
+                if (component) Selection.activeObject = component;
+                UnityEditor.Timeline.TimelineEditor.Refresh(UnityEditor.Timeline.RefreshReason.ContentsModified);
+                GUIUtility.ExitGUI();
+            }
+        }
+
         public static bool Compatible(PlayableDirector director, PyPhysicsBlock block)
         {
             return director && Supports(director.gameObject, block);
@@ -242,7 +305,7 @@ namespace Py.Timeline
             if (!target || !target.activeInHierarchy ||
                 target.GetComponentInParent<PyTimelineScene>() != director.GetComponentInParent<PyTimelineScene>())
                 throw new InvalidOperationException($"Choose an active Target in this py Timeline Scene for {director.name} / {track.name}.");
-            var block = All.FirstOrDefault(item => item.Type == track.Template?.GetType());
+            var block = BlockFor(track);
             if (block != null && !Supports(target, block) && (target != director.gameObject || director.GetGenericBinding(track)))
                 throw new InvalidOperationException($"{track.name} cannot run on {target.name}. Choose an enabled {block.Group} Target on {director.name}.");
             return target;
