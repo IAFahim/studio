@@ -132,6 +132,48 @@ namespace Py.Timeline
         }
 
         [Test]
+        public void SharedImpulseUsesTheSecondDirectorsOwnBodyWhenOnlyTheFirstHasATarget()
+        {
+            director.playableAsset = timeline = Asset<TimelineAsset>("Shared impulse");
+            var track = Add(new Py_Timeline_ImpulseClip_TlData { NewtonSeconds = new Float3(3f, 0f, 0f) }, 6, 4).GetParentTrack();
+            var remote = Body("Remote", ball, new Vector3(10, 2, 0));
+            director.SetGenericBinding(track, remote);
+            var second = Body("Second", ball, new Vector3(-10, 2, 0)).AddComponent<PlayableDirector>();
+            second.playableAsset = timeline;
+            second.playOnAwake = true;
+            using var preview = new PyPreviewCache(scene, second);
+            preview.Seek(15, false, false);
+            Assert.AreSame(second.transform, preview.Actors[preview.DirectorIndex].Transform);
+            int Slot(Transform actor) => System.Array.FindIndex(preview.Actors, item => item.Transform == actor);
+            Assert.Greater(preview.Frame(15, preview.DirectorIndex).Position.x, -10f);
+            Assert.Greater(preview.Frame(15, Slot(remote.transform)).Position.x, 10f);
+            Assert.AreEqual(0f, preview.Frame(15, Slot(director.transform)).Position.x);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void MovementRejectsVehicleInputBeforeBaking(bool explicitTarget)
+        {
+            director.playableAsset = timeline = Asset<TimelineAsset>("Vehicle movement");
+            var track = Add(new Py_Timeline_MovementClip_TlData { Forward = 1f }, 0, 60).GetParentTrack();
+            var car = explicitTarget ? Spawn("Car") : director.gameObject;
+            if (explicitTarget)
+            {
+                car.transform.SetParent(scene.transform, false);
+                director.SetGenericBinding(track, car);
+            }
+            car.AddComponent<PyVehicleAuthoring>().Vehicle = Asset<PyVehicleAsset>("Vehicle");
+            var error = Assert.Throws<System.InvalidOperationException>(() =>
+            {
+                using var sample = new PyPreviewCache(scene, director);
+            });
+            StringAssert.Contains(car.name, error.Message);
+            StringAssert.Contains("Physics/Movement", error.Message);
+            StringAssert.Contains("Physics/Acceleration", error.Message);
+            StringAssert.Contains("Physics/Steering", error.Message);
+        }
+
+        [Test]
         public void BrokenImpulseBindingCannotFallBackToTheBodyOnTheDirector()
         {
             var track = impulse.GetParentTrack();
@@ -177,8 +219,9 @@ namespace Py.Timeline
             var b = Body("B", ball, new Vector3(-10, 2, 0));
             var track = impulse.GetParentTrack();
             director.SetGenericBinding(track, a);
-            using var cache = new PyPreviewCache(scene, director);
-            cache.Seek(15, false, false);
+            TlPreview.Evaluate(director, 15.0 / 60.0);
+            var cache = PyTimelinePreview.Current;
+            Assert.IsNotNull(cache, PyTimelinePreview.Error);
             Vector3 Position(PyPreviewCache preview, Transform actor)
             {
                 int index = System.Array.FindIndex(preview.Actors, item => item.Transform == actor);
@@ -194,8 +237,10 @@ namespace Py.Timeline
             Assert.AreEqual(falling + Vector3.left * 10f, Position(cache, b.transform));
             director.SetGenericBinding(track, b);
             Assert.IsTrue(cache.Stale);
-            using var changed = new PyPreviewCache(scene, director);
-            changed.Seek(15, false, false);
+            TlPreview.Evaluate(director, 15.0 / 60.0);
+            var changed = PyTimelinePreview.Current;
+            Assert.IsNotNull(changed, PyTimelinePreview.Error);
+            Assert.AreNotSame(cache, changed);
             Assert.AreEqual(falling + Vector3.right * 10f, Position(changed, a.transform));
             Assert.Greater(Position(changed, b.transform).x, -10f);
             Assert.AreEqual(launched.y, Position(changed, b.transform).y);

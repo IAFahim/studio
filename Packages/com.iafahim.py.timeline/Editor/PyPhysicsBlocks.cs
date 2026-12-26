@@ -153,7 +153,6 @@ namespace Py.Timeline
             if (!track || !target) return null;
             var block = BlockFor(track);
             if (block == null) return null;
-            if (block.Type == typeof(Py_Timeline_MovementClip_TlData) && target.GetComponent<PyVehicleAuthoring>()) return null;
             var required = RequiredComponent(block);
             return target.GetComponent(required) ? null : required;
         }
@@ -268,7 +267,7 @@ namespace Py.Timeline
             if (!director.GetComponentInParent<PyTimelineScene>()) return "Place this actor under a py Timeline Scene.";
             if (!target || target.GetComponentInParent<PyTimelineScene>() != director.GetComponentInParent<PyTimelineScene>())
                 return "Choose a target in this py Timeline Scene.";
-            if (!Supports(target, block)) return "This clip needs a different actor or controller.";
+            if (!Supports(target, block)) return TargetProblem(target, block, out _);
             if (block.Ability != PlatformerAbilities.None &&
                 (target.GetComponent<PyCharacterAuthoring>().Platformer.Abilities & block.Ability) == 0)
                 return $"Enable {block.Ability} on the Platformer asset first.";
@@ -330,8 +329,12 @@ namespace Py.Timeline
                 target.GetComponentInParent<PyTimelineScene>() != director.GetComponentInParent<PyTimelineScene>())
                 throw new InvalidOperationException($"Choose an active Target in this py Timeline Scene for {director.name} / {track.name}.");
             var block = BlockFor(track);
-            if (block != null && !Supports(target, block) && (target != director.gameObject || director.GetGenericBinding(track)))
-                throw new InvalidOperationException($"{track.name} cannot run on {target.name}. Choose an enabled {block.Group} Target on {director.name}.");
+            if (block != null && (block.Type == typeof(Py_Timeline_MovementClip_TlData) ||
+                target != director.gameObject || director.GetGenericBinding(track)))
+            {
+                var problem = TargetProblem(target, block, out _);
+                if (problem != null) throw new InvalidOperationException($"{director.name} / {track.name}. {problem}");
+            }
             return target;
         }
 

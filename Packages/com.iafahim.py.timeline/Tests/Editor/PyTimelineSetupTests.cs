@@ -83,7 +83,7 @@ namespace Py.Timeline
         }
 
         [Test]
-        public void EveryPhysicsTrackNamesItsRequiredComponentAndMovementRecognizesBothInputs()
+        public void EveryPhysicsTrackNamesItsRequiredComponentAndMovementRequiresCharacterInput()
         {
             var track = ScriptableObject.CreateInstance<TlTrack>();
             var receiver = Spawn(new GameObject("Character"));
@@ -110,7 +110,7 @@ namespace Py.Timeline
                 Undo.PerformUndo();
                 Assert.AreEqual(typeof(PyCharacterAuthoring), PyPhysicsBlocks.MissingComponent(track, receiver));
                 receiver.AddComponent<PyVehicleAuthoring>();
-                Assert.IsNull(PyPhysicsBlocks.MissingComponent(track, receiver));
+                Assert.AreEqual(typeof(PyCharacterAuthoring), PyPhysicsBlocks.MissingComponent(track, receiver));
                 track.Template = new Py_Timeline_JumpClip_TlData();
                 Assert.AreEqual(typeof(PyCharacterAuthoring), PyPhysicsBlocks.MissingComponent(track, receiver));
                 track.Template = new Py_Timeline_SteeringClip_TlData();
