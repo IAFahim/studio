@@ -186,6 +186,9 @@ You don't have to press Play for these. Click **Build and open** on the card and
 <td valign="top" width="50%"><img src="https://github.com/IAFahim/studio/releases/download/media/py-grab-v2.png" width="380" alt="The orange crate hangs above the floor beside the heavy grey crate"><br><b>Py Grab</b><br>Pick up crates with the mouse. The 150 kg one won't lift.</td>
 <td valign="top" width="50%"><img src="https://github.com/IAFahim/studio/releases/download/media/py-surfaces-v1.png" width="380" alt="Cars and crates braking on blue ice, brown mud and green grass"><br><b>Py Surfaces</b><br>Crates and cars race over ice, mud and grass.</td>
 </tr>
+<tr>
+<td valign="top" width="50%"><img src="https://github.com/IAFahim/studio/releases/download/media/py-smash-yard-v2.png" width="380" alt="A boulder punches through a brick target beside a blue window and a stack of crates"><br><b>Smash Yard</b><br>Knock a hole in a wall, then replay the throw and watch the same bricks fly.</td>
+</tr>
 </table>
 
 ### inp: buttons and combos
@@ -436,6 +439,14 @@ If you built this demo a while ago, **Studio > Enable Motion Matching Foot Lock*
 2. Play. The other capsules fall, but this one stays in the air, because an object with no mass never moves.
 
 To add something new, duplicate any object under **Py Demo**, then move it, resize it, and change its **Friction** and its **Restitution**, which is how much it bounces. **Studio > Rebuild Py Demo...** makes a fresh scene and throws your changes away.
+
+**Break a wall twice** (Smash Yard, **Studio > Build Smash Yard**)
+1. Press **Play** and click the left bullseye. A 300 kg boulder punches through the wall. Look for the eight bricks still fixed to the floor.
+2. Press **2** and click the other wall. The grenade bounces twice before it explodes. Press **T** to return to the moment before the throw and watch it again. The first wall already has a hole in it.
+3. Press **3** and click the blue window. The arrow splits the pane into 24 shards. Point at the crates and press **Space** to scatter them.
+4. Press **R** to rebuild the yard. Press **1** to pick the boulder again.
+
+To change how the walls break, stop Play and choose **Yard settings** on the card. Under **Physics**, raise **Threshold** from `300` to `30000` and aim at the same bullseye. The wall can now withstand the boulder. **Studio > Rebuild Smash Yard...** keeps the settings in `Assets/Smash Yard/Yard Settings.asset`.
 
 **Lift the heavy crate** (Py Grab, **Studio > Build Py Grab Demo**)
 1. Hold the left mouse button on a crate and drag it. The heavy one slides but won't lift.
@@ -1038,7 +1049,7 @@ The folders directly under `libs/` are real git repositories, and Unity uses the
 | `Assets/Studio/AnimationLab` | Animation Studio. |
 | `Assets/Studio/InputLab` | Input Lab. |
 | `Assets/Studio/MotionMatching` | The Motion Matching Demo. |
-| `Assets/Studio/Py` | Py Demo, Py Grab and Py Surfaces. |
+| `Assets/Studio/Py` | Py Demo, Py Grab, Py Surfaces and Smash Yard. |
 | `Assets/Studio/Editor` | The Studio window, the demo builders and the preview recorder. |
 | `Assets/Phone` | The Android app's launcher. |
 | `Packages/com.iafahim.studio.editor` | The Editor window and interface for [JSON export](docs/export-guide.md). |
