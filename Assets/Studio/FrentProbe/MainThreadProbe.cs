@@ -85,6 +85,7 @@ namespace Studio.Frent.Probe
         }
     }
 
+    [BurstCompile]
     public struct SeeSystem : IFrentJobSystem
     {
         public NativeQuery All;
