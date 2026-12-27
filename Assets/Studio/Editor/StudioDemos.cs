@@ -480,18 +480,16 @@ namespace Studio.Editor
                     result.Add("Could not build Pip's Island. " + error.Message, true);
                 }
 
-            if (StudioLaggyRaceBuilder.IsBuilt)
-                result.Add("Kept the existing Laggy Race.");
-            else
-                try
-                {
-                    StudioLaggyRaceBuilder.BuildMissing();
-                    result.Add("Built Laggy Race.");
-                }
-                catch (Exception error)
-                {
-                    result.Add("Could not build Laggy Race. " + error.Message, true);
-                }
+            try
+            {
+                bool existing = StudioLaggyRaceBuilder.IsBuilt;
+                StudioLaggyRaceBuilder.BuildMissing();
+                result.Add(existing ? "Kept the existing Laggy Race." : "Built Laggy Race.");
+            }
+            catch (Exception error)
+            {
+                result.Add("Could not build Laggy Race. " + error.Message, true);
+            }
 
             if (StudioPySurfacesBuilder.IsBuilt)
                 result.Add("Kept the existing Py Surfaces Demo.");

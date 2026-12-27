@@ -543,7 +543,7 @@
       "scene": "Laggy Race",
       "shows": "Race the pink kart for three laps and watch the cyan ghost mark where the server sees your gold kart.",
       "changes": "Drag Delay and Loss to make messages late or lose them, then watch the graph trace each correction.",
-      "tryIt": "Hold Up to drive, steer with Left and Right, brake with Down and press P to feel the delay without prediction. Press R to race again.",
+      "tryIt": "Hold Up and tap Right around the bend. Left widens the turn and Down brakes. Press P to feel the delay without prediction and R to race again.",
       "media": [
         {
           "kind": "video",

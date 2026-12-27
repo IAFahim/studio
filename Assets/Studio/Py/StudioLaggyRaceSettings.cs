@@ -35,6 +35,8 @@ namespace Studio.PyDemo
         public Color Violet = new Color32(127, 80, 245, 255);
         [Header("HUD")]
         public bool ShowHud = true;
-        public string Controls = "UP   Gas      DOWN   Brake      LEFT / RIGHT   Steer      P   Prediction      L   Delay      R   Restart";
+        [Tooltip("Use {0} for gas, {1} for brake, {2} and {3} for steering, {4} for prediction, {5} for delay and {6} for restart.")]
+        public string Controls = DefaultControls;
+        internal const string DefaultControls = "{0} Gas    {1} Brake    {2} / {3} Steer    {4} Prediction    {5} Delay    {6} Restart";
     }
 }

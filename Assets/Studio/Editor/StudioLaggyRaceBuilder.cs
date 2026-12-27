@@ -5,6 +5,7 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.InputSystem;
 
 namespace Studio.Editor
 {
@@ -15,8 +16,8 @@ namespace Studio.Editor
         {
             DrawDefaultInspector();
             var settings = (StudioLaggyRaceSettings)target;
-            if (!settings.Course.Valid)
-                EditorGUILayout.HelpBox("Use a radius of 25 to 70 m, road width of 10 to 22 m, mud width of 0.5 to 4 m, lane reach up to the road width, grip above 0 up to 1, speeds of 8 to 20 m/s, look ahead of 5 to 12 m, gain of 1 to 3, jitter of 0 to 4 ticks and a positive seed.", MessageType.Error);
+            if (settings.Course == null || !settings.Course.Valid || !(settings.GraphHeight > 0))
+                EditorGUILayout.HelpBox("Use a positive graph height, steering lock of 0.1 to 1, a radius of 25 to 70 m, road width of 10 to 22 m, mud width of 0.5 to 4 m, lane reach up to the road width, grip above 0 up to 1, speeds of 8 to 20 m/s, look ahead of 5 to 12 m, gain of 1 to 3, jitter of 0 to 4 ticks and a positive seed.", MessageType.Error);
         }
     }
 
@@ -30,7 +31,7 @@ namespace Studio.Editor
 
         const string Readme =
             "# Laggy Race\n\n" +
-            "Hold Up to drive. Left and Right pick a line, Down brakes. Drag Delay and Loss and press P to compare prediction. R restarts.\n";
+            "Hold Up to drive. Tap Right through the bends and Left to widen your turn, Down brakes. Drag Delay and Loss and press P to compare prediction. R restarts.\n";
 
         public static bool IsBuilt => File.Exists(ScenePath);
 
@@ -56,6 +57,7 @@ namespace Studio.Editor
         public static void Open(bool play)
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode) return;
+            if (IsBuilt) RepairControls();
             if (SceneManager.GetActiveScene().path != ScenePath)
             {
                 if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
@@ -68,6 +70,35 @@ namespace Studio.Editor
         internal static void BuildMissing()
         {
             if (!IsBuilt) BuildScene();
+            else RepairControls();
+        }
+
+        static void RepairControls()
+        {
+            var settings = AssetDatabase.LoadAssetAtPath<StudioLaggyRaceSettings>(SettingsPath);
+            if (settings) Connect(settings);
+        }
+
+        static bool Wire(ref InputActionReference reference, string map, string action)
+        {
+            var current = reference ? reference.action : null;
+            bool legacy = map == "LaggyRace" && current?.actionMap?.name == "Player" && current.name == "Move";
+            if (current != null && !legacy) return false;
+            reference = StudioDemoAssets.ActionReference(map, action);
+            return true;
+        }
+
+        static void Connect(StudioLaggyRaceSettings settings)
+        {
+            bool changed = Wire(ref settings.Move, "LaggyRace", "Move");
+            changed |= Wire(ref settings.Prediction, "LaggyRace", "LaggyPrediction");
+            changed |= Wire(ref settings.Restart, "LaggyRace", "LaggyRestart");
+            changed |= Wire(ref settings.Delay, "LaggyRace", "LaggyDelay");
+            changed |= Wire(ref settings.Point, "UI", "Point");
+            changed |= Wire(ref settings.Click, "UI", "Click");
+            if (!changed) return;
+            EditorUtility.SetDirty(settings);
+            AssetDatabase.SaveAssetIfDirty(settings);
         }
 
         static void BuildScene()
@@ -76,13 +107,8 @@ namespace Studio.Editor
             var settings = StudioDemoAssets.LoadOrCreate<StudioLaggyRaceSettings>(SettingsPath, "Laggy Race", fresh =>
             {
                 fresh.Paint = StudioDemoAssets.LoadOrCreateMaterial(Folder, "Circuit Paint", Color.white);
-                fresh.Move = StudioDemoAssets.ActionReference("Player", "Move");
-                fresh.Prediction = StudioDemoAssets.ActionReference("Player", "LaggyPrediction");
-                fresh.Restart = StudioDemoAssets.ActionReference("Player", "LaggyRestart");
-                fresh.Delay = StudioDemoAssets.ActionReference("Player", "LaggyDelay");
-                fresh.Point = StudioDemoAssets.ActionReference("UI", "Point");
-                fresh.Click = StudioDemoAssets.ActionReference("UI", "Click");
             });
+            Connect(settings);
             var view = StudioDemoAssets.NewScene(out var scene);
             var demo = new GameObject("Laggy Race").AddComponent<StudioLaggyRace>();
             demo.Settings = settings;

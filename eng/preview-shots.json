@@ -65,10 +65,18 @@
     ]},
     {"Preview": "py - Laggy Race", "Width": 1600, "Start": 1.8, "Seconds": 5, "Steps": [
       {"At": -1.8, "Keys": "UpArrow"},
-      {"At": 1.35, "Keys": "UpArrow L"},
-      {"At": 1.55, "Keys": "UpArrow"},
-      {"At": 2.6, "Keys": "UpArrow LeftArrow"},
-      {"At": 3.05, "Keys": "UpArrow"}
+      {"At": 0.1, "Keys": "UpArrow RightArrow"},
+      {"At": 0.7667, "Keys": "UpArrow"},
+      {"At": 1.1, "Keys": "UpArrow RightArrow"},
+      {"At": 1.35, "Keys": "UpArrow RightArrow L"},
+      {"At": 1.55, "Keys": "UpArrow RightArrow"},
+      {"At": 1.7667, "Keys": "UpArrow"},
+      {"At": 2.1, "Keys": "UpArrow RightArrow"},
+      {"At": 2.7667, "Keys": "UpArrow"},
+      {"At": 3.1, "Keys": "UpArrow RightArrow"},
+      {"At": 3.7667, "Keys": "UpArrow"},
+      {"At": 4.1, "Keys": "UpArrow RightArrow"},
+      {"At": 4.7667, "Keys": "UpArrow"}
     ]},
     {"Preview": "py - Pip's Island", "Width": 1600, "Start": 0.1, "Seconds": 8, "Steps": [
       {"At": 0, "Keys": "Digit2"},

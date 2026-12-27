@@ -545,13 +545,15 @@ Stop Play and choose **Island settings** on the card. Under **Course**, **Moves*
 
 Your gold kart and the pink rival race around an orchard. The cyan ghost shows where the server sees your kart. Both computers in this race run inside the scene. You can play offline.
 
-1. Press Play and hold **Up** to accelerate. **Left** takes the outside line, **Right** cuts inside and **Down** brakes. The steering assist follows the bend. Try the brown mud on the inside or the grass outside to feel the tyres lose grip.
+1. Press Play, hold **Up** and tap **Right** as the first bend comes into view. At full speed, try holding Right for two thirds of a second and releasing it for a third. **Left** opens the turn and **Down** brakes. Release the steering to straighten the wheels. The brown mud inside and the grass outside cost grip. Hold the gas if you stall against a rail and the server will put you back at the last gate.
 2. At speed, press **L** to switch between zero and 300 milliseconds of delay each way. The cyan ghost falls back. The **Server gap** is the distance between your kart and that ghost.
 3. Press **P** to turn prediction off. Now the gold kart waits for the latest position that reached you. Steer, press **P** again and steer back.
 4. Drag **Loss** to 30% and watch the lost message count climb. The graph shows how far the client corrected its prediction after replaying your inputs. Each bar covers three ticks. Drag **Delay** back to zero to watch the two karts close up.
 5. Cross the chequered line three times after the start. The server checks the gates in order and decides who won. Press **R** for another race with the same network settings.
 
-Stop Play and choose **Race settings** on the card. Set **Rival Speed** to `10` metres per second for an easier pass. **Seed** repeats the sequence of dropped packets and **Jitter Ticks** adds up to that many ticks of extra delay in either direction. Each tick lasts one sixtieth of a second. **Studio > Rebuild Laggy Race...** keeps `Assets/Laggy Race/Race Settings.asset`. Rebind the arrows and the three race buttons in the Player map of [InputSystem_Actions](Assets/InputSystem_Actions.inputactions).
+Stop Play and choose **Race settings** on the card. Set **Rival Speed** to `10` metres per second for an easier pass. **Seed** repeats the sequence of dropped packets and **Jitter Ticks** adds up to that many ticks of extra delay in either direction. Each tick lasts one sixtieth of a second. **Steering Lock** sets how sharply you can turn. **Lane Reach**, **Look Ahead** and **Steering Gain** tune the rival. The karts can pass through each other.
+
+You can also drive with **WASD**, the left stick or the directional pad. On a gamepad use the west button for prediction, the right shoulder for delay and the north button to restart. Rebind the driving controls and the three race buttons in the LaggyRace map of [InputSystem_Actions](Assets/InputSystem_Actions.inputactions). Restart the race to refresh the controls on screen. **Studio > Rebuild Laggy Race...** keeps `Assets/Laggy Race/Race Settings.asset` and repairs missing action references.
 
 [The race loop](Assets/Studio/Py/LaggyRace.cs) sends controls and changes to vehicle state through two py links. The server drives the rival and the client draws it between received poses. [The Play Mode tests](Assets/Studio/Tests/StudioLaggyRaceTests.cs) repeat a seeded drive, compare both worlds tick by tick and finish three laps at maximum delay and loss.
 
