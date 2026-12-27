@@ -3,6 +3,8 @@ com.iafahim.inp.tl -> com.tl.unity
 com.iafahim.py.timeline -> com.iafahim.py
 com.iafahim.py.timeline -> com.tl.unity
 com.sa.unity.tl -> com.tl.unity
+com.tl.ui -> com.tl.unity
+com.tl.unity.ui -> com.tl.unity
 
 # Optional assembly integrations by consumer and provider package.
 optional com.bond.unity -> com.gi.entities
@@ -13,13 +15,15 @@ optional com.bond.unity -> com.sa.unity
 optional com.bond.unity -> com.sv.columns
 optional com.bond.unity -> com.sv.engine
 optional com.bond.unity -> com.sv.unity.v4
-optional com.bond.unity -> com.tl.pack.influence
 optional com.bond.unity -> com.tl.pack.motion
 optional com.bond.unity -> com.tl.unity
 optional com.sa.inbetween.sa.timeline -> com.tl.unity
 optional com.sa.unity.layers -> com.tl.unity
 optional com.sv.columns.entities -> com.tl.unity
 optional com.sv.unity.v4 -> com.tl.unity
+optional com.tl.pack.motion -> com.tl.unity
+optional com.tl.unity.ui -> com.tl.pack.inventory
+optional com.tl.unity.ui -> com.tl.pack.stats
 
 # Source projects that deliberately integrate sibling libraries.
 libs/bond/src/Bond.Elements/Bond.Elements.csproj -> grid-influence, py, sv
@@ -31,6 +35,7 @@ Bond.Unity.Sv.Tl -> com.tl.pack.motion (BOND_TL_MOTION) through Tl.Pack.Motion
 Py.Unity.Editor -> com.unity.physics (PY_UNITY_PHYSICS) through Py.Unity.Physics
 Py.Unity.Tests -> com.unity.entities (PY_ENTITIES) through Py.Unity.Authoring, Py.Unity.Entities
 Py.Unity.Tests -> com.unity.physics (PY_UNITY_PHYSICS) through Py.Unity.Physics
+Tl.Unity.Tracks.Editor -> com.unity.entities (TL_ENTITIES) through Tl.Unity.Editor
 
 # Managed orchestration for graphics resources, shared assets and pose jobs.
 SA.Runtime / SharedFamilyPaletteSystem : SystemBase

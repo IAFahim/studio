@@ -64,7 +64,9 @@
       "source": "embedded",
       "dependencies": {
         "com.iafahim.py": "0.1.0-alpha.1",
-        "com.tl.unity": "0.3.0-preview.2"
+        "com.tl.unity": "0.3.0-preview.2",
+        "com.unity.entities": "7.0.0",
+        "com.unity.entities.graphics": "7.0.0"
       }
     },
     "com.iafahim.studio.editor": {
@@ -186,44 +188,26 @@
         "com.unity.collections": "7.0.0"
       }
     },
-    "com.tl.pack.clock": {
-      "version": "file:../libs/tl/packs/Clock",
-      "depth": 0,
-      "source": "local",
-      "dependencies": {}
-    },
-    "com.tl.pack.force": {
-      "version": "file:../libs/tl/packs/Force",
-      "depth": 0,
-      "source": "local",
-      "dependencies": {}
-    },
-    "com.tl.pack.influence": {
-      "version": "file:../libs/tl/packs/Influence",
-      "depth": 0,
-      "source": "local",
-      "dependencies": {}
-    },
     "com.tl.pack.inventory": {
-      "version": "file:../libs/tl/packs/Inventory",
+      "version": "file:../libs/tl/demos/shared/Inventory",
       "depth": 0,
       "source": "local",
       "dependencies": {}
     },
     "com.tl.pack.motion": {
-      "version": "file:../libs/tl/packs/Motion",
+      "version": "file:../libs/tl.motion",
       "depth": 0,
       "source": "local",
       "dependencies": {}
     },
     "com.tl.pack.stats": {
-      "version": "file:../libs/tl/packs/Stats",
+      "version": "file:../libs/tl/demos/shared/Stats",
       "depth": 0,
       "source": "local",
       "dependencies": {}
     },
     "com.tl.ui": {
-      "version": "file:../libs/tl/unity/com.tl.ui",
+      "version": "file:../libs/tl.unity.ui/com.tl.ui",
       "depth": 0,
       "source": "local",
       "dependencies": {
@@ -235,14 +219,13 @@
       "depth": 0,
       "source": "local",
       "dependencies": {
-        "com.unity.entities": "6.7.0",
-        "com.unity.entities.graphics": "7.0.0",
+        "com.unity.collections": "6.7.0",
         "com.unity.nuget.mono-cecil": "1.11.6",
         "com.unity.timeline": "6.7.0"
       }
     },
     "com.tl.unity.ui": {
-      "version": "file:../libs/tl/unity/com.tl.unity.ui",
+      "version": "file:../libs/tl.unity.ui/com.tl.unity.ui",
       "depth": 0,
       "source": "local",
       "dependencies": {
@@ -284,7 +267,7 @@
     },
     "com.unity.entities.graphics": {
       "version": "7.0.0",
-      "depth": 1,
+      "depth": 0,
       "source": "builtin",
       "dependencies": {
         "com.unity.entities": "7.0.0",

@@ -25,6 +25,7 @@ namespace Studio.PyDemo
 
         VehicleSim sim;
         bool running;
+        InputAction relaunch;
         ushort[] surfaceIds = new ushort[0];
         ushort[] crateIds = new ushort[0];
         int[] crateBodies = new int[0];
@@ -131,6 +132,8 @@ namespace Studio.PyDemo
             sim.World.UpdateBroadphase();
             clock = 0f;
             running = true;
+            relaunch = Settings.Relaunch == null ? null : Settings.Relaunch.action?.Clone();
+            if (isActiveAndEnabled) relaunch?.Enable();
         }
 
         static PyMaterial MaterialOf(float friction, float restitution)
@@ -279,6 +282,10 @@ namespace Studio.PyDemo
             View.backgroundColor = Settings.Background;
         }
 
+        void OnEnable() => relaunch?.Enable();
+
+        void OnDisable() => relaunch?.Disable();
+
         public void Relaunch()
         {
             End();
@@ -301,8 +308,6 @@ namespace Studio.PyDemo
         void Update()
         {
             if (!running) return;
-            var relaunch = Settings.Relaunch == null ? null : Settings.Relaunch.action;
-            if (relaunch != null && !relaunch.enabled) relaunch.Enable();
             if (relaunch != null && relaunch.WasPressedThisFrame())
             {
                 Relaunch();
@@ -376,6 +381,8 @@ namespace Studio.PyDemo
                 running = false;
             }
 
+            relaunch?.Dispose();
+            relaunch = null;
             foreach (var item in made)
                 if (item != null) Destroy(item);
             made.Clear();

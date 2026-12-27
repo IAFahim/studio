@@ -8,6 +8,8 @@
   "author": { "name": "IAFahim" },
   "dependencies": {
     "com.iafahim.py": "0.1.0-alpha.1",
-    "com.tl.unity": "0.3.0-preview.2"
+    "com.tl.unity": "0.3.0-preview.2",
+    "com.unity.entities": "7.0.0",
+    "com.unity.entities.graphics": "7.0.0"
   }
 }
