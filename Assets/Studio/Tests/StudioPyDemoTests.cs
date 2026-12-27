@@ -1,5 +1,6 @@
 using System.Collections;
 using NUnit.Framework;
+using Py;
 using Studio.PyDemo;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -71,6 +72,71 @@ namespace Studio.Showcase.Tests
             demo.Step(20);
             Assert.That(ball.transform.position.x, Is.GreaterThan(before.x + 1f), "the ball moved along the ray");
             Assert.That(demo.RecordedPushes, Is.EqualTo(1));
+        }
+
+        [UnityTest]
+        public IEnumerator ReplacingTheDemoWithAPendingPushKeepsItsNeighborReplaying()
+        {
+            var neighbor = MakeDemo(out var otherBall, out _);
+            var neighborRoot = root;
+            try
+            {
+                yield return null;
+                neighbor.PushBody(otherBall.Id, Vector3.right * 6f);
+                neighbor.Step(30);
+                var end = neighbor.Digest;
+                neighbor.Rewind();
+                neighbor.Step(10);
+                var checkpoint = neighbor.Digest;
+                var blocks = PyMemory.Live;
+
+                var retiring = MakeDemo(out var ball, out _);
+                yield return null;
+                var slot = ball.Id;
+                Assert.That(slot, Is.GreaterThanOrEqualTo(0));
+                Assert.That(slot, Is.EqualTo(otherBall.Id));
+                Assert.That(PyMemory.Live, Is.GreaterThan(blocks));
+                retiring.Step(5);
+                retiring.PushBody(slot, Vector3.up * 8f);
+                Object.Destroy(retiring);
+                yield return null;
+                Assert.That(retiring == null, Is.True);
+                Assert.That(ball.Id, Is.EqualTo(-1));
+                Assert.That(PyMemory.Live, Is.EqualTo(blocks));
+
+                var replacement = root.AddComponent<StudioPyDemo>();
+                replacement.Paused = true;
+                replacement.ShowPanel = false;
+                yield return null;
+                Assert.That(ball.Id, Is.EqualTo(slot));
+                var start = replacement.Digest;
+                retiring.PushBody(slot, Vector3.left * 12f);
+                retiring.Step();
+                retiring.Rewind();
+                Assert.That(retiring.IsRunning, Is.False);
+                Assert.That(replacement.Digest, Is.EqualTo(start));
+                Assert.That(replacement.Tick, Is.Zero);
+                replacement.Step();
+                Assert.That(replacement.RecordedPushes, Is.Zero);
+                replacement.PushBody(slot, Vector3.right * 6f);
+                replacement.Step();
+                Assert.That(replacement.RecordedPushes, Is.EqualTo(1));
+                Assert.That(ball.transform.position.x, Is.GreaterThan(-3f));
+                Object.Destroy(root);
+                yield return null;
+                Assert.That(PyMemory.Live, Is.EqualTo(blocks));
+
+                Assert.That(neighbor.Tick, Is.EqualTo(10));
+                Assert.That(neighbor.Digest, Is.EqualTo(checkpoint));
+                neighbor.Step(20);
+                Assert.That(neighbor.ReplayedTicks, Is.EqualTo(30));
+                Assert.That(neighbor.MismatchedTicks, Is.Zero);
+                Assert.That(neighbor.Digest, Is.EqualTo(end));
+            }
+            finally
+            {
+                if (neighborRoot != null) Object.DestroyImmediate(neighborRoot);
+            }
         }
 
         [UnityTest]
