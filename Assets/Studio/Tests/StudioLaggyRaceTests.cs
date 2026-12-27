@@ -345,11 +345,11 @@ namespace Studio.Showcase.Tests
             yield return null;
             var demo = Object.FindAnyObjectByType<StudioLaggyRace>();
             var view = demo.View;
-            var frame = new RenderTexture(640, 360, 16);
-            var previous = view.targetTexture;
+            const float width = 640, height = 360, controlsHeight = 60;
+            float previousAspect = view.aspect;
             try
             {
-                view.targetTexture = frame;
+                view.aspect = width / height;
                 foreach (int loss in new[] { 0, 30 })
                 {
                     demo.Restart();
@@ -368,9 +368,11 @@ namespace Studio.Showcase.Tests
                             for (int end = -1; end <= 1; end += 2)
                             {
                                 var p = pose.Apply(new V3(side * 1.43f, -0.545f, end * 2.21f));
-                                var pixel = view.WorldToScreenPoint(new Vector3(p.x, p.y, p.z));
-                                Assert.That(pixel.y, Is.GreaterThan(60), $"Tick {tick}, loss {loss}%");
-                                Assert.That(pixel.x, Is.InRange(0f, 640f));
+                                var point = view.WorldToViewportPoint(new Vector3(p.x, p.y, p.z));
+                                Assert.That(point.y, Is.GreaterThan(controlsHeight / height), $"Tick {tick}, loss {loss}%");
+                                Assert.That(point.y, Is.LessThanOrEqualTo(1f));
+                                Assert.That(point.x, Is.InRange(0f, 1f));
+                                Assert.That(point.z, Is.InRange(view.nearClipPlane, view.farClipPlane));
                             }
                         }
                     }
@@ -379,8 +381,7 @@ namespace Studio.Showcase.Tests
             }
             finally
             {
-                view.targetTexture = previous;
-                Object.Destroy(frame);
+                view.aspect = previousAspect;
                 Object.Destroy(demo.gameObject);
             }
         }
