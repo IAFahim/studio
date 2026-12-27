@@ -288,9 +288,10 @@ namespace Studio.PyDemo
             var pose = Ghost;
             bool overturned = (pose.rot * V3.Up).y < 0;
             float radius = MathF.Sqrt(pose.pos.x * pose.pos.x + pose.pos.z * pose.pos.z);
-            float railDistance = course.RailOffset - MathF.Abs(radius - course.Radius);
+            float offset = MathF.Abs(radius - course.Radius);
             float reach = M.Length(VehiclePresets.CarSize) / 2 + RaceCourse.RailHalfWidth;
-            bool stuck = Throttle > 0 && MathF.Abs(Speed) < 1 && railDistance <= reach;
+            bool stuck = Throttle > 0 && MathF.Abs(Speed) < 1 &&
+                (offset > course.RoadWidth / 2 || course.RailOffset - offset <= reach);
             stalledTicks = overturned || stuck ? stalledTicks + 1 : 0;
             if (stalledTicks < 60) return;
             var checkpoint = progress[0].Lap == 0 ? gates[0].Pose : Race.Respawn(gates, progress[0]);

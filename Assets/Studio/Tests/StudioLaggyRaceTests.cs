@@ -211,6 +211,33 @@ namespace Studio.Showcase.Tests
             Assert.That(race.Speed, Is.GreaterThan(2));
         }
 
+        [TestCase(70f, 2f, 0.55f, 135)]
+        [TestCase(36f, 4f, 0.01f, 50)]
+        public void HoldingGasAfterStallingInsideTheBendReturnsTheKartToAsphalt(float radius, float width, float grip, int straightTicks)
+        {
+            var course = new RaceCourse { Radius = radius, MudWidth = width, MudGrip = grip };
+            using var race = new LaggyRace(course);
+            float inside = radius - course.RoadWidth / 2;
+            int slowTicks = 0;
+            for (int tick = 0; tick < 600; tick++)
+            {
+                var previous = race.Ghost.pos;
+                race.Step(tick < straightTicks ? 0 : 1, 1, 0, 0);
+                var position = race.Ghost.pos;
+                float distance = System.MathF.Sqrt(position.x * position.x + position.z * position.z);
+                Assert.That(distance, Is.GreaterThan(inside - width - 1));
+                if (slowTicks >= 45 && M.Distance(previous, position) > 4)
+                {
+                    Assert.That(distance, Is.InRange(inside, inside + course.RoadWidth));
+                    for (int i = 0; i < 60; i++) race.Step(0, 1, 0, 0);
+                    Assert.That(race.Speed, Is.GreaterThan(2));
+                    return;
+                }
+                slowTicks = distance < inside && System.MathF.Abs(race.Speed) < 1 ? slowTicks + 1 : 0;
+            }
+            Assert.Fail("The kart did not return to the road after stalling on the inside of the bend.");
+        }
+
         [Test]
         public void CreepingAlongTheStartingGridDoesNotTriggerRailRecovery()
         {
