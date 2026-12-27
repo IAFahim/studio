@@ -71,6 +71,16 @@ namespace Studio.PyDemo
         internal const float RailHalfWidth = 0.24f;
         internal float RailOffset => RoadWidth / 2 + MudWidth + 1;
 
+        static float RailHalfLength(float radius) => 2 * radius * MathF.Tan(MathF.PI / Sectors);
+
+        internal float InnerRailExtent()
+        {
+            float radius = Radius - RailOffset;
+            float face = radius + RailHalfWidth;
+            float end = RailHalfLength(radius);
+            return MathF.Sqrt(face * face + end * end);
+        }
+
         internal unsafe VehicleSim Build()
         {
             var world = World.Create(Sectors + 18);
@@ -112,7 +122,7 @@ namespace Studio.PyDemo
                 for (int side = -1; side <= 1; side += 2)
                 {
                     float radius = Radius + side * RailOffset;
-                    float halfLength = 2 * radius * MathF.Tan(MathF.PI / Sectors);
+                    float halfLength = RailHalfLength(radius);
                     int fence = world.Shapes.AddBox(V3.Zero, new V3(RailHalfWidth, 2, halfLength), Q.Identity);
                     for (int i = 0; i < Sectors; i += 2)
                     {
@@ -162,6 +172,8 @@ namespace Studio.PyDemo
         public const float Delta = 1f / 60;
         public const int Laps = 3;
         readonly RaceCourse course;
+        readonly float innerStallRadius;
+        readonly float outerStallRadius;
         int stalledTicks;
         readonly Gate[] gates;
         readonly RaceProgress[] progress = new RaceProgress[2];
@@ -257,6 +269,9 @@ namespace Studio.PyDemo
             {
                 var settings = VehicleNetSettings.Production(128 * 1024, Delta, course.Radius * 4, 1200);
                 server = VehicleNetServer.Create(course.Build(), settings, new int[] { 0 });
+                float reach = M.Length(VehiclePresets.CarSize) / 2 + server.Sim.World.CollisionTolerance;
+                innerStallRadius = course.InnerRailExtent() + reach;
+                outerStallRadius = course.Radius + course.RailOffset - RaceCourse.RailHalfWidth - reach;
                 client = VehicleNetClient.Create(course.Build(), settings, 0);
                 int size = Math.Max(server.MaxSnapshotPacket, client.MaxInputPacket);
                 packet = new Buf<byte>(size);
@@ -289,9 +304,8 @@ namespace Studio.PyDemo
             bool overturned = (pose.rot * V3.Up).y < 0;
             float radius = MathF.Sqrt(pose.pos.x * pose.pos.x + pose.pos.z * pose.pos.z);
             float offset = MathF.Abs(radius - course.Radius);
-            float reach = M.Length(VehiclePresets.CarSize) / 2 + RaceCourse.RailHalfWidth;
             bool stuck = Throttle > 0 && MathF.Abs(Speed) < 1 &&
-                (offset > course.RoadWidth / 2 || course.RailOffset - offset <= reach);
+                (offset > course.RoadWidth / 2 || radius <= innerStallRadius || radius >= outerStallRadius);
             stalledTicks = overturned || stuck ? stalledTicks + 1 : 0;
             if (stalledTicks < 60) return;
             var checkpoint = progress[0].Lap == 0 ? gates[0].Pose : Race.Respawn(gates, progress[0]);

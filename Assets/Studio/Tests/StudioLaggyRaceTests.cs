@@ -211,6 +211,8 @@ namespace Studio.Showcase.Tests
             Assert.That(race.Speed, Is.GreaterThan(2));
         }
 
+        [TestCase(70f, 0.5f, 0.55f, 120)]
+        [TestCase(70f, 1f, 0.55f, 170)]
         [TestCase(70f, 2f, 0.55f, 135)]
         [TestCase(36f, 4f, 0.01f, 50)]
         public void HoldingGasAfterStallingInsideTheBendReturnsTheKartToAsphalt(float radius, float width, float grip, int straightTicks)
@@ -228,12 +230,15 @@ namespace Studio.Showcase.Tests
                 Assert.That(distance, Is.GreaterThan(inside - width - 1));
                 if (slowTicks >= 45 && M.Distance(previous, position) > 4)
                 {
+                    float before = System.MathF.Sqrt(previous.x * previous.x + previous.z * previous.z);
+                    if (width < 2) Assert.That(before, Is.InRange(inside, inside + 1.25f));
+                    else Assert.That(before, Is.LessThan(inside));
                     Assert.That(distance, Is.InRange(inside, inside + course.RoadWidth));
                     for (int i = 0; i < 60; i++) race.Step(0, 1, 0, 0);
                     Assert.That(race.Speed, Is.GreaterThan(2));
                     return;
                 }
-                slowTicks = distance < inside && System.MathF.Abs(race.Speed) < 1 ? slowTicks + 1 : 0;
+                slowTicks = distance < radius && System.MathF.Abs(race.Speed) < 1 ? slowTicks + 1 : 0;
             }
             Assert.Fail("The kart did not return to the road after stalling on the inside of the bend.");
         }
