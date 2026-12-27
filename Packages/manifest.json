@@ -22,7 +22,7 @@
     "com.tl.pack.force": "file:../libs/tl/packs/Force",
     "com.tl.pack.influence": "file:../libs/tl/packs/Influence",
     "com.tl.pack.inventory": "file:../libs/tl/packs/Inventory",
-    "com.tl.pack.motion": "file:../libs/tl/packs/Motion",
+    "com.tl.pack.motion": "file:../libs/tl.motion",
     "com.tl.pack.stats": "file:../libs/tl/packs/Stats",
     "com.tl.ui": "file:../libs/tl/unity/com.tl.ui",
     "com.tl.unity": "file:../libs/tl/unity/com.tl.unity",

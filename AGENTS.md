@@ -35,7 +35,8 @@ Who uses it:
 
 | Library | Folder | Packages | Job |
 |---|---|---|---|
-| tl | `libs/tl` | `com.tl.pack.clock`, `.force`, `.influence`, `.inventory`, `.motion`, `.stats` | time: timelines, kinds, packs |
+| tl | `libs/tl` | `com.tl.pack.clock`, `.force`, `.influence`, `.inventory`, `.stats` | time: timelines, kinds, packs |
+| tl.motion | `libs/tl.motion` | `com.tl.pack.motion` | the Move, Step, Scale, Spin and Tint clips for tl timelines |
 | tl.unity | `libs/tl/unity` | `com.tl.unity` | the Unity host for tl |
 | tl.unity.ui | `libs/tl/unity` | `com.tl.ui`, `com.tl.unity.ui` | UI Toolkit screens driven by tl timelines |
 | sv | `libs/sv` | `com.sv.engine`, `com.sv.unity.v4`, `com.sv.columns`, `com.sv.columns.entities` | state: stats, events, rules |
@@ -52,7 +53,7 @@ Who uses it:
 
 The Input Lab in `Assets/Studio/InputLab` uses the package's starter assets and a Burst system to deliver moves to two fighters or a squad. **Studio > Build Input Lab** creates `Assets/Input Lab` on demand. Keep the generated assets out of Git. Verify the virtual gamepad, check timing, filter controls and fanout in `InputLabTests` after building the scene. Run `dotnet run --project libs/inp/samples/Studio -c Release` for the rollback integration.
 
-Studio pins nine repositories. Run `./s check` to validate the package paths and shared sources offline. Both `TL_ROOT` and `TL_UNITY_ROOT` point to `libs/tl`.
+Studio pins ten repositories. Run `./s check` to validate the package paths and shared sources offline. Both `TL_ROOT` and `TL_UNITY_ROOT` point to `libs/tl`.
 
 ## How work flows
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)" || exit 1
-LIBS="tl sv grid-influence sa bond py inp humanoid-clips needle-cs"
+LIBS="tl tl.motion sv grid-influence sa bond py inp humanoid-clips needle-cs"
 OUT="${STUDIO_LOG_DIR:-$ROOT/Logs/s}"
 
 ok() { printf 'ok  %s\n' "$*"; }

@@ -25,3 +25,6 @@
 [submodule "libs/inp"]
 	path = libs/inp
 	url = https://github.com/IAFahim/inp.git
+[submodule "libs/tl.motion"]
+	path = libs/tl.motion
+	url = https://github.com/IAFahim/tl.motion.git

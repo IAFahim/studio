@@ -211,7 +211,7 @@
       "dependencies": {}
     },
     "com.tl.pack.motion": {
-      "version": "file:../libs/tl/packs/Motion",
+      "version": "file:../libs/tl.motion",
       "depth": 0,
       "source": "local",
       "dependencies": {}

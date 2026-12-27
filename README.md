@@ -1,6 +1,6 @@
 # Studio
 
-Studio is a Unity project full of small demos you can play and change. There are more than 40, and they show what nine game libraries can do.
+Studio is a Unity project full of small demos you can play and change. There are more than 40, and they show what ten game libraries can do.
 
 ![Finn the courier lands on the far pier and a green tick pops up. The scene is Puff Post, one of the demos in Studio.](https://github.com/IAFahim/studio/releases/download/media/py-post-delivery-v1.png)
 
@@ -43,6 +43,7 @@ The tl and SA libraries each include several packages. Click a name to see its i
 | [**tl**](https://github.com/IAFahim/tl) | Makes things happen at the right moment, like a jump or a hit, and can play them backwards. | [Small programs](https://github.com/IAFahim/tl/blob/main/demos/README.md) and a [3 minute film](https://github.com/IAFahim/tl/blob/main/demos/film/release.mp4) |
 | [**tl.unity**](https://github.com/IAFahim/tl/tree/main/unity) | Puts tl in Unity's Timeline window. | [9 demos](#tlunity-timelines) |
 | [**tl.unity.ui**](https://github.com/IAFahim/tl/tree/main/unity/ui) | Animates menus, health bars and other screens. | [5 demos](#tlunityui-menus-and-screens) |
+| [**tl.motion**](https://github.com/IAFahim/tl.motion) | Moves, turns, resizes and colours things on a timeline. | [Motion Demo](#tlunity-timelines) |
 | [**sv**](https://github.com/IAFahim/sv) | Keeps track of health, shields and stats. | [2 demos](#sv-health-and-damage) |
 | [**grid-influence**](https://github.com/IAFahim/grid-influence) | Lays an invisible heat map over your level, for crowds to follow and guards to hear with. Its menu is called **Gi**. | [4 demos](#grid-influence-crowds-and-guards) |
 | [**bond**](https://github.com/IAFahim/bond) | Lets you write game rules as sentences, and connects the other libraries. | [5 demos](#bond-game-rules) |
@@ -1156,7 +1157,7 @@ The folders directly under `libs/` are real git repositories, and Unity uses the
 
 | Folder | What's inside |
 |---|---|
-| `libs/` | Studio pins one version of each of the nine library repositories. |
+| `libs/` | Studio pins one version of each of the ten library repositories. |
 | `Assets/Studio/Showcase` | The Studio Showcase and its panel. |
 | `Assets/Studio/AnimationLab` | Animation Studio. |
 | `Assets/Studio/InputLab` | Input Lab. |
