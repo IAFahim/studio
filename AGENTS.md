@@ -35,10 +35,10 @@ Who uses it:
 
 | Library | Folder | Packages | Job |
 |---|---|---|---|
-| tl | `libs/tl` | `com.tl.pack.clock`, `.force`, `.influence`, `.inventory`, `.stats` | time: timelines, kinds, packs |
+| tl | `libs/tl` | `com.tl.pack.inventory`, `.stats` | time: timelines and kinds; the two demo packs in `demos/shared` |
 | tl.motion | `libs/tl.motion` | `com.tl.pack.motion` | the Move, Step, Scale, Spin and Tint clips for tl timelines |
 | tl.unity | `libs/tl/unity` | `com.tl.unity` | the Unity host for tl |
-| tl.unity.ui | `libs/tl/unity` | `com.tl.ui`, `com.tl.unity.ui` | UI Toolkit screens driven by tl timelines |
+| tl.unity.ui | `libs/tl.unity.ui` | `com.tl.ui`, `com.tl.unity.ui` | UI Toolkit screens driven by tl timelines |
 | sv | `libs/sv` | `com.sv.engine`, `com.sv.unity.v4`, `com.sv.columns`, `com.sv.columns.entities` | state: stats, events, rules |
 | grid-influence (Gi) | `libs/grid-influence` | `com.gi.entities` | space: influence fields |
 | sa | `libs/sa` | `com.sa.motion.unity`, `com.sa.unity.ik`, `com.sa.unity.reactions`, `com.sa.unity.tl`, `com.sa.unity.layers` | animation: IK, reactions, SA Timeline clips, and motion matching with eight animation layers (`com.sa.unity.layers`, whose `PostAnimBridgeSystem` also reads the Look At Weight, Reaction Drive, Event Marker, Motion Control and Motion Warp clips) |
@@ -53,7 +53,7 @@ Who uses it:
 
 The Input Lab in `Assets/Studio/InputLab` uses the package's starter assets and a Burst system to deliver moves to two fighters or a squad. **Studio > Build Input Lab** creates `Assets/Input Lab` on demand. Keep the generated assets out of Git. Verify the virtual gamepad, check timing, filter controls and fanout in `InputLabTests` after building the scene. Run `dotnet run --project libs/inp/samples/Studio -c Release` for the rollback integration.
 
-Studio pins ten repositories. Run `./s check` to validate the package paths and shared sources offline. Both `TL_ROOT` and `TL_UNITY_ROOT` point to `libs/tl`.
+Studio pins eleven repositories. Run `./s check` to validate the package paths and shared sources offline. Both `TL_ROOT` and `TL_UNITY_ROOT` point to `libs/tl`.
 
 ## How work flows
 

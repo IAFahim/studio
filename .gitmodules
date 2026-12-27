@@ -28,3 +28,6 @@
 [submodule "libs/tl.motion"]
 	path = libs/tl.motion
 	url = https://github.com/IAFahim/tl.motion.git
+[submodule "libs/tl.unity.ui"]
+	path = libs/tl.unity.ui
+	url = https://github.com/IAFahim/tl.unity.ui.git
