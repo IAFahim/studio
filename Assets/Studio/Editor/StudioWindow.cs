@@ -304,6 +304,8 @@ namespace Studio.Editor
                     buttons.Add(EditModeButton("Yard settings", () => SelectAsset(StudioSmashYardBuilder.SettingsPath)));
                 if (scene == StudioRaftRapidsBuilder.ScenePath)
                     buttons.Add(EditModeButton("River settings", () => SelectAsset(StudioRaftRapidsBuilder.SettingsPath)));
+                if (scene == StudioLaggyRaceBuilder.ScenePath)
+                    buttons.Add(EditModeButton("Race settings", () => SelectAsset(StudioLaggyRaceBuilder.SettingsPath)));
                 if (scene == StudioPipsIslandBuilder.ScenePath)
                     buttons.Add(EditModeButton("Island settings", () => SelectAsset(StudioPipsIslandBuilder.SettingsPath)));
                 if (scene == StudioPySurfacesBuilder.ScenePath)

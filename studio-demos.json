@@ -539,6 +539,31 @@
       ]
     },
     {
+      "sample": "Laggy Race",
+      "scene": "Laggy Race",
+      "shows": "Race the pink kart for three laps and watch the cyan ghost mark where the server sees your gold kart.",
+      "changes": "Drag Delay and Loss to make messages late or lose them, then watch the graph trace each correction.",
+      "tryIt": "Hold Up and tap Right around the bend. Left widens the turn and Down brakes. Press P to feel the delay without prediction and R to race again.",
+      "media": [
+        {
+          "kind": "video",
+          "url": "https://github.com/IAFahim/studio/releases/download/media/py-laggy-race-v1.jpg",
+          "title": "Watch",
+          "seconds": 5,
+          "captions": [
+            {"start": 0, "end": 1.35, "text": "Good internet"},
+            {"start": 1.35, "end": 2.6, "text": "Bad internet"},
+            {"start": 2.6, "end": 5, "text": "You still steer at once"}
+          ]
+        },
+        {
+          "kind": "image",
+          "url": "https://github.com/IAFahim/studio/releases/download/media/py-laggy-race-v1.png",
+          "title": "Still"
+        }
+      ]
+    },
+    {
       "sample": "Pip's Island",
       "scene": "Pip's Island",
       "shows": "Pip races from a beach to a flag on the far side of a tiny moon.",

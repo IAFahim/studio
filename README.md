@@ -202,6 +202,9 @@ You don't have to press Play for these. Click **Build and open** on the card and
 <td valign="top" width="50%"><img src="https://github.com/IAFahim/studio/releases/download/media/py-pinball-v1.png" width="380" alt="A silver ball between pink and gold bumpers above two flippers on a midnight blue pinball table"><br><b>Pinball</b><br>Light all three bumpers and catch the ball with the left flipper.</td>
 <td valign="top" width="50%"><a href="#stampede"><img src="https://github.com/IAFahim/studio/releases/download/media/py-stampede-v1.png" width="380" alt="Thousands of colourful Pips chasing an ice cream truck up the park steps"></a><br><b><a href="#stampede">Stampede</a></b><br>Lead 5,000 Pips through the park and make the whole crowd jump.</td>
 </tr>
+<tr>
+<td valign="top" width="50%"><a href="#laggy-race"><img src="https://github.com/IAFahim/studio/releases/download/media/py-laggy-race-v1.png" width="380" alt="A gold kart pulling ahead of its cyan server ghost on a bend lined with fruit trees"></a><br><b><a href="#laggy-race">Laggy Race</a></b><br>Race for three laps, turn up the delay and see how far the server falls behind.</td>
+</tr>
 </table>
 
 ### inp: buttons and combos
@@ -535,6 +538,24 @@ Pip's Island is a timed obstacle course. Press **2** to watch Pip take the whole
 Stop Play and choose **Island settings** on the card. Under **Course**, **Moves** switches individual py abilities on and off. Clear **Climb** and try the vines again. Turn it back on and change **Climb Speed** from `6` to `2` metres per second to slow the ascent. **Hook X** moves the rope along the course in metres. **Pull** controls gravity on land and on the moon in metres per second squared. The tour replays button presses at fixed times, so restore the original settings to see it finish. **Studio > Rebuild Pip's Island...** keeps your changes in `Assets/Pip's Island/Island Settings.asset`.
 
 [IslandRun.cs](Assets/Studio/Py/IslandRun.cs) sends the player's direction and buttons to py 60 times a second. The moon pulls Pip towards its centre. The direction Pip considers up turns with that pull, so the same button carries him around the moon. [The Play Mode tests](Assets/Studio/Tests/StudioPipsIslandTests.cs) compare two runs tick by tick and check that Pip stays on the surface from touchdown to the flag.
+
+<a id="laggy-race"></a>
+
+**Race on a slow connection** (Laggy Race, **Studio > Build Laggy Race**)
+
+Your gold kart and the pink rival race around an orchard. The cyan ghost shows where the server sees your kart. Both computers in this race run inside the scene. You can play offline.
+
+1. Press Play, hold **Up** and tap **Right** as the first bend comes into view. At full speed, try holding Right for two thirds of a second and releasing it for a third. **Left** opens the turn and **Down** brakes. Release the steering to straighten the wheels. The brown mud inside and the grass outside cost grip. Hold the gas if you stall against a rail and the server will put you back at the last gate.
+2. At speed, press **L** to switch between zero and 300 milliseconds of delay each way. The cyan ghost falls back. The **Server gap** is the distance between your kart and that ghost.
+3. Press **P** to turn prediction off. Now the gold kart waits for the latest position that reached you. Steer, press **P** again and steer back.
+4. Drag **Loss** to 30% and watch the lost message count climb. The graph shows how far the client corrected its prediction after replaying your inputs. Each bar covers three ticks. Drag **Delay** back to zero to watch the two karts close up.
+5. Cross the chequered line three times after the start. The server checks the gates in order and decides who won. Press **R** for another race with the same network settings.
+
+Stop Play and choose **Race settings** on the card. Set **Rival Speed** to `10` metres per second for an easier pass. **Seed** repeats the sequence of dropped packets and **Jitter Ticks** adds up to that many ticks of extra delay in either direction. Each tick lasts one sixtieth of a second. **Steering Lock** sets how sharply you can turn. **Lane Reach**, **Look Ahead** and **Steering Gain** tune the rival. The karts can pass through each other.
+
+You can also drive with **WASD**, the left stick or the directional pad. On a gamepad use the west button for prediction, the right shoulder for delay and the north button to restart. Rebind the driving controls and the three race buttons in the LaggyRace map of [InputSystem_Actions](Assets/InputSystem_Actions.inputactions). Restart the race to refresh the controls on screen. **Studio > Rebuild Laggy Race...** keeps `Assets/Laggy Race/Race Settings.asset` and repairs missing action references.
+
+[The race loop](Assets/Studio/Py/LaggyRace.cs) sends controls and changes to vehicle state through two py links. The server drives the rival and the client draws it between received poses. [The Play Mode tests](Assets/Studio/Tests/StudioLaggyRaceTests.cs) repeat a seeded drive, compare both worlds tick by tick and finish three laps at maximum delay and loss.
 
 **Lift the heavy crate** (Py Grab, **Studio > Build Py Grab Demo**)
 1. Hold the left mouse button on a crate and drag it. The heavy one slides but won't lift.
@@ -1140,7 +1161,7 @@ The folders directly under `libs/` are real git repositories, and Unity uses the
 | `Assets/Studio/AnimationLab` | Animation Studio. |
 | `Assets/Studio/InputLab` | Input Lab. |
 | `Assets/Studio/MotionMatching` | The Motion Matching Demo. |
-| `Assets/Studio/Py` | Py Demo, Py Grab, Py Surfaces, Time Lab, Stunt Dummies, Parcel Factory, Pinball, Stampede, Smash Yard, Raft Rapids and Pip's Island. |
+| `Assets/Studio/Py` | Py Demo, Py Grab, Py Surfaces, Time Lab, Stunt Dummies, Parcel Factory, Pinball, Stampede, Smash Yard, Raft Rapids, Pip's Island and Laggy Race. |
 | `Assets/Studio/Editor` | The Studio window, the demo builders and the preview recorder. |
 | `Assets/Phone` | The Android app's launcher. |
 | `Packages/com.iafahim.studio.editor` | The Editor window and interface for [JSON export](docs/export-guide.md). |
