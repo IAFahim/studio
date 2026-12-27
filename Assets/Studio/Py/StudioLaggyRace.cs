@@ -24,6 +24,8 @@ namespace Studio.PyDemo
         string standings, network, error, result, delayValue, lossValue, speed;
         const int Width = 1280;
         const int Height = 720;
+        const int ControlsTop = 600;
+        internal const float ClearHeight = (2f * ControlsTop - Height) / Height;
 
         bool Running => Run != null && !Run.Disposed && Settings && Settings.Course != null && View && art != null;
         internal string ControlsLabel { get; private set; }
@@ -307,7 +309,7 @@ namespace Studio.PyDemo
                 Fill(366, 24, 548, 57, s.Ink);
                 Label(366, 24, 548, 57, 24, Run.Finished ? result : StartLabel, s.Cream);
             }
-            Fill(20, 600, 1240, 103, s.Ink);
+            Fill(20, ControlsTop, 1240, 103, s.Ink);
             Slider(38, delayValue, DelayMs / 300f, s.Server);
             Slider(350, lossValue, LossPercent / 30f, s.Rival);
             Fill(654, 612, 239, 52, Run.Predict ? s.Lime : s.Player);

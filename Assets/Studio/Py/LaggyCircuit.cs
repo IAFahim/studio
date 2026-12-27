@@ -201,8 +201,29 @@ namespace Studio.PyDemo
             var at = player.position;
             float yaw = Mathf.Atan2(at.z, -at.x) * Mathf.Rad2Deg;
             var rotation = Quaternion.Euler(art.Pitch, yaw, 0);
-            var target = at + Quaternion.Euler(0, yaw, 0) * new Vector3(art.Pan, 0, art.Lead);
+            var aim = Quaternion.Euler(-art.Pitch, 0, 0) * new Vector3(art.Pan, 0, art.Lead);
+            const float margin = 3;
+            float aspect = view.aspect;
+            float height = art.HalfHeight;
+            if (art.ShowHud)
+            {
+                var offset = Quaternion.Inverse(rotation) * (ghost.position - at);
+                height = Mathf.Max(height, (Mathf.Abs(offset.x) / 2 + margin) / aspect);
+                float clear = StudioLaggyRace.ClearHeight;
+                height = Mathf.Max(height, (Mathf.Abs(offset.y) / 2 + margin) / clear);
+                aim.x = Frame(aim.x, offset.x, height * aspect - margin);
+                aim.y = Frame(aim.y, offset.y, height * clear - margin);
+            }
+            view.orthographicSize = height;
+            var target = at + rotation * aim;
             view.transform.SetPositionAndRotation(target - rotation * Vector3.forward * (art.Course.Radius * 2), rotation);
+        }
+
+        static float Frame(float aim, float gap, float room)
+        {
+            float middle = gap / 2;
+            float freedom = Mathf.Max(0, room - Mathf.Abs(middle));
+            return Mathf.Clamp(aim, middle - freedom, middle + freedom);
         }
 
         public void Dispose()

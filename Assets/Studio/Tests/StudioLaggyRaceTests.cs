@@ -184,6 +184,47 @@ namespace Studio.Showcase.Tests
             Assert.That(outside.Lap, Is.EqualTo(1));
         }
 
+        [TestCase(0.5f)]
+        [TestCase(1f)]
+        [TestCase(1.25f)]
+        [TestCase(2f)]
+        public void HoldingGasAgainstTheOuterRailReturnsTheKartEvenWithItsCentreOnAsphalt(float width)
+        {
+            var course = new RaceCourse { MudWidth = width };
+            using var race = new LaggyRace(course);
+            float edge = course.Radius + course.RoadWidth / 2;
+            for (int tick = 0; tick < 210; tick++)
+            {
+                race.Step(-1, 1, 0, 0);
+                Assert.That(M.Length(race.Ghost.pos), Is.LessThan(edge + width + 1));
+            }
+            Assert.That(M.Length(race.Ghost.pos), Is.GreaterThan(edge - 1));
+            Assert.That(System.MathF.Abs(race.Speed), Is.LessThan(1));
+            var gate = new V3(-course.Radius, 0.75f, 0);
+            for (int tick = 0; tick < 90; tick++)
+            {
+                race.Step(-1, 1, 0, 0);
+                if (M.Distance(race.Ghost.pos, gate) < 0.1f) break;
+            }
+            Assert.That(M.Distance(race.Ghost.pos, gate), Is.LessThan(0.1f));
+            for (int tick = 0; tick < 60; tick++) race.Step(0, 1, 0, 0);
+            Assert.That(race.Speed, Is.GreaterThan(2));
+        }
+
+        [Test]
+        public void CreepingAlongTheStartingGridDoesNotTriggerRailRecovery()
+        {
+            using var race = new LaggyRace(new RaceCourse { MudWidth = 0.5f });
+            for (int tick = 0; tick < 180; tick++)
+            {
+                var previous = race.Ghost.pos;
+                race.Step(0, 0.02f, 0, 0);
+                Assert.That(M.Distance(previous, race.Ghost.pos), Is.LessThan(0.2f));
+            }
+            Assert.That(race.Throttle, Is.Positive);
+            Assert.That(race.Speed, Is.LessThan(1));
+        }
+
         [Test]
         public void SteeringMovesThePredictedKartBeforeTheServerAndTheUnpredictedKartLast()
         {
@@ -269,6 +310,53 @@ namespace Studio.Showcase.Tests
 
 #if UNITY_EDITOR
         const string Scene = "Assets/Laggy Race/Laggy Race.unity";
+
+        [UnityTest]
+        public IEnumerator SwitchingToFullDelayAtSpeedKeepsTheServerOutlineAboveTheControls()
+        {
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode(Scene, new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            var demo = Object.FindAnyObjectByType<StudioLaggyRace>();
+            var view = demo.View;
+            var frame = new RenderTexture(640, 360, 16);
+            var previous = view.targetTexture;
+            try
+            {
+                view.targetTexture = frame;
+                foreach (int loss in new[] { 0, 30 })
+                {
+                    demo.Restart();
+                    var race = demo.Run;
+                    float peak = 0;
+                    for (int tick = 0; tick < 600; tick++)
+                    {
+                        float steer = tick >= 114 && (tick - 114) % 60 < 40 ? 1 : 0;
+                        race.Step(steer, 1, tick < 189 ? 0 : 300, loss);
+                        if (tick < 189 || tick % 6 != 0) continue;
+                        yield return null;
+                        peak = Mathf.Max(peak, race.Gap);
+                        var pose = race.Ghost;
+                        for (int side = -1; side <= 1; side += 2)
+                        {
+                            for (int end = -1; end <= 1; end += 2)
+                            {
+                                var p = pose.Apply(new V3(side * 1.43f, -0.545f, end * 2.21f));
+                                var pixel = view.WorldToScreenPoint(new Vector3(p.x, p.y, p.z));
+                                Assert.That(pixel.y, Is.GreaterThan(60), $"Tick {tick}, loss {loss}%");
+                                Assert.That(pixel.x, Is.InRange(0f, 640f));
+                            }
+                        }
+                    }
+                    Assert.That(peak, Is.GreaterThan(9));
+                }
+            }
+            finally
+            {
+                view.targetTexture = previous;
+                Object.Destroy(frame);
+                Object.Destroy(demo.gameObject);
+            }
+        }
 
         [UnityTest]
         public IEnumerator ArrowKeysStartTheRaceAndPredictionUsesTheLatestSnapshotWhenOff()

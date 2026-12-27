@@ -68,6 +68,9 @@ namespace Studio.PyDemo
 
         public const int Sectors = 96;
 
+        internal const float RailHalfWidth = 0.24f;
+        internal float RailOffset => RoadWidth / 2 + MudWidth + 1;
+
         internal unsafe VehicleSim Build()
         {
             var world = World.Create(Sectors + 18);
@@ -103,12 +106,14 @@ namespace Studio.PyDemo
                         indices[next++] = b;
                     }
                 }
-                world.AddStatic(world.Shapes.AddMesh(points, indices, materials), Pose.Identity, new Filter(1, ~0u));
+                world.AddStatic(world.Shapes.AddMesh(points, indices, materials), Pose.Identity, new Filter(1, 1));
+                int floor = world.Shapes.AddBox(V3.Zero, new V3(Radius * 3, 1, Radius * 3), Q.Identity);
+                world.AddStatic(floor, new Pose(Q.Identity, new V3(0, -1, 0)), new Filter(4, 2));
                 for (int side = -1; side <= 1; side += 2)
                 {
-                    float radius = Radius + side * (RoadWidth / 2 + MudWidth + 1);
+                    float radius = Radius + side * RailOffset;
                     float halfLength = 2 * radius * MathF.Tan(MathF.PI / Sectors);
-                    int fence = world.Shapes.AddBox(V3.Zero, new V3(0.24f, 2, halfLength), Q.Identity);
+                    int fence = world.Shapes.AddBox(V3.Zero, new V3(RailHalfWidth, 2, halfLength), Q.Identity);
                     for (int i = 0; i < Sectors; i += 2)
                     {
                         float angle = (i + 0.5f) * (2 * MathF.PI / Sectors);
@@ -282,8 +287,10 @@ namespace Studio.PyDemo
         {
             var pose = Ghost;
             bool overturned = (pose.rot * V3.Up).y < 0;
-            bool stuck = Throttle > 0 && MathF.Abs(Speed) < 1 &&
-                MathF.Abs(M.Length(pose.pos) - course.Radius) > course.RoadWidth / 2;
+            float radius = MathF.Sqrt(pose.pos.x * pose.pos.x + pose.pos.z * pose.pos.z);
+            float railDistance = course.RailOffset - MathF.Abs(radius - course.Radius);
+            float reach = M.Length(VehiclePresets.CarSize) / 2 + RaceCourse.RailHalfWidth;
+            bool stuck = Throttle > 0 && MathF.Abs(Speed) < 1 && railDistance <= reach;
             stalledTicks = overturned || stuck ? stalledTicks + 1 : 0;
             if (stalledTicks < 60) return;
             var checkpoint = progress[0].Lap == 0 ? gates[0].Pose : Race.Respawn(gates, progress[0]);
