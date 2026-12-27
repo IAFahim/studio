@@ -14,6 +14,7 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using UnityEngine.UIElements;
 
 namespace Studio.Showcase.Tests
 {
@@ -70,6 +71,66 @@ namespace Studio.Showcase.Tests
             }
             Assert.That(characters.CalculateEntityCount(), Is.GreaterThanOrEqualTo(1), "the mannequin streamed in from its SubScene");
             Assert.That(clipsSeen.Count, Is.GreaterThanOrEqualTo(3), "the timeline switched the mannequin from clip to clip");
+        }
+
+        static void Submit(Button button)
+        {
+            Assert.IsTrue(button.enabledInHierarchy);
+            using var input = NavigationSubmitEvent.GetPooled();
+            input.target = button;
+            button.SendEvent(input);
+        }
+
+        [UnityTest]
+        public IEnumerator PickingAnotherClipWhilePausedReplacesTheHeldPose()
+        {
+            var scene = ClipSwitcherScene();
+            if (scene == null)
+                Assert.Ignore("The Clip Switcher is not built here. ./s d builds it.");
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode(scene, new LoadSceneParameters(LoadSceneMode.Single));
+            var entities = World.DefaultGameObjectInjectionWorld.EntityManager;
+            using var rigs = entities.CreateEntityQuery(ComponentType.ReadOnly<Rig>(), ComponentType.ReadOnly<ClipState>());
+            var root = Object.FindObjectsByType<UIDocument>().Select(d => d.rootVisualElement.Q("clip-switcher")).Single(item => item != null);
+            var deadline = Time.realtimeSinceStartup + 60f;
+            while ((rigs.IsEmpty || !root.enabledInHierarchy) && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            Assert.AreEqual(1, rigs.CalculateEntityCount());
+            var rig = rigs.GetSingletonEntity();
+            var choices = root.Q("clips").Query<Button>().ToList();
+            var pause = root.Q<Button>("pause");
+            Button Pick(string name) => choices.Single(button => button.text == name);
+
+            ClipState Leading(ClipId clip)
+            {
+                foreach (var state in entities.GetBuffer<ClipState>(rig, true))
+                    if (state.Clip.Is(clip) && state.Weight * state.Fade > .99f)
+                        return state;
+                return new ClipState { Clip = ClipId.None };
+            }
+
+            IEnumerator SelectClip(string name)
+            {
+                var target = Names.Clip(entities.GetBuffer<ClipAsset>(rig, true), new FixedString64Bytes(name));
+                Assert.IsFalse(target.IsNone, name);
+                Submit(Pick(name));
+                var start = Time.realtimeSinceStartup;
+                while (Time.realtimeSinceStartup < start + 5f)
+                {
+                    yield return null;
+                    var state = Leading(target);
+                    if (state.Clip.IsNone || state.Phase <= 0f) continue;
+                    Assert.AreEqual(name, root.Q<Label>("playing").text);
+                    Assert.AreEqual("Pause", pause.text);
+                    yield break;
+                }
+                Assert.Fail(name + " did not advance to full weight");
+            }
+
+            yield return SelectClip("Walk_Loop");
+            Submit(pause);
+            yield return null;
+            Assert.AreEqual("Resume", pause.text);
+            yield return SelectClip("Zombie_Walk_Fwd_Loop");
         }
 
         internal static float LargestChange(Matrix4x4[] before, Matrix4x4[] after)
