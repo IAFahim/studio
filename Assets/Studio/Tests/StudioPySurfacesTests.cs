@@ -137,6 +137,7 @@ namespace Studio.Showcase.Tests
             var end = Time.realtimeSinceStartup + 5f;
             while (demo.Tick < start + 10 && Time.realtimeSinceStartup < end) yield return null;
             Assert.That(demo.Tick, Is.GreaterThanOrEqualTo(start + 10), "the demo steps py while it plays");
+            Assert.That(demo.Settings.Relaunch.action.enabled, Is.False, "the demo reads its own copy and leaves the project's action alone");
             demo.enabled = false;
             demo.Relaunch();
             demo.Step(30);

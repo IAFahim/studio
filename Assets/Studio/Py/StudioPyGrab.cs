@@ -21,6 +21,9 @@ namespace Studio.PyDemo
 
         PyWorld world;
         bool running;
+        InputAction putBack;
+        InputAction point;
+        InputAction press;
         int[] crateBodies = new int[0];
         Transform[] crateViews = new Transform[0];
         readonly List<Object> made = new List<Object>();
@@ -87,6 +90,28 @@ namespace Studio.PyDemo
             heldCrate = -1;
             clock = 0f;
             running = true;
+            putBack = Own(Settings.PutBack);
+            point = Own(Settings.Point);
+            press = Own(Settings.Press);
+            if (isActiveAndEnabled) EnableControls();
+        }
+
+        static InputAction Own(InputActionReference reference) => reference == null ? null : reference.action?.Clone();
+
+        void OnEnable() => EnableControls();
+
+        void EnableControls()
+        {
+            putBack?.Enable();
+            point?.Enable();
+            press?.Enable();
+        }
+
+        void OnDisable()
+        {
+            putBack?.Disable();
+            point?.Disable();
+            press?.Disable();
         }
 
         public void PlaceCamera()
@@ -210,28 +235,18 @@ namespace Studio.PyDemo
 
         void ReadInput()
         {
-            var putBack = Enabled(Settings.PutBack);
             if (putBack != null && putBack.WasPressedThisFrame())
             {
                 PutBack();
                 return;
             }
 
-            var point = Enabled(Settings.Point);
-            var press = Enabled(Settings.Press);
             if (point == null || press == null || View == null) return;
             var screen = point.ReadValue<Vector2>();
             var ray = View.ScreenPointToRay(screen);
             if (press.WasPressedThisFrame() && !PanelRect().Contains(new Vector2(screen.x, Screen.height - screen.y))) BeginGrab(ray);
             else if (press.IsPressed()) DragAlong(ray);
             if (press.WasReleasedThisFrame()) EndGrab();
-        }
-
-        static InputAction Enabled(InputActionReference reference)
-        {
-            var action = reference == null ? null : reference.action;
-            if (action != null && !action.enabled) action.Enable();
-            return action;
         }
 
         void WriteTransforms()
@@ -298,6 +313,10 @@ namespace Studio.PyDemo
                 running = false;
             }
 
+            putBack?.Dispose();
+            point?.Dispose();
+            press?.Dispose();
+            putBack = point = press = null;
             grab = -1;
             heldCrate = -1;
             foreach (var item in made)
