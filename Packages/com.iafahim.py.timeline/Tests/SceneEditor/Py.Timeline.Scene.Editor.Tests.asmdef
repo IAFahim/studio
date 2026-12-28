@@ -3,7 +3,7 @@
   "rootNamespace": "Py.Timeline.Tests",
   "references": [
     "Py", "Py.Timeline", "Py.Timeline.GameObject", "Py.Timeline.Scene.Editor",
-    "Tl.Core", "Tl.Unity", "Tl.Unity.Tracks", "Unity.Timeline", "UnityEngine.TestRunner", "UnityEditor.TestRunner"
+    "Tl.Core", "Tl.Unity", "Tl.Unity.Tracks", "Tl.Unity.Tracks.Editor", "Unity.Timeline", "UnityEngine.TestRunner", "UnityEditor.TestRunner"
   ],
   "includePlatforms": ["Editor"],
   "overrideReferences": true,

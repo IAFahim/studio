@@ -4,6 +4,7 @@ using System.Text.Json;
 using NUnit.Framework;
 using Tl.Generated;
 using Tl.Unity;
+using Tl.Unity.Editor;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Playables;
@@ -93,6 +94,88 @@ namespace Py.Timeline.Tests
             PySceneJson.Write(scene, director, 37, directory);
             Assert.IsFalse(scene.Running);
             return File.ReadAllText(Path.Combine(directory, PySceneJson.FileName));
+        }
+
+        [Test]
+        public void InspectorOffersTheReceiverOnOnlyTheNamedActorAndUndoRemovesJustThatAddition()
+        {
+            var impulse = Author(new Py_Timeline_ImpulseClip_TlData { NewtonSeconds = new Float3(1, 0, 0) });
+            var clock = director.gameObject.AddComponent<TlDirector>();
+            partner.gameObject.AddComponent<PyImpulseBinding>();
+            Assert.IsNotNull(TlTargetTrackEditor.Problem(director, impulse, out var missing));
+            Assert.AreEqual(typeof(PyImpulseBinding), missing);
+            Undo.IncrementCurrentGroup();
+            Undo.AddComponent(TlTrack.TargetOf(director, impulse), missing);
+            Assert.IsNull(TlTargetTrackEditor.Problem(director, impulse, out _));
+            Assert.AreSame(scene, box.GetComponent<PyImpulseBinding>().TickEnd);
+            Undo.PerformUndo();
+            Assert.IsNull(box.GetComponent<PyImpulseBinding>());
+            Assert.IsNotNull(partner.GetComponent<PyImpulseBinding>());
+            Assert.IsNotNull(TlTargetTrackEditor.Problem(director, impulse, out missing));
+            Assert.AreEqual(typeof(PyImpulseBinding), missing);
+            Undo.PerformRedo();
+            Assert.IsNotNull(box.GetComponent<PyImpulseBinding>());
+            clock.Seek(0.25);
+            Assert.Greater(box.transform.position.x, 0f);
+            Assert.AreEqual(0f, partner.transform.position.x);
+            clock.Stop();
+            director.SetGenericBinding(impulse, partner.gameObject);
+            director.RebuildGraph();
+            clock.Seek(0.25);
+            Assert.AreEqual(0f, box.transform.position.x);
+            Assert.Greater(partner.transform.position.x, 0f);
+            clock.Stop();
+            director.SetGenericBinding(impulse, null);
+            Assert.IsNull(TlTrack.TargetOf(director, impulse));
+            Assert.IsFalse(scene.Running);
+            Assert.AreEqual(0f, partner.transform.position.x);
+        }
+
+        [Test]
+        public void DirectorAndNativeEvaluationMatchAllSeventyFourRecordedTicksAtTheAuthoredRate()
+        {
+            var field = typeof(TlPreviewHook).GetField("AuthoringRate", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            Assert.IsNotNull(field);
+            object saved = field.GetValue(null);
+            try
+            {
+                field.SetValue(null, 37u);
+                Author(new Py_Timeline_ColliderClip_TlData { Preset = 1 });
+                Author(new Py_Timeline_ImpulseClip_TlData { NewtonSeconds = new Float3(1, 0, 0) }, 3d / 37, 0.5);
+                var recording = PhysicsRecording.Read(Export());
+                Assert.AreEqual(74, recording.Duration);
+                var expected = new ulong[recording.Duration];
+                recording.Replay((tick, sim) => expected[tick] = sim.Digest);
+                box.gameObject.AddComponent<PyColliderBinding>();
+                box.gameObject.AddComponent<PyImpulseBinding>();
+                var clock = director.gameObject.AddComponent<TlDirector>();
+                director.RebuildGraph();
+                for (int tick = 0; tick < expected.Length; tick++)
+                {
+                    director.time = tick / 37d;
+                    director.Evaluate();
+                    Assert.IsNull(clock.BindingError);
+                    Assert.AreEqual(tick, clock.Tick);
+                    Assert.AreEqual(tick + 1, scene.Steps);
+                    Assert.AreEqual(expected[tick], scene.Digest, "Asset tick " + tick);
+                }
+                Assert.Greater(box.transform.position.x, 0.5f);
+                Assert.Less(box.transform.position.y, -2);
+                foreach (int tick in new[] { 0, 2, 3, 3, 4, 37, 73, 20, 73 })
+                {
+                    clock.Seek(tick / 37d);
+                    Assert.AreEqual(tick + 1, scene.Steps);
+                    Assert.AreEqual(expected[tick], scene.Digest);
+                }
+                TestContext.Out.WriteLine($"Py Director replay: {scene.Steps} ticks, digest {scene.Digest:x16}.");
+                clock.Stop();
+                Assert.IsFalse(scene.Running);
+                Assert.AreEqual(3f, box.transform.position.y);
+            }
+            finally
+            {
+                field.SetValue(null, saved);
+            }
         }
 
         [Test]
