@@ -11,12 +11,21 @@ namespace Py.Timeline
         Kinematic
     }
 
+    [Serializable]
+    public sealed class PhysicsPreset
+    {
+        public V3 Size = V3.One;
+        public Material Surface = Material.Default;
+        public Filter Layers = Filter.Default;
+    }
+
     public struct PhysicsActor
     {
         public PhysicsRole Role;
         public Pose Start;
         public V3 Size;
         public float Mass;
+        public PhysicsPreset[] Presets;
     }
 
     public struct PhysicsInput
@@ -39,6 +48,23 @@ namespace Py.Timeline
             public PlatformMotionState Platform;
         }
 
+        struct Receiver
+        {
+            public int Index;
+            public ColliderPreset[] Slots;
+            public BodyCommands Commands;
+            public int Requested;
+            public int Applied;
+
+            public readonly ref readonly ColliderPreset Pick(int slot)
+            {
+                if ((uint)slot >= (uint)Slots.Length) throw new ArgumentOutOfRangeException(nameof(slot));
+                return ref Slots[slot];
+            }
+        }
+
+        readonly Receiver[] receivers = Array.Empty<Receiver>();
+        readonly int bodyTables;
         readonly Actor[] actors;
         readonly PhysicsInput[] inputs;
         World world;
@@ -57,9 +83,16 @@ namespace Py.Timeline
             {
                 world = World.Create(definitions.Length);
                 world.FixedDelta = 1f / rate;
-                int count = 0;
+                int count = 0, tables = 0;
                 foreach (ref readonly var actor in definitions)
+                {
                     if (actor.Role == PhysicsRole.Character) count++;
+                    if (actor.Presets is { Length: > 0 })
+                    {
+                        tables++;
+                        if (actor.Role != PhysicsRole.Character) bodyTables++;
+                    }
+                }
                 if (count > 0)
                 {
                     characters = CharacterSystem.Create(count);
@@ -68,6 +101,17 @@ namespace Py.Timeline
                     controls.Resize(count);
                 }
                 for (int i = 0; i < actors.Length; i++) Add(i, definitions[i]);
+                if (tables > 0)
+                {
+                    receivers = new Receiver[tables];
+                    int body = 0, capsule = bodyTables;
+                    for (int i = 0; i < actors.Length; i++)
+                        if (definitions[i].Presets is { Length: > 0 } presets)
+                        {
+                            int row = actors[i].Role == PhysicsRole.Character ? capsule++ : body++;
+                            Prepare(ref receivers[row], i, presets);
+                        }
+                }
                 if (count > 0)
                 {
                     characters.EnsureMaps(world);
@@ -124,6 +168,43 @@ namespace Py.Timeline
             }
         }
 
+        void Prepare(ref Receiver receiver, int index, PhysicsPreset[] presets)
+        {
+            ref var actor = ref actors[index];
+            receiver.Index = index;
+            var slots = receiver.Slots = new ColliderPreset[presets.Length + 1];
+            if (actor.Role == PhysicsRole.Character) slots[0].Shape = -1;
+            else
+            {
+                if (actor.Role == PhysicsRole.Dynamic) receiver.Commands = actor.Commands;
+                else if (!receiver.Commands.Capture(ref world, index))
+                    throw new InvalidOperationException("Py could not capture the original collider.");
+                slots[0] = receiver.Commands.Original;
+            }
+            for (int slot = 1; slot < slots.Length; slot++)
+            {
+                var row = presets[slot - 1] ?? throw new ArgumentException($"Py: assign preset {slot} on actor {index}.");
+                var size = row.Size;
+                if (!(size.x > 0 && size.y > 0 && float.IsFinite(size.x) && float.IsFinite(size.y)))
+                    throw new ArgumentException($"Py: check dimensions on actor {index}, preset {slot}.");
+                if (actor.Role == PhysicsRole.Character)
+                {
+                    if (size.y < size.x) throw new ArgumentException($"Py: height must cover the diameter on actor {index}, preset {slot}.");
+                    float r = size.x * 0.5f;
+                    slots[slot].Shape = world.Shapes.AddCapsule(new V3(0, r, 0), new V3(0, size.y - r, 0), r);
+                    continue;
+                }
+                var surface = row.Surface;
+                if (!(size.z > 0 && float.IsFinite(size.z) && surface.Friction >= 0 && float.IsFinite(surface.Friction) &&
+                    surface.Restitution >= 0 && surface.Restitution <= 1 && (uint)surface.FrictionCombine <= 3 &&
+                    (uint)surface.RestitutionCombine <= 3))
+                    throw new ArgumentException($"Py: check box size and surface on actor {index}, preset {slot}.");
+                int box = world.Shapes.AddBox(default, size * 0.5f, Q.Identity);
+                if (!ColliderPreset.TryCreate(ref world, box, row.Layers, surface, out slots[slot]))
+                    throw new ArgumentException($"Py: invalid collider on actor {index}, preset {slot}.");
+            }
+        }
+
         void EnsureLive()
         {
             if (!snapshot.IsCreated) throw new ObjectDisposedException(nameof(PhysicsPlayback));
@@ -159,6 +240,25 @@ namespace Py.Timeline
         {
             EnsureLive();
             bool moved = false;
+            for (int row = 0; row < bodyTables; row++)
+            {
+                ref var receiver = ref receivers[row];
+                ref var command = ref inputs[receiver.Index].Options;
+                if ((receiver.Commands.Active | command.Channels) == 0) continue;
+                if (!receiver.Commands.Apply(ref world, receiver.Index, command, receiver.Pick(command.Shape),
+                    receiver.Pick(command.Surface), receiver.Pick(command.Layers), out bool changed))
+                    throw new InvalidOperationException("Py rejected a collider command.");
+                moved |= changed;
+                command = default;
+            }
+            for (int row = bodyTables; row < receivers.Length; row++)
+            {
+                ref var receiver = ref receivers[row];
+                var command = inputs[receiver.Index].Options;
+                if (command.Channels != 0 && (command.Channels != BodyChannel.Shape || (uint)command.Shape >= (uint)receiver.Slots.Length))
+                    throw new ArgumentException($"Py: select a valid character shape on actor {receiver.Index}.");
+                receiver.Requested = command.CharacterSlot(receiver.Slots.Length - 1);
+            }
             for (int i = 0; i < actors.Length; i++)
             {
                 ref var actor = ref actors[i];
@@ -190,6 +290,13 @@ namespace Py.Timeline
             if (moved) world.UpdateBroadphase();
             if (characters.Count != 0)
             {
+                for (int row = bodyTables; row < receivers.Length; row++)
+                {
+                    ref var receiver = ref receivers[row];
+                    if (receiver.Requested != receiver.Applied &&
+                        characters.TrySetCapsule(ref world, receiver.Index, receiver.Slots[receiver.Requested].Shape))
+                        receiver.Applied = receiver.Requested;
+                }
                 characters.UpdatePlatforms(world);
                 var rules = BasicRules.Create(controls);
                 rules.Base.GravityVector = world.Gravity;
@@ -203,6 +310,12 @@ namespace Py.Timeline
             EnsureLive();
             world.Restore(snapshot.Ptr);
             if (characters.Count != 0) characters.Restore(initial);
+            for (int row = 0; row < receivers.Length; row++)
+            {
+                ref var receiver = ref receivers[row];
+                receiver.Commands.Active = 0;
+                receiver.Requested = receiver.Applied = 0;
+            }
             for (int i = 0; i < actors.Length; i++)
             {
                 actors[i].Platform = default;

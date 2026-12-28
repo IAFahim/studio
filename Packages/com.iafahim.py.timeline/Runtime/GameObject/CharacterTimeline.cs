@@ -24,9 +24,10 @@ namespace Py.Timeline
             public readonly int Start, End;
             readonly object value;
 
-            public Window(int start, int end, TlClipData data, PhysicsRole role)
+            public Window(int start, int end, TlClipData data, PySceneBody target)
             {
                 Start = start;
+                var role = target.Role;
                 value = data switch
                 {
                     Py_Timeline_MovementClip_TlData clip when role == PhysicsRole.Character => clip.ToClip(),
@@ -38,11 +39,25 @@ namespace Py.Timeline
                     Py_Timeline_ImpulseClip_TlData clip when role == PhysicsRole.Dynamic => clip.ToClip(),
                     Py_Timeline_AngularImpulseClip_TlData clip when role == PhysicsRole.Dynamic => clip.ToClip(),
                     Py_Timeline_VelocityChangeClip_TlData clip when role == PhysicsRole.Dynamic => clip.ToClip(),
+                    Py_Timeline_ShapeClip_TlData clip => clip.ToClip(),
+                    Py_Timeline_ColliderClip_TlData clip when role != PhysicsRole.Character => clip.ToClip(),
+                    Py_Timeline_SurfaceClip_TlData clip when role != PhysicsRole.Character => clip.ToClip(),
+                    Py_Timeline_LayersClip_TlData clip when role != PhysicsRole.Character => clip.ToClip(),
                     Py_Timeline_CollisionClip_TlData clip when role == PhysicsRole.Dynamic => clip.ToClip(),
                     Py_Timeline_GravityClip_TlData clip when role == PhysicsRole.Dynamic => clip.ToClip(),
                     Py_Timeline_DampingClip_TlData clip when role == PhysicsRole.Dynamic => clip.ToClip(),
                     _ => throw new ArgumentException($"Py: {role} cannot play {data.MenuName} on this host. Check the Scene Body role and supported clips.")
                 };
+                int slot = value switch
+                {
+                    ShapeClip shape => shape.Preset,
+                    ColliderClip collider => collider.Preset,
+                    SurfaceClip surface => surface.Preset,
+                    LayersClip layers => layers.Preset,
+                    _ => 0
+                };
+                if ((uint)slot > (uint)(target.Presets?.Length ?? 0))
+                    throw new ArgumentException($"Py: assign preset {slot} on the Scene Body {target.name} for {data.MenuName}, or use 0 for the original.");
                 End = value is JumpClip or ImpulseClip or AngularImpulseClip or VelocityChangeClip
                     ? start + 1 : Math.Max(start + 1, end);
             }
@@ -60,6 +75,10 @@ namespace Py.Timeline
                     case ImpulseClip push: KickKind.Apply(ImpulseTrack.Fire(Frame(push)), ref input.Forces); break;
                     case AngularImpulseClip spin: KickKind.Apply(AngularImpulseTrack.Fire(Frame(spin)), ref input.Forces); break;
                     case VelocityChangeClip delta: KickKind.Apply(VelocityChangeTrack.Fire(Frame(delta)), ref input.Forces); break;
+                    case ColliderClip collider: OptionsKind.Combine(ref input.Options, ColliderTrack.Evaluate(Frame(collider))); break;
+                    case ShapeClip shape: OptionsKind.Combine(ref input.Options, ShapeTrack.Evaluate(Frame(shape))); break;
+                    case SurfaceClip surface: OptionsKind.Combine(ref input.Options, SurfaceTrack.Evaluate(Frame(surface))); break;
+                    case LayersClip layers: OptionsKind.Combine(ref input.Options, LayersTrack.Evaluate(Frame(layers))); break;
                     case CollisionClip collision: OptionsKind.Combine(ref input.Options, CollisionTrack.Evaluate(Frame(collision))); break;
                     case GravityClip gravity: OptionsKind.Combine(ref input.Options, GravityTrack.Evaluate(Frame(gravity))); break;
                     case DampingClip damping: OptionsKind.Combine(ref input.Options, DampingTrack.Evaluate(Frame(damping))); break;
@@ -122,7 +141,7 @@ namespace Py.Timeline
                     data.Chains(chains);
                     if (chains.Count != 0) throw new ArgumentException($"Py: use literal values on {track.name}.");
                     int start = Ticks(item.start);
-                    var window = new Window(start, Ticks(item.end), data, body.Role);
+                    var window = new Window(start, Ticks(item.end), data, body);
                     if (start >= Duration && asset.durationMode == TimelineAsset.DurationMode.FixedLength) continue;
                     if (window.End > ushort.MaxValue) throw new ArgumentException($"Py: shorten {track.name} to 65535 ticks.");
                     lane.Windows.Add(window);

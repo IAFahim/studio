@@ -687,15 +687,26 @@ Bind each track to a GameObject with an enabled **Scene Body** under the same **
 
 | Scene Body role | Clips |
 |---|---|
-| Character | Movement and Jump |
-| Dynamic | Force, Torque, Impulse, Angular impulse, Velocity change, Collision, Gravity and Damping |
-| Kinematic | Move and Rotate |
+| Character | Movement, Jump and Shape |
+| Dynamic | Force, Torque, Impulse, Angular impulse, Velocity change, Collision, Gravity, Damping, Collider, Shape, Surface and Layers |
+| Static | Collider, Shape, Surface and Layers |
+| Kinematic | Move, Rotate, Collider, Shape, Surface and Layers |
 
 Impulse, Angular impulse, Velocity change and Jump fire once at the first tick of a clip. Force and Torque act throughout their clips. Collision, Gravity and Damping return to the body's starting settings after their clips. Move and Rotate act relative to the starting pose. Use **Hold** on either channel to leave it at the final value.
 
 For example, bind a Force track and an Impulse track to one Dynamic box. Give the force a duration of one second and start the impulse halfway through. The reader submits both inputs on that tick and takes one physics step for the whole world. A Kinematic platform can move and rotate at the same time on two tracks.
 
-Keep one track per input per body, with literal values and separate windows. Static bodies can provide floors and walls. Clips that need presets, joints, a vehicle or a platformer controller need a different host. The reader rejects unsupported clips, wrong roles, duplicate inputs and missing targets before it takes ownership. The next seek releases the world and returns false if you change a binding, mute its track or change the body's role. Reopen the session after editing the asset or targets.
+Keep one track per input per body, with literal values and separate windows. Static bodies can provide floors and walls. Clips that need joints, a vehicle or a platformer controller need a different host. The reader rejects unsupported clips, wrong roles, duplicate inputs and missing targets before it takes ownership. The next seek releases the world and returns false if you change a binding, mute its track or change the body's role. Reopen the session after editing the asset or targets.
+
+#### Fit a character under a low ceiling
+
+On the runner’s **Scene Body**, expand **Presets**. Add one element, set **Size** to **1, 1, 1** and bind a **Physics/Shape** track to the runner. Set the clip’s **Preset** to **1**. A character reads X as diameter and Y as full height in metres. Its feet stay at the same origin. Use a positive diameter and at least that much height. Movement and Jump still work while the shape changes.
+
+Slot **0** means the original. Slot **1** means the first row on the bound body. Two runners can share a Timeline asset and have different rows on their own GameObjects. When the clip ends the character tries to stand up. If a ceiling blocks it, Py keeps the smaller capsule and tries again each tick until there is room. This host uses the basic character controller. Crouch rules for the platformer controller belong to the SubScene setup.
+
+For a box, **Size** gives the three full dimensions in metres. **Surface** controls friction, bounce and collision response. **Layers** holds the Py collision filter. **Collider** changes all three together. **Shape**, **Surface** and **Layers** change one part each. When clips target the same part, the last track in output order wins. The next empty tick restores the original settings. Collider changes affect physics only. Child artwork keeps its original size.
+
+Set up the rows before opening playback. Each session captures its own copy. You can also pass the same `PhysicsPreset[]` on `PhysicsActor.Presets` to a .NET `PhysicsPlayback`. To copy a single row, use `JsonUtility.ToJson(row)` and `JsonUtility.FromJson<Py.Timeline.PhysicsPreset>(json)`. The Physics Timeline JSON scene exporter below still needs a baked rig.
 
 The caller supplies the clock. The **Tl Director** Play button and Timeline preview do not step this reader.
 
