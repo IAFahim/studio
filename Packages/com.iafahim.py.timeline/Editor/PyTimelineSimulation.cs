@@ -98,7 +98,7 @@ namespace Py.Timeline
         static readonly Type[] Additional =
         {
             typeof(PyWorldBootstrapSystem), typeof(PyBodySpawnSystem), typeof(PyTimelineMotionSystem),
-            typeof(PyTimelineSystem), typeof(PyCharacterShapeSystem), typeof(PyDrivingSystem), typeof(PyAbilitySystem), typeof(PyCharacterSystem),
+            typeof(PyDrivingSystem), typeof(PyTimelineSystem), typeof(PyAbilitySystem), typeof(PyCharacterSystem),
             typeof(PyAbilityRestoreSystem), typeof(PyVehicleSystem),
             typeof(PyDrivingRestoreSystem), typeof(PyJointTimelineSystem), typeof(PyContactCueReportSystem),
             typeof(PyStepSystem), typeof(PyContactCueSystem)

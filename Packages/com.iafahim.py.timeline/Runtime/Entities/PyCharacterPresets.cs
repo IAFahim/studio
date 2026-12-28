@@ -48,21 +48,13 @@ namespace Py.Timeline
         public bool InvalidPreset;
     }
 
-    [BurstCompile(FloatMode = FloatMode.Strict)]
-    [UpdateInGroup(typeof(FixedStepSimulationSystemGroup))]
-    [UpdateAfter(typeof(PyTimelineSystem))]
-    [UpdateAfter(typeof(PyDrivingSystem))]
-    [UpdateBefore(typeof(PyCharacterSystem))]
-    public unsafe partial struct PyCharacterShapeSystem : ISystem
+    internal unsafe struct CharacterShapes
     {
-        EntityQuery worlds;
-        EntityQuery receivers;
+        public EntityQuery Receivers;
         EntityQuery edited;
-        ComponentLookup<PyBody> bodies;
         ComponentLookup<PySpawnOrder> orders;
         ComponentLookup<Disabled> disabledActors;
         BufferLookup<PyCharacterPreset> writablePresets;
-        ComponentTypeHandle<BodyOptions> commands;
         BufferTypeHandle<PyCharacterPreset> presets;
         ComponentTypeHandle<PyCharacterShapeBinding> bindings;
         ComponentTypeHandle<PyCharacterCapsuleRequest> requests;
@@ -74,8 +66,7 @@ namespace Py.Timeline
 
         public void OnCreate(ref SystemState state)
         {
-            worlds = state.GetEntityQuery(ComponentType.ReadWrite<PyWorld>());
-            receivers = state.GetEntityQuery(new EntityQueryDesc
+            Receivers = state.GetEntityQuery(new EntityQueryDesc
             {
                 All = new[] { ComponentType.ReadWrite<PyCharacterCapsuleRequest>(),
                     ComponentType.ReadOnly<PyCharacterDefinition>() },
@@ -85,35 +76,22 @@ namespace Py.Timeline
             edited = state.GetEntityQuery(ComponentType.ReadOnly<PyCharacterPreset>(),
                 ComponentType.ReadOnly<PyCharacterDefinition>(), ComponentType.ReadOnly<PyCharacterCapsuleRequest>());
             edited.SetChangedVersionFilter(ComponentType.ReadOnly<PyCharacterPreset>());
-            bodies = state.GetComponentLookup<PyBody>(true);
             orders = state.GetComponentLookup<PySpawnOrder>(true);
             disabledActors = state.GetComponentLookup<Disabled>(true);
             writablePresets = state.GetBufferLookup<PyCharacterPreset>();
-            commands = state.GetComponentTypeHandle<BodyOptions>();
             presets = state.GetBufferTypeHandle<PyCharacterPreset>(true);
             bindings = state.GetComponentTypeHandle<PyCharacterShapeBinding>();
             requests = state.GetComponentTypeHandle<PyCharacterCapsuleRequest>();
             timelines = state.GetBufferTypeHandle<TlTimelineSet>(true);
             disabled = state.GetComponentTypeHandle<Disabled>(true);
-            state.RequireForUpdate(worlds);
-            state.RequireForUpdate(receivers);
         }
 
-        [BurstCompile(FloatMode = FloatMode.Strict)]
-        public void OnUpdate(ref SystemState state)
+        public void Reset() => prepared = false;
+
+        public void Schedule(ref SystemState state, in PyWorld instance, ComponentLookup<PyBody> bodies,
+            ComponentTypeHandle<BodyOptions> commands)
         {
-            if (worlds.CalculateEntityCount() != 1)
-            {
-                prepared = false;
-                return;
-            }
-            var instance = worlds.GetSingleton<PyWorld>();
-            if (instance.Value == null)
-            {
-                prepared = false;
-                return;
-            }
-            int order = receivers.GetCombinedComponentOrderVersion(false);
+            int order = Receivers.GetCombinedComponentOrderVersion(false);
             bool rebuild = !prepared || generation != instance.Generation || order != version;
             if (rebuild || !edited.IsEmpty)
             {
@@ -125,7 +103,7 @@ namespace Py.Timeline
                 {
                     World = instance.Value,
                     Generation = instance.Generation,
-                    Actors = (rebuild ? receivers : edited).ToEntityArray(Allocator.TempJob),
+                    Actors = (rebuild ? Receivers : edited).ToEntityArray(Allocator.TempJob),
                     Bodies = bodies,
                     Orders = orders,
                     Disabled = disabledActors,
@@ -135,7 +113,6 @@ namespace Py.Timeline
                 version = order;
                 prepared = true;
             }
-            commands.Update(ref state);
             presets.Update(ref state);
             bindings.Update(ref state);
             requests.Update(ref state);
@@ -149,7 +126,7 @@ namespace Py.Timeline
                 Requests = requests,
                 Timelines = timelines,
                 Disabled = disabled
-            }.Schedule(receivers, state.Dependency);
+            }.Schedule(Receivers, state.Dependency);
         }
 
         struct Candidate : IComparable<Candidate>

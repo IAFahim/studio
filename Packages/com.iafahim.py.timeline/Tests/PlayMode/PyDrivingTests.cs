@@ -137,7 +137,7 @@ namespace Py.Timeline
                 var systems = new[]
                 {
                     ecs.CreateSystem<PyBodySpawnSystem>(),
-                    ecs.CreateSystem<PyCharacterShapeSystem>(),
+                    ecs.CreateSystem<PyTimelineSystem>(),
                     ecs.CreateSystem<PyCharacterSystem>(),
                     ecs.CreateSystem<PyStepSystem>()
                 };
@@ -221,6 +221,16 @@ namespace Py.Timeline
                 entities.GetBuffer<PyCharacterPreset>(runner).Clear();
                 Step();
                 Assert.AreEqual(original, Shape(runner));
+                entities.RemoveComponent<PyCharacterPreset>(runner);
+                Step();
+                Assert.AreEqual(original, Shape(runner));
+                Assert.AreEqual(-1, entities.GetComponentData<PyCharacterCapsuleRequest>(runner).Shape);
+                entities.AddBuffer<PyCharacterPreset>(runner).Add(new PyCharacterPreset { Radius = 0.375f, Height = 1 });
+                Pick(1);
+                Assert.AreEqual(slide, Shape(runner));
+                Step();
+                Assert.AreEqual(original, Shape(runner));
+                entities.GetBuffer<PyCharacterPreset>(runner).Clear();
                 entities.AddComponentData(neighbor, default(BodyOptions));
                 entities.AddComponentData(neighbor, new PyCharacterCapsuleRequest { Shape = -1, Applied = -1 });
                 entities.AddBuffer<PyCharacterPreset>(neighbor);
