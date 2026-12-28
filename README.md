@@ -25,7 +25,7 @@ This page is all of Studio's documentation. Start at the top if you're new, or j
 - [Something not working?](#something-not-working)
 - [Change a demo](#change-a-demo)
 - [Build your own scene](#build-your-own-scene)
-  - [Walk and jump on ordinary GameObjects](#walk-and-jump-on-ordinary-gameobjects), [replay physics tracks from a script](#replay-authored-physics-tracks-from-a-script), [export a Scene World](#send-this-scene-world-to-a-net-program)
+  - [Play two characters from Timeline](#play-two-characters-from-timeline), [walk and jump from a script](#walk-and-jump-on-ordinary-gameobjects), [replay physics tracks from a script](#replay-authored-physics-tracks-from-a-script), [export a Scene World](#send-this-scene-world-to-a-net-program)
   - [A physics scene](#build-a-physics-scene), [a crowd that runs away](#make-a-crowd-run-away), [four smaller things](#four-smaller-things-to-build)
 - [Use the libraries without Unity](#use-the-libraries-without-unity)
   - [Export a demo's settings as JSON](#export-a-demos-settings-as-json), [a guard that blocks two hits](#a-guard-that-blocks-two-hits), [a physics scene on a server](#run-a-physics-scene-on-a-server)
@@ -741,6 +741,21 @@ If you can't type in the text box, look for a message about a missing model, and
 
 You can copy a demo and change it, or start with one of these.
 
+### Play two characters from Timeline
+
+Choose **Studio > py > Create Manual Character Sample**. You get two characters, a floor and a wall under **Py Characters**. The **Scene World** on that parent owns the simulation. This example uses ordinary GameObjects and works without Entities or Entities Graphics. If you already tried the script below, remove **WalkPair** first.
+
+1. Create a child of **Py Characters**. Add a **Playable Director** and a **Tl Director** to it. Turn off **Play On Awake** while you set up the tracks.
+2. Open Timeline on the director. Create a Timeline asset and set its length to a fixed four seconds. Leave the last two seconds empty.
+3. Add a **Physics/Movement** track. Drag **Runner** into its target field. Select the track and click **Add PyMovementBinding to Runner** in the Inspector. You can undo this step. Add a clip from 0 to 2 seconds and set **Right** to **1**.
+4. Make a second **Physics/Movement** track for **Partner**. Add its binding from the track Inspector and set **Right** to **−0.1** for the same two seconds.
+5. Target **Runner** with a **Physics/Jump** track. Add **PyJumpBinding** from the Inspector. Start the clip at 0.2 seconds. The jump fires once even if the clip spans several ticks.
+6. Drag the playhead forward and back. Runner stops at the wall while Partner walks the other way. Enable **Play On Awake** and enter Play Mode to watch it at normal speed. Pause holds the current pose. Stop returns both characters to their starting poses.
+
+The Tl project clock advances the world once per logical tick after all tracks have submitted their inputs. Physics continues through gaps. Seeking backward starts the simulation again and replays the inputs up to that tick. For scripts using **Manual** update mode, call `Evaluate()` after setting the time.
+
+To change just one target, stop playback and drag another **Scene Body** from the same world onto that track. Add the binding if the Inspector offers it. To disconnect a track, mute or remove it before rebuilding the graph. Disabling, deleting or moving a body to a different world ends the current run. Stop and bind again after repairing the hierarchy. A second director can use its own world or wait for the first to release this one.
+
 ### Walk and jump on ordinary GameObjects
 
 **Studio > py > Create Manual Character Sample** makes a floor, a wall and two characters. It uses the Py character controller and collision world. You can use this sample without installing Entities. Each **Scene Body** defines its own shape in world metres. For a character, put the origin at the feet, set **Size X** to the diameter and **Size Y** to the height. Boxes use their centre and full size. Keep the **Scene World** still and give each body its own child under it.
@@ -786,7 +801,7 @@ public sealed class WalkPair : MonoBehaviour
 
 Your script owns the clock. Choose the number of ticks per second when you call `StartManual`. Submit one combined input per actor, then call `Step()` once for the whole world, including ticks with no commands. Each step clears the inputs. Pause by skipping steps. Call `Rewind()` and replay your inputs from tick zero to seek. Disposing the session restores the starting poses. Disabling, removing or reparenting a bound body also releases the world. An invalid target ends the session and returns false. Enable the bodies and start a fresh session to pick up new settings or a replacement.
 
-A world accepts one owner at a time. Keep this example on its own clock. Timeline director playback on ordinary GameObjects still needs a binding for the physics tracks. The SubScene workflow below uses Entities.
+A world accepts one owner at a time. Stop the script before you switch to [Timeline playback](#play-two-characters-from-timeline) or export the scene. The SubScene workflow below uses Entities.
 
 ### Replay authored physics tracks from a script
 
