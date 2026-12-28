@@ -10,6 +10,9 @@ namespace Py.Timeline
         public Vector3 Size = new Vector3(0.8f, 1.8f, 0.8f);
         [Min(0.001f)] public float Mass = 1f;
 
+        [Tooltip("Slot 0 restores this actor. Slot 1 uses the first row. Characters read diameter X and height Y only. Boxes use all three dimensions in metres, Surface and Layers.")]
+        public PhysicsPreset[] Presets = System.Array.Empty<PhysicsPreset>();
+
         internal PySceneWorld Scene;
         internal int Index;
         internal Pose Authored;
@@ -26,7 +29,8 @@ namespace Py.Timeline
                 Start = new Pose(new Q(q.x, q.y, q.z, q.w), new V3(p.x, p.y, p.z)),
                 Role = Role,
                 Size = new V3(Size.x, Size.y, Size.z),
-                Mass = Mass
+                Mass = Mass,
+                Presets = Presets
             };
         }
 

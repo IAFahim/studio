@@ -29,7 +29,71 @@ static class PlaybackProof
 
     public static void Run()
     {
+        CheckSlots();
         foreach (uint rate in new uint[] { 37, 50, 60, 120 }) Check(rate);
+    }
+
+    static void CheckSlots()
+    {
+        var body = new V3(1, 2, 1);
+        var gate = new V3(1, 1, 10);
+        var actors = new[]
+        {
+            Actor(PhysicsRole.Character, default, body),
+            Actor(PhysicsRole.Static, new V3(0, -0.5f, 0), new V3(40, 1, 30)),
+            Actor(PhysicsRole.Character, new V3(0, 0, 5), body),
+            Actor(PhysicsRole.Static, new V3(3, 1.75f, 2.5f), gate),
+            Actor(PhysicsRole.Static, new V3(7, 1.75f, 2.5f), gate),
+            Actor(PhysicsRole.Dynamic, new V3(0, 1.01f, -5), V3.One)
+        };
+        actors[0].Presets = new[] { new PhysicsPreset { Size = new V3(1, 1, 1) } };
+        actors[2].Presets = new[] { new PhysicsPreset { Size = new V3(1, 1.55f, 1) } };
+        actors[5].Presets = new[] { new PhysicsPreset { Size = body } };
+        var expected = new ulong[121];
+        long live = PyMemory.Live;
+        for (int pass = 0; pass < 2; pass++)
+        {
+            using var scene = new PhysicsPlayback(actors, 60);
+            ulong initial = scene.Digest;
+            for (int replay = 0; replay < 2; replay++)
+            {
+                var move = new MovementClip { Right = 1 };
+                var shape = new ShapeClip { Preset = 1 };
+                var collider = new ColliderClip { Preset = 1 };
+                long before = GC.GetAllocatedBytesForCurrentThread();
+                for (int tick = 0; tick < expected.Length; tick++)
+                {
+                    if (tick >= 6)
+                        scene.Input(0).Driving = scene.Input(2).Driving = MovementTrack.Evaluate(At(move, tick, 6, 120));
+                    if (tick >= 4 && tick < 28)
+                        scene.Input(0).Options = scene.Input(2).Options = ShapeTrack.Evaluate(At(shape, tick, 4, 24));
+                    if (tick < 60) scene.Input(5).Options = ColliderTrack.Evaluate(At(collider, tick, 0, 60));
+                    scene.Step();
+                    if (tick == 27 && MathF.Abs(scene.PoseAt(0).pos.x - 3) > 0.5f)
+                        throw new InvalidDataException("The first capsule did not reach the low passage.");
+                    if (tick == 59 && MathF.Abs(scene.PoseAt(5).pos.y - 1) > 0.05f)
+                        throw new InvalidDataException("The box did not stand on its taller shape.");
+                    if (pass == 0 && replay == 0) expected[tick] = scene.Digest;
+                    else if (expected[tick] != scene.Digest) throw new InvalidDataException($"Preset replay changed tick {tick}.");
+                }
+                long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+                if (replay != 0 && allocated != 0) throw new InvalidDataException($"Preset playback allocated {allocated} bytes.");
+                var partner = scene.PoseAt(2).pos;
+                var size = actors[2].Presets[0].Size;
+                float radius = size.x * 0.5f;
+                float dx = 2.5f - partner.x;
+                float dy = 1.25f - (partner.y + size.y - radius);
+                float gap = MathF.Sqrt(dx * dx + dy * dy) - radius;
+                if (!(dx > 0 && MathF.Abs(gap - 0.01f) <= 0.001f))
+                    throw new InvalidDataException("The upper cap must stop one collision offset from the first gate corner.");
+                if (MathF.Abs(scene.PoseAt(0).pos.x - 6) > 0.2f ||
+                    MathF.Abs(scene.PoseAt(5).pos.y - 0.5f) > 0.05f)
+                    throw new InvalidDataException("Check independent capsule slots, blocked restoration and box reset.");
+                scene.Reset();
+                if (scene.Digest != initial) throw new InvalidDataException("Preset rewind changed the starting state.");
+            }
+        }
+        if (PyMemory.Live != live) throw new InvalidDataException("Preset replay leaked Py buffers.");
     }
 
     static void Check(uint rate)

@@ -134,6 +134,12 @@ PY_CHARACTER_ONLY = {
     "2140dccd3d4c678d3d32c4e6605cdc78789118ae",
     "38f5e4508bbabb6cd6d4717f1643b4d703a1ab87",
 }
+PY_BEFORE_PRESETS = PY_CHARACTER_ONLY | {
+    "85ea52e94c0c0051dfbeea496b98c836bf379482",
+    "753c7f77c65e9b86248111f50f4ac33a6785e700",
+    "d500c255a135c48cb17d6e3af8a79649b3229187",
+    "9bbc36bd11df29b371d0b061d4c2bf35f6580e01",
+}
 PY_CHARACTER_TESTS = [
     "ACharacterLandsAndASecondActorDoesNotReceiveTheJump",
     "AFailedBindAndDisplacedOwnerCannotDriveAReplacement",
@@ -154,6 +160,11 @@ PY_CHARACTER_TESTS = [
 PY_BODY_TESTS = [
     *(f"AuthoredBodiesMatchManualLoadsPulsesOptionsAndPlatformChannels({hz})" for hz in (37, 50, 60, 120)),
     "WrongRolesAndMissingPresetTablesFailBeforeTheFirstStep",
+]
+PY_PRESET_TESTS = [
+    "SharingTracksUsesEachSceneBodysOwnShapeSlotsAndRetriesBlockedStanding",
+    "BoxChannelsSelectLocalSlotsAndRestoreOnEmptyTicks",
+    "SceneBodyRowsRoundTripSizeResponseAndBothLayerMasks",
 ]
 ANIMATION_TESTS = [
     "PlayClipDeliversTheSelectedAssetToTheCharacterRequestOnce",
@@ -478,7 +489,11 @@ def prepare(project, case, urls, references, visible=False):
         if case == "py-tl-pure":
             data["testables"].append(BODY + ".timeline")
             revision = urls[BODY + ".timeline"].split("#")[-1]
-            tests = PY_CHARACTER_TESTS if revision in PY_CHARACTER_ONLY else PY_CHARACTER_TESTS + PY_BODY_TESTS
+            tests = list(PY_CHARACTER_TESTS)
+            if revision not in PY_CHARACTER_ONLY:
+                tests.extend(PY_BODY_TESTS)
+            if revision not in PY_BEFORE_PRESETS:
+                tests.extend(PY_PRESET_TESTS)
             suites.append(("PlayMode", ["Py.Timeline.GameObject.Tests"], [], exact(tests)))
         else:
             data["testables"].append(TL)

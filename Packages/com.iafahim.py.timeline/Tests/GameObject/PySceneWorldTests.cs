@@ -304,6 +304,121 @@ namespace Py.Timeline.Tests
         }
 
         [Test]
+        public void SharingTracksUsesEachSceneBodysOwnShapeSlotsAndRetriesBlockedStanding()
+        {
+            var runner = Body(PhysicsRole.Character, Vector3.zero, new Vector3(1, 2, 1));
+            var partner = Body(PhysicsRole.Character, Vector3.forward * 5, runner.Size);
+            var low = new PhysicsPreset { Size = new V3(1, 1, 1) };
+            runner.Presets = new[] { low };
+            partner.Presets = new[] { new PhysicsPreset { Size = new V3(1, 1.55f, 1) } };
+            Body(PhysicsRole.Static, Vector3.down * 0.5f, new Vector3(40, 1, 30));
+            Body(PhysicsRole.Static, new Vector3(3, 1.75f, 2.5f), new Vector3(1, 1, 10));
+            Body(PhysicsRole.Static, new Vector3(7, 1.75f, 2.5f), new Vector3(1, 1, 10));
+            var director = root.AddComponent<PlayableDirector>();
+            director.playOnAwake = false;
+            var timeline = ScriptableObject.CreateInstance<TimelineAsset>();
+            try
+            {
+                director.playableAsset = timeline;
+                var move = Author(director, runner, new Py_Timeline_MovementClip_TlData { Right = 1 }, 0.1, 2);
+                var shape = Author(director, runner, new Py_Timeline_ShapeClip_TlData { Preset = 1 }, 4d / 60, 24d / 60);
+                using (var pass = new CharacterTimeline(host, director, 60))
+                {
+                    low.Size = new V3(1, 2, 1);
+                    Assert.IsTrue(pass.Seek(27));
+                    Assert.That(runner.transform.position.x, Is.InRange(2.5f, 3.5f));
+                    Assert.IsTrue(pass.Seek(120));
+                    Assert.That(runner.transform.position.x, Is.InRange(5.8f, 6.01f));
+                    Assert.AreEqual(0, partner.transform.position.x);
+                    var stopped = runner.transform.position;
+                    Assert.IsTrue(pass.Seek(0) && pass.Seek(120));
+                    Assert.AreEqual(stopped, runner.transform.position);
+                    director.SetGenericBinding(shape, partner.gameObject);
+                    Assert.IsFalse(pass.Seek(120));
+                }
+                Assert.AreEqual(Vector3.zero, runner.transform.position);
+                director.SetGenericBinding(move, partner.gameObject);
+                using (var pass = new CharacterTimeline(host, director, 60))
+                {
+                    Assert.IsTrue(pass.Seek(120));
+                    var position = partner.transform.position;
+                    var size = partner.Presets[0].Size;
+                    float radius = size.x * 0.5f;
+                    var cap = new Vector2(position.x, position.y + size.y - radius);
+                    var nearCorner = new Vector2(2.5f, 1.25f);
+                    Assert.Less(cap.x, nearCorner.x);
+                    Assert.That(Vector2.Distance(cap, nearCorner) - radius, Is.EqualTo(0.01f).Within(0.001f),
+                        "The upper cap stops one collision offset from the underside of the first gate.");
+                    Assert.IsTrue(pass.Seek(0) && pass.Seek(120));
+                    Assert.AreEqual(position, partner.transform.position);
+                    Assert.AreEqual(Vector3.zero, runner.transform.position);
+                }
+                Assert.AreEqual(Vector3.forward * 5, partner.transform.position);
+            }
+            finally
+            {
+                director.playableAsset = null;
+                Object.DestroyImmediate(timeline);
+            }
+        }
+
+        [Test]
+        public void BoxChannelsSelectLocalSlotsAndRestoreOnEmptyTicks()
+        {
+            Body(PhysicsRole.Static, Vector3.down * 0.5f, new Vector3(40, 1, 20));
+            var tall = Body(PhysicsRole.Dynamic, Vector3.up * 1.01f, Vector3.one);
+            var filtered = Body(PhysicsRole.Dynamic, Vector3.up * 3 + Vector3.left * 4, Vector3.one);
+            var ghost = Body(PhysicsRole.Dynamic, Vector3.up * 3 + Vector3.right * 4, Vector3.one);
+            var surface = Py.Material.Default;
+            surface.Response = CollisionResponse.None;
+            tall.Presets = new[] { new PhysicsPreset { Size = new V3(1, 2, 1), Surface = surface, Layers = Filter.Zero } };
+            filtered.Presets = new[] { new PhysicsPreset { Layers = Filter.Zero } };
+            ghost.Presets = new[] { new PhysicsPreset { Surface = surface } };
+            var director = root.AddComponent<PlayableDirector>();
+            director.playOnAwake = false;
+            var timeline = ScriptableObject.CreateInstance<TimelineAsset>();
+            try
+            {
+                director.playableAsset = timeline;
+                timeline.durationMode = TimelineAsset.DurationMode.FixedLength;
+                timeline.fixedDuration = 2;
+                Author(director, tall, new Py_Timeline_ColliderClip_TlData { Preset = 1 }, 0, 1);
+                Author(director, tall, new Py_Timeline_SurfaceClip_TlData { Preset = 0 }, 0, 1);
+                Author(director, tall, new Py_Timeline_LayersClip_TlData { Preset = 0 }, 0, 1);
+                Author(director, filtered, new Py_Timeline_LayersClip_TlData { Preset = 1 }, 0, 1);
+                Author(director, ghost, new Py_Timeline_SurfaceClip_TlData { Preset = 1 }, 0, 1);
+                using var pass = new CharacterTimeline(host, director, 60);
+                Assert.IsTrue(pass.Seek(59));
+                Assert.That(tall.transform.position.y, Is.InRange(0.95f, 1.05f));
+                Assert.Less(filtered.transform.position.y, -1);
+                Assert.Less(ghost.transform.position.y, -1);
+                Assert.IsTrue(pass.Seek(119));
+                Assert.That(tall.transform.position.y, Is.InRange(0.45f, 0.55f));
+                var final = tall.transform.position;
+                Assert.IsTrue(pass.Seek(10) && pass.Seek(119));
+                Assert.AreEqual(final, tall.transform.position);
+            }
+            finally
+            {
+                director.playableAsset = null;
+                Object.DestroyImmediate(timeline);
+            }
+        }
+
+        [Test]
+        public void SceneBodyRowsRoundTripSizeResponseAndBothLayerMasks()
+        {
+            var surface = Py.Material.Default;
+            surface.Friction = 0.8f;
+            surface.Response = CollisionResponse.None;
+            var original = new PhysicsPreset { Size = new V3(2, 3, 4), Surface = surface, Layers = new Filter(0x80000000, 17, -2) };
+            var copy = JsonUtility.FromJson<PhysicsPreset>(JsonUtility.ToJson(original));
+            Assert.AreEqual(original.Size, copy.Size);
+            Assert.AreEqual(original.Surface, copy.Surface);
+            Assert.AreEqual(original.Layers, copy.Layers);
+        }
+
+        [Test]
         public void WrongRolesAndMissingPresetTablesFailBeforeTheFirstStep()
         {
             var box = Body(PhysicsRole.Dynamic, Vector3.up * 2, Vector3.one);
@@ -319,6 +434,13 @@ namespace Py.Timeline.Tests
                 Reject(lift, new Py_Timeline_ImpulseClip_TlData());
                 Reject(floor, new Py_Timeline_DampingClip_TlData());
                 Reject(box, new Py_Timeline_ColliderClip_TlData { Preset = 1 });
+                Reject(box, new Py_Timeline_ShapeClip_TlData { Preset = -1 });
+                var runner = Body(PhysicsRole.Character, Vector3.left * 5, new Vector3(1, 2, 1));
+                runner.Presets = new[] { new PhysicsPreset() };
+                Reject(runner, new Py_Timeline_ColliderClip_TlData { Preset = 1 });
+                Reject(runner, new Py_Timeline_SurfaceClip_TlData { Preset = 1 });
+                Reject(runner, new Py_Timeline_LayersClip_TlData { Preset = 1 });
+                Reject(runner, new Py_Timeline_ShapeClip_TlData { Preset = 2 });
                 Reject(box, new Py_Timeline_ShapeClip_TlData { Preset = 1 });
                 Reject(box, new Py_Timeline_SurfaceClip_TlData { Preset = 1 });
                 Reject(box, new Py_Timeline_LayersClip_TlData { Preset = 1 });
