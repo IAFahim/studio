@@ -1,0 +1,7 @@
+{
+  "name": "Py.Timeline.Scene.Editor",
+  "rootNamespace": "Py.Timeline",
+  "references": ["Py", "Py.Timeline", "Py.Timeline.GameObject", "Tl.Core", "Tl.Unity.Tracks", "Tl.Unity.Tracks.Editor", "Unity.Timeline"],
+  "includePlatforms": ["Editor"],
+  "autoReferenced": false
+}

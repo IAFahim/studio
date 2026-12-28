@@ -79,6 +79,7 @@ namespace Studio.Editor.Tests
                 "com.iafahim.inp",
                 "com.iafahim.py",
                 "com.iafahim.py.timeline",
+                "com.iafahim.py.timeline.scene",
                 "com.sa.unity",
                 "com.sv.columns.entities",
                 "com.sv.unity.v4",

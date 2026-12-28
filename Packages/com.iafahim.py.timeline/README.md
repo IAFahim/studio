@@ -1,6 +1,25 @@
 # Py Timeline JSON
 
-The physics clips and standalone simulation work without Entities. Install Entities to build a physics scene, use Physics Blocks and export a scene in Unity. Add Entities Graphics 6.7.0 or later to switch rendered presets during playback and run the renderer tests. Studio Authoring adds the JSON exporter to its window when Entities is installed.
+You can replay an ordinary GameObject scene or a baked physics rig. Both use the standalone Py simulation.
+
+## Scene World
+
+Select a **Scene World** with one active Timeline director in Edit Mode. To choose among several, select one director on its own child GameObject. Use **Studio > py > Export Scene World JSON...** and choose an empty folder outside Assets. With Studio Authoring installed, choose **Py Scene World** in the shared export window. The package ID for this action is `com.iafahim.py.timeline.scene`. It works without Entities.
+
+Version 1 of `py.scene.json` stores the project's logical ticks per second, duration in ticks and the ordered body and track lists. Each actor has a unique relative path, pose in world space, role, dimensions, mass and local preset rows including filter masks. The key `.` refers to the world root. Give siblings distinct names and avoid slashes. Tracks use the selected director’s resolved targets. Clips include their first tick and exclude their end tick. The file carries the 16 curve samples and keeps one-shot events one tick long. Keep output order when two tracks affect the same collider channel.
+
+From this package folder with .NET 10 and local Py and Tl sources, run
+
+```sh
+dotnet run --project ServerTests~ -c Release -- --scene-json "/absolute/export/folder/py.scene.json"
+dotnet run --project ServerTests~ -c Release -- --gameobject-proof
+```
+
+The first command loads the scene twice and checks every tick. The second compares a filtered box, a force curve and an impulse against manual inputs. The [reader](Editor/Scene/PhysicsRecording.cs) shares the clip evaluator and `PhysicsPlayback` with the Unity session. Use `PhysicsRecording.Read(json).Replay((tick, world) => ...)` to observe the pose or digest after each step. Copy any poses you want to keep before the callback returns. Use trusted local exports.
+
+## Baked Physics Timeline
+
+Install Entities to build a SubScene rig, use Physics Blocks and export that rig in Unity. Add Entities Graphics 6.7.0 or later to switch rendered presets during playback and run the renderer tests. Studio Authoring adds the JSON exporter to its window when Entities is installed.
 
 In Edit Mode, stop Timeline preview and open the **Py Timeline Scene** component menu. Choose **Export Physics Timeline JSON** and an existing empty folder outside Assets. Keep an active child director on a physics actor with Play On Awake enabled. With Studio Authoring installed you can also select the scene root and choose **Py Physics Timeline** in Studio's JSON exporter. The window checks the active scene component and director again when you write. The full bake checks the clips and bindings. Both actions use `PyTimelineJson.Write`. Existing files prevent export.
 

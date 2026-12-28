@@ -14,6 +14,11 @@ static class Program
     {
         try
         {
+            if (args is ["--scene-json", var sceneFile])
+            {
+                SceneRecordingProof.Read(sceneFile);
+                return 0;
+            }
             if (args is ["--gameobject-proof"])
             {
                 PlaybackProof.Run();

@@ -1,0 +1,101 @@
+using System.Text.Json;
+using Tl;
+using Tl.Mathematics;
+using static Py.Timeline.PhysicsRecording;
+
+namespace Py.Timeline.ServerTests;
+
+static class SceneRecordingProof
+{
+    public static void Read(string path)
+    {
+        string file = Directory.Exists(path) ? Path.Combine(path, "py.scene.json") : path;
+        var recording = PhysicsRecording.Read(File.ReadAllText(file));
+        var expected = new ulong[recording.Duration];
+        long baseline = PyMemory.Live;
+        recording.Replay((tick, world) => expected[tick] = world.Digest);
+        recording.Replay((tick, world) =>
+        {
+            if (world.Digest != expected[tick]) throw new InvalidDataException($"Py scene changed at tick {tick}.");
+        });
+        if (baseline != PyMemory.Live) throw new InvalidDataException("Py scene still owns native buffers.");
+        Console.WriteLine($"Actors: {string.Join(", ", recording.Keys)}, {recording.Rate} Hz, {expected.Length} matching ticks, digest {expected[^1]:x16}");
+    }
+
+    public static void Check()
+    {
+        var settings = Settings();
+        var surface = Material.Default;
+        surface.Friction = 0.163f;
+        surface.Response = CollisionResponse.None;
+        var box = new PhysicsActor
+        {
+            Role = PhysicsRole.Dynamic, Mass = 2, Start = new Pose(Q.Identity, new V3(0, 3, 0)), Size = V3.One,
+            Presets = [new PhysicsPreset { Layers = new Filter(0x80000000, 17, -2), Surface = surface, Size = new V3(1, 2, 1) }]
+        };
+        var ground = new PhysicsActor
+        {
+            Role = PhysicsRole.Static, Start = new Pose(Q.Identity, new V3(0, -0.5f, 0)), Size = new V3(30, 1, 30)
+        };
+        TlCurve curve = default;
+        for (int i = 0; i < TlCurve.Samples; i++) curve[i] = i / 32f;
+        var wind = new ForceClip { Newtons = new float3(10, 0, 0), UseCurve = true, Strength = curve };
+        var body = new ColliderClip { Preset = 1 };
+        var kick = new ImpulseClip { NewtonSeconds = new float3(0, 2, 0) };
+        var data = new FileData
+        {
+            Version = 1, Rate = 50, Duration = 80,
+            Actors = [new Actor { Key = "Crate", Body = box }, new Actor { Key = "Floor", Body = ground }],
+            Tracks = [Track(wind, 0, 40), Track(body, 5, 65), Track(kick, 10, 11)]
+        };
+        var json = JsonSerializer.Serialize(data, settings);
+        var recording = PhysicsRecording.Read(json);
+        data.Tracks[0].Target = "Missing";
+        Reject<InvalidDataException>();
+        data.Tracks[0].Target = "Crate";
+        data.Tracks[1] = Track(new ColliderClip { Preset = 2 }, 5, 65);
+        Reject<ArgumentException>();
+        data.Tracks[1] = Track(body, 5, 65);
+        data.Actors[0].Body.Role = PhysicsRole.Character;
+        Reject<ArgumentException>();
+        data.Actors[0].Body.Role = PhysicsRole.Dynamic;
+        data.Tracks[0].Kind = "UnknownClip";
+        Reject<InvalidDataException>();
+        using var manual = new PhysicsPlayback(new[] { box, ground }, 50);
+        recording.Replay((tick, playback) =>
+        {
+            if (tick < 40)
+            {
+                var frame = new Frame<TlNoSettings<ForceClip>, ForceClip>(default, wind, (ushort)tick, 40, (ushort)tick, 0, default);
+                manual.Input(0).Load = ForceTrack.Evaluate(new TlFrame<ForceClip>(frame));
+            }
+            if (tick >= 5 && tick < 65)
+                manual.Input(0).Options = new Options { Channels = BodyChannel.Collider, Shape = 1, Surface = 1, Layers = 1 };
+            if (tick == 10) manual.Input(0).Forces.Impulse = kick.NewtonSeconds;
+            manual.Step();
+            if (playback.Digest != manual.Digest) throw new InvalidDataException($"Scene JSON disagrees with manual tick {tick}.");
+        });
+        if (manual.PoseAt(0).pos.x <= 0 || manual.PoseAt(0).pos.y >= -1)
+            throw new InvalidDataException("Expected the force curve to move the filtered box past the floor.");
+        Console.WriteLine($"Scene JSON: {recording.Duration} ticks matched manual input, digest {manual.Digest:x16}.");
+
+        void Reject<T>() where T : Exception
+        {
+            try
+            {
+                PhysicsRecording.Read(JsonSerializer.Serialize(data, settings));
+            }
+            catch (T)
+            {
+                return;
+            }
+            throw new InvalidDataException($"Malformed scene should fail with {typeof(T).Name}.");
+        }
+
+        Binding Track<T>(T value, int start, int end) where T : struct => new()
+        {
+            Target = "Crate", Kind = typeof(T).Name,
+            Clips = [new Clip { Start = start, End = end, Value = JsonSerializer.SerializeToElement(value, settings) }]
+        };
+    }
+}

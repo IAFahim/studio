@@ -720,6 +720,15 @@ Set up the rows before opening playback. Each session captures its own copy. You
 
 The caller supplies the clock. The **Tl Director** Play button and Timeline preview do not step this reader.
 
+#### Send this Scene World to a .NET program
+
+1. Stop playback. Put a **Playable Director** under the **Scene World** and bind its physics tracks to the Scene Bodies. Give each body a unique path under the world. Two directors can share an asset and bind it to different objects.
+2. Select the **Scene World** if it has one director. If it has several, select the director you want on its own child GameObject.
+3. Choose **Studio > py > Export Scene World JSON...** or **Py Scene World** in Studio’s JSON window. Save to a fresh folder outside Assets. The exporter uses the Tl project tick rate.
+4. Run the [plain .NET example](Packages/com.iafahim.py.timeline/README.md#scene-world) on the resulting `py.scene.json`. It steps every tick twice and checks the physics digests.
+
+The file keeps the body order, initial poses, role, mass, preset tables and literal clip data. The reader resolves each binding at export. Re-export after changing targets or presets. This workflow needs neither a SubScene nor Entities.
+
 ### Build a physics scene
 
 ![The Physics Blocks window next to the Momentum Relay scene in Unity](https://github.com/IAFahim/studio/releases/download/media/py-relay-blocks-v1.png)

@@ -2,6 +2,7 @@ using System;
 using UnityEngine;
 
 [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("Py.Timeline.GameObject.Tests")]
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("Py.Timeline.Scene.Editor")]
 
 namespace Py.Timeline
 {
@@ -63,11 +64,11 @@ namespace Py.Timeline
         public bool Running => simulation != null;
         public long Steps => simulation?.Tick ?? 0;
 
-        internal void Load(uint rate)
+        internal PhysicsActor[] Describe(out PySceneBody[] roster)
         {
             if (!isActiveAndEnabled) throw new InvalidOperationException("Py: enable Scene World before playback.");
             if (Running) throw new InvalidOperationException("Py: this world is already playing. Stop its first owner or use a separate Scene World.");
-            var roster = GetComponentsInChildren<PySceneBody>();
+            roster = GetComponentsInChildren<PySceneBody>();
             if (roster.Length == 0) throw new InvalidOperationException("Py: add a Scene Body under Scene World before playback.");
             var actors = new PhysicsActor[roster.Length];
             for (int i = 0; i < roster.Length; i++)
@@ -77,6 +78,12 @@ namespace Py.Timeline
                     throw new InvalidOperationException($"Py: enable {body.name} and keep each body under one Scene World.");
                 actors[i] = body.Describe();
             }
+            return actors;
+        }
+
+        internal void Load(uint rate)
+        {
+            var actors = Describe(out var roster);
             simulation = new PhysicsPlayback(actors, rate);
             bodies = roster;
             for (int i = 0; i < bodies.Length; i++)
