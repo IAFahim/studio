@@ -756,6 +756,15 @@ The Tl project clock advances the world once per logical tick after all tracks h
 
 To change just one target, stop playback and drag another **Scene Body** from the same world onto that track. Add the binding if the Inspector offers it. To disconnect a track, mute or remove it before rebuilding the graph. Disabling, deleting or moving a body to a different world ends the current run. Stop and bind again after repairing the hierarchy. A second director can use its own world or wait for the first to release this one.
 
+#### Play the Platformer tracks
+
+1. Stop playback and select **Runner** in the sample. On its **Scene Body**, keep **Role** set to **Character** and enable **Platformer**. Set **Crouch Height** between **Size X** and **Size Y**. Leave it off on **Partner** to run both controllers in one world.
+2. Add **Physics/Platformer/Look** and **Crouch** tracks targeting **Runner**. On each track click the Inspector button to add its binding. Set **Right** to **1** on Look and play Crouch while grounded. The controller turns towards the look direction and uses its shorter capsule while crouching. A **Shape** preset takes precedence over that capsule until slot 0 restores the current stance.
+3. Add **Dash** to move quickly at **Dash Speed** in metres per second or **Roll** to roll on the ground. Start **Hold Jump** on the ground and extend it into the ascent. **Toggle Flight** switches between normal movement and flight. In flight, **Hold Jump** ascends and **Crouch** descends.
+4. For **Interact**, enable **Use Anchor** and set **Anchor** to a fixed point in world metres, for example three metres above Runner’s starting position. Start Interact in the air with the anchor overhead and within Py’s rope range. Py decides whether the character catches it.
+
+Dash, Roll, Interact and Toggle Flight fire on the first tick. Hold Jump, Crouch and Look last for the whole clip. The scene samples one fixed rope point per character when playback starts. It uses Py’s default Platformer rules with Scene World gravity. Moving rope anchors, jump pads, water and local gravity volumes require the full environment in a separate host. Stop and reopen playback after changing the profile.
+
 ### Walk and jump on ordinary GameObjects
 
 **Studio > py > Create Manual Character Sample** makes a floor, a wall and two characters. It uses the Py character controller and collision world. You can use this sample without installing Entities. Each **Scene Body** defines its own shape in world metres. For a character, put the origin at the feet, set **Size X** to the diameter and **Size Y** to the height. Boxes use their centre and full size. Keep the **Scene World** still and give each body its own child under it.
@@ -825,6 +834,7 @@ Bind each body track to a GameObject with an enabled **Scene Body** under the sa
 | Scene Body role | Clips |
 |---|---|
 | Character | Movement, Jump and Shape |
+| Character with Platformer enabled | Movement, Jump, Shape, Dash, Roll, Interact, Toggle Flight, Hold Jump, Crouch and Look |
 | Dynamic | Force, Torque, Impulse, Angular impulse, Velocity change, Collision, Gravity, Damping, Collider, Shape, Surface and Layers |
 | Static | Collider, Shape, Surface and Layers |
 | Kinematic | Move, Rotate, Collider, Shape, Surface and Layers |
@@ -880,13 +890,13 @@ This works on ordinary GameObjects without a SubScene or Entities. The exporter 
 <details>
 <summary><b>What the JSON contains and how to check every tick against Unity</b></summary>
 
-The export action is `com.iafahim.py.timeline.scene`. Version 1 of `py.scene.json` records the tick rate, duration in ticks, ordered bodies and tracks, world poses, roles, dimensions, masses and each body’s preset rows and filter masks. A dot (`.`) means the world root. Give siblings distinct names without slashes. A world with Scene Joints writes version 2. Each joint stores its path, both body paths, the pivot’s world pose and the **Slider** setting. The reader accepts both versions.
+The export action is `com.iafahim.py.timeline.scene`. Version 1 of `py.scene.json` records the tick rate, duration in ticks, ordered bodies and tracks, world poses, roles, dimensions, masses and each body’s preset rows and filter masks. A dot (`.`) means the world root. Give siblings distinct names without slashes. A world with Scene Joints writes version 2. Each joint stores its path, both body paths, the pivot’s world pose and the **Slider** setting. Version 3 adds Platformer settings on each opted-in character and can include joints. The reader accepts all three versions.
 
 Clips include the first tick and exclude the end tick. The file stores 16 samples per curve. One-shot events last one tick. Keep the original order when two tracks affect the same collider channel.
 
 Choose trusted local exports. The [reader](Packages/com.iafahim.py.timeline/Editor/Scene/PhysicsRecording.cs) uses the same clip evaluator and `PhysicsPlayback` as the Unity session. Call `PhysicsRecording.Read(json).Replay((tick, world) => ...)` to inspect each step. Copy any pose you need before the callback returns.
 
-For a comparison with the Unity run, give the Edit Mode test `PySceneJsonTests.BoundSlotsLayersAndPulsesReplayEveryPoseIncludingTheEmptyTail` the argument `-pySceneProof` followed by an empty folder. Run the command above with that folder’s JSON file and append the path to its `py.scene.digests` file. The check reports the first different tick. The digests are optional test data. Give `PySceneJsonTests.JointPathsAndPivotsReplayTheAuthoredMotor` the same argument to write `joint/py.scene.json` and `joint/py.scene.digests` under that folder. Pass both joint paths to the same replay command. Each run needs fresh output files.
+For a comparison with the Unity run, give the Edit Mode test `PySceneJsonTests.BoundSlotsLayersAndPulsesReplayEveryPoseIncludingTheEmptyTail` the argument `-pySceneProof` followed by an empty folder. Run the command above with that folder’s JSON file and append the path to its `py.scene.digests` file. The check reports the first different tick. The digests are optional test data. Give `PySceneJsonTests.JointPathsAndPivotsReplayTheAuthoredMotor` the same argument to write `joint/py.scene.json` and `joint/py.scene.digests` under that folder. Pass both joint paths to the same replay command. Run `PySceneJsonTests.PlatformerInspectorAndRecordingReplayAllSevenClipsOnOneBoundCharacter` to write `platformer/py.scene.json` and `platformer/py.scene.digests` for 74 ticks at 37 Hz. Each run needs fresh output files.
 
 </details>
 
