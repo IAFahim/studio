@@ -36,6 +36,8 @@ namespace Py.Timeline
             [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
 #nullable enable annotations
             public PhysicsProfile? Profile;
+            [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+            public PhysicsVehicle? Vehicle;
 #nullable restore annotations
         }
 
@@ -87,6 +89,10 @@ namespace Py.Timeline
 
         static Type TypeOf(string kind) => kind switch
         {
+            nameof(AccelerationClip) => typeof(AccelerationClip),
+            nameof(BrakeClip) => typeof(BrakeClip),
+            nameof(SteeringClip) => typeof(SteeringClip),
+            nameof(HandbrakeClip) => typeof(HandbrakeClip),
             nameof(MovementClip) => typeof(MovementClip),
             nameof(JumpClip) => typeof(JumpClip),
             nameof(DashClip) => typeof(DashClip),
@@ -129,7 +135,7 @@ namespace Py.Timeline
 
         PhysicsRecording(FileData file, JsonSerializerOptions settings)
         {
-            if (file.Joints == null || file.Version is < 1 or > 3 || file.Rate == 0 || file.Duration < 1 || file.Duration > ushort.MaxValue ||
+            if (file.Joints == null || file.Version is < 1 or > 4 || file.Rate == 0 || file.Duration < 1 || file.Duration > ushort.MaxValue ||
                 file.Actors == null || file.Actors.Length == 0 || file.Tracks == null || file.Tracks.Length == 0 ||
                 file.Tracks.Length > ushort.MaxValue)
                 throw new InvalidDataException("Expected a supported Py scene, with actors, tracks, a tick rate and up to 65535 ticks.");
@@ -139,7 +145,7 @@ namespace Py.Timeline
             Keys = Array.AsReadOnly(names);
             var lookup = new Dictionary<string, int>(StringComparer.Ordinal);
             actors = new PhysicsActor[names.Length];
-            bool hasProfile = false;
+            bool hasProfile = false, hasVehicle = false;
             for (int i = 0; i < actors.Length; i++)
             {
                 var row = file.Actors[i];
@@ -152,14 +158,20 @@ namespace Py.Timeline
                     throw new InvalidDataException($"Use a finite position and a unit quaternion for {row.Key}.");
                 names[i] = row.Key;
                 actors[i] = row.Body;
+                if (row.Vehicle != null)
+                {
+                    if (row.Profile != null) throw new InvalidDataException($"Choose one controller on {row.Key}.");
+                    actors[i] = row.Body.WithVehicle(row.Vehicle);
+                    hasVehicle = true;
+                }
                 if (row.Profile != null)
                 {
                     actors[i] = row.Body.WithPlatformer(row.Profile);
                     hasProfile = true;
                 }
             }
-            if (file.Version != (hasProfile ? 3 : file.Joints.Length == 0 ? 1 : 2))
-                throw new InvalidDataException("Use version 1 for bodies, 2 for joints and 3 for Platformer profiles.");
+            if (file.Version != (hasVehicle ? 4 : hasProfile ? 3 : file.Joints.Length == 0 ? 1 : 2))
+                throw new InvalidDataException("Use version 1 for bodies, 2 for joints 3 for Platformer profiles and 4 for vehicles.");
             var links = new Dictionary<string, int>(StringComparer.Ordinal);
             joints = new PhysicsJoint[file.Joints.Length];
             for (int i = 0; i < joints.Length; i++)

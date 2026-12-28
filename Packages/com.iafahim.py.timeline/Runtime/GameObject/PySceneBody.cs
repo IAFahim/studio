@@ -50,6 +50,11 @@ namespace Py.Timeline
                 Mass = Mass,
                 Presets = Presets
             };
+            if (TryGetComponent<PySceneVehicle>(out var vehicle) && vehicle.isActiveAndEnabled)
+            {
+                if (Platformer) throw new System.ArgumentException($"Py: choose Character or Scene Vehicle on {name}.");
+                return vehicle.Describe(actor);
+            }
             if (!Platformer) return actor;
             return actor.WithPlatformer(new PhysicsProfile
             {

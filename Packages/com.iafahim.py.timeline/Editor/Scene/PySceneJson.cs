@@ -96,8 +96,9 @@ namespace Py.Timeline
 
             for (int i = 0; i < bodies.Length; i++)
             {
-                if (bodies[i].Profile != null) file.Version = 3;
-                file.Actors[i] = new Actor { Key = Key(roster[i]), Body = bodies[i], Profile = bodies[i].Profile };
+                if (bodies[i].Vehicle != null) file.Version = 4;
+                else if (bodies[i].Profile != null && file.Version < 3) file.Version = 3;
+                file.Actors[i] = new Actor { Key = Key(roster[i]), Body = bodies[i], Profile = bodies[i].Profile, Vehicle = bodies[i].Vehicle };
             }
             for (int i = 0; i < links.Length; i++)
             {

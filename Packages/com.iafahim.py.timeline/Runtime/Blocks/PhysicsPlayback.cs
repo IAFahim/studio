@@ -1,5 +1,6 @@
 using System;
 using Py.Character;
+using Py.Vehicles;
 
 namespace Py.Timeline
 {
@@ -48,9 +49,20 @@ namespace Py.Timeline
         public float Mass;
         public PhysicsPreset[] Presets;
 #nullable enable annotations
+        PhysicsVehicle? vehicle;
+        public readonly PhysicsVehicle? Vehicle => vehicle;
         PhysicsProfile? profile;
         public readonly PhysicsProfile? Profile => profile;
 #nullable restore annotations
+
+        public readonly PhysicsActor WithVehicle(PhysicsVehicle tuning)
+        {
+            if (tuning == null) throw new ArgumentNullException(nameof(tuning));
+            tuning.Validate(this);
+            var actor = this;
+            actor.vehicle = tuning;
+            return actor;
+        }
 
         public readonly PhysicsActor WithPlatformer(PhysicsProfile settings)
         {
@@ -138,6 +150,7 @@ namespace Py.Timeline
         CharacterSnapshot initial;
         Buf<BasicInput> controls;
 #nullable enable annotations
+        VehicleHost? vehicles;
         PlatformerHost? profiles;
 #nullable restore annotations
         Buf<byte> snapshot;
@@ -156,10 +169,12 @@ namespace Py.Timeline
                 world.FixedDelta = 1f / rate;
                 int count = 0, tables = 0;
                 bool hasProfiles = false;
+                int vehicleCount = 0;
                 foreach (ref readonly var actor in definitions)
                 {
                     if (actor.Role == PhysicsRole.Character) count++;
                     hasProfiles |= actor.Profile != null;
+                    if (actor.Vehicle != null) vehicleCount++;
                     if (actor.Presets is { Length: > 0 })
                     {
                         tables++;
@@ -174,6 +189,7 @@ namespace Py.Timeline
                     controls.Resize(count);
                     if (hasProfiles) profiles = new PlatformerHost(count);
                 }
+                if (vehicleCount != 0) vehicles = new VehicleHost(definitions, vehicleCount);
                 for (int i = 0; i < actors.Length; i++) Add(i, definitions[i]);
                 foreach (ref readonly var joint in joints) world.AddJoint(joint.Build(definitions));
                 if (tables > 0)
@@ -234,7 +250,8 @@ namespace Py.Timeline
                     break;
                 case PhysicsRole.Dynamic:
                     if (!(actor.Mass > 0 && float.IsFinite(actor.Mass))) throw new ArgumentException("Use a positive, finite Py mass.");
-                    world.AddDynamic(box, item.Start, actor.Mass, Filter.Default);
+                    world.AddDynamic(box, item.Start, actor.Mass, actor.Vehicle?.Filter ?? Filter.Default);
+                    if (actor.Vehicle != null) world.MotionRef(index) = actor.Vehicle.InitialMotion(world, box, actor);
                     if (!item.Commands.Capture(ref world, index)) throw new InvalidOperationException("Py could not capture this body's settings.");
                     break;
                 case PhysicsRole.Kinematic:
@@ -294,6 +311,7 @@ namespace Py.Timeline
             {
                 EnsureLive();
                 ulong value = world.Digest();
+                if (vehicles != null) value ^= vehicles.Digest();
                 return profiles == null ? value : value ^ profiles.Digest();
             }
         }
@@ -303,6 +321,36 @@ namespace Py.Timeline
             EnsureLive();
             if ((uint)index >= (uint)actors.Length) throw new ArgumentOutOfRangeException(nameof(index));
             return world.Bodies[index].Pose;
+        }
+
+        VehicleHost VehicleHostAt(int index)
+        {
+            EnsureLive();
+            return vehicles ?? throw new ArgumentException("Py: add Scene Vehicle to a Dynamic Scene Body.", nameof(index));
+        }
+
+        public VehicleState VehicleAt(int index)
+        {
+            var host = VehicleHostAt(index);
+            return host.State(host.Slot(index));
+        }
+
+        public VehicleTelemetry TelemetryAt(int index)
+        {
+            var host = VehicleHostAt(index);
+            return host.Telemetry(host.Slot(index));
+        }
+
+        public ReadOnlySpan<WheelState> WheelsAt(int index)
+        {
+            var host = VehicleHostAt(index);
+            return host.Wheels(host.Slot(index));
+        }
+
+        public ReadOnlySpan<WheelContact> ContactsAt(int index)
+        {
+            var host = VehicleHostAt(index);
+            return host.Contacts(host.Slot(index));
         }
 
         public bool Grounded(int index)
@@ -349,6 +397,7 @@ namespace Py.Timeline
         public void Step()
         {
             EnsureLive();
+            vehicles?.Gather(inputs);
             bool moved = false;
             for (int row = 0; row < bodyTables; row++)
             {
@@ -425,6 +474,7 @@ namespace Py.Timeline
                 world.Wake(joint.BodyA);
                 world.Wake(joint.BodyB);
             }
+            vehicles?.Step(ref world);
             world.Step();
         }
 
@@ -435,6 +485,7 @@ namespace Py.Timeline
             Array.Clear(constraints, 0, constraints.Length);
             if (characters.Count != 0) characters.Restore(initial);
             profiles?.Reset();
+            vehicles?.Reset();
             for (int row = 0; row < receivers.Length; row++)
             {
                 ref var receiver = ref receivers[row];

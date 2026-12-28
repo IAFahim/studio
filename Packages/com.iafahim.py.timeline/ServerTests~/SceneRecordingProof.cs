@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Py.Character;
+using Py.Vehicles;
 using Tl;
 using Tl.Mathematics;
 using static Py.Timeline.PhysicsRecording;
@@ -67,6 +68,83 @@ static class SceneRecordingProof
             Tracks = [Track(wind, 0, 40), Track(body, 5, 65), Track(kick, 10, 11)]
         };
         var anchor = new V3(0, 10, 0);
+        var driver = new Actor
+        {
+            Key = "Crate", Vehicle = PhysicsVehicle.Car(),
+            Body = new PhysicsActor
+            {
+                Role = PhysicsRole.Dynamic, Mass = VehiclePresets.CarMass, Size = VehiclePresets.CarSize,
+                Start = new Pose(Q.Identity, V3.Up * 0.8f)
+            }
+        };
+        var garage = new FileData
+        {
+            Version = 4, Rate = 50, Duration = 180,
+            Actors = [driver, data.Actors[1]],
+            Tracks =
+            [
+                Track(new AccelerationClip { Throttle = 1 }, 5, 85),
+                Track(new SteeringClip { Turn = 0.2f }, 42, 66),
+                Track(new BrakeClip { Pressure = 0.75f }, 96, 116),
+                Track(new HandbrakeClip { Pressure = 1 }, 116, 135)
+            ]
+        };
+        var race = PhysicsRecording.Read(JsonSerializer.Serialize(garage, settings));
+        using (var manualCar = new PhysicsPlayback([driver.Body.WithVehicle(driver.Vehicle), ground], garage.Rate))
+        {
+            var hashes = new ulong[race.Duration];
+            race.Replay((tick, replayed) =>
+            {
+                ref var command = ref manualCar.Input(0).Driving;
+                if (tick is >= 5 and < 85)
+                {
+                    command.Channels |= DrivingChannels.Acceleration;
+                    command.Input.Throttle = 1;
+                }
+                if (tick is >= 42 and < 66)
+                {
+                    command.Channels |= DrivingChannels.Steering;
+                    command.Input.Steering = 0.2f;
+                }
+                if (tick is >= 96 and < 116)
+                {
+                    command.Channels |= DrivingChannels.Brake;
+                    command.Input.Brake = 0.75f;
+                }
+                if (tick is >= 116 and < 135)
+                {
+                    command.Channels |= DrivingChannels.Handbrake;
+                    command.Input.Handbrake = 1;
+                }
+                manualCar.Step();
+                hashes[tick] = manualCar.Digest;
+                if (hashes[tick] != replayed.Digest)
+                    throw new InvalidDataException($"Vehicle input changed at tick {tick}.");
+                if (tick == 50 && !(MathF.Abs(replayed.VehicleAt(0).SteeringPosition) > 0.01f &&
+                    replayed.ContactsAt(0)[0].Grounded != 0 && MathF.Abs(replayed.WheelsAt(0)[2].AngularVelocity) > 0.05f))
+                    throw new InvalidDataException("Expected tyre contact, wheel spin and steering.");
+                if (tick == 83 && !(replayed.PoseAt(0).pos.z > 0.1f))
+                    throw new InvalidDataException("Engine torque did not drive the chassis forward.");
+            });
+            Compare(race, hashes);
+            for (int run = 0; run < 2; run++)
+            {
+                manualCar.Reset();
+                long before = GC.GetAllocatedBytesForCurrentThread();
+                for (int i = 0; i < garage.Duration; i++) manualCar.Step();
+                if (run > 0 && GC.GetAllocatedBytesForCurrentThread() != before)
+                    throw new InvalidDataException("Vehicle playback allocated after warmup.");
+            }
+        }
+        garage.Version = 1;
+        Reject<InvalidDataException>(garage);
+        garage.Version = 4;
+        driver.Vehicle.Wheels[1].Radius = 0;
+        Reject<ArgumentException>(garage);
+        driver.Vehicle = null!;
+        garage.Version = 1;
+        Reject<ArgumentException>(garage);
+
         var runner = new Actor
         {
             Key = "Crate", Profile = new PhysicsProfile

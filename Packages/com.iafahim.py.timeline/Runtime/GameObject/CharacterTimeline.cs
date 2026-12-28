@@ -84,6 +84,10 @@ namespace Py.Timeline
                     int start = Ticks(item.start);
                     object literal = data switch
                     {
+                        Py_Timeline_AccelerationClip_TlData clip => clip.ToClip(),
+                        Py_Timeline_BrakeClip_TlData clip => clip.ToClip(),
+                        Py_Timeline_SteeringClip_TlData clip => clip.ToClip(),
+                        Py_Timeline_HandbrakeClip_TlData clip => clip.ToClip(),
                         Py_Timeline_MovementClip_TlData clip => clip.ToClip(),
                         Py_Timeline_JumpClip_TlData clip => clip.ToClip(),
                         Py_Timeline_DashClip_TlData clip => clip.ToClip(),

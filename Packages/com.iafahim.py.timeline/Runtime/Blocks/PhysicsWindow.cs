@@ -32,6 +32,14 @@ namespace Py.Timeline
 
         internal static void Validate(object value, in PhysicsActor actor, string input)
         {
+            if (value is AccelerationClip or BrakeClip or SteeringClip or HandbrakeClip)
+            {
+                if (actor.Role != PhysicsRole.Dynamic || actor.Vehicle == null)
+                    throw new ArgumentException($"Py: bind {input} to a Dynamic Scene Body with an enabled Scene Vehicle.");
+                return;
+            }
+            if (actor.Vehicle != null && value is ShapeClip)
+                throw new ArgumentException($"Py: keep the authored chassis box on a Scene Vehicle for {input}.");
             if (IsAbility(value))
             {
                 if (actor.Role != PhysicsRole.Character || actor.Profile == null)
@@ -105,6 +113,18 @@ namespace Py.Timeline
                 case LookClip value: Write(Frame(value, tick, lane), ref input); break;
             }
         }
+
+        internal static void Write(in TlFrame<AccelerationClip> sample, ref PhysicsInput input) =>
+            DrivingKind.Combine(ref input.Driving, AccelerationTrack.Evaluate(sample));
+
+        internal static void Write(in TlFrame<BrakeClip> sample, ref PhysicsInput input) =>
+            DrivingKind.Combine(ref input.Driving, BrakeTrack.Evaluate(sample));
+
+        internal static void Write(in TlFrame<SteeringClip> sample, ref PhysicsInput input) =>
+            DrivingKind.Combine(ref input.Driving, SteeringTrack.Evaluate(sample));
+
+        internal static void Write(in TlFrame<HandbrakeClip> sample, ref PhysicsInput input) =>
+            DrivingKind.Combine(ref input.Driving, HandbrakeTrack.Evaluate(sample));
 
         internal static void Write(in TlFrame<MovementClip> sample, ref PhysicsInput input) =>
             DrivingKind.Combine(ref input.Driving, MovementTrack.Evaluate(sample));
@@ -199,6 +219,10 @@ namespace Py.Timeline
         {
             switch (Clip)
             {
+                case AccelerationClip move: Write(Frame(move, tick, lane), ref input); break;
+                case BrakeClip move: Write(Frame(move, tick, lane), ref input); break;
+                case SteeringClip move: Write(Frame(move, tick, lane), ref input); break;
+                case HandbrakeClip move: Write(Frame(move, tick, lane), ref input); break;
                 case MovementClip move: Write(Frame(move, tick, lane), ref input); break;
                 case JumpClip jump: Write(Frame(jump, tick, lane), ref input); break;
                 case PlatformMoveClip shift: Write(Frame(shift, tick, lane), ref input); break;
