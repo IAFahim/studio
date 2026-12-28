@@ -187,7 +187,9 @@ namespace Py.Timeline
                 !Finite(body.Size) || !Finite(CenterOfMass) || !Finite(DragOffset) || !Finite(DownforceOffset) ||
                 LinearDamping < 0 || AngularDamping < 0 || !float.IsFinite(LinearDamping) || !float.IsFinite(AngularDamping))
                 throw new ArgumentException("Py: use a positive chassis mass and size, finite offsets and nonnegative damping.");
-            if (Substeps < 1 || Substeps > 48 || !AutomaticTransmission || !EngineStartsOnThrottle ||
+            if (!AutomaticTransmission || !EngineStartsOnThrottle)
+                throw new ArgumentException("Py: enable Automatic Transmission and Engine Starts On Throttle for the four Timeline controls.");
+            if (Substeps < 1 || Substeps > 48 ||
                 (uint)EngineSpeedSource > 2 || EngineMaxAngularVelocity <= 0 || EngineIdleAngularVelocity < 0 ||
                 EngineIdleAngularVelocity > EngineMaxAngularVelocity || EngineInertia <= 0 || FinalDriveRatio <= 0 ||
                 EngineMaxTorque < 0 || MaxBrakeTorque < 0 || SteerSpeed < 0 || SteerSensitivityReferenceSpeed <= 0 ||
@@ -197,7 +199,10 @@ namespace Py.Timeline
                 !float.IsFinite(ShiftDownAngularVelocity) || !float.IsFinite(SteerSpeed) || !float.IsFinite(SteerSensitivityLowSpeed) ||
                 !float.IsFinite(SteerSensitivityHighSpeed) || !float.IsFinite(SteerSensitivityReferenceSpeed) || !float.IsFinite(MaxBrakeTorque) ||
                 !float.IsFinite(SpeedLimit) || !float.IsFinite(DragCoefficient) || !float.IsFinite(DownforceCoefficient))
-                throw new ArgumentException("Py: enable automatic gears and throttle start. Check engine, steering and braking settings and use 1 to 48 substeps.");
+                throw new ArgumentException("Py: check engine, steering and braking settings and use 1 to 48 substeps.");
+            if (SteerSpeed < 0 || SteerSensitivityLowSpeed < 0 || SteerSensitivityHighSpeed < 0 ||
+                SpeedLimit < 0 || DragCoefficient < 0 || DownforceCoefficient < 0)
+                throw new ArgumentException("Py: use nonnegative steering, drag, speed limit and downforce values.");
             Check(TorqueCurve, "nonnegative torque samples", 0);
             Check(ForwardGears, "positive forward ratios", 1);
             Check(ReverseGears, "negative reverse ratios", -1);
@@ -207,6 +212,9 @@ namespace Py.Timeline
             {
                 if (Wheels[i] == null) throw new ArgumentException($"Py: assign wheel {i}.");
                 Wheels[i].Build(i, Wheels.Length);
+                int partner = Wheels[i].AxlePair;
+                if (partner >= 0 && (Wheels[partner] == null || Wheels[partner].AxlePair != i))
+                    throw new ArgumentException($"Py: pair wheels {i} and {partner} in both directions, or choose -1 for an unpaired wheel.");
             }
         }
 

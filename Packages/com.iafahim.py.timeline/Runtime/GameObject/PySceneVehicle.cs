@@ -44,6 +44,8 @@ namespace Py.Timeline
 #endif
             var size = VehiclePresets.CarSize;
             target.Role = PhysicsRole.Dynamic;
+            target.Platformer = false;
+            target.Presets = Array.Empty<PhysicsPreset>();
             target.Size = new Vector3(size.x, size.y, size.z);
             target.Mass = VehiclePresets.CarMass;
             Settings = PhysicsVehicle.Car();

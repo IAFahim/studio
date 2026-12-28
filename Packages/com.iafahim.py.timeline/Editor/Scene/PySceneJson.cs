@@ -11,6 +11,39 @@ using static Py.Timeline.PhysicsRecording;
 
 namespace Py.Timeline
 {
+    [CustomEditor(typeof(PySceneVehicle))]
+    internal sealed class SceneVehicleInspector : UnityEditor.Editor
+    {
+        public override void OnInspectorGUI()
+        {
+            var vehicle = (PySceneVehicle)target;
+            var body = vehicle.GetComponent<PySceneBody>();
+            using (new EditorGUI.DisabledScope(body == null || body.Scene != null))
+            {
+                if (GUILayout.Button("Apply Py car preset to vehicle and body")) vehicle.ApplyCarPreset();
+                DrawDefaultInspector();
+            }
+            if (body == null || !body.isActiveAndEnabled || !vehicle.isActiveAndEnabled)
+            {
+                EditorGUILayout.HelpBox("Enable both Scene Body and Scene Vehicle before binding the four driving tracks.", MessageType.Warning);
+                return;
+            }
+            try
+            {
+                body.Describe();
+            }
+            catch (ArgumentException problem)
+            {
+                EditorGUILayout.HelpBox(problem.Message, MessageType.Error);
+                return;
+            }
+            if (body.Scene == null || !body.Scene.Running) return;
+            EditorGUILayout.LabelField("Forward speed (m/s)", vehicle.ForwardSpeed.ToString("F2"));
+            EditorGUILayout.LabelField("Steering", vehicle.Steering.ToString("F2"));
+            EditorGUILayout.LabelField("Gear", vehicle.Gear.ToString());
+        }
+    }
+
     public static class PySceneJson
     {
         public const string FileName = "py.scene.json";

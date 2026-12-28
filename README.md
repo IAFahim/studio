@@ -756,6 +756,15 @@ The Tl project clock advances the world once per logical tick after all tracks h
 
 To change just one target, stop playback and drag another **Scene Body** from the same world onto that track. Add the binding if the Inspector offers it. To disconnect a track, mute or remove it before rebuilding the graph. Disabling, deleting or moving a body to a different world ends the current run. Stop and bind again after repairing the hierarchy. A second director can use its own world or wait for the first to release this one.
 
+#### Drive a car from four Timeline tracks
+
+1. Make an empty child under **Scene World** and call it **Kart**. Add **Py > Timeline > Scene Vehicle**. Unity adds **Scene Body** if needed. Click **Apply Py car preset to vehicle and body**. This writes the car’s mass, full box size, rear drive and suspension settings, clears the body’s presets and switches off Platformer. It also sets **Role** to **Dynamic**.
+2. Put Kart at **(0, 0.8, 0)** above a wide **Static** box with its top at Y = 0. Keep Kart at scale 1. It drives along local +Z. The four ray wheels need a solid Py surface underneath. Keep the chassis box throughout playback and leave **Presets** empty.
+3. Add **Physics/Acceleration**, **Steering**, **Brake** and **Handbrake** tracks. Drag Kart into each target field and click the binding button in each track’s Inspector. Put **Throttle** at **1** from 0.2 to 2 seconds. Try **Turn** at **0.3** from 0.8 to 1.2 seconds, **Handbrake** at **Pressure 1** from 2 to 2.2 and **Brake** at **Pressure 0.7** from 2.3 to 3.
+4. Scrub or play with **Tl Director**. Inspect **Scene Vehicle** to see speed, steering and gear. Give a second car a different target and enough space. Each input returns to zero in a gap and the chassis can keep rolling.
+
+**Throttle** and both pressures run from 0 to 1. **Turn** runs from −1 to 1. The clip curve multiplies the authored value. For a longer skid, change the Handbrake clip’s duration. For a different car, adjust torque, gear ratios, damping, wheel grip or brake shares on **Scene Vehicle**. Use local metres for suspension mounts, radians for steering angles and zero-based indices for wheel pairs. Keep the engine set to start on throttle and the gearbox on automatic. The names of bindings follow each clip, including **PyAccelerationBinding** for Acceleration. Stop before retuning and bind again after disabling or removing the component.
+
 #### Play the Platformer tracks
 
 1. Stop playback and select **Runner** in the sample. On its **Scene Body**, keep **Role** set to **Character** and enable **Platformer**. Set **Crouch Height** between **Size X** and **Size Y**. Leave it off on **Partner** to run both controllers in one world.
@@ -834,6 +843,7 @@ Bind each body track to a GameObject with an enabled **Scene Body** under the sa
 | Scene Body role | Clips |
 |---|---|
 | Character | Movement, Jump and Shape |
+| Dynamic with Scene Vehicle | Acceleration, Brake, Steering and Handbrake |
 | Character with Platformer enabled | Movement, Jump, Shape, Dash, Roll, Interact, Toggle Flight, Hold Jump, Crouch and Look |
 | Dynamic | Force, Torque, Impulse, Angular impulse, Velocity change, Collision, Gravity, Damping, Collider, Shape, Surface and Layers |
 | Static | Collider, Shape, Surface and Layers |
@@ -890,13 +900,13 @@ This works on ordinary GameObjects without a SubScene or Entities. The exporter 
 <details>
 <summary><b>What the JSON contains and how to check every tick against Unity</b></summary>
 
-The export action is `com.iafahim.py.timeline.scene`. Version 1 of `py.scene.json` records the tick rate, duration in ticks, ordered bodies and tracks, world poses, roles, dimensions, masses and each body’s preset rows and filter masks. A dot (`.`) means the world root. Give siblings distinct names without slashes. A world with Scene Joints writes version 2. Each joint stores its path, both body paths, the pivot’s world pose and the **Slider** setting. Version 3 adds Platformer settings on each opted-in character and can include joints. The reader accepts all three versions.
+The export action is `com.iafahim.py.timeline.scene`. Version 1 of `py.scene.json` records the tick rate, duration in ticks, ordered bodies and tracks, world poses, roles, dimensions, masses and each body’s preset rows and filter masks. A dot (`.`) means the world root. Give siblings distinct names without slashes. A world with Scene Joints writes version 2. Each joint stores its path, both body paths, the pivot’s world pose and the **Slider** setting. Version 3 adds Platformer settings on each opted-in character and can include joints. Version 4 stores the vehicle chassis, engine and steering settings, torque samples, gear ratios and wheel rows. The reader accepts all four versions.
 
 Clips include the first tick and exclude the end tick. The file stores 16 samples per curve. One-shot events last one tick. Keep the original order when two tracks affect the same collider channel.
 
 Choose trusted local exports. The [reader](Packages/com.iafahim.py.timeline/Editor/Scene/PhysicsRecording.cs) uses the same clip evaluator and `PhysicsPlayback` as the Unity session. Call `PhysicsRecording.Read(json).Replay((tick, world) => ...)` to inspect each step. Copy any pose you need before the callback returns.
 
-For a comparison with the Unity run, give the Edit Mode test `PySceneJsonTests.BoundSlotsLayersAndPulsesReplayEveryPoseIncludingTheEmptyTail` the argument `-pySceneProof` followed by an empty folder. Run the command above with that folder’s JSON file and append the path to its `py.scene.digests` file. The check reports the first different tick. The digests are optional test data. Give `PySceneJsonTests.JointPathsAndPivotsReplayTheAuthoredMotor` the same argument to write `joint/py.scene.json` and `joint/py.scene.digests` under that folder. Pass both joint paths to the same replay command. Run `PySceneJsonTests.PlatformerInspectorAndRecordingReplayAllSevenClipsOnOneBoundCharacter` to write `platformer/py.scene.json` and `platformer/py.scene.digests` for 74 ticks at 37 Hz. Each run needs fresh output files.
+For a comparison with the Unity run, give the Edit Mode test `PySceneJsonTests.BoundSlotsLayersAndPulsesReplayEveryPoseIncludingTheEmptyTail` the argument `-pySceneProof` followed by an empty folder. Run the command above with that folder’s JSON file and append the path to its `py.scene.digests` file. The check reports the first different tick. The digests are optional test data. Give `PySceneJsonTests.JointPathsAndPivotsReplayTheAuthoredMotor` the same argument to write `joint/py.scene.json` and `joint/py.scene.digests` under that folder. Pass both joint paths to the same replay command. Run `PySceneJsonTests.PlatformerInspectorAndRecordingReplayAllSevenClipsOnOneBoundCharacter` to write `platformer/py.scene.json` and `platformer/py.scene.digests` for 74 ticks at 37 Hz. Run `PySceneJsonTests.VehicleInspectorAndRecordingReplayFourVehicleControlsOnTheBoundChassis` to export `vehicle/py.scene.json` and `vehicle/py.scene.digests` for 74 ticks at 37 Hz. Each run needs fresh output files.
 
 </details>
 
