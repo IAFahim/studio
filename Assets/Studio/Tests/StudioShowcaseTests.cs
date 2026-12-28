@@ -4,6 +4,9 @@ using System.IO;
 using System.Linq;
 using Bond.Influence.Playground;
 using NUnit.Framework;
+using Gi.Entities;
+using Tl.Pack.Influence;
+using Tl.Unity;
 using TlUi;
 using Unity.Entities;
 using UnityEditor.SceneManagement;
@@ -25,6 +28,74 @@ namespace Studio.Showcase.Tests
         public IEnumerator EveryLibraryRunsTogether()
         {
             yield return PlayTheShowcase(6f, null);
+        }
+
+        [UnityTest]
+        public IEnumerator TheLeaderPullsWithHealthAndReturnsToTheClipWhenDisconnected()
+        {
+            Assert.That(File.Exists(ScenePath), Is.True, "Run Studio > Build Showcase first.");
+            yield return PlayTheShowcase(0f, CheckPull);
+        }
+
+        static IEnumerator CheckPull(TlUiPanel panel)
+        {
+            var showcase = Object.FindAnyObjectByType<StudioShowcase>();
+            var session = showcase.Session;
+            var manager = World.DefaultGameObjectInjectionWorld.EntityManager;
+            using var actors = manager.CreateEntityQuery(ComponentType.ReadOnly<Emission>(), ComponentType.ReadOnly<TimelineParamRow>());
+            using var publishers = manager.CreateEntityQuery(ComponentType.ReadOnly<TimelineParams>());
+            Assert.That(showcase.LeaderPull, Is.Not.Null);
+            StringAssert.Contains("self.Health", showcase.LeaderPull.Timelines.text);
+            var until = Time.realtimeSinceStartup + 45f;
+            while ((actors.IsEmpty || showcase.Shown.LeaderTick < 250 || showcase.Shown.LeaderTick > 1650 ||
+                session.Health(0) < 50 || session.Health(0) > 90) && Time.realtimeSinceStartup < until)
+                yield return null;
+            Assert.That(actors.CalculateEntityCount(), Is.EqualTo(1));
+            var leader = actors.GetSingletonEntity();
+            Assert.That(manager.GetComponentData<TimelineParamRow>(leader).Value, Is.EqualTo(session.Units[0].Slot));
+            session.Driver.Paused = true;
+            showcase.SecondsBetweenCommands = 10000f;
+            Time.timeScale = 1f;
+            session.Step();
+            var start = session.Health(0);
+            var initial = Mathf.RoundToInt(start * 0.16f);
+            yield return CheckGain(initial);
+            session.Say("hit", 0, 20, 0, Bond.Unity.SvLego.BondSvLegoSession.Designer, 10000);
+            session.Step();
+            Assert.That(session.Health(0), Is.EqualTo(start - 20));
+            yield return CheckGain(Mathf.RoundToInt((start - 20) * 0.16f));
+            Assert.That(session.GoBack(1), Is.True);
+            Assert.That(session.Health(0), Is.EqualTo(start));
+            yield return CheckGain(initial);
+            showcase.enabled = false;
+            Assert.That(publishers.IsEmpty, Is.True);
+            Assert.That(manager.HasComponent<TimelineParamRow>(leader), Is.False);
+            yield return CheckGain(16);
+            showcase.enabled = true;
+            yield return CheckGain(initial);
+            Assert.That(actors.GetSingletonEntity(), Is.EqualTo(leader));
+            Assert.That(publishers.CalculateEntityCount(), Is.EqualTo(1));
+            var sources = showcase.LeaderPull;
+            showcase.LeaderPull = null;
+            yield return CheckGain(16);
+            Assert.That(actors.IsEmpty, Is.True);
+            Assert.That(publishers.IsEmpty, Is.True);
+            showcase.LeaderPull = sources;
+            yield return CheckGain(initial);
+
+            IEnumerator CheckGain(int expected)
+            {
+                var deadline = Time.realtimeSinceStartup + 3f;
+                do
+                {
+                    yield return null;
+                    if (manager.GetComponentData<Emission>(leader).AuraGain == expected &&
+                        manager.GetComponentData<GiEmitter>(leader).Gain == expected) break;
+                }
+                while (Time.realtimeSinceStartup < deadline);
+                Assert.That(manager.GetComponentData<Emission>(leader).AuraGain, Is.EqualTo(expected), "Timeline Aura output");
+                Assert.That((int)manager.GetComponentData<GiEmitter>(leader).Gain, Is.EqualTo(expected), "Bond forwarded the authored gain to Gi");
+            }
         }
 
         [UnityTest]

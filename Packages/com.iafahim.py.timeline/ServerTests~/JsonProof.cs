@@ -86,6 +86,7 @@ static class JsonProof
             Reject(directory, json.Replace("Launch", "Missing"), "Missing");
             Reject(directory, json.Replace("\"tickRate\": 60", "\"tickRate\": 30"), "tick");
             Reject(directory, json.Replace("\"mass\": 2", "\"mass\": -1"), "Ball");
+            CharacterShapes(directory);
         }
         finally
         {
@@ -178,6 +179,273 @@ static class JsonProof
         {
             Console.WriteLine("Rejected: " + error.Message);
         }
+    }
+
+    static void CharacterShapes(string directory)
+    {
+        var slide = new TypedTimeline { Name = "Launch", Duration = 8 };
+        Fixture.Add<ShapeTrack, ShapeClip>(slide, 0, 4, new() { Preset = 1 });
+        File.WriteAllText(Path.Combine(directory, "Launch.json"), TimelineJson.Export(slide));
+        var barrier = new TypedTimeline { Name = "Delayed", Duration = 12 };
+        Fixture.Add<PlatformMoveTrack, PlatformMoveClip>(barrier, 1, 8, new() { FromOffset = new float3(0, -4, 0), ToOffset = new float3(0, -4, 0) });
+        File.WriteAllText(Path.Combine(directory, "Delayed.json"), TimelineJson.Export(barrier));
+        var lift = new TypedTimeline { Name = "Lift", Duration = 32 };
+        Fixture.Add<PlatformMoveTrack, PlatformMoveClip>(lift, 2, 24, new() { ToOffset = new float3(0, 0.46f, 0), Hold = true });
+        File.WriteAllText(Path.Combine(directory, "Lift.json"), TimelineJson.Export(lift));
+        var missing = new TypedTimeline { Name = "MissingSlot", Duration = 8 };
+        Fixture.Add<ShapeTrack, ShapeClip>(missing, 0, 4, new() { Preset = 2 });
+        File.WriteAllText(Path.Combine(directory, "MissingSlot.json"), TimelineJson.Export(missing));
+        File.WriteAllText(Path.Combine(directory, "tl.project.json"), TlJson.ExportProject(["Launch.json", "Delayed.json", "Lift.json", "MissingSlot.json"], [], 60));
+        var library = Library(directory);
+        var document = JsonNode.Parse(Example)!.AsObject();
+        document["version"] = 7;
+        var actors = document["actors"]!.AsArray();
+        var runner = actors[0]!.AsObject();
+        runner["mode"] = 3;
+        runner["character"] = JsonNode.Parse("""
+            {
+                "belongsTo": 1, "collidesWith": 4294967295, "groupIndex": 0, "gravity": [0,0,0],
+                "radius": 0.4, "height": 2, "evaluateGrounding": false,
+                "snapToGround": false, "groundSnappingDistance": 0, "enhancedGroundPrecision": false,
+                "maxGroundedSlopeDotProduct": 0, "detectMovementCollisions": true, "decollideFromOverlaps": true,
+                "projectVelocityOnInitialOverlaps": false, "maxContinuousCollisionsIterations": 4, "maxOverlapDecollisionIterations": 4,
+                "discardMovementWhenExceedMaxIterations": false, "killVelocityWhenExceedMaxIterations": false, "detectObstructionsForParentBodyMovement": false,
+                "simulateDynamicBody": false, "mass": 1, "rotationSharpness": 0,
+                "groundMaxSpeed": 0, "groundedMovementSharpness": 0, "airAcceleration": 0,
+                "airMaxSpeed": 0, "airDrag": 0, "jumpSpeed": 0,
+                "preventAirAccelerationAgainstUngroundedHits": false, "rotateWithParent": false, "stepHandling": false,
+                "maxStepHeight": 0, "extraStepChecksDistance": 0, "characterWidthForStepGroundingCheck": 0,
+                "preventGroundingWhenMovingTowardsNoGrounding": false, "hasMaxDownwardSlopeChangeAngle": false, "maxDownwardSlopeChangeAngle": 0,
+                "constrainVelocityToGroundPlane": false, "hasProfile": false,
+                "capsules": [{"radius":0.5,"height":1}]
+            }
+            """);
+        var other = runner.DeepClone();
+        other["key"] = "Neighbor";
+        other["initial"]!["position"]![0] = 4;
+        other["character"]!["capsules"]![0]!["radius"] = 0.25f;
+        actors.Add(other);
+        BoundMovement(directory, document.DeepClone());
+        var bytes = PyRigJson.Build(library, document.ToJsonString());
+        var json = PyRigJson.Export(library, bytes, ["Ball", "Neighbor"], []);
+        if (!bytes.AsSpan().SequenceEqual(PyRigJson.Build(library, json))) throw new Exception("Capsule round trip failed.");
+        var invalid = document.DeepClone();
+        invalid["actors"]![1]!["character"]!["capsules"]![0]!["height"] = 0.1f;
+        try
+        {
+            using var rejected = new PhysicsRig(library, PyRigJson.Build(library, invalid.ToJsonString()));
+            throw new Exception("A shorter capsule than its diameter must fail.");
+        }
+        catch (InvalidDataException error) when (error.Message.Contains("Neighbor"))
+        {
+            Console.WriteLine("Rejected: " + error.Message);
+        }
+        void RejectJson(JsonNode input, string expected)
+        {
+            try
+            {
+                PyRigJson.Build(library, input.ToJsonString());
+                throw new Exception("Expected rejection mentioning " + expected);
+            }
+            catch (InvalidDataException error) when (error.Message.Contains(expected))
+            {
+                Console.WriteLine("Rejected: " + error.Message);
+            }
+        }
+
+        var malformed = document.DeepClone();
+        var first = malformed["actors"]![0]!["character"]!;
+        first["capsules"] = null;
+        RejectJson(malformed, "Ball");
+        first["capsules"] = JsonNode.Parse("[{}]");
+        RejectJson(malformed, "Ball");
+        var wrongSlot = document.DeepClone();
+        wrongSlot["actors"]![1]!["starts"]![0]!["timeline"] = "MissingSlot";
+        wrongSlot["actors"]![1]!["slots"]![0]!["timeline"] = "MissingSlot";
+        try
+        {
+            using var missingRig = new PhysicsRig(library, PyRigJson.Build(library, wrongSlot.ToJsonString()));
+            missingRig.Step();
+            throw new Exception("Missing character slot 2 silently selected the original capsule.");
+        }
+        catch (InvalidDataException error) when (error.Message.Contains("Neighbor") && error.Message.Contains("2"))
+        {
+            Console.WriteLine("Rejected: " + error.Message);
+        }
+
+        var legacy = document.DeepClone();
+        legacy["version"] = 6;
+        RejectJson(legacy, "version 7");
+        legacy["actors"]![0]!["character"]!.AsObject().Remove("capsules");
+        legacy["actors"]![1]!["character"]!.AsObject().Remove("capsules");
+        ulong? baseline = null;
+        foreach (int version in new[] { 5, 6, 7 })
+        {
+            legacy["version"] = version;
+            var plain = PyRigJson.Build(library, legacy.ToJsonString());
+            if (!plain.AsSpan().SequenceEqual(PyRigJson.Build(library, PyRigJson.Export(library, plain, ["Ball", "Neighbor"], []))))
+                throw new Exception($"Version {version} did not preserve a character without presets.");
+            using var plainRig = new PhysicsRig(library, plain);
+            int stand = plainRig.Body(0).Shape;
+            plainRig.Step();
+            baseline ??= plainRig.StateDigest();
+            if (baseline != plainRig.StateDigest()) throw new Exception($"Character state changed with format {version}.");
+            if (plainRig.Body(0).Shape != stand) throw new Exception("A character without presets changed shape.");
+        }
+
+        using var rig = new PhysicsRig(library, bytes);
+        using var before = rig.Capture();
+        int original = rig.Body(0).Shape;
+        int neighbor = rig.Body(1).Shape;
+        rig.Step();
+        if (rig.Body(0).Shape == original || rig.Body(1).Shape == neighbor || rig.Body(0).Shape == rig.Body(1).Shape)
+            throw new Exception("Shape 1 must resolve independently for each character.");
+        using var image = rig.Capture();
+        ulong inside = rig.StateDigest();
+        for (int i = 0; i < 6; i++) rig.Step();
+        if (rig.Body(0).Shape != original || rig.Body(1).Shape != neighbor) throw new Exception("Character shape did not reset.");
+        ulong after = rig.StateDigest();
+        rig.Restore(image);
+        if (rig.StateDigest() != inside) throw new Exception("Active shape lost on restore.");
+        for (int i = 0; i < 6; i++) rig.Step();
+        if (rig.StateDigest() != after) throw new Exception("Character replay diverged.");
+        void Replay()
+        {
+            rig.Restore(image);
+            for (int i = 0; i < 6; i++) rig.Step();
+        }
+        Replay();
+        var memory = Benchmark.Allocations(Replay);
+        if (memory.Managed != 0 || memory.Native != 0 || rig.StateDigest() != after)
+            throw new Exception($"Character replay allocated {memory} or changed the final digest.");
+
+        rig.Restore(before);
+        rig.Step();
+        if (rig.StateDigest() != inside) throw new Exception("Shape selection differs after rewinding before the first clip.");
+        var roof = JsonNode.Parse(Example)!["actors"]![0]!.DeepClone();
+        roof["key"] = "Bar";
+        roof["mode"] = 2;
+        roof["starts"]![0]!["timeline"] = "Delayed";
+        roof["slots"]![0]!["timeline"] = "Delayed";
+        roof["authored"]!["position"]![1] = 7.75f;
+        roof["initial"]!["position"]![1] = 7.75f;
+        roof["collider"]!["size"] = JsonNode.Parse("[1,0.5,1]");
+        actors.Insert(0, roof);
+        using var tunnel = new PhysicsRig(library, PyRigJson.Build(library, document.ToJsonString()));
+        int standing = tunnel.Body(1).Shape;
+        int clear = tunnel.Body(2).Shape;
+        tunnel.Step();
+        int low = tunnel.Body(1).Shape;
+        if (standing == low) throw new Exception("Slide did not start.");
+        for (int i = 0; i < 5; i++) tunnel.Step();
+        if (tunnel.Body(1).Shape != low || tunnel.Body(2).Shape != clear)
+            throw new Exception("Only the character under the bar must wait to stand.");
+        using var blocked = tunnel.Capture();
+        for (int i = 0; i < 6; i++) tunnel.Step();
+        if (tunnel.Body(1).Shape != standing) throw new Exception("Blocked exit was not retried.");
+        ulong outside = tunnel.StateDigest();
+        tunnel.Restore(blocked);
+        for (int i = 0; i < 6; i++) tunnel.Step();
+        if (outside != tunnel.StateDigest()) throw new Exception("Blocked exit replay diverged.");
+        tunnel.Restore(blocked);
+        tunnel.Step([new RigInput(1, StartSlot: 1)]);
+        for (int i = 0; i < 3; i++) tunnel.Step();
+        if (tunnel.Body(1).Shape != low) throw new Exception("The pending exit replaced a newer slide.");
+        tunnel.Step();
+        if (tunnel.Body(1).Shape != standing) throw new Exception("The replacement slide outlived its clip.");
+
+        roof["starts"]![0]!["timeline"] = "Lift";
+        roof["slots"]![0]!["timeline"] = "Lift";
+        roof["authored"]!["position"]![1] = 1.49f;
+        roof["initial"]!["position"]![1] = 1.49f;
+        roof["collider"]!["size"] = JsonNode.Parse("[6,0.5,6]");
+        var control = runner["character"]!;
+        control["gravity"]![1] = -10;
+        control["evaluateGrounding"] = true;
+        control["snapToGround"] = true;
+        control["groundSnappingDistance"] = 0.2f;
+        control["maxGroundedSlopeDotProduct"] = 0.7f;
+        var elevated = document.DeepClone();
+        var floor = elevated["actors"]![0]!;
+        floor["starts"]!.AsArray().Clear();
+        floor["initial"]!["position"]![1] = 127.5f;
+        floor["authored"]!["position"]![1] = 127.5f;
+        floor["collider"]!["size"] = JsonNode.Parse("[6,0.5,6]");
+        elevated["actors"]![1]!["initial"]!["position"]![1] = 128;
+        using (var grounded = new PhysicsRig(library, PyRigJson.Build(library, elevated.ToJsonString())))
+        {
+            int full = grounded.Body(1).Shape;
+            grounded.Step();
+            if (grounded.Body(1).Shape == full) throw new Exception("Changing width on a high floor was blocked.");
+            for (int i = 0; i < 4; i++) grounded.Step();
+            if (!grounded.GetCharacter(1).IsGrounded || grounded.Body(1).Shape != full)
+                throw new Exception("The character must stand on the high floor.");
+        }
+
+        using var ride = new PhysicsRig(library, PyRigJson.Build(library, document.ToJsonString()));
+        int tall = ride.Body(1).Shape;
+        for (int i = 0; i < 4; i++) ride.Step();
+        if (ride.GetCharacter(1).Parent != 0 || ride.Body(1).Shape == tall)
+            throw new Exception("The sliding character must be grounded on the lift.");
+        using var rising = ride.Capture();
+        float y = ride.Body(1).Pose.pos.y;
+        ride.Step();
+        if (ride.Body(1).Shape != tall || ride.Body(1).Pose.pos.y <= y)
+            throw new Exception("The rider must stand on the first clear tick while the lift rises.");
+        ulong grown = ride.StateDigest();
+        ride.Restore(rising);
+        ride.Step();
+        if (ride.StateDigest() != grown) throw new Exception("Rising exit replay diverged.");
+        Console.WriteLine($"Two character capsule lists, restore and replay {after:X16}.");
+    }
+
+    static void BoundMovement(string directory, JsonNode scene)
+    {
+        string[] names = ["Walk__tl_actor10", "Walk__tl_actor01", "Gate"];
+        var gate = new TypedTimeline { Name = names[2], Duration = 90 };
+        Fixture.Add<PlatformMoveTrack, PlatformMoveClip>(gate, 40, 50, new() { ToOffset = new float3(0, 7, 0), Hold = true });
+        File.WriteAllText(Path.Combine(directory, "Gate.json"), TimelineJson.Export(gate));
+        var actors = scene["actors"]!.AsArray();
+        for (int i = 0; i < 2; i++)
+        {
+            var walk = new TypedTimeline { Name = names[i], Duration = 90 };
+            Fixture.Add<MovementTrack, MovementClip>(walk, 0, 89, new() { Right = i == 0 ? 1 : -1 });
+            File.WriteAllText(Path.Combine(directory, names[i] + ".json"), TimelineJson.Export(walk));
+            var actor = actors[i]!;
+            actor["starts"]![0]!["timeline"] = names[i];
+            actor["slots"]![0]!["timeline"] = names[i];
+            actor["character"]!["airAcceleration"] = 24;
+            actor["character"]!["airMaxSpeed"] = 6;
+            actor["initial"]!["position"]![2] = i * 4;
+        }
+        var wall = JsonNode.Parse(Example)!["actors"]![0]!.DeepClone();
+        wall["key"] = "Gate";
+        wall["mode"] = 2;
+        wall["starts"]![0]!["timeline"] = names[2];
+        wall["slots"]![0]!["timeline"] = names[2];
+        wall["initial"]!["position"]![0] = 2;
+        wall["authored"]!["position"]![0] = 2;
+        wall["collider"]!["size"] = JsonNode.Parse("[0.5,4,2]");
+        actors.Insert(0, wall);
+        File.WriteAllText(Path.Combine(directory, "tl.project.json"), TlJson.ExportProject(names.Select(name => name + ".json").ToArray(), [], 60));
+        var library = Library(directory);
+        var bytes = PyRigJson.Build(library, scene.ToJsonString());
+        using var rig = new PhysicsRig(library, bytes);
+        for (int i = 0; i < 38; i++) rig.Step();
+        float blocked = rig.Body(1).Pose.pos.x;
+        float neighbor = rig.Body(2).Pose.pos.x;
+        if (Math.Abs(blocked - (2f - 0.5f - 0.4f - 0.01f)) > 0.001f || neighbor >= 2f)
+            throw new Exception($"Movement must stop at the wall while its neighbor walks left. X={blocked}, {neighbor}.");
+        using var checkpoint = rig.Capture();
+        for (int i = 0; i < 46; i++) rig.Step();
+        float released = rig.Body(1).Pose.pos.x;
+        if (rig.Body(0).Pose.pos.y - 4 <= rig.Body(1).Pose.pos.y + 2 || released <= 2.5f || rig.Body(2).Pose.pos.x >= neighbor)
+            throw new Exception($"Both characters must keep walking when the gate opens. Gate Y={rig.Body(0).Pose.pos.y}, X={released}, neighbor X={rig.Body(2).Pose.pos.x}.");
+        ulong expected = rig.StateDigest();
+        rig.Restore(checkpoint);
+        for (int i = 0; i < 46; i++) rig.Step();
+        if (rig.StateDigest() != expected) throw new Exception("Movement through the gate diverged after restore.");
+        Console.WriteLine($"Two Movement targets, blocked at {blocked:R}, released at {released:R}, replay {expected:X16}.");
     }
 
     const string Example = """

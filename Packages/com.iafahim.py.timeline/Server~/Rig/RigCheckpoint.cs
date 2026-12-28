@@ -11,6 +11,7 @@ public sealed partial class PhysicsRig
         readonly PhysicsRig owner;
         internal readonly PlaybackImage Playback = new();
         internal readonly BodyCommands[] Commands;
+        internal readonly int[] Capsules;
         internal readonly Joint[] Joints;
         internal readonly long[] SentAt;
         internal readonly PlatformMotionState[] Platforms;
@@ -35,6 +36,7 @@ public sealed partial class PhysicsRig
         {
             this.owner = owner;
             int n = owner.data.PlayerCount;
+            Capsules = owner.characters?.Selected.Length > 0 ? new int[owner.characters.Selected.Length] : [];
             Commands = new BodyCommands[owner.data.OptionOrder.Length];
             Joints = new Joint[owner.JointCount];
             int cues = 0;
@@ -96,6 +98,7 @@ public sealed partial class PhysicsRig
         kinds.Column<JointTimelineState>().CopyTo(snapshot.Controls);
         snapshot.World.Resize(world.SnapshotSize);
         world.Capture(snapshot.World.Ptr);
+        characters?.Selected.CopyTo(snapshot.Capsules, 0);
         characters?.Save(world, ref snapshot.Characters);
         if (vehicles != null) snapshot.Vehicles!.Save(vehicles);
         for (int i = 0; i < snapshot.Commands.Length; i++) snapshot.Commands[i] = data.Actors[data.OptionOrder[i]].Commands;
@@ -124,6 +127,7 @@ public sealed partial class PhysicsRig
         snapshot.Abilities.AsSpan().CopyTo(kinds.Column<AbilityState>());
         snapshot.Controls.AsSpan().CopyTo(kinds.Column<JointTimelineState>());
         world.Restore(snapshot.World.Ptr);
+        if (characters != null) snapshot.Capsules.CopyTo(characters.Selected, 0);
         characters?.Restore(world, snapshot.Characters);
         if (vehicles != null) snapshot.Vehicles!.Restore(vehicles);
         for (int i = 0; i < snapshot.Commands.Length; i++) data.Actors[data.OptionOrder[i]].Commands = snapshot.Commands[i];

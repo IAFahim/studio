@@ -2,7 +2,7 @@
   "name": "Py.Timeline.GameObject.Tests",
   "rootNamespace": "Py.Timeline.Tests",
   "references": [
-    "Py", "Py.Timeline", "Py.Timeline.GameObject", "Tl.Core",
+    "Py", "Py.Vehicles", "Py.Timeline", "Py.Timeline.GameObject", "Tl.Core",
     "Tl.Unity", "Tl.Unity.Tracks", "Unity.Timeline", "UnityEngine.TestRunner"
   ],
   "overrideReferences": true,

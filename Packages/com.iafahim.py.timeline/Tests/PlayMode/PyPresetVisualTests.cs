@@ -1,3 +1,4 @@
+#if PY_TIMELINE_GRAPHICS
 using NUnit.Framework;
 using Unity.Entities;
 using Unity.Rendering;
@@ -47,3 +48,4 @@ namespace Py.Timeline
         }
     }
 }
+#endif

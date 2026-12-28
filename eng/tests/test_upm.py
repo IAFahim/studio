@@ -323,6 +323,37 @@ class ConsumerTests(unittest.TestCase):
                 self.assertEqual(upm.exact(upm.PY_CHARACTER_TESTS), suites[1][3])
                 self.assertEqual(15, len(suites[1][3]["names"]))
 
+    def test_py_body_revisions_before_presets_keep_twenty_cases(self):
+        self.pins.update(tl="a" * 40)
+        for revision in upm.PY_BEFORE_PRESETS - upm.PY_CHARACTER_ONLY:
+            with self.subTest(studio=revision), patch.object(self, "root", self.root / revision):
+                self.pins.update(studio=revision)
+                _, _, suites = self.project("py-tl-pure")
+                self.assertEqual(upm.exact(upm.PY_CHARACTER_TESTS + upm.PY_BODY_TESTS), suites[1][3])
+                self.assertEqual(20, len(suites[1][3]["names"]))
+
+    def test_scene_world_pins_require_their_exact_play_cases(self):
+        self.pins.update(tl="ff26e6f89f879415d17ca84bdc33b991b2818621")
+        for revision, count in [
+            ("b6948568c318272d7694d15e7f3e363b07b64e20", 23),
+            ("4749121deacc7ad7e72e269960751f85c2f0c8e3", 25),
+            ("135879158988a1afe12a804f5d2ba3fdf22687ff", 27),
+            ("791ce81cb9f232fa0a511d5a1fc60d327e28201d", 29),
+            ("c8504d4cd3d3f18e1be84020a1fa66dc0d2212b6", 31),
+        ]:
+            with self.subTest(studio=revision), patch.object(self, "root", self.root / revision):
+                self.pins.update(studio=revision)
+                project, _, suites = self.project("py-tl-pure")
+                contract = suites[1][3]
+                self.assertEqual("exact", contract["mode"])
+                self.assertEqual(count, len(contract["names"]))
+                xml = project / "extra.xml"
+                rows = "".join(f'<test-case name={quoteattr(name)} fullname={quoteattr(name)} result="Passed"/>'
+                               for name in [*contract["names"], "Unexpected"])
+                xml.write_text(f'<test-run result="Passed">{rows}</test-run>', encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "Unexpected"):
+                    upm.results(xml, contract)
+
     def test_pure_py_has_the_full_menu_and_play_contract_without_entities(self):
         self.pins.update(tl="a" * 40, studio="e" * 40)
         project, data, suites = self.project("py-tl-pure")
@@ -341,7 +372,10 @@ class ConsumerTests(unittest.TestCase):
         self.assertIn("EntitiesIsNotLoaded", suites[0][3]["names"])
         self.assertIn("Py.Timeline.MovementClip", suites[0][3]["names"])
         self.assertIn("Py.Timeline.JumpClip", suites[0][3]["names"])
-        self.assertEqual(20, len(suites[1][3]["names"]))
+        self.assertEqual(31, len(suites[1][3]["names"]))
+        self.assertIn("SharingTracksUsesEachSceneBodysOwnShapeSlotsAndRetriesBlockedStanding", suites[1][3]["names"])
+        self.assertIn("BoxChannelsSelectLocalSlotsAndRestoreOnEmptyTicks", suites[1][3]["names"])
+        self.assertIn("SceneBodyRowsRoundTripSizeResponseAndBothLayerMasks", suites[1][3]["names"])
         for hz in (37, 50, 60, 120):
             self.assertIn(f"AuthoredBodiesMatchManualLoadsPulsesOptionsAndPlatformChannels({hz})", suites[1][3]["names"])
         self.assertIn("WrongRolesAndMissingPresetTablesFailBeforeTheFirstStep", suites[1][3]["names"])
@@ -503,6 +537,27 @@ class ConsumerTests(unittest.TestCase):
                 self.assertNotIn("AppDomain.CurrentDomain.GetAssemblies", source)
                 self.assertIn("CurrentAssemblies.GetLoadedAssemblies()", source)
                 self.assertIn("assembly.GetTypes()", source)
+
+    def test_menu_probes_match_studio_editor_compilation_api_boundary(self):
+        studio = upm.read(upm.ROOT / "Assets/Studio/Editor/Tests/Studio.Editor.Tests.asmdef")
+        for case, folder in [("tl", "Menus"), ("tl-pure", "PureMenus")]:
+            with self.subTest(case=case):
+                project, _, _ = self.project(case, tl=upm.TL_CURRENT)
+                probes = project / "Assets" / folder
+                assembly = upm.read(probes / (folder + ".asmdef"))
+                defines = assembly["versionDefines"]
+                self.assertEqual(studio["versionDefines"], [item for item in defines if item["name"] == "Unity"])
+                packs = ["HAS_MOTION", "HAS_INVENTORY"] if folder == "Menus" else []
+                self.assertEqual(packs, [item["define"] for item in defines if item["name"] != "Unity"])
+                source = (probes / "MenuInventory.cs").read_text(encoding="utf-8")
+                guarded = source.split("#if STUDIO_COMPILATION_PROJECTS")[1]
+                modern, legacy = guarded.split("#else")
+                legacy, shared = legacy.split("#endif")
+                self.assertIn("CompilationPipeline.GetProjects(ProjectTarget.Editor)", modern)
+                self.assertIn("project.sourceFileRelativePaths", modern)
+                self.assertIn("CompilationPipeline.GetAssemblies(AssembliesType.Editor)", legacy)
+                self.assertIn("assembly.sourceFiles", legacy)
+                self.assertIn('Contains("/Tests/")', shared)
 
     def test_menu_inventory_and_negative_control(self):
         for case, count in [("sa-tl", 8), ("inp-tl", 1), ("bond-tl", 3), ("py-tl", 32),

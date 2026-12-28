@@ -31,8 +31,8 @@
   "includePlatforms": [
     "Editor"
   ],
-  "defineConstraints": ["PY_TIMELINE_ENTITIES"],
   "versionDefines": [
-    { "name": "com.unity.entities", "expression": "", "define": "PY_TIMELINE_ENTITIES" }
-  ]
+    { "name": "com.unity.entities", "expression": "1.0.0", "define": "PY_TIMELINE_ENTITIES" }
+  ],
+  "defineConstraints": ["PY_TIMELINE_ENTITIES"]
 }

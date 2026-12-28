@@ -12,8 +12,9 @@
     "Unity.Entities.Graphics"
   ],
   "autoReferenced": true,
-  "defineConstraints": [ "PY_TIMELINE_GRAPHICS" ],
+  "defineConstraints": ["PY_TIMELINE_ENTITIES", "PY_TIMELINE_GRAPHICS"],
   "versionDefines": [
+    { "name": "com.unity.entities", "expression": "1.0.0", "define": "PY_TIMELINE_ENTITIES" },
     { "name": "com.unity.entities.graphics", "expression": "6.7.0", "define": "PY_TIMELINE_GRAPHICS" }
   ]
 }

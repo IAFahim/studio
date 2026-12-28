@@ -1,6 +1,6 @@
 {
   "name": "Py.Timeline.GameObject",
   "rootNamespace": "Py.Timeline",
-  "references": ["Py", "Py.Timeline", "Tl.Core", "Tl.Unity", "Tl.Unity.Tracks", "Unity.Timeline"],
+  "references": ["Py", "Py.Vehicles", "Py.Timeline", "Tl.Core", "Tl.Unity", "Tl.Unity.Tracks", "Unity.Timeline"],
   "autoReferenced": true
 }

@@ -64,9 +64,7 @@
       "source": "embedded",
       "dependencies": {
         "com.iafahim.py": "0.1.0-alpha.1",
-        "com.tl.unity": "0.3.0-preview.2",
-        "com.unity.entities": "7.0.0",
-        "com.unity.entities.graphics": "7.0.0"
+        "com.tl.unity": "0.4.0-preview.1"
       }
     },
     "com.iafahim.studio.editor": {
@@ -149,9 +147,16 @@
       "depth": 0,
       "source": "local",
       "dependencies": {
-        "com.sa.unity": "0.4.0",
-        "com.sa.motion.unity": "0.1.4",
-        "com.tl.unity": "0.3.0-preview.2"
+        "com.tl.unity": "0.4.0-preview.1"
+      }
+    },
+    "com.sa.unity.tl.animator": {
+      "version": "file:../libs/sa/packages/com.sa.unity.tl.animator",
+      "depth": 0,
+      "source": "local",
+      "dependencies": {
+        "com.sa.unity.tl": "0.1.3",
+        "com.tl.unity": "0.4.0-preview.1"
       }
     },
     "com.sv.columns": {

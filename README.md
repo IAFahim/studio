@@ -25,7 +25,7 @@ This page is all of Studio's documentation. Start at the top if you're new, or j
 - [Something not working?](#something-not-working)
 - [Change a demo](#change-a-demo)
 - [Build your own scene](#build-your-own-scene)
-  - [Walk and jump on ordinary GameObjects](#walk-and-jump-on-ordinary-gameobjects), [replay physics tracks from a script](#replay-authored-physics-tracks-from-a-script)
+  - [Play two characters from Timeline](#play-two-characters-from-timeline), [walk and jump from a script](#walk-and-jump-on-ordinary-gameobjects), [replay physics tracks from a script](#replay-authored-physics-tracks-from-a-script), [export a Scene World](#send-this-scene-world-to-a-net-program)
   - [A physics scene](#build-a-physics-scene), [a crowd that runs away](#make-a-crowd-run-away), [four smaller things](#four-smaller-things-to-build)
 - [Use the libraries without Unity](#use-the-libraries-without-unity)
   - [Export a demo's settings as JSON](#export-a-demos-settings-as-json), [a guard that blocks two hits](#a-guard-that-blocks-two-hits), [a physics scene on a server](#run-a-physics-scene-on-a-server)
@@ -110,6 +110,12 @@ These are all of them. A blue name opens that demo's own page. If you want to ch
 ![The Studio Showcase: a panel of live numbers on the left, and a crowd following a leader over coloured tiles on the right](docs/images/showcase-field.png)
 
 This one opens first and runs by itself, so you can just watch. The Leader walks in a square and warms up the floor, and 600 followers feel that heat and crowd around. On the left, one unit takes hits until its health is low, and then it heals. Five libraries are working together here: tl, grid-influence, bond, sv and tl.unity.ui.
+
+**Watch Health change the crowd.** Choose **Studio > Build Showcase** in a fresh Studio checkout. For an older generated scene, save your edits and choose **Studio > Rebuild Showcase...**. Press Play and compare Health on the left with the strength of the Leader’s pull. The first unit in the Lego cast drives the orange Leader. At 100 health the pull reaches 16. At 20 health it reaches 3. The original Timeline envelope still fades it in and out.
+
+To edit the link, open **Assets/Showcase/Leader Pull.playable**, select **Pull** on **Pull the crowd** and look at **Gain**. Choose **Chain…** to pick another source. For a different scale, open **Assets/Showcase/leader-pull.json**, change the multiplier beside `self.Health`, save, select **Leader Health** and click **Compile Timeline sources**. Clear **Leader Pull** on the **Showcase** object to try the baked value of 16. Reassign **Leader Health** to reconnect it. The generated copies in **Assets/Showcase** keep your edits when you rebuild.
+
+In an existing scene, select the **Showcase** component and assign your own **Leader Timeline** and **Leader Pull** assets. Use a unique Timeline for one Leader with a Gi emitter and a Pull clip. Leave the other timelines on their own assets. The source uses the cast’s first live unit, so keep that unit first in the Lego world settings.
 
 ### Five physics scenes
 
@@ -200,6 +206,10 @@ You don't have to press Play for these. Click **Build and open** on the card and
 </table>
 
 ### Character animation
+
+**Animate a character already in your scene.** Give a GameObject a **Playable Director** and create a Timeline. In Timeline choose **+ > SA > Play Clip** for normal playback or **SA > Scrub Clip** to move between two poses. Drag the GameObject with the Animator onto the track, add a Tl clip and drop a non-legacy AnimationClip from the Project window onto **Clip**. For Scrub, use layer 0, Override and Weight 1. Set the start phase to 1 and end phase to 0 to reverse the movement.
+
+Select the director and choose **Tools > SA > Bind Tl Animator Clips**. Save the scene. Run that command again after changing a clip or its target. Drag the playhead both ways, then stop to restore the pose. To show the model during only part of the move, add **Object > Visible**, bind it to the same actor and place a clip where the meshes should show. The Animator keeps moving while hidden. The [scene Animator guide](libs/sa/packages/com.sa.unity.tl.animator/README.md) explains the limits and how to use this setup in another project.
 
 <table>
 <tr>
@@ -731,6 +741,39 @@ If you can't type in the text box, look for a message about a missing model, and
 
 You can copy a demo and change it, or start with one of these.
 
+### Play two characters from Timeline
+
+Choose **Studio > py > Create Manual Character Sample**. You get two characters, a floor and a wall under **Py Characters**. The **Scene World** on that parent owns the simulation. This example uses ordinary GameObjects and works without Entities or Entities Graphics. If you already tried the script below, remove **WalkPair** first.
+
+1. Create a child of **Py Characters**. Add a **Playable Director** and a **Tl Director** to it. Turn off **Play On Awake** while you set up the tracks.
+2. Open Timeline on the director. Create a Timeline asset and set its length to a fixed four seconds. Leave the last two seconds empty.
+3. Add a **Physics/Movement** track. Drag **Runner** into its target field. Select the track and click **Add PyMovementBinding to Runner** in the Inspector. You can undo this step. Add a clip from 0 to 2 seconds and set **Right** to **1**.
+4. Make a second **Physics/Movement** track for **Partner**. Add its binding from the track Inspector and set **Right** to **−0.1** for the same two seconds.
+5. Target **Runner** with a **Physics/Jump** track. Add **PyJumpBinding** from the Inspector. Start the clip at 0.2 seconds. The jump fires once even if the clip spans several ticks.
+6. Drag the playhead forward and back. Runner stops at the wall while Partner walks the other way. Enable **Play On Awake** and enter Play Mode to watch it at normal speed. Pause holds the current pose. Stop returns both characters to their starting poses.
+
+The Tl project clock advances the world once per logical tick after all tracks have submitted their inputs. Physics continues through gaps. Seeking backward starts the simulation again and replays the inputs up to that tick. For scripts using **Manual** update mode, call `Evaluate()` after setting the time.
+
+To change just one target, stop playback and drag another **Scene Body** from the same world onto that track. Add the binding if the Inspector offers it. To disconnect a track, mute or remove it before rebuilding the graph. Disabling, deleting or moving a body to a different world ends the current run. Stop and bind again after repairing the hierarchy. A second director can use its own world or wait for the first to release this one.
+
+#### Drive a car from four Timeline tracks
+
+1. Make an empty child under **Scene World** and call it **Kart**. Add **Py > Timeline > Scene Vehicle**. Unity adds **Scene Body** if needed. Click **Apply Py car preset to vehicle and body**. This writes the car’s mass, full box size, rear drive and suspension settings, clears the body’s presets and switches off Platformer. It also sets **Role** to **Dynamic**.
+2. Put Kart at **(0, 0.8, 0)** above a wide **Static** box with its top at Y = 0. Keep Kart at scale 1. It drives along local +Z. The four ray wheels need a solid Py surface underneath. Keep the chassis box throughout playback and leave **Presets** empty.
+3. Add **Physics/Acceleration**, **Steering**, **Brake** and **Handbrake** tracks. Drag Kart into each target field and click the binding button in each track’s Inspector. Put **Throttle** at **1** from 0.2 to 2 seconds. Try **Turn** at **0.3** from 0.8 to 1.2 seconds, **Handbrake** at **Pressure 1** from 2 to 2.2 and **Brake** at **Pressure 0.7** from 2.3 to 3.
+4. Scrub or play with **Tl Director**. Inspect **Scene Vehicle** to see speed, steering and gear. Give a second car a different target and enough space. Each input returns to zero in a gap and the chassis can keep rolling.
+
+**Throttle** and both pressures run from 0 to 1. **Turn** runs from −1 to 1. The clip curve multiplies the authored value. For a longer skid, change the Handbrake clip’s duration. For a different car, adjust torque, gear ratios, damping, wheel grip or brake shares on **Scene Vehicle**. Use local metres for suspension mounts, radians for steering angles and zero-based indices for wheel pairs. Keep the engine set to start on throttle and the gearbox on automatic. The names of bindings follow each clip, including **PyAccelerationBinding** for Acceleration. Stop before retuning and bind again after disabling or removing the component.
+
+#### Play the Platformer tracks
+
+1. Stop playback and select **Runner** in the sample. On its **Scene Body**, keep **Role** set to **Character** and enable **Platformer**. Set **Crouch Height** between **Size X** and **Size Y**. Leave it off on **Partner** to run both controllers in one world.
+2. Add **Physics/Platformer/Look** and **Crouch** tracks targeting **Runner**. On each track click the Inspector button to add its binding. Set **Right** to **1** on Look and play Crouch while grounded. The controller turns towards the look direction and uses its shorter capsule while crouching. A **Shape** preset takes precedence over that capsule until slot 0 restores the current stance.
+3. Add **Dash** to move quickly at **Dash Speed** in metres per second or **Roll** to roll on the ground. Start **Hold Jump** on the ground and extend it into the ascent. **Toggle Flight** switches between normal movement and flight. In flight, **Hold Jump** ascends and **Crouch** descends.
+4. For **Interact**, enable **Use Anchor** and set **Anchor** to a fixed point in world metres, for example three metres above Runner’s starting position. Start Interact in the air with the anchor overhead and within Py’s rope range. Py decides whether the character catches it.
+
+Dash, Roll, Interact and Toggle Flight fire on the first tick. Hold Jump, Crouch and Look last for the whole clip. The scene samples one fixed rope point per character when playback starts. It uses Py’s default Platformer rules with Scene World gravity. Moving rope anchors, jump pads, water and local gravity volumes require the full environment in a separate host. Stop and reopen playback after changing the profile.
+
 ### Walk and jump on ordinary GameObjects
 
 **Studio > py > Create Manual Character Sample** makes a floor, a wall and two characters. It uses the Py character controller and collision world. You can use this sample without installing Entities. Each **Scene Body** defines its own shape in world metres. For a character, put the origin at the feet, set **Size X** to the diameter and **Size Y** to the height. Boxes use their centre and full size. Keep the **Scene World** still and give each body its own child under it.
@@ -776,7 +819,7 @@ public sealed class WalkPair : MonoBehaviour
 
 Your script owns the clock. Choose the number of ticks per second when you call `StartManual`. Submit one combined input per actor, then call `Step()` once for the whole world, including ticks with no commands. Each step clears the inputs. Pause by skipping steps. Call `Rewind()` and replay your inputs from tick zero to seek. Disposing the session restores the starting poses. Disabling, removing or reparenting a bound body also releases the world. An invalid target ends the session and returns false. Enable the bodies and start a fresh session to pick up new settings or a replacement.
 
-A world accepts one owner at a time. Keep this example on its own clock. Timeline director playback on ordinary GameObjects still needs a binding for the physics tracks. The SubScene workflow below uses Entities.
+A world accepts one owner at a time. Stop the script before you switch to [Timeline playback](#play-two-characters-from-timeline) or export the scene. The SubScene workflow below uses Entities.
 
 ### Replay authored physics tracks from a script
 
@@ -795,21 +838,43 @@ using (var run = new Py.Timeline.CharacterTimeline(world, director, 60))
 
 Here `world` is the **Scene World** and `director` is the **Playable Director** holding the track bindings. Keep the session open while displaying the poses. Tick zero includes the first step. Seeking to the same tick holds the pose. Moving backwards restores the starting state and replays every input, including jumps and empty ticks. Each seek leaves the director's time and play state alone. Disposing restores the starting poses.
 
-Bind each track to a GameObject with an enabled **Scene Body** under the same **Scene World**. The existing `CharacterTimeline` reader accepts these **Physics** clips:
+Bind each body track to a GameObject with an enabled **Scene Body** under the same **Scene World**. The existing `CharacterTimeline` reader accepts these **Physics** clips:
 
 | Scene Body role | Clips |
 |---|---|
-| Character | Movement and Jump |
-| Dynamic | Force, Torque, Impulse, Angular impulse, Velocity change, Collision, Gravity and Damping |
-| Kinematic | Move and Rotate |
+| Character | Movement, Jump and Shape |
+| Dynamic with Scene Vehicle | Acceleration, Brake, Steering and Handbrake |
+| Character with Platformer enabled | Movement, Jump, Shape, Dash, Roll, Interact, Toggle Flight, Hold Jump, Crouch and Look |
+| Dynamic | Force, Torque, Impulse, Angular impulse, Velocity change, Collision, Gravity, Damping, Collider, Shape, Surface and Layers |
+| Static | Collider, Shape, Surface and Layers |
+| Kinematic | Move, Rotate, Collider, Shape, Surface and Layers |
 
 Impulse, Angular impulse, Velocity change and Jump fire once at the first tick of a clip. Force and Torque act throughout their clips. Collision, Gravity and Damping return to the body's starting settings after their clips. Move and Rotate act relative to the starting pose. Use **Hold** on either channel to leave it at the final value.
 
 For example, bind a Force track and an Impulse track to one Dynamic box. Give the force a duration of one second and start the impulse halfway through. The reader submits both inputs on that tick and takes one physics step for the whole world. A Kinematic platform can move and rotate at the same time on two tracks.
 
-Keep one track per input per body, with literal values and separate windows. Static bodies can provide floors and walls. Clips that need presets, joints, a vehicle or a platformer controller need a different host. The reader rejects unsupported clips, wrong roles, duplicate inputs and missing targets before it takes ownership. The next seek releases the world and returns false if you change a binding, mute its track or change the body's role. Reopen the session after editing the asset or targets.
+Keep one track per input per body, with literal values and separate windows. Static bodies can provide floors and walls. Vehicle and platformer controller clips need another host. The reader rejects unsupported clips, wrong roles, duplicate inputs and missing targets before it takes ownership. The next seek releases the world and returns false if you change a binding, mute its track or change the body's role. Reopen the session after editing the asset or targets.
 
-The caller supplies the clock. The **Tl Director** Play button and Timeline preview do not step this reader.
+#### Drive a hinge or a slider
+
+1. Under **Scene World**, make a static **Scene Body** for the pin and a dynamic **Scene Body** for the weight. Place the weight two metres below the pin.
+2. Add **Py > Timeline > Scene Joint** on a separate child at the pin. Drag the pin into **Body A** and the weight into **Body B**. Point the red X axis along the hinge. Turn on **Slider** to slide along X instead.
+3. Add a **Physics/Joint/Motor** track and bind it to the joint’s GameObject. Add the binding offered by the track Inspector. Set **Speed** to 90 and **Max Effort** to 120. Play or scrub with **Tl Director**.
+4. To steer to an angle, put a **Servo** clip after the motor and set **Target**, **Stiffness**, **Damping** and **Max Effort**. Hinge values use degrees and slider values use metres. Speed uses those units per second. Use **Limits** to restrict travel or **Enabled** to disconnect the bodies.
+
+**Hold** keeps a channel active after its clip ends. **Reset** clears held channels at its first tick. Stop before changing the pivot or endpoints. Each joint needs two distinct box bodies in one world, including at least one dynamic body. Give each joint its own track targets.
+
+#### Fit a character under a low ceiling
+
+On the runner’s **Scene Body**, expand **Presets**. Add one element, set **Size** to **1, 1, 1** and bind a **Physics/Shape** track to the runner. Set the clip’s **Preset** to **1**. A character reads X as diameter and Y as full height in metres. Its feet stay at the same origin. Use a positive diameter and at least that much height. Movement and Jump still work while the shape changes.
+
+Slot **0** means the original. Slot **1** means the first row on the bound body. Two runners can share a Timeline asset and have different rows on their own GameObjects. When the clip ends the character tries to stand up. If a ceiling blocks it, Py keeps the smaller capsule and tries again each tick until there is room. This host uses the basic character controller. Crouch rules for the platformer controller belong to the SubScene setup.
+
+For a box, **Size** gives the three full dimensions in metres. **Surface** controls friction, bounce and collision response. **Layers** holds the Py collision filter. **Collider** changes all three together. **Shape**, **Surface** and **Layers** change one part each. When clips target the same part, the last track in output order wins. The next empty tick restores the original settings. Collider changes affect physics only. Child artwork keeps its original size.
+
+Set up the rows before opening playback. Each session captures its own copy. You can also pass the same `PhysicsPreset[]` on `PhysicsActor.Presets` to a .NET `PhysicsPlayback`. To copy a single row, use `JsonUtility.ToJson(row)` and `JsonUtility.FromJson<Py.Timeline.PhysicsPreset>(json)`.
+
+In this script, you control the clock. Keep automatic playback off while the script owns the session.
 
 To check the same physics inputs in .NET 10, run this from the Studio folder after fetching the libraries:
 
@@ -818,6 +883,32 @@ dotnet run --project Packages/com.iafahim.py.timeline/ServerTests~ -c Release --
 ```
 
 The [playback check](Packages/com.iafahim.py.timeline/ServerTests~/PlaybackProof.cs) compares each step after rewind at 37, 50, 60 and 120 Hz. It checks the character, moving platform and box through the shared physics code. The Unity tests also check how the tracks bind to objects.
+
+#### Send this Scene World to a .NET program
+
+1. Stop playback. Put a **Playable Director** under the **Scene World** and bind its physics tracks to the Scene Bodies. Give each body and joint a unique path under the world. Bind joint tracks to their Scene Joints. Two directors can share an asset and bind it to different objects.
+2. Select the **Scene World** if it has one director. If it has several, select the director you want on its own child GameObject.
+3. Choose **Studio > py > Export Scene World JSON...** or **Py Scene World** in Studio’s JSON window. Save to a fresh folder outside Assets. The exporter uses the Tl project tick rate.
+4. In the Studio folder, run the .NET 10 example below. Replace the path with the file you just saved. The program replays every tick twice and compares the results.
+
+```sh
+dotnet run --project Packages/com.iafahim.py.timeline/ServerTests~ -c Release -- --scene-json "/path/to/py.scene.json"
+```
+
+This works on ordinary GameObjects without a SubScene or Entities. The exporter records which body or joint each track drives. Export again after you change targets or presets.
+
+<details>
+<summary><b>What the JSON contains and how to check every tick against Unity</b></summary>
+
+The export action is `com.iafahim.py.timeline.scene`. Version 1 of `py.scene.json` records the tick rate, duration in ticks, ordered bodies and tracks, world poses, roles, dimensions, masses and each body’s preset rows and filter masks. A dot (`.`) means the world root. Give siblings distinct names without slashes. A world with Scene Joints writes version 2. Each joint stores its path, both body paths, the pivot’s world pose and the **Slider** setting. Version 3 adds Platformer settings on each opted-in character and can include joints. Version 4 stores the vehicle chassis, engine and steering settings, torque samples, gear ratios and wheel rows. The reader accepts all four versions.
+
+Clips include the first tick and exclude the end tick. The file stores 16 samples per curve. One-shot events last one tick. Keep the original order when two tracks affect the same collider channel.
+
+Choose trusted local exports. The [reader](Packages/com.iafahim.py.timeline/Editor/Scene/PhysicsRecording.cs) uses the same clip evaluator and `PhysicsPlayback` as the Unity session. Call `PhysicsRecording.Read(json).Replay((tick, world) => ...)` to inspect each step. Copy any pose you need before the callback returns.
+
+For a comparison with the Unity run, give the Edit Mode test `PySceneJsonTests.BoundSlotsLayersAndPulsesReplayEveryPoseIncludingTheEmptyTail` the argument `-pySceneProof` followed by an empty folder. Run the command above with that folder’s JSON file and append the path to its `py.scene.digests` file. The check reports the first different tick. The digests are optional test data. Give `PySceneJsonTests.JointPathsAndPivotsReplayTheAuthoredMotor` the same argument to write `joint/py.scene.json` and `joint/py.scene.digests` under that folder. Pass both joint paths to the same replay command. Run `PySceneJsonTests.PlatformerInspectorAndRecordingReplayAllSevenClipsOnOneBoundCharacter` to write `platformer/py.scene.json` and `platformer/py.scene.digests` for 74 ticks at 37 Hz. Run `PySceneJsonTests.VehicleInspectorAndRecordingReplayFourVehicleControlsOnTheBoundChassis` to export `vehicle/py.scene.json` and `vehicle/py.scene.digests` for 74 ticks at 37 Hz. Each run needs fresh output files.
+
+</details>
 
 ### Build a physics scene
 
@@ -839,13 +930,19 @@ Put everything that takes part under one **Py Timeline Scene** object, and don't
 | Anything that collides | Collider, shape, surface, layers, collision response |
 | A joint | Switch on or off, motor, servo, limits, reset |
 | A car | Acceleration, steering, brake, handbrake |
-| A character | Movement and jump |
+| A character | Movement, jump and capsule shape |
 | A platformer hero | Look, hold jump, interact, crouch, dash, roll, fly |
 
 </details>
 
 <details>
 <summary><b>Change an object's shape halfway, like Finn</b></summary>
+
+For a **Character**, open **Physics Blocks** and choose the character as **Target**. Choose **Add Character Presets** and drag Character assets into the list on that object. Only their radius and height in metres affect the capsule. Keep the height at least twice the radius. Two characters can share a timeline and use different lists.
+
+Choose **Physics > Shape**. Preset **0** uses the character’s own capsule. The first item is **1**. Drag the playhead across both ends of the clip with **Show Shapes** on. The capsule stays at the character’s feet. A shape clip controls the capsule while crouch still controls movement. When the clip ends, the character tries to return to the current stance. A change that would put the capsule inside a wall or ceiling waits until there’s room. The server reads the same list from **character.capsules** in version 7 of the exported rig.
+
+For a **Body**, follow these steps.
 
 1. On a **Shape** clip, choose **New preset…**. Copy the original, set the new size and save it. The first slot is always the original shape.
 2. Put the clip where the change should happen, and drag the playhead over both ends to check it.

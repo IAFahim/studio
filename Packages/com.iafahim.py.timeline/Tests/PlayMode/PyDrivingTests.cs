@@ -119,6 +119,142 @@ namespace Py.Timeline
         }
 
         [Test]
+        public unsafe void CharacterShapeUsesOnlyLiveReceiversAndReusesCookedCapsules()
+        {
+            var world = PyWorld.Create(16, 1);
+            var asset = ScriptableObject.CreateInstance<PyCharacterAsset>();
+            try
+            {
+                using var ecs = new EcsWorld("Character shape");
+                var entities = ecs.EntityManager;
+                entities.AddComponentData(entities.CreateEntity(), world);
+                var runner = Runner(entities, asset);
+                var neighbor = Runner(entities, asset);
+                entities.SetComponentData(neighbor, LocalTransform.FromPosition(new float3(5, 0, 0)));
+                entities.AddComponentData(runner, default(BodyOptions));
+                entities.AddComponentData(runner, new PyCharacterCapsuleRequest { Shape = -1, Applied = -1 });
+                entities.AddBuffer<PyCharacterPreset>(runner).Add(new PyCharacterPreset { Radius = 0.375f, Height = 1 });
+                var systems = new[]
+                {
+                    ecs.CreateSystem<PyBodySpawnSystem>(),
+                    ecs.CreateSystem<PyTimelineSystem>(),
+                    ecs.CreateSystem<PyCharacterSystem>(),
+                    ecs.CreateSystem<PyStepSystem>()
+                };
+                int tick = 0;
+                void Step()
+                {
+                    ecs.SetTime(new global::Unity.Core.TimeData(++tick / 60d, 1f / 60f));
+                    foreach (var system in systems) system.Update(ecs.Unmanaged);
+                    entities.CompleteAllTrackedJobs();
+                }
+                void Pick(int slot)
+                {
+                    entities.SetComponentData(runner, new BodyOptions
+                    {
+                        Value = ShapeTrack.Evaluate(FrameOf(new ShapeClip { Preset = slot }))
+                    });
+                    Step();
+                }
+                int Shape(Entity entity) => world.Value->Bodies[entities.GetComponentData<PyBody>(entity).Id].Shape;
+                Pick(1);
+                int initialSlide = Shape(runner);
+                Assert.AreEqual(initialSlide, entities.GetComponentData<PyCharacterCapsuleRequest>(runner).Applied);
+                Step();
+                int original = Shape(runner);
+                int independent = Shape(neighbor);
+                Assert.IsFalse(entities.HasBuffer<PyCharacterPreset>(neighbor));
+                Pick(1);
+                int slide = Shape(runner);
+                Assert.AreNotEqual(original, slide);
+                Assert.AreEqual(initialSlide, slide);
+                int count = world.Value->Shapes.Shapes.Length;
+                for (int i = 0; i < 32; i++)
+                {
+                    Step();
+                    Assert.AreEqual(original, Shape(runner));
+                    Pick(1);
+                    Assert.AreEqual(slide, Shape(runner));
+                    Assert.AreEqual(independent, Shape(neighbor));
+                }
+                Assert.AreEqual(count, world.Value->Shapes.Shapes.Length);
+                var presets = entities.GetBuffer<PyCharacterPreset>(runner);
+                presets.Add(new PyCharacterPreset { Radius = 0.3f, Height = 1.25f });
+                Pick(2);
+                var appended = entities.GetBuffer<PyCharacterPreset>(runner, true)[1];
+                Assert.IsTrue(appended.Prepared);
+                Assert.AreEqual(appended.Shape, Shape(runner));
+                appended.Height = 1.5f;
+                presets = entities.GetBuffer<PyCharacterPreset>(runner);
+                presets[1] = appended;
+                Pick(2);
+                Assert.AreNotEqual(appended.Shape, Shape(runner));
+                var edited = world.Value->Shapes.Shapes.Ptr[Shape(runner)];
+                Assert.AreEqual(1.5f, edited.B.y + edited.Radius, 0.00001f);
+                Pick(1);
+                Assert.AreEqual(slide, Shape(runner));
+                entities.RemoveComponent<BodyOptions>(runner);
+                Step();
+                Assert.AreEqual(original, Shape(runner));
+                Assert.AreEqual(-1, entities.GetComponentData<PyCharacterCapsuleRequest>(runner).Shape);
+                entities.AddComponentData(runner, default(BodyOptions));
+                Pick(2);
+                entities.GetBuffer<PyCharacterPreset>(runner).RemoveAt(1);
+                Pick(2);
+                Assert.AreEqual(original, Shape(runner));
+                Pick(1);
+                entities.SetEnabled(runner, false);
+                entities.GetBuffer<PyCharacterPreset>(runner).Add(new PyCharacterPreset { Radius = 0.25f, Height = 1.125f });
+                Step();
+                Assert.AreEqual(-1, entities.GetComponentData<PyCharacterCapsuleRequest>(runner).Shape);
+                Assert.IsFalse(entities.GetBuffer<PyCharacterPreset>(runner, true)[1].Prepared);
+                entities.SetEnabled(runner, true);
+                Pick(2);
+                var respawned = entities.GetBuffer<PyCharacterPreset>(runner, true)[1];
+                Assert.IsTrue(respawned.Prepared);
+                Assert.AreEqual(respawned.Shape, Shape(runner));
+                Assert.AreEqual(0.25f, world.Value->Shapes.Shapes.Ptr[Shape(runner)].Radius);
+                Step();
+                Step();
+                Assert.AreEqual(original, Shape(runner));
+                Pick(1);
+                entities.GetBuffer<PyCharacterPreset>(runner).Clear();
+                Step();
+                Assert.AreEqual(original, Shape(runner));
+                entities.RemoveComponent<PyCharacterPreset>(runner);
+                Step();
+                Assert.AreEqual(original, Shape(runner));
+                Assert.AreEqual(-1, entities.GetComponentData<PyCharacterCapsuleRequest>(runner).Shape);
+                entities.AddBuffer<PyCharacterPreset>(runner).Add(new PyCharacterPreset { Radius = 0.375f, Height = 1 });
+                Pick(1);
+                Assert.AreEqual(slide, Shape(runner));
+                Step();
+                Assert.AreEqual(original, Shape(runner));
+                entities.GetBuffer<PyCharacterPreset>(runner).Clear();
+                entities.AddComponentData(neighbor, default(BodyOptions));
+                entities.AddComponentData(neighbor, new PyCharacterCapsuleRequest { Shape = -1, Applied = -1 });
+                entities.AddBuffer<PyCharacterPreset>(neighbor);
+                var early = entities.GetComponentData<PyBody>(runner).Id < entities.GetComponentData<PyBody>(neighbor).Id
+                    ? runner : neighbor;
+                var late = early == runner ? neighbor : runner;
+                entities.GetBuffer<PyCharacterPreset>(late).Add(new PyCharacterPreset { Radius = 0.28f, Height = 1.4f });
+                entities.GetBuffer<PyCharacterPreset>(early).Add(new PyCharacterPreset { Radius = 0.26f, Height = 1.4f });
+                entities.AddComponentData(early, default(PyCharacterShapeBinding));
+                Step();
+                Assert.Less(entities.GetBuffer<PyCharacterPreset>(early, true)[0].Shape,
+                    entities.GetBuffer<PyCharacterPreset>(late, true)[0].Shape);
+                entities.DestroyEntity(runner);
+                Step();
+                Assert.AreEqual(independent, Shape(neighbor));
+            }
+            finally
+            {
+                world.Dispose();
+                Object.DestroyImmediate(asset);
+            }
+        }
+
+        [Test]
         public void GroundedCarAndRunnerUseTheRealFixedStepControllers()
         {
             long live = PyMemory.Live;

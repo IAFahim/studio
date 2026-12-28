@@ -134,6 +134,12 @@ PY_CHARACTER_ONLY = {
     "2140dccd3d4c678d3d32c4e6605cdc78789118ae",
     "38f5e4508bbabb6cd6d4717f1643b4d703a1ab87",
 }
+PY_BEFORE_PRESETS = PY_CHARACTER_ONLY | {
+    "85ea52e94c0c0051dfbeea496b98c836bf379482",
+    "753c7f77c65e9b86248111f50f4ac33a6785e700",
+    "d500c255a135c48cb17d6e3af8a79649b3229187",
+    "9bbc36bd11df29b371d0b061d4c2bf35f6580e01",
+}
 PY_CHARACTER_TESTS = [
     "ACharacterLandsAndASecondActorDoesNotReceiveTheJump",
     "AFailedBindAndDisplacedOwnerCannotDriveAReplacement",
@@ -155,6 +161,56 @@ PY_BODY_TESTS = [
     *(f"AuthoredBodiesMatchManualLoadsPulsesOptionsAndPlatformChannels({hz})" for hz in (37, 50, 60, 120)),
     "WrongRolesAndMissingPresetTablesFailBeforeTheFirstStep",
 ]
+PY_PRESET_TESTS = [
+    "SharingTracksUsesEachSceneBodysOwnShapeSlotsAndRetriesBlockedStanding",
+    "BoxChannelsSelectLocalSlotsAndRestoreOnEmptyTicks",
+    "SceneBodyRowsRoundTripSizeResponseAndBothLayerMasks",
+]
+PY_SCENE_TESTS = [
+    (
+        "DirectorOwnershipRejectsASecondWriterAndRetiresInvalidActorsBeforeAnyNewSession",
+        "DirectorPlaybackAndSeeksMatchTheCharacterSolverThroughAWallAndSilentTail",
+    ),
+    (
+        "JointEndpointsMustBeDistinctAndRewiringRetiresOnlyTheActiveSession",
+        "JointDirectorDrivesTwoIndependentTargetsAndReplaysHeldChannelsBeforeRebinding",
+    ),
+    (
+        "PlatformerRequiresAnOptedInCharacterAndInteractRequiresAnAnchor",
+        "PlatformerDirectorAndManualReplayAgreeAcrossRewindsMixedActorsAndSilentTicks",
+    ),
+    (
+        "VehicleControlsRejectOrdinaryBoxesAndInvalidWheelSettings",
+        "VehicleDirectorTargetsTwoCarsAndReplaysAfterInputGapsBackwardSeeksAndDisable",
+    ),
+]
+PY_SCENE_GROUPS = {
+    "b6948568c318272d7694d15e7f3e363b07b64e20": 0,
+    "20faf637283e2cf3dee1712da5d5e219beca561b": 0,
+    "8ca96cb15427b3d470ae2430816712d5f58fec47": 0,
+    "9f47e57bdab8fd0718cfe13a5efab220c380714d": 0,
+    "3284bc45445f2bd07e82b1819ef532569e93b890": 0,
+    "4a958caa2db66180cca9e5b47a0983a01e2ca047": 0,
+    "b19f111c404573a1d2d83d6021e60c7efaaa40f5": 0,
+    "6cb57b3528533de0427dec4e3741e95cf58190fb": 0,
+    "3fdda402d711ca857e357c444785b935745e730c": 1,
+    "4749121deacc7ad7e72e269960751f85c2f0c8e3": 1,
+    "6b551e6c64dba55f84e39d8998b16b195a1012fa": 1,
+    "7d5cb5a7ff440da1adb6f4b66649ee1b163a24c6": 1,
+    "ab419af1a0dbdd6e9c02a5e4df5d7543f3008657": 1,
+    "216c35f123ea72b1f11b3f896b8e39009f3ac9da": 1,
+    "5c59efee5c138c761dc1c7c9fb39ec4d1b3d35b7": 2,
+    "135879158988a1afe12a804f5d2ba3fdf22687ff": 2,
+    "17f653af24176d10da3509d69e73b25e85e487d1": 2,
+    "b79ef9112859386c5b0942a90096e8b5d69c9b5c": 2,
+    "2bd7f6d6e6bc6d11d1f68aad8db0136d188f3337": 2,
+    "bd2fd147924edf7de5363873f5fc4c7c368d260f": 3,
+    "791ce81cb9f232fa0a511d5a1fc60d327e28201d": 3,
+    "5e667326b9a047ccbe221f4830eaf66ca6a76b08": 3,
+    "dacdc27f9fe3ebef90916d650c6772fae851c72b": 3,
+    "cfef7d9289494c33d2f878268677941a8efe486f": 3,
+    "107f24bd90c8d3fc08584cca97d716d1755b189e": 3,
+}
 ANIMATION_TESTS = [
     "PlayClipDeliversTheSelectedAssetToTheCharacterRequestOnce",
     "NativeGenerationTracksKeepTheirSourcesAndCharacterInTheBridgePlan",
@@ -427,13 +483,18 @@ def kinds_expected(urls, visible=False):
 def assembly(project, name, references, editor, *sources):
     folder = project / "Assets" / name
     folder.mkdir()
+    defines = []
+    if name in ("Menus", "PureMenus"):
+        defines.append(dict(name="Unity", expression="7000.0.0a23", define="STUDIO_COMPILATION_PROJECTS"))
+    if name == "Menus":
+        defines.extend(dict(name="com.tl.pack." + pack, expression="", define="HAS_" + pack.upper())
+                       for pack in ("motion", "inventory"))
     write(folder / (name + ".asmdef"), dict(name=name,
           references=references + ["UnityEngine.TestRunner", "UnityEditor.TestRunner"],
           includePlatforms=["Editor"] if editor else [], allowUnsafeCode=True,
           overrideReferences=True, precompiledReferences=["nunit.framework.dll"],
           autoReferenced=False, defineConstraints=["UNITY_INCLUDE_TESTS"],
-          versionDefines=[dict(name="com.tl.pack." + pack, expression="", define="HAS_" + pack.upper())
-                          for pack in ("motion", "inventory")] if name == "Menus" else []))
+          versionDefines=defines))
     for probe in sources:
         source = PROBES / (probe + ".cs")
         (folder / source.name).write_bytes(source.read_bytes())
@@ -478,7 +539,14 @@ def prepare(project, case, urls, references, visible=False):
         if case == "py-tl-pure":
             data["testables"].append(BODY + ".timeline")
             revision = urls[BODY + ".timeline"].split("#")[-1]
-            tests = PY_CHARACTER_TESTS if revision in PY_CHARACTER_ONLY else PY_CHARACTER_TESTS + PY_BODY_TESTS
+            tests = list(PY_CHARACTER_TESTS)
+            if revision not in PY_CHARACTER_ONLY:
+                tests.extend(PY_BODY_TESTS)
+            if revision not in PY_BEFORE_PRESETS:
+                tests.extend(PY_PRESET_TESTS)
+                groups = PY_SCENE_GROUPS.get(revision, len(PY_SCENE_TESTS))
+                for group in PY_SCENE_TESTS[:groups]:
+                    tests.extend(group)
             suites.append(("PlayMode", ["Py.Timeline.GameObject.Tests"], [], exact(tests)))
         else:
             data["testables"].append(TL)

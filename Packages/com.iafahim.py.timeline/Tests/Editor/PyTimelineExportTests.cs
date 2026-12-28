@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
+using System.Text.Json;
 using NUnit.Framework;
 using Py.Character;
 using Py.Unity;
@@ -110,7 +111,7 @@ namespace Py.Timeline
             DestroyTransientObjects(made);
         }
 
-        static void CheckJson(PyTimelineScene source, params string[] fields)
+        static string CheckJson(PyTimelineScene source, params string[] fields)
         {
             var folder = Path.Combine(Path.GetTempPath(), "py-json-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(folder);
@@ -119,10 +120,34 @@ namespace Py.Timeline
                 PyTimelineJson.Write(source, folder);
                 string json = File.ReadAllText(Path.Combine(folder, "py.rig.json"));
                 foreach (string field in fields) StringAssert.Contains("\"" + field + "\"", json);
+                return json;
             }
             finally
             {
                 Directory.Delete(folder, true);
+            }
+        }
+
+        [Test]
+        public void SplitImpulseExportsTheReceivingActorInTheRigAndJson()
+        {
+            var receiver = Child("Remote", new Vector3(10f, 2f, 0f));
+            receiver.AddComponent<PyBodyAuthoring>().Body = director.GetComponent<PyBodyAuthoring>().Body;
+            director.SetGenericBinding(action.GetOutputTrack(0), receiver);
+            Directory.CreateDirectory(Folder);
+            string path = Folder + "Split-" + Guid.NewGuid().ToString("N") + ".tlib";
+            try
+            {
+                PyTimelineExport.Export(scene, director, path);
+                using var world = new TimelineWorld(File.ReadAllBytes(path));
+                Assert.AreNotEqual(0, world.Find("Launch__tl_actor100"));
+                Assert.AreNotEqual(0, world.Find("Launch__tl_root011"));
+                CheckJson(scene, "Remote", "Launch__tl_actor100", "Launch__tl_root011");
+            }
+            finally
+            {
+                File.Delete(path);
+                File.Delete(Path.ChangeExtension(path, ".pyrig"));
             }
         }
 
@@ -789,6 +814,215 @@ namespace Py.Timeline
             for (int i = 0; i < 16 && PyTimelinePreview.IsSeeking; i++) PyTimelinePreview.Continue();
             Assert.IsNull(PyTimelinePreview.Error);
             Assert.AreEqual(15, PyTimelinePreview.Current.Displayed);
+        }
+
+        [Test]
+        public void UnusedAndEmptyCharacterListsKeepTheOriginalRigLayout()
+        {
+            var actor = Child("Walker", new Vector3(12, 2, 0));
+            var stand = Asset<PyCharacterAsset>("Standing");
+            actor.AddComponent<PyCharacterAuthoring>().Character = stand;
+            byte[] Bake()
+            {
+                PyTimelineExport.Export(scene, director, Folder + "Walker.tlib");
+                return File.ReadAllBytes(Folder + "Walker.pyrig");
+            }
+            byte[] original = Bake();
+            string originalJson = CheckJson(scene, "character");
+            StringAssert.DoesNotContain("\"capsules\"", originalJson);
+            var palette = actor.AddComponent<PyCharacterPresets>();
+            CollectionAssert.AreEqual(original, Bake());
+            Assert.AreEqual(originalJson, CheckJson(scene, "character"));
+            palette.Presets = new[] { stand };
+            CollectionAssert.AreEqual(original, Bake());
+            Assert.AreEqual(originalJson, CheckJson(scene, "character"));
+            palette.Presets = Array.Empty<PyCharacterAsset>();
+            var originalOnly = Asset<TimelineAsset>("Original only");
+            Clip(originalOnly, new Py_Timeline_ShapeClip_TlData(), 1, 5);
+            var owner = actor.AddComponent<PlayableDirector>();
+            owner.playableAsset = originalOnly;
+            owner.playOnAwake = true;
+            var plain = Bake();
+            Assert.AreEqual(BitConverter.ToUInt32(original, 0), BitConverter.ToUInt32(plain, 0));
+            StringAssert.DoesNotContain("\"capsules\"", CheckJson(scene, "character"));
+            using var sample = new PyTimelineSimulation(scene, director);
+            var baked = Array.Find(sample.Actors, item => item.Transform == actor.transform);
+            Assert.IsFalse(baked.CapsuleRequests);
+            Assert.IsFalse(sample.Simulation.EntityManager.HasComponent<PyCharacterCapsuleRequest>(baked.Entity));
+        }
+
+        [Test]
+        public void ShapeExportChecksTheSelectedCharacterSlotBeforeReplacingFiles()
+        {
+            var actor = Child("Pilot", new Vector3(9, 1, 0));
+            var character = actor.AddComponent<PyCharacterAuthoring>();
+            character.Character = Asset<PyCharacterAsset>("Pilot capsule");
+            var presets = actor.AddComponent<PyCharacterPresets>();
+            presets.Presets = new[] { Asset<PyCharacterAsset>("Flight") };
+            var flight = Asset<TimelineAsset>("Flight path");
+            Clip(flight, new Py_Timeline_ShapeClip_TlData { Preset = 2 }, 10, 20);
+            var player = actor.AddComponent<PlayableDirector>();
+            player.playableAsset = flight;
+            player.playOnAwake = true;
+            string path = Folder + "BadCharacter.tlib";
+            Directory.CreateDirectory(Folder);
+            File.WriteAllText(path, "keep");
+            StringAssert.Contains("Character preset", Assert.Throws<InvalidOperationException>(() =>
+                PyTimelineExport.Export(scene, player, path)).Message);
+            Assert.AreEqual("keep", File.ReadAllText(path));
+            var track = (TlTrack)flight.GetOutputTrack(0);
+            track.Template = new Py_Timeline_MovementClip_TlData();
+            StringAssert.Contains("template", Assert.Throws<InvalidOperationException>(() =>
+                PyTimelineExport.Export(scene, player, path)).Message);
+            Assert.AreEqual("keep", File.ReadAllText(path));
+            track.Template = new Py_Timeline_ShapeClip_TlData();
+            presets.enabled = false;
+            StringAssert.Contains("disabled", Assert.Throws<InvalidOperationException>(() =>
+                PyTimelineExport.Export(scene, player, path)).Message);
+            Assert.AreEqual("keep", File.ReadAllText(path));
+        }
+
+        [Test]
+        public void BlockedCharacterReleaseWaitsForTheBarWhenSeekingBothWays()
+        {
+            var actor = Child("Glider", new Vector3(10, 2, 0));
+            var runner = actor.AddComponent<PyCharacterAuthoring>();
+            runner.Character = Asset<PyCharacterAsset>("Standing");
+            runner.Character.Height = 2;
+            runner.Character.Radius = 0.375f;
+            runner.Character.Gravity = Vector3.zero;
+            var low = Asset<PyCharacterAsset>("Gliding");
+            low.Height = 1;
+            low.Radius = 0.5f;
+            actor.AddComponent<PyCharacterPresets>().Presets = new[] { low };
+            var slide = Asset<TimelineAsset>("Glide");
+            Clip(slide, new Py_Timeline_ShapeClip_TlData { Preset = 1 }, 3, 10);
+            var player = actor.AddComponent<PlayableDirector>();
+            player.playableAsset = slide;
+            player.playOnAwake = true;
+            var bar = Child("Bar", new Vector3(10, 7.75f, 0));
+            var roof = bar.AddComponent<PyBodyAuthoring>();
+            roof.Body = Asset<PyBodyAsset>("Bar");
+            roof.Body.Mode = PyBodyMode.Kinematic;
+            roof.Body.BoxSize = new Vector3(2, 0.5f, 2);
+            var gate = Asset<TimelineAsset>("Gate");
+            var down = new Float3(0, -4, 0);
+            Clip(gate, new Py_Timeline_PlatformMoveClip_TlData { FromOffset = down, ToOffset = down }, 6, 17);
+            var mover = bar.AddComponent<PlayableDirector>();
+            mover.playableAsset = gate;
+            mover.playOnAwake = true;
+            using var cache = new PyPreviewCache(scene, player);
+            foreach (int tick in new[] { 22, 14, 7, 1, 14, 22 })
+            {
+                cache.Seek(tick, false, false);
+                var frame = cache.Frame(tick, cache.DirectorIndex);
+                Assert.AreEqual(tick >= 3 && tick < 17 ? 1 : 0, frame.Preset, $"Tick {tick}");
+                Assert.AreEqual(2f, frame.Position.y, 0.0001f);
+            }
+        }
+
+        [Test]
+        public void ShapeOverridesCrouchUntilTheClipEndsThenUsesTheCurrentStance()
+        {
+            var ground = Child("Ground", new Vector3(-12, -0.5f, 0));
+            var road = ground.AddComponent<PyBodyAuthoring>();
+            road.Body = Asset<PyBodyAsset>("Road");
+            road.Body.Mode = PyBodyMode.Static;
+            road.Body.BoxSize = new Vector3(8, 1, 8);
+            var actor = Child("Skater", new Vector3(-12, 0.01f, 0));
+            var runner = actor.AddComponent<PyCharacterAuthoring>();
+            runner.Character = Asset<PyCharacterAsset>("Standing");
+            runner.Character.Height = 2;
+            runner.Character.Radius = 0.375f;
+            runner.Platformer = Asset<PyPlatformerAsset>("Stances");
+            runner.Platformer.CrouchHeight = 1.35f;
+            var slide = Asset<PyCharacterAsset>("Sliding");
+            slide.Height = 1;
+            slide.Radius = 0.5f;
+            actor.AddComponent<PyCharacterPresets>().Presets = new[] { slide };
+            var duck = Asset<TimelineAsset>("Duck");
+            Clip(duck, new Py_Timeline_CrouchClip_TlData(), 10, 50);
+            Clip(duck, new Py_Timeline_ShapeClip_TlData { Preset = 1 }, 10, 30);
+            var player = actor.AddComponent<PlayableDirector>();
+            player.playableAsset = duck;
+            player.playOnAwake = true;
+            using var cache = new PyPreviewCache(scene, player);
+            cache.Seek(70, false, false);
+            foreach (int tick in new[] { 8, 10, 29, 30, 45, 65 })
+            {
+                Assert.IsTrue(cache.TryShape(cache.Frame(tick, cache.DirectorIndex), out var geometry));
+                float height = tick < 10 || tick >= 50 ? 2 : tick < 30 ? slide.Height : runner.Platformer.CrouchHeight;
+                Assert.AreEqual(height, 2 * (geometry.Size.x + geometry.Size.y), 0.00001f, $"Tick {tick}");
+            }
+        }
+
+        [Test]
+        public void SharedShapeTrackBakesSeparateCapsulesAndSeeksBackToTheOriginal()
+        {
+            var stand = Asset<PyCharacterAsset>("Standing");
+            stand.Radius = 0.35f;
+            stand.Height = 2;
+            var slide = Asset<TimelineAsset>("Slide");
+            Clip(slide, new Py_Timeline_ShapeClip_TlData { Preset = 1 }, 4, 12);
+            Clip(slide, new Py_Timeline_ShapeClip_TlData { Preset = 2 }, 13, 15);
+
+            PlayableDirector Runner(string label, float x, float radius)
+            {
+                var runner = Child(label, new Vector3(x, 3, 0));
+                runner.AddComponent<PyCharacterAuthoring>().Character = stand;
+                var low = Asset<PyCharacterAsset>(label + " low");
+                low.Radius = radius;
+                low.Height = 1.1f;
+                runner.AddComponent<PyCharacterPresets>().Presets = new[] { low, low };
+                var player = runner.AddComponent<PlayableDirector>();
+                player.playableAsset = slide;
+                player.playOnAwake = true;
+                return player;
+            }
+
+            var left = Runner("Left", -6, 0.5f);
+            var right = Runner("Right", 6, 0.25f);
+            using var rig = JsonDocument.Parse(CheckJson(scene, "capsules", "height", "radius"));
+            Assert.AreEqual(7, rig.RootElement.GetProperty("version").GetInt32());
+            void CheckSlots(string key, float radius)
+            {
+                foreach (var actor in rig.RootElement.GetProperty("actors").EnumerateArray())
+                {
+                    if (actor.GetProperty("key").GetString() != key) continue;
+                    var slots = actor.GetProperty("character").GetProperty("capsules");
+                    Assert.AreEqual(2, slots.GetArrayLength());
+                    foreach (var slot in slots.EnumerateArray())
+                    {
+                        Assert.AreEqual(radius, slot.GetProperty("radius").GetSingle());
+                        Assert.AreEqual(1.1f, slot.GetProperty("height").GetSingle());
+                    }
+                    return;
+                }
+                Assert.Fail("Missing character " + key);
+            }
+            CheckSlots("Left", 0.5f);
+            CheckSlots("Right", 0.25f);
+            using var cache = new PyPreviewCache(scene, left);
+            int other = Array.FindIndex(cache.Actors, a => a.Transform == right.transform);
+            Assert.GreaterOrEqual(other, 0);
+            foreach (int tick in new[] { 15, 9, 2, 4, 11, 12, 14, 3, 13 })
+            {
+                cache.Seek(tick, false, false);
+                Check(cache.DirectorIndex, 0.5f);
+                Check(other, 0.25f);
+
+                void Check(int index, float radius)
+                {
+                    int preset = tick >= 13 && tick < 15 ? 2 : tick >= 4 && tick < 12 ? 1 : 0;
+                    bool low = preset > 0;
+                    var frame = cache.Frame(tick, index);
+                    Assert.AreEqual(preset, frame.Preset, $"Frame {tick}");
+                    Assert.IsTrue(cache.TryShape(frame, out var geometry));
+                    Assert.AreEqual(PyShapeKind.Capsule, geometry.Kind);
+                    Assert.AreEqual(low ? radius : stand.Radius, geometry.Size.x, 0.00001f);
+                    Assert.AreEqual(low ? 1.1f : stand.Height, 2 * (geometry.Size.x + geometry.Size.y), 0.00001f);
+                }
+            }
         }
 
         [Test]
