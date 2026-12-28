@@ -66,6 +66,14 @@ Open **Tl > Samples > Build Crowd Demo** and press Play. Choose **100k** to see 
 
 The Director is the authoring input for ECS playback. Sample code consumes **Teleport** and writes the transform. Use an existing input bridge such as [Bond's timeline playground](#combined-gameplay--scatter-a-crowd-with-a-button), or have a developer connect your game's trigger to tl playback. [Hello Tl sample](https://github.com/IAFahim/tl/tree/main/unity/com.tl.unity/Samples~/HelloTl)
 
+### Change how far the Force demo cube moves
+
+1. In Package Manager, open **Tl Unity Playback > Samples** and import **Force demo**. Press **Play**. The blue cube travels about four metres to the right, pauses and returns.
+2. Open the **Force Demo Objects** SubScene and select **Cube**. Open **Window > Sequencing > Timeline**. Select the **Force** clip on **Push** and set **Strength** to `10`. The next push travels about ten metres.
+3. Set **Strength** back to `4`. Stop Play and scrub the sequence in the Scene view to check the shorter push.
+
+The [Force demo](https://github.com/IAFahim/tl/blob/main/unity/com.tl.unity/Samples~/ForceDemo/README.md) includes its own Force track. Install Entities and Entities Graphics before importing the sample.
+
 ## tl.unity.ui · Animate a progress bar
 
 1. Import **Basics** from **Tl Unity UI** if needed. Choose **Tl UI > Samples > Build Basics**, or open **Basics** from **Studio > Demos**, and press **Play**. The bar fills over three seconds.

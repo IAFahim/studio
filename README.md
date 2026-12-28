@@ -1164,6 +1164,29 @@ Unity names its IDE files after the assembly declared inside a tracked `.asmdef`
 
 This part is for programmers who want to change Studio or one of the libraries.
 
+### Try the packages in an empty project
+
+With Git on the Editor's path and Python 3.10 or newer, close Unity first. Set `UNITY` to the full path of your Unity 7 Editor. Run this from the Studio checkout whose library revisions you want to test.
+
+```sh
+python3 eng/upm.py tl-pure --editor "$UNITY"
+```
+
+The check takes the same directory lock as `./s`. By default it creates `Logs/s/unity.lock` in this checkout and releases it when the check ends. To share a machine across checkouts, set `STUDIO_UNITY_LOCK` to the same absolute directory path for all of them. You can override it for one run with `--lock PATH`. Relative paths start at the Studio checkout. Choose an unused directory name. If that path already exists, check for other Editor sessions and Studio commands before clearing a stale lock.
+
+The check creates a new Universal 3D project. It installs Git packages by commit, checks the lock file after import and every test run, and prints a folder with the Editor logs and NUnit results. A missing required test, skip or failure stops the run. To test a specific library revision, add `--pin tl=FULL_COMMIT_ID`. Git must be able to read every selected revision.
+
+| Case | What to look for |
+|---|---|
+| `tl-pure` | Tl runs with no Entities or Studio exporter. Create a Lift clip, scrub the Director, then check rewind, scene unload, bindings and plain playback. |
+| `py-tl-pure` | Install Py, Py Timeline and Tl on GameObjects without Entities or Entities Graphics. Open, edit and reopen all 32 physics entries. Test two characters walking, jumping and hitting a wall. Check dynamic bodies and moving platforms against a manual Py session at 37, 50, 60 and 120 Hz. Studio revision `2140dccd` runs the original character checks only. |
+| `py-tl` | Use the same three packages with Entities and Entities Graphics to check the baking and playback path. |
+| `tl-authoring` | Add Studio JSON Export without Entities. Write a hierarchy and a linked Timeline out to JSON. The two tests need the Tl adapter tests introduced in `f9a94afd`. |
+| `tl` | Tl UI comes from `tl.unity.ui`, Motion from the root of `tl.motion`, Inventory and Stats from `tl/demos/shared`. Check each Timeline entry, export and replay a Move, reopen a pickup marker and play Motion on GameObjects. |
+| `kinds` | Test Timeline operations, snapshots and the recorder with Entities, Entities Graphics and Performance Testing. The check uses `-tlRateScratch` only in a new project without existing Tl settings or playable assets. Tl `54d7ee78` requires 121 cases. Tl `ef648f03` adds five clip source cases. Tl `8c09a5df` also checks track selection during playback and preview. |
+| `together` | Install all the packages, open every Timeline menu, and run the adapters and gameplay checks with Entities. |
+| `matrix` | Run each supported case in its own project. Earlier checkouts without the character reader omit `py-tl-pure`. To test a newer bridge, use `--pin studio=FULL_COMMIT_ID` with a Tl revision that supports track targets. The recognized older Tl revisions through `535ebcd` predate the Studio adapter and retain their original set of checks. |
+
 ### Where each library lives
 
 Run `./s i` from Studio’s root to fetch the pinned versions. Studio includes the export window. Pick a library’s [standalone menu](docs/export-guide.md#find-a-writer) to export without it.

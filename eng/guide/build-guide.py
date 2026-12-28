@@ -14,9 +14,9 @@ from urllib.parse import quote, unquote, urlsplit
 HERE = Path(__file__).resolve().parent
 VOID = {'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr'}
 ARCHIVE = {
-    'tl/unity/docs/design/phase4/force-demo-start.png': ('push-your-own-prop-with-a-force-clip', 'Start frame'),
-    'tl/unity/docs/design/phase4/force-demo-end.png': ('push-your-own-prop-with-a-force-clip', 'Final frame'),
-    'tl/unity/ui/docs/images/unity-clip-and-scrub.png': ('tlunityui--animate-a-progress-bar', ''),
+    'tl/unity/docs/design/phase4/force-demo-start.png': ('change-how-far-the-force-demo-cube-moves', 'Start frame'),
+    'tl/unity/docs/design/phase4/force-demo-end.png': ('change-how-far-the-force-demo-cube-moves', 'Final frame'),
+    'tl.unity.ui/docs/images/unity-clip-and-scrub.png': ('tlunityui--animate-a-progress-bar', ''),
     'sv/docs/consult/weave-params-ui-builder-picker.png': ('show-live-stats-or-bag-values-on-a-hud', ''),
     'grid-influence/docs/images/gi-heatmap.png': ('grid-influence--make-a-scent-field', ''),
     'sa/docs/demo/reactions-demo.png': ('try-ik-and-reactions', ''),

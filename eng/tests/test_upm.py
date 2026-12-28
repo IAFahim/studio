@@ -1,0 +1,775 @@
+import ast
+import re
+from contextlib import redirect_stdout
+from io import StringIO
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+from xml.sax.saxutils import quoteattr
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import upm
+
+
+SA_BEFORE_FOOT = "3071d90ad46192193c96a6271b61a2d7b473acf5"
+SA_WITH_FOOT = "1a3d8bcdeae920ea0afc1bf3bff73ffc18dcfd5a"
+INFLUENCE = [
+    ["Tl.Pack.Influence.AuraClip", "Influence/Aura", "Gain"],
+    ["Tl.Pack.Influence.MarkClip", "Influence/Mark", "Ticks"],
+]
+FOOT = ["SA.Tl.TimelineFootIKClip", "SA/Foot IK Weight", "Weight"]
+
+
+class ConsumerTests(unittest.TestCase):
+    def setUp(self):
+        scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        self.root = Path(scratch.name)
+        self.pins = upm.pins()
+
+    def locked_run(self, action, options=(), environment=None):
+        argv = ["upm.py", "tl-pure", "--editor", "editor", "--output", str(self.root), *options]
+        with (
+            patch.object(upm, "ROOT", self.root),
+            patch.object(upm, "pins", return_value=self.pins),
+            patch.object(upm, "run", side_effect=action) as launch,
+            patch.object(sys, "argv", argv),
+            patch.dict("os.environ", environment or {}, clear=True),
+            redirect_stdout(StringIO()),
+        ):
+            upm.main()
+            launch.assert_called_once()
+
+    def test_consumer_releases_the_lock_after_a_successful_run(self):
+        lock = self.root / "Logs/s/unity.lock"
+        for _ in range(2):
+            self.locked_run(lambda *args: self.assertTrue(lock.is_dir()))
+            self.assertFalse(lock.exists())
+
+    def test_consumer_uses_the_studio_lock_and_releases_it_after_errors(self):
+        for options, environment, relative in [
+                ([], {}, "Logs/s/unity.lock"),
+                ([], {"STUDIO_UNITY_LOCK": ""}, "Logs/s/unity.lock"),
+                ([], {"STUDIO_UNITY_LOCK": "shared/lock"}, "shared/lock"),
+                (["--lock", "other/lock"], {"STUDIO_UNITY_LOCK": "shared/lock"}, "other/lock")]:
+            with self.subTest(relative=relative):
+                lock = self.root / relative
+
+                def check(*args):
+                    self.assertTrue(lock.is_dir())
+                    raise ValueError("import failed")
+
+                with self.assertRaisesRegex(ValueError, "import failed"):
+                    self.locked_run(check, options, environment)
+                self.assertFalse(lock.exists())
+
+    def test_consumer_refuses_a_directory_or_file_lock_without_taking_it(self):
+        for directory in [False, True]:
+            lock = self.root / ("directory" if directory else "file")
+            if directory:
+                lock.mkdir()
+            else:
+                lock.write_text("occupied", encoding="utf-8")
+            with self.assertRaisesRegex(SystemExit, "Unity lock") as message:
+                self.locked_run(lambda *args: self.fail("occupied"), ["--lock", str(lock)])
+            self.assertIn(str(lock), str(message.exception))
+            if directory:
+                self.assertTrue(lock.is_dir())
+                self.assertEqual([], list(lock.iterdir()))
+            else:
+                self.assertEqual("occupied", lock.read_text(encoding="utf-8"))
+
+    def test_consumer_only_releases_the_directory_it_created(self):
+        lock = self.root / "other" / "unity.lock"
+
+        def replace(*args):
+            self.assertTrue(lock.is_dir())
+            lock.rename(lock.with_name("previous"))
+            lock.mkdir()
+
+        with self.assertRaisesRegex(SystemExit, "Unity lock"):
+            self.locked_run(replace, environment={"STUDIO_UNITY_LOCK": str(lock)})
+        self.assertTrue(lock.is_dir())
+        self.assertEqual([], list(lock.iterdir()))
+
+    def test_no_temporary_directory_delete_keyword_in_eng(self):
+        offenders = []
+        for path in sorted((upm.ROOT / "eng").rglob("*.py")):
+            tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Call):
+                    func = node.func
+                    name = func.id if isinstance(func, ast.Name) else func.attr if isinstance(func, ast.Attribute) else ""
+                    if name == "TemporaryDirectory" and any(kw.arg == "delete" for kw in node.keywords):
+                        offenders.append(f"{path}:{node.lineno}")
+        self.assertEqual([], offenders)
+
+    def test_default_pins_match_gitlinks_even_before_upgrades(self):
+        self.assertEqual(self.pins, upm.consumer_pins(self.pins, {}, False))
+        old = dict(self.pins, sa=upm.SA_BEFORE_MENU, tl=upm.TL_BEFORE_LIFT, inp=upm.INP_BEFORE_CURRENT)
+        bumped = dict(old, sa="a" * 40, tl="b" * 40, inp="c" * 40)
+        self.assertEqual(old, upm.consumer_pins(old, {}, False))
+        self.assertEqual(bumped, upm.consumer_pins(bumped, {}, False))
+        bundled = old.copy()
+        bundled.pop(upm.UI_REPO, None)
+        self.assertEqual(bundled, upm.consumer_pins(bundled, {}, False))
+        split = upm.consumer_pins(bundled, {"tl": bumped["tl"]}, False)
+        self.assertEqual(upm.UI_CURRENT, split[upm.UI_REPO])
+        self.assertEqual(upm.SA_BEFORE_MENU, upm.consumer_pins(bumped, {}, True)["sa"])
+        self.assertEqual(upm.TL_BEFORE_LIFT, upm.consumer_pins(old, {"tl": upm.TL_BEFORE_LIFT}, False)["tl"])
+        self.assertEqual(upm.TL_WITH_LIFT, upm.consumer_pins(old, {"tl": upm.TL_WITH_LIFT}, False)["tl"])
+        self.assertEqual(bumped["sa"], upm.consumer_pins(old, {"sa": bumped["sa"]}, False)["sa"])
+
+    def project(self, case, tl=None, sa=None):
+        overrides = {repo: sha for repo, sha in (("tl", tl), ("sa", sa)) if sha}
+        pins = upm.consumer_pins(self.pins, overrides, False)
+        project = self.root / f"{pins['tl'][:8]}-{pins['sa'][:8]}" / case
+        (project / "Assets").mkdir(parents=True)
+        (project / "Packages").mkdir()
+        manifest = project / "Packages/manifest.json"
+        upm.write(manifest, {"dependencies": {upm.URP: "17.7.0"}})
+        packages = upm.case_packages(case, pins)
+        urls = upm.addresses(packages, pins)
+        suites = upm.prepare(project, case, urls, upm.CASES[case][1])
+        self.assertTrue(suites)
+        return project, upm.read(manifest), suites
+
+    def test_clean_projects_and_complete_matrix(self):
+        combined = set()
+        self.pins.update(tl="a" * 40, sa="b" * 40)
+        for case in upm.CASES:
+            _, data, suites = self.project(case)
+            deps = data["dependencies"]
+            for name, url in deps.items():
+                self.assertFalse(url.startswith("file:"))
+                if not name.startswith("com.unity."):
+                    combined.add(name)
+                    self.assertRegex(url, r"^https://github.com/IAFahim/[^/]+\.git(?:\?path=/[^#]+)?#[0-9a-f]{40}$")
+            for required_unity, version in upm.UNITY_DEPS.get(case, {}).items():
+                self.assertEqual(version, deps.get(required_unity))
+            for forbidden in upm.FORBIDDEN_UNITY.get(case, ()):
+                self.assertNotIn(forbidden, deps)
+            self.assertEqual(case in {"kinds", "tl-pure", "tl-authoring"}, upm.TL in data["testables"])
+            self.assertEqual(case in {"sa-animator", "together"}, upm.SA_ANIMATOR in data["testables"])
+            self.assertEqual(case in {"tl", "together"}, upm.TL_MOTION in data["testables"])
+            for _, _, _, expected in suites:
+                self.assertIsInstance(expected, dict)
+                self.assertIn(expected["mode"], {"exact", "required", "required_methods"})
+        dependencies = upm.read(upm.ROOT / "Packages/manifest.json")["dependencies"]
+        production = {key for key, path in dependencies.items() if path.startswith("file:../libs/")}
+        self.assertEqual(production | {upm.BODY + ".timeline", upm.EXPORTER, upm.SA_ANIMATOR, upm.SA_TL_ANIMATOR}, combined)
+        self.assertEqual(combined, set(upm.CASES["together"][0]))
+        legacy_together = upm.case_packages("together", dict(self.pins, sa=upm.SA_WITH_MENU))
+        self.assertNotIn(upm.SA_ANIMATOR, legacy_together)
+
+    def test_fresh_gitlinks_require_the_full_catalog_without_switches(self):
+        recorded = self.pins
+        for tl, sa in (("e144c68f", "3071d90a"), ("ff12abcd", "ad3489ef")):
+            self.pins = dict(recorded, tl=tl.ljust(40, "0"), sa=sa.ljust(40, "0"))
+            project, data, suites = self.project("together")
+            deps = data["dependencies"]
+            self.assertIn(upm.SA_TL_ANIMATOR, data["testables"])
+            self.assertTrue(deps[upm.SA_TL_ANIMATOR].endswith("#" + self.pins["sa"]))
+            self.assertTrue(deps[upm.TL].endswith("#" + self.pins["tl"]))
+            self.assertTrue(deps[upm.UI].endswith("#" + recorded[upm.UI_REPO]))
+            for package, path in upm.read(upm.ROOT / "Packages/manifest.json")["dependencies"].items():
+                if path.startswith("file:../libs/"):
+                    repo, _, folder = path.removeprefix("file:../libs/").partition("/")
+                    locator = "?path=/" + folder if folder else ""
+                    self.assertTrue(deps[package].endswith(f"/{repo}.git{locator}#{self.pins[repo]}"), package)
+            self.assertEqual(upm.read(upm.PROBES / "menus.json"), upm.read(project / "menus.json"))
+            bridge = next(item for _, assemblies, _, item in suites if assemblies == ["SA.Tl.Animator.Tests"])
+            self.assertEqual(upm.SA_TL_ANIMATOR_METHODS, bridge["counts"])
+            with self.assertRaisesRegex(ValueError, upm.SA_TL_ANIMATOR):
+                upm.check_lock({}, {upm.SA_TL_ANIMATOR: deps[upm.SA_TL_ANIMATOR]})
+            self.assertIn(upm.SA_TL_ANIMATOR, self.project("sa-tl")[1]["testables"])
+            pure = self.project("tl-pure")[2]
+            self.assertIn(upm.VISIBLE, pure[0][3]["names"])
+            self.assertTrue(any("Visible" in name for name in pure[1][3]["counts"]))
+            self.assertTrue(any("Visible" in name for name in pure[2][3]["fullnames"]))
+            self.assertEqual(128, len(self.project("kinds")[2][0][3]["fullnames"]))
+
+    def test_foot_ik_requires_both_packages_and_a_current_adapter(self):
+        for sa in (SA_WITH_FOOT, SA_BEFORE_FOOT, upm.SA_TL_BINDINGS, upm.SA_CURRENT,
+                   upm.SA_FIRST_ANIMATOR, upm.SA_WITH_MENU, upm.SA_BEFORE_MENU):
+            project, _, suites = self.project("together", tl=upm.TL_VISIBLE, sa=sa)
+            rows = upm.read(project / "menus.json")
+            expected = next(item for _, assemblies, _, item in suites if assemblies == ["Menus"])
+            count = 1 if sa == SA_WITH_FOOT else 0
+            self.assertEqual(count, rows.count(FOOT), sa)
+            self.assertEqual(count, expected["names"].count(FOOT[0]), sa)
+            self.assertEqual(68 + count, len(rows), sa)
+        project, data, suites = self.project("sa-tl", tl=upm.TL_VISIBLE, sa=SA_WITH_FOOT)
+        self.assertNotIn("com.sa.unity.reactions", data["dependencies"])
+        self.assertEqual(8, sum(row[0].startswith("SA.") for row in upm.read(project / "menus.json")))
+        self.assertNotIn(FOOT[0], suites[0][3]["names"])
+        animator, data, _ = self.project("sa-animator", sa=SA_WITH_FOOT)
+        self.assertNotIn("com.sa.unity.reactions", data["dependencies"])
+        self.assertFalse((animator / "menus.json").exists())
+        pins = dict(self.pins, sa=SA_WITH_FOOT)
+        self.assertFalse(upm.has_foot_ik(upm.addresses(["com.sa.unity.tl", "com.sa.unity.reactions"], pins)))
+        urls = upm.addresses([upm.TL, "com.sa.unity.reactions"], pins)
+        self.assertNotIn(FOOT, upm.menu_entries(urls))
+        urls.update(upm.addresses(["com.sa.unity.tl"], dict(pins, sa=SA_BEFORE_FOOT)))
+        with self.assertRaisesRegex(ValueError, "same SA revision"):
+            upm.menu_entries(urls)
+
+    def test_bond_influence_requires_both_packages_and_matches_legacy_pins(self):
+        for case in ("bond-tl", "together"):
+            project, data, suites = self.project(case)
+            rows = upm.read(project / "menus.json")
+            expected = next(item for _, assemblies, _, item in suites if assemblies == ["Menus"])
+            self.assertEqual(INFLUENCE, [row for row in rows if row[0].startswith("Tl.Pack.Influence.")])
+            for name, _, _ in INFLUENCE:
+                self.assertEqual(1, expected["names"].count(name))
+            packages = data["dependencies"]
+            for pin in ("71da4a81693a3576330e322c471b46494de009bc", "8a86848ba10b1658c7253d8a6d92252ac8d682ae"):
+                previous = dict(packages)
+                previous.update(upm.addresses([upm.BOND], dict(self.pins, bond=pin)))
+                self.assertEqual([row for row in rows if row not in INFLUENCE], upm.menu_entries(previous))
+        self.assertFalse(upm.menu_entries(upm.addresses([upm.BOND], self.pins)))
+        self.assertFalse(any(row in INFLUENCE for row in upm.menu_entries(upm.addresses([upm.TL], self.pins))))
+
+    def test_missing_current_menu_fails_each_timeline_project(self):
+        self.pins.update(tl="a" * 40, sa="b" * 40)
+        path = self.root / "missing.xml"
+        for case, (packages, _) in upm.CASES.items():
+            if upm.TL not in packages or case == "kinds":
+                continue
+            with self.subTest(case=case):
+                _, _, suites = self.project(case)
+                expected = next(item for _, assemblies, _, item in suites if assemblies[0] in {"Menus", "PureMenus"})
+                required = [upm.VISIBLE, FOOT[0]] if case == "together" else [upm.VISIBLE]
+                if case in {"bond-tl", "together"}:
+                    required.extend(row[0] for row in INFLUENCE)
+                for missing in required:
+                    rows = "".join(f'<test-case name={quoteattr(name)} fullname={quoteattr(name)} result="Passed"/>'
+                                   for name in expected["names"] if name != missing)
+                    path.write_text(f'<test-run result="Passed">{rows}</test-run>', encoding="utf-8")
+                    with self.assertRaisesRegex(ValueError, missing):
+                        upm.results(path, expected)
+
+    def test_lift_exports_require_authoring_and_the_rest_run_in_pure(self):
+        current = "a" * 40
+        bridge = ["DirectorExample.TlDirectorTests.TimelineMenuAndStudioWritePortableClipsAndMarkers",
+                  "DirectorExample.TlDirectorTests.StudioWritesSelectedHierarchyTimelines"]
+        _, data, suites = self.project("tl-pure", tl=current)
+        self.assertNotIn(upm.EXPORTER, data["dependencies"])
+        self.assertEqual([upm.TL], data["testables"])
+        platform, groups, filters, required = suites[1]
+        self.assertEqual(("EditMode", ["Tl.Unity.Director.Editor.Tests"]), (platform, groups))
+        self.assertEqual([f"!^{re.escape(name)}$" for name in bridge], filters)
+        self.assertEqual(38, sum(required["counts"].values()))
+        self.assertTrue(all(not re.search(selector[1:], name) for selector in filters
+                            for name in [*required["counts"], bridge[0] + "Again", "More." + bridge[1]]))
+        self.assertEqual([("PlayMode", ["Tl.Unity.Director.Tests"], []),
+                          ("PlayMode", ["Tl.Unity.Plain.Tests"], [])], [suite[:3] for suite in suites[2:]])
+        self.assertEqual([5, 10], [len(suite[3]["fullnames"]) for suite in suites[2:]])
+        _, combo, joined = self.project("tl-authoring", tl=current)
+        self.assertEqual({upm.TL, upm.EXPORTER}, set(combo["testables"]))
+        self.assertEqual({upm.TL, upm.EXPORTER}, {name for name in combo["dependencies"] if not name.startswith("com.unity.")})
+        self.assertEqual(suites[0], joined[0])
+        self.assertEqual(("EditMode", groups), joined[1][:2])
+        self.assertEqual([f"^{re.escape(name)}$" for name in bridge], joined[1][2])
+        self.assertEqual(upm.exact(bridge), joined[1][3])
+        self.assertIn(["Studio.Authoring.Editor.Tests"], [row[1] for row in joined])
+        self.assertEqual(upm.NO_ENTITIES, upm.FORBIDDEN_UNITY["tl-authoring"])
+        for forbidden in upm.NO_ENTITIES:
+            self.assertNotIn(forbidden, combo["dependencies"])
+        path = self.root / "director.xml"
+        rows = [f'<test-case name={quoteattr(name.split(".")[-1])} fullname={quoteattr(name)} result="Passed"/>' for name in bridge]
+        path.write_text('<test-run result="Passed">' + "".join(rows) + '</test-run>')
+        with redirect_stdout(StringIO()):
+            upm.results(path, joined[1][3])
+        for broken in [rows[:1], rows[1:], rows + rows, [rows[0], rows[1].replace("Passed", "Skipped")],
+                       [rows[0].replace("Passed", "Failed"), rows[1]], [rows[0], rows[1].replace("Passed", "Inconclusive")]]:
+            path.write_text('<test-run result="Passed">' + "".join(broken) + '</test-run>')
+            with self.assertRaises(ValueError):
+                upm.results(path, joined[1][3])
+
+    def test_only_projects_that_have_the_json_adapter_enter_the_authoring_matrix(self):
+        for revision in upm.TL_LEGACY_PINS:
+            old = dict(self.pins, tl=revision)
+            self.assertNotIn("tl-authoring", upm.consumer_cases("matrix", old))
+            with self.assertRaisesRegex(ValueError, "requires the Studio JSON tests"):
+                upm.case_packages("tl-authoring", old)
+        upgraded = dict(self.pins, tl="c" * 40, studio="d" * 40)
+        self.assertEqual(list(upm.CASES), upm.consumer_cases("matrix", upgraded))
+        self.assertEqual(["tl-pure"], upm.consumer_cases("tl-pure", self.pins))
+
+    def test_gameobject_physics_enters_the_matrix_only_with_a_supported_bridge_and_tl(self):
+        with patch.object(upm, "ROOT", self.root), patch.object(upm, "pins", return_value=self.pins):
+            current = dict(self.pins, tl="c" * 40)
+            self.assertEqual([case for case in upm.CASES if case != "py-tl-pure"],
+                             upm.consumer_cases("matrix", current))
+            selected = dict(current, studio="d" * 40)
+            self.assertEqual(list(upm.CASES), upm.consumer_cases("matrix", selected))
+            for pin in upm.TL_LEGACY_PINS:
+                old = dict(selected, tl=pin)
+                self.assertNotIn("py-tl-pure", upm.consumer_cases("matrix", old))
+                with self.assertRaisesRegex(ValueError, "py-tl-pure requires"):
+                    upm.case_packages("py-tl-pure", old)
+            self.assertEqual(["py-tl-pure"], upm.consumer_cases("py-tl-pure", selected))
+
+    def test_py_character_only_revisions_keep_their_original_fixtures(self):
+        self.pins.update(tl="a" * 40)
+        for revision in upm.PY_CHARACTER_ONLY:
+            with self.subTest(studio=revision), patch.object(self, "root", self.root / revision):
+                self.pins.update(studio=revision)
+                _, _, suites = self.project("py-tl-pure")
+                self.assertEqual(upm.exact(upm.PY_CHARACTER_TESTS), suites[1][3])
+                self.assertEqual(15, len(suites[1][3]["names"]))
+
+    def test_pure_py_has_the_full_menu_and_play_contract_without_entities(self):
+        self.pins.update(tl="a" * 40, studio="e" * 40)
+        project, data, suites = self.project("py-tl-pure")
+        bridge = upm.BODY + ".timeline"
+        expected = {upm.BODY, bridge, upm.TL}
+        self.assertEqual(expected, {key for key in data["dependencies"] if not key.startswith("com.unity.")})
+        self.assertEqual([bridge], data["testables"])
+        self.assertTrue(data["dependencies"][bridge].endswith("#" + self.pins["studio"]))
+        self.assertEqual(upm.NO_ENTITIES, upm.FORBIDDEN_UNITY["py-tl-pure"])
+        self.assertEqual([("EditMode", ["PureMenus"], []), ("PlayMode", ["Py.Timeline.GameObject.Tests"], [])],
+                         [suite[:3] for suite in suites])
+        assembly = upm.read(next(project.rglob("PureMenus.asmdef")))
+        self.assertEqual([*upm.PURE_TRACKS, "UnityEngine.TestRunner", "UnityEditor.TestRunner"], assembly["references"])
+        self.assertFalse(any("Entities" in item for item in assembly["references"]))
+        self.assertEqual(32, sum(name.startswith("Py.Timeline.") for name in suites[0][3]["names"]))
+        self.assertIn("EntitiesIsNotLoaded", suites[0][3]["names"])
+        self.assertIn("Py.Timeline.MovementClip", suites[0][3]["names"])
+        self.assertIn("Py.Timeline.JumpClip", suites[0][3]["names"])
+        self.assertEqual(20, len(suites[1][3]["names"]))
+        for hz in (37, 50, 60, 120):
+            self.assertIn(f"AuthoredBodiesMatchManualLoadsPulsesOptionsAndPlatformChannels({hz})", suites[1][3]["names"])
+        self.assertIn("WrongRolesAndMissingPresetTablesFailBeforeTheFirstStep", suites[1][3]["names"])
+        self.assertIn("AuthoredTracksDriveTwoBoundCharactersAcrossSilenceAndBackwardSeeks(37)", suites[1][3]["names"])
+        self.assertIn("ManualStepsBlockAtTheWallAndReplayBothCharactersWithoutAllocating(120)", suites[1][3]["names"])
+        self.assertIn("MutingOrLosingAnActorEndsTheReadBeforeAReusedBindingCanMove", suites[1][3]["names"])
+        urls = {key: data["dependencies"][key] for key in expected}
+        locked = {k: dict(source="git", version=v, hash=v.split("#")[1]) for k, v in urls.items()}
+        for forbidden in upm.NO_ENTITIES:
+            with self.assertRaisesRegex(ValueError, "Forbidden Unity package"):
+                upm.check_lock({**locked, forbidden: dict(source="registry", depth=2)}, urls,
+                               forbidden_unity=upm.FORBIDDEN_UNITY["py-tl-pure"])
+        xml = project / "short.xml"
+        for _, _, _, contract in suites:
+            for missing in contract["names"]:
+                rows = "".join(f'<test-case name={quoteattr(name)} fullname={quoteattr(name)} result="Passed"/>'
+                               for name in contract["names"] if name != missing)
+                xml.write_text(f'<test-run result="Passed">{rows}</test-run>', encoding="utf-8")
+                with self.assertRaises(ValueError):
+                    upm.results(xml, contract)
+
+    def test_no_entities_cases_reject_legacy_pins_and_entities_lock(self):
+        with self.assertRaisesRegex(ValueError, "tl-pure requires"):
+            upm.case_packages("tl-pure", dict(self.pins, tl=upm.TL_BEFORE_LIFT))
+        for old_sa in (upm.SA_BEFORE_MENU, upm.SA_WITH_MENU):
+            with self.assertRaisesRegex(ValueError, "sa-animator requires"):
+                upm.case_packages("sa-animator", dict(self.pins, sa=old_sa))
+        tl_urls = upm.addresses([upm.TL], self.pins)
+        tl_item = dict(source="git", version=tl_urls[upm.TL], hash=self.pins["tl"])
+        upm.check_lock({upm.TL: tl_item}, tl_urls, forbidden_unity=upm.FORBIDDEN_UNITY["tl-pure"])
+        for forbidden in upm.NO_ENTITIES:
+            with self.assertRaisesRegex(ValueError, f"Forbidden Unity package {forbidden}"):
+                upm.check_lock({upm.TL: tl_item, forbidden: dict(source="builtin", version="7.0.0")},
+                               tl_urls, forbidden_unity=upm.FORBIDDEN_UNITY["tl-pure"])
+        for required_unity in upm.UNITY_DEPS["kinds"]:
+            complete = {upm.TL: tl_item, **{name: dict(source="builtin", version="7.0.0") for name in upm.UNITY_DEPS["kinds"]}}
+            del complete[required_unity]
+            with self.assertRaisesRegex(ValueError, f"Missing required Unity package {required_unity}"):
+                upm.check_lock(complete, tl_urls, required_unity=upm.UNITY_DEPS["kinds"])
+
+    def test_candidate_installs_and_legacy_layouts(self):
+        candidate = dict(self.pins, tl=upm.TL_VISIBLE, sa=upm.SA_TL_BINDINGS,
+                         bond="71da4a81693a3576330e322c471b46494de009bc",
+                         py="97c15d9f00ec8cd96f3e0c54b0a10f3b50af4634",
+                         **{"tl.unity.ui": "46c72a43558309ccb96a0a2e415e3ef846d85f2e"})
+        urls = upm.addresses(upm.case_packages("together", candidate), candidate)
+        for package in ("com.tl.ui", "com.tl.unity.ui"):
+            self.assertTrue(urls[package].endswith("/tl.unity.ui.git?path=/" + package + "#" + candidate["tl.unity.ui"]))
+        for package in ("com.sa.unity.animator", "com.sa.unity.tl.animator"):
+            self.assertTrue(urls[package].endswith("/sa.git?path=/packages/" + package + "#" + candidate["sa"]))
+        self.assertTrue(urls[upm.BOND].endswith("/bond.git?path=/packages/com.bond.unity#" + candidate["bond"]))
+        self.assertEqual(28, len(urls))
+        bundled = upm.consumer_pins(self.pins, {"tl": upm.TL_VISIBLE}, False)
+        self.assertIn("/tl.git?path=/unity/com.tl.ui#", upm.addresses([upm.UI], bundled)[upm.UI])
+        split = upm.consumer_pins(self.pins, {"tl": "5dcc905c83f3bcf49ffb5923a3b088fbef741b29"}, False)
+        self.assertIn("/tl.unity.ui.git?path=/com.tl.ui#", upm.addresses([upm.UI], split)[upm.UI])
+        self.assertNotIn(upm.UI_REPO, upm.consumer_pins(split, {"tl": upm.TL_CURRENT}, False))
+        self.assertEqual(66, len(upm.menu_entries(urls)))
+        self.assertEqual(12, sum(upm.SA_TL_ANIMATOR_METHODS.values()))
+        self.assertNotIn(upm.SA_TL_ANIMATOR, upm.case_packages("sa-animator", candidate))
+        self.assertTrue(urls[upm.BODY].endswith("/py.git?path=/unity/com.iafahim.py#" + candidate["py"]))
+        for case in ("tl", "tl-pure", "sa-tl", "bond-tl", "together"):
+            project, data, suites = self.project(case, tl=candidate["tl"], sa=candidate["sa"])
+            self.assertIn(["Tl.Unity.Visible", "Object/Visible", "TargetOnly"], upm.read(project / "menus.json"))
+            folder = "PureMenus" if case == "tl-pure" else "Menus"
+            self.assertTrue((project / "Assets" / folder / "MenuInventory.cs").is_file())
+            self.assertIn("Tl.Unity.Visible", suites[0][3]["names"] if case == "tl-pure" else
+                          next(expected["names"] for _, assemblies, _, expected in suites if assemblies == ["Menus"]))
+            if case == "together":
+                self.assertIn("com.sa.unity.tl.animator", data["testables"])
+                self.assertIn(["SA.Tl.Animator.Tests"], [suite[1] for suite in suites])
+        self.assertEqual(86, len(self.project("kinds", tl=candidate["tl"])[2][0][3]["fullnames"]))
+        self.assertEqual(85, len(self.project("kinds", tl=upm.TL_VISIBLE_PLAYBACK)[2][0][3]["fullnames"]))
+        self.assertEqual(84, len(self.project("kinds", tl=upm.TL_VISIBLE_PREVIEW)[2][0][3]["fullnames"]))
+        for tl in (upm.TL_BEFORE_LIFT, upm.TL_WITH_LIFT, upm.TL_SIDECAR, upm.TL_CURRENT):
+            old = upm.consumer_pins(self.pins, {"tl": tl, "sa": upm.SA_FIRST_ANIMATOR}, False)
+            legacy = upm.addresses(upm.case_packages("together", old), old)
+            self.assertIn("/tl.git?path=/unity/com.tl.ui#", legacy["com.tl.ui"])
+            self.assertNotIn("com.sa.unity.tl.animator", legacy)
+            self.assertNotIn("Tl.Unity.Visible", [row[0] for row in upm.menu_entries(legacy)])
+
+    def test_manager_overrides_and_negative_sa_keep_full_expectations(self):
+        overrides = {"tl": "a" * 40, "sa": "b" * 40, upm.UI_REPO: "c" * 40}
+        revisions = upm.consumer_pins(self.pins, overrides, False)
+        urls = upm.addresses(upm.case_packages("together", revisions, animator_bridge=True), revisions)
+        self.assertIn(upm.SA_TL_ANIMATOR, urls)
+        self.assertTrue(urls[upm.UI].endswith("#" + overrides[upm.UI_REPO]))
+        self.assertEqual(69, len(upm.menu_entries(urls, visible=True)))
+        self.assertEqual(128, len(upm.kinds_expected(urls, visible=True)["fullnames"]))
+        negative = upm.consumer_pins(self.pins, overrides, True)
+        negative_urls = upm.addresses(upm.case_packages("sa-tl", negative), negative)
+        self.assertNotIn(upm.SA_TL_ANIMATOR, negative_urls)
+        self.assertEqual(8, sum(row[0].startswith("SA.") for row in upm.menu_entries(negative_urls)))
+        self.assertIn("SA/Play Clip", [row[1] for row in upm.menu_entries(negative_urls)])
+        self.assertEqual(upm.SA_BEFORE_MENU, negative["sa"])
+        with self.assertRaisesRegex(ValueError, "predates"):
+            upm.case_packages("sa-tl", negative, animator_bridge=True)
+        legacy = {"bond": upm.BOND_CURRENT, "py": upm.PY_CURRENT, "inp": upm.INP_CURRENT}
+        selected = upm.consumer_pins(self.pins, legacy, False)
+        self.assertEqual(upm.BOND_CURRENT, selected["bond"])
+        self.assertEqual(upm.PY_CURRENT, selected["py"])
+        self.assertEqual(upm.INP_CURRENT, selected["inp"])
+
+    def test_switches_force_checks_on_explicit_older_pins(self):
+        revisions = upm.consumer_pins(self.pins, {"tl": upm.TL_CURRENT, "sa": upm.SA_CURRENT}, False)
+        names = upm.case_packages("sa-tl", revisions, animator_bridge=True)
+        self.assertEqual(1, names.count(upm.SA_TL_ANIMATOR))
+        urls = upm.addresses(names, revisions)
+        self.assertIn(upm.VISIBLE, [row[0] for row in upm.menu_entries(urls, visible=True)])
+        self.assertEqual(86, len(upm.kinds_expected(urls, visible=True)["fullnames"]))
+
+    def test_pack_inventory_uses_the_owning_package(self):
+        for package, count in [(upm.TL_MOTION, 5), ("com.tl.pack.stats", 4),
+                               ("com.tl.pack.inventory", 2), ("com.tl.ui", 11)]:
+            urls = upm.addresses([upm.TL, package], dict(self.pins, tl=upm.TL_CURRENT))
+            self.assertEqual(1 + count, len(upm.menu_entries(urls)), package)
+
+    def test_motion_comes_from_the_repository_root_and_plays_its_real_tracks(self):
+        names = upm.case_packages("tl", self.pins)
+        urls = upm.addresses(names, self.pins)
+        self.assertEqual(f"https://github.com/IAFahim/tl.motion.git#{self.pins['tl.motion']}", urls[upm.TL_MOTION])
+        for folder in ("Inventory", "Stats"):
+            self.assertEqual(f"https://github.com/IAFahim/tl.git?path=/demos/shared/{folder}#{self.pins['tl']}",
+                             urls["com.tl.pack." + folder.lower()])
+        self.assertEqual({"inventory", "stats", "motion"}, {p.split(".")[-1] for p in urls if p.startswith("com.tl.pack.")})
+        for case in ("tl", "together"):
+            _, data, suites = self.project(case, tl="d" * 40, sa="a" * 40)
+            self.assertIn(upm.TL_MOTION, data["testables"])
+            motion = next(s for s in suites if s[1] == ["Tl.Unity.Pack.Motion.GameObject.Tests"])
+            self.assertEqual(("PlayMode", []), (motion[0], motion[2]))
+            self.assertEqual(20, sum(motion[3]["counts"].values()))
+            self.assertEqual(4, motion[3]["counts"]["TlPacks.Motion.Tests.MotionGameObjectTests.RewindReturnsToTheStartOfThePassInEitherTrackOrder"])
+            self.assertEqual(upm.MOTION_PLAY_METHODS, motion[3]["counts"])
+        for name in ("com.tl.pack.inventory", "com.tl.pack.stats", upm.TL_MOTION):
+            broken = {key: dict(source="git", version=url, hash=url.split("#")[1]) for key, url in urls.items()}
+            broken[name]["hash"] = "0" * 40
+            with self.assertRaisesRegex(ValueError, name):
+                upm.check_lock(broken, urls)
+
+    def test_tl_revisions_select_matching_director_and_edit_mode_inventories(self):
+        for revision, count, directors in [
+            ("54d7ee78735850370d950c4c64de76fd33a38867", 121, 36),
+            ("93e787ed227a0a72b4da00b0088580a73281074b", 121, 36),
+            (upm.TL_CLIP_SOURCE, 126, 37),
+            ("8c09a5df3692f72d15bc619edb454aa52922b31a", 128, 38),
+        ]:
+            suite = self.project("kinds", tl=revision)[2][0]
+            self.assertEqual(count, len(set(suite[3]["fullnames"])))
+            self.assertEqual(count >= 126, upm.TL_CLIP_FIXTURE in suite[2])
+            pure = self.project("tl-pure", tl=revision)[2]
+            self.assertEqual(directors, sum(pure[1][3]["counts"].values()))
+            self.assertEqual(directors == 38, "DirectorExample.TlDirectorTests.ATrackThatPicksItsObjectReachesTheReceiverOnIt" in pure[1][3]["counts"])
+
+    def test_menu_inventory_scans_unity_loaded_assemblies(self):
+        for case, folder in [("tl", "Menus"), ("tl-pure", "PureMenus")]:
+            with self.subTest(case=case):
+                project, _, _ = self.project(case, tl=upm.TL_CURRENT)
+                source = (project / "Assets" / folder / "MenuInventory.cs").read_text(encoding="utf-8")
+                self.assertNotIn("AppDomain.CurrentDomain.GetAssemblies", source)
+                self.assertIn("CurrentAssemblies.GetLoadedAssemblies()", source)
+                self.assertIn("assembly.GetTypes()", source)
+
+    def test_menu_inventory_and_negative_control(self):
+        for case, count in [("sa-tl", 8), ("inp-tl", 1), ("bond-tl", 3), ("py-tl", 32),
+                            ("tl", 22), ("together", 66)]:
+            for revision, clips in [(upm.TL_BEFORE_LIFT, []), (upm.TL_WITH_LIFT, [upm.LIFT]),
+                                    ("5" * 40, [upm.VISIBLE, upm.LIFT])]:
+                project, _, suites = self.project(case, tl=revision, sa=SA_BEFORE_FOOT)
+                rows = upm.read(project / "menus.json")
+                operations = [row[0] for row in rows]
+                self.assertEqual(count + len(clips), len(set(operations)))
+                self.assertEqual(clips, [name for name in operations if name in {upm.LIFT, upm.VISIBLE}])
+                expected = next(item["names"] for _, assemblies, _, item in suites if assemblies == ["Menus"])
+                self.assertEqual(sorted(operations), sorted(set(expected) & set(operations)))
+        pure_project, _, pure_suites = self.project("tl-pure", tl=upm.TL_SIDECAR)
+        self.assertEqual([upm.LIFT], [row[0] for row in upm.read(pure_project / "menus.json")])
+        self.assertTrue(all(not filters for _, _, filters, _ in pure_suites))
+        self.assertEqual(["PureMenus", "Tl.Unity.Director.Editor.Tests", "Tl.Unity.Director.Tests", "Tl.Unity.Plain.Tests"],
+                         [assemblies[0] for _, assemblies, _, _ in pure_suites])
+        for revision, count in [(upm.TL_BEFORE_LIFT, 76), (upm.TL_WITH_LIFT, 79), (upm.TL_SIDECAR, 82), (upm.TL_VISIBLE, 86), ("5" * 40, 128)]:
+            expected = self.project("kinds", tl=revision)[2][0][3]
+            self.assertEqual("required", expected["mode"])
+            self.assertEqual(count, len(expected["fullnames"]))
+            self.assertIn(upm.RECORDER, expected["fullnames"])
+        names = upm.CASES["sa-tl"][0]
+        old = upm.addresses(names, dict(self.pins, sa=upm.SA_BEFORE_MENU))
+        new = upm.addresses(names, dict(self.pins, sa=upm.SA_CURRENT))
+        self.assertEqual(old[upm.TL], new[upm.TL])
+        self.assertNotEqual(old[upm.SA + ".tl"], new[upm.SA + ".tl"])
+
+    def test_kinds_results_reject_missing_failed_or_skipped_and_accept_extra_passing(self):
+        inventory = upm.read(upm.PROBES / "kinds.json")
+        all_82 = sorted(inventory["legacy"] + inventory["fixed_length"] + inventory["export_sidecar"])
+        expected = upm.kinds_expected(upm.addresses([upm.TL], dict(self.pins, tl=upm.TL_CURRENT)))
+        current = upm.kinds_expected(upm.addresses([upm.TL], dict(self.pins, tl="f" * 40)))
+        path = self.root / "kinds.xml"
+
+        def write_xml(cases, root_attrs='result="Passed"'):
+            body = "".join(
+                f'<test-case name={quoteattr(n.rsplit(".", 1)[-1])} fullname={quoteattr(n)} result={quoteattr(r)}/>'
+                for n, r in cases
+            )
+            path.write_text(f"<test-run {root_attrs}>{body}</test-run>", encoding="utf-8")
+
+        write_xml([(name, "Passed") for name in all_82])
+        with redirect_stdout(StringIO()):
+            upm.results(path, expected)
+        with self.assertRaisesRegex(ValueError, "Missing required tests .*Visible"):
+            upm.results(path, current)
+
+        write_xml([(name, "Passed") for name in current["fullnames"] if name != upm.RATE_SCRATCH])
+        with self.assertRaisesRegex(ValueError, "Missing required tests .*ProjectRateScratch"):
+            upm.results(path, current)
+        write_xml([(name, "Skipped" if name == upm.RATE_SCRATCH else "Passed") for name in current["fullnames"]])
+        with self.assertRaisesRegex(ValueError, "failed or skipped"):
+            upm.results(path, current)
+        write_xml([(name, "Passed") for name in all_82] + [("Tl.Unity.Tracks.Tests.TlTimelineTests.FutureCase", "Passed")])
+        with redirect_stdout(StringIO()):
+            upm.results(path, expected)
+
+        write_xml([(name, "Failed" if name == upm.RECORDER else "Passed") for name in all_82], 'result="Failed(Child)" failed="1"')
+        with self.assertRaises(ValueError):
+            upm.results(path, expected)
+
+        write_xml([(name, "Passed") for name in all_82 if name != upm.RECORDER])
+        with self.assertRaisesRegex(ValueError, "Missing required tests"):
+            upm.results(path, expected)
+
+        write_xml([(name, "Skipped" if name == upm.RECORDER else "Passed") for name in all_82], 'result="Passed" skipped="1"')
+        with self.assertRaises(ValueError):
+            upm.results(path, expected)
+
+    def test_required_methods_results_validation(self):
+        expected = upm.required_methods(upm.EXPORT_METHODS)
+        path = self.root / "export.xml"
+
+        def make_cases(counts):
+            rows = []
+            for method, count in counts.items():
+                classname, methodname = method.rsplit(".", 1)
+                for index in range(count):
+                    rows.append(
+                        f'<test-case name={quoteattr(f"{methodname}({index})")} '
+                        f'fullname={quoteattr(f"{method}({index})")} '
+                        f'classname={quoteattr(classname)} methodname={quoteattr(methodname)} result="Passed"/>'
+                    )
+            return "".join(rows)
+
+        path.write_text(f'<test-run result="Passed">{make_cases(upm.EXPORT_METHODS)}</test-run>', encoding="utf-8")
+        with redirect_stdout(StringIO()):
+            upm.results(path, expected)
+
+        extra = dict(upm.EXPORT_METHODS, **{"Studio.Authoring.Tests.ExtraTests.NewCheck": 1})
+        path.write_text(f'<test-run result="Passed">{make_cases(extra)}</test-run>', encoding="utf-8")
+        with redirect_stdout(StringIO()):
+            upm.results(path, expected)
+
+        short = dict(upm.EXPORT_METHODS)
+        short["Studio.Authoring.Tests.JsonExportCatalogTests.InvalidIdentitiesAreExcluded"] = 11
+        path.write_text(f'<test-run result="Passed">{make_cases(short)}</test-run>', encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "Missing or short required test methods"):
+            upm.results(path, expected)
+
+        missing = dict(upm.EXPORT_METHODS)
+        del missing["Studio.Authoring.Tests.UnityDiscoveryTests.TypeCacheFindsTheTestWriterAndSharedCatalogRegistersOnlyPublicAdapters"]
+        path.write_text(f'<test-run result="Passed">{make_cases(missing)}</test-run>', encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "Missing or short required test methods"):
+            upm.results(path, expected)
+
+    def launch(self, case, receipt="Editor settled after 2 code loads\nConsumer imports verified",
+               import_code=0, test_log_extra="", existing=None, scratch_result="Passed"):
+        root = Path(tempfile.mkdtemp(dir=self.root))
+        project = root / case
+        templates = root / "Editor/Data/Resources/PackageManager/ProjectTemplates"
+        templates.mkdir(parents=True)
+        (templates / "com.unity.template.urp-blank.tgz").touch()
+        urls = upm.addresses(upm.case_packages(case, self.pins), self.pins)
+        unity_deps = upm.UNITY_DEPS.get(case, {})
+        generated = project / "generated-after-an-editor-update"
+        launches = []
+
+        def unity(command, **_):
+            options = [str(part) for part in command]
+            launches.append(options)
+            log = Path(options[options.index("-logFile") + 1])
+            log.touch()
+            if "-createProject" in options:
+                (project / "Assets").mkdir()
+                (project / "Packages").mkdir()
+                upm.write(project / "Packages/manifest.json", {"dependencies": {upm.URP: "17.7.0"}})
+                return subprocess.CompletedProcess(command, 0)
+            if "-executeMethod" in options:
+                if "-quit" not in options:
+                    generated.touch()
+                if existing:
+                    path = project / existing
+                    path.parent.mkdir(exist_ok=True)
+                    path.touch()
+                log.write_text(receipt, encoding="utf-8")
+                locked = {name: dict(source="git", version=url, hash=url.split("#")[1]) for name, url in urls.items()}
+                locked.update({name: dict(source="builtin", version=version) for name, version in unity_deps.items()})
+                upm.write(project / "Packages/packages-lock.json", {"dependencies": locked})
+                return subprocess.CompletedProcess(command, import_code)
+            log.write_text(test_log_extra, encoding="utf-8")
+            result = "Passed" if generated.exists() else "Failed"
+            if case == "kinds":
+                names = upm.kinds_expected(urls)["fullnames"]
+                filters = options[options.index("-testFilter") + 1].split(";")
+                if "-tlRateScratch" in options:
+                    names = [upm.RATE_SCRATCH]
+                    result = scratch_result
+                elif "!^" + re.escape(upm.RATE_SCRATCH) + "$" in filters:
+                    names.remove(upm.RATE_SCRATCH)
+            else:
+                names = ["EveryInstalledTimelineOperationHasAnAuthoringCase",
+                         *(row[0] for row in upm.read(project / "menus.json"))]
+            cases = "".join(f"<test-case name={quoteattr(n)} fullname={quoteattr(n)} result='{result}'/>" for n in names)
+            Path(options[options.index("-testResults") + 1]).write_text(f"<test-run result='{result}'>{cases}</test-run>")
+            return subprocess.CompletedProcess(command, 0 if generated.exists() else 2)
+
+        with patch.object(upm.subprocess, "run", unity), redirect_stdout(StringIO()):
+            try:
+                upm.run(root / "Editor/Unity", root, case, self.pins)
+            except ValueError as error:
+                return launches, error
+        return launches, None
+
+    def test_kinds_checks_the_real_clock_and_only_opts_in_on_a_clean_scratch_project(self):
+        self.pins.update(tl="a" * 40)
+        _, _, expected_filters, expected = self.project("kinds")[2][0]
+        self.assertEqual(128, len(set(expected["fullnames"])))
+        self.assertIn(upm.RATE_SCRATCH, expected["fullnames"])
+        self.assertEqual(5, sum(name.startswith(upm.TL_CLIP_FIXTURE + ".") for name in expected["fullnames"]))
+        self.assertIn("Tl.Unity.Tracks.Tests.TlTimelineTests.PreviewPlaysAPickedTrackOnWhoeverIsFoundNow", expected["fullnames"])
+        self.assertIn("Tl.Unity.Tracks.Tests.TlTimelineTests.UnityAuthoringDefaultsToSixtyTicksPerSecond", expected["fullnames"])
+        self.assertNotIn("Tl.Unity.Tracks.Tests.TlTimelineTests.UnityAuthoringStaysAtSixtyTicksPerSecond", expected["fullnames"])
+        launches, error = self.launch("kinds")
+        self.assertIsNone(error)
+        self.assertEqual([False, False, True, False], ["-tlRateScratch" in args for args in launches])
+        scratch, ordinary = launches[2:]
+        selector = "^" + re.escape(upm.RATE_SCRATCH) + "$"
+        self.assertEqual(selector, scratch[scratch.index("-testFilter") + 1])
+        self.assertEqual([*expected_filters, "!" + selector],
+                         ordinary[ordinary.index("-testFilter") + 1].split(";"))
+        self.assertNotEqual(scratch[scratch.index("-testResults") + 1], ordinary[ordinary.index("-testResults") + 1])
+        for result in ("Skipped", "Failed", "Inconclusive"):
+            launches, error = self.launch("kinds", scratch_result=result)
+            self.assertEqual(3, len(launches))
+            self.assertRegex(str(error), "Unsuccessful suite")
+        for existing in ("ProjectSettings/TlSettings.asset", "Assets/Keep.Playable"):
+            launches, error = self.launch("kinds", existing=existing)
+            self.assertRegex(str(error), "Refusing -tlRateScratch")
+            self.assertFalse(any("-tlRateScratch" in args for args in launches))
+        self.pins.update(tl=upm.TL_CURRENT)
+        for case in ("kinds", "bond-tl"):
+            launches, error = self.launch(case)
+            self.assertIsNone(error)
+            self.assertFalse(any("-tlRateScratch" in args for args in launches))
+
+    def test_import_lets_the_editor_update_before_the_only_menu_run(self):
+        launches, error = self.launch("bond-tl")
+        self.assertIsNone(error)
+        create, imported, menus = launches
+        self.assertIn("-createProject", create)
+        self.assertIn("ImportCheck.Run", imported)
+        self.assertNotIn("-quit", imported)
+        self.assertIn("-runTests", menus)
+
+    def test_unsettled_import_never_reaches_a_test(self):
+        for changes in [
+            dict(import_code=1),
+            dict(receipt="Packages still reload code after 6 loads"),
+            dict(receipt="Consumer imports verified"),
+        ]:
+            launches, error = self.launch("bond-tl", **changes)
+            self.assertIsNotNone(error)
+            self.assertEqual(2, len(launches))
+            self.assertFalse(any("-runTests" in options for options in launches))
+
+    def test_late_generated_menu_compile_in_test_stage_fails(self):
+        _, error = self.launch("bond-tl", test_log_extra="Csc Tl.Generated.Menus.Editor.dll\n")
+        self.assertIsNotNone(error)
+        self.assertRegex(str(error), "Generated Timeline menus compiled during Menus instead of import")
+
+    def test_template_warnings_stay_visible_and_library_diagnostics_fail(self):
+        log = self.root / "editor.log"
+        rider = r"Library\PackageCache\com.unity.ide.rider@abc\AssemblyNameProvider.cs(1,1): warning CS0618: obsolete"
+        bridge = "Packages/com.sa.unity/Runtime/Rig.cs(1,1): warning CS0618: obsolete"
+        error = rider.replace("warning CS0618", "error CS1234")
+        probe = "Assets/Consumer/Py.cs(1,1): warning UAL0013: static field"
+        log.write_text("\n".join([rider, bridge, error, probe]))
+        self.assertEqual(sorted([bridge, error, probe]), upm.diagnostics(log, {}))
+
+    def test_missing_effect_contract(self):
+        (self.root / "Assets").mkdir()
+        (self.root / "Packages").mkdir()
+        upm.write(self.root / "Packages/manifest.json", {"dependencies": {upm.URP: "17.7.0"}})
+        urls = upm.addresses([upm.BODY], self.pins)
+        with self.assertRaisesRegex(ValueError, "No effect contract"):
+            upm.prepare(self.root, "py", urls, ["Unity.Collections"])
+
+    def test_wrong_or_missing_install(self):
+        urls = upm.addresses([upm.BODY], self.pins)
+        url = urls[upm.BODY]
+        item = dict(source="git", version=url, hash=self.pins["py"])
+        upm.check_lock({upm.BODY: item}, urls)
+        for packages in [{}, {upm.BODY: dict(item, hash="unknown")},
+                         {upm.BODY: dict(item, source="local")},
+                         {upm.BODY: item, "com.unity.fake": dict(source="local")}]:
+            with self.assertRaises(ValueError):
+                upm.check_lock(packages, urls)
+
+    def test_discovery_failures_and_skips_are_not_success(self):
+        path = self.root / "results.xml"
+        case = '<test-case name="Py" fullname="BodyTests.Py" result="Passed"/>'
+        report = '<test-run result="Passed">{}</test-run>'
+        path.write_text(report.format(case))
+        with redirect_stdout(StringIO()):
+            upm.results(path, upm.exact(["Py"]))
+        path.write_text(report.replace('result="Passed"', 'result="Passed" skipped="1"').format(case))
+        with self.assertRaises(ValueError):
+            upm.results(path, upm.exact(["Py"]))
+        for records in ["", case + case, case.replace("Passed", "Skipped"),
+                        case.replace("Passed", "Failed"), case.replace("Py", "Unexpected")]:
+            path.write_text(report.format(records))
+            with self.assertRaises(ValueError):
+                upm.results(path, upm.exact(["Py"]))
+
+
+if __name__ == "__main__":
+    unittest.main()

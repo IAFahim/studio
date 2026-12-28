@@ -1,0 +1,758 @@
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+import xml.etree.ElementTree as ET
+from contextlib import contextmanager
+
+ROOT = Path(__file__).resolve().parents[1]
+PROBES = ROOT / "eng/upm"
+URP = "com.unity.render-pipelines.universal"
+TL = "com.tl.unity"
+SA = "com.sa.unity"
+SA_ANIMATOR = "com.sa.unity.animator"
+SA_TL_ANIMATOR = SA + ".tl.animator"
+UI = "com.tl.ui"
+UNITY_UI = "com.tl.unity.ui"
+UI_REPO = "tl.unity.ui"
+SV = "com.sv.unity.v4"
+INPUT = "com.iafahim.inp"
+BODY = "com.iafahim.py"
+BOND = "com.bond.unity"
+MOTION = "com.sa.motion.unity"
+EXPORTER = "com.iafahim.studio.editor"
+ENTITIES = "com.unity.entities"
+ENTITIES_GRAPHICS = "com.unity.entities.graphics"
+PERFORMANCE_TESTING = "com.unity.test-framework.performance"
+ECS_ONLY = {ENTITIES: "6.7.0"}
+ECS_HOST = {ENTITIES: "6.7.0", ENTITIES_GRAPHICS: "7.0.0"}
+KINDS_HOST = {**ECS_HOST, PERFORMANCE_TESTING: "6.7.0"}
+NO_ENTITIES = (ENTITIES, ENTITIES_GRAPHICS)
+SA_BEFORE_MENU = "60a4e711723cb83513c0a67bc76d367e11c40229"
+SA_WITH_MENU = "9bc978d2c8b86c4531537668d64dfa02b47972c4"
+SA_FIRST_ANIMATOR = "bcdc690fae5583cf733c180e344dde45ea739c7d"
+SA_CURRENT = "c66e3c4c238abe380f6d0454ed75b8c478761521"
+SA_WITHOUT_ANIMATOR = {SA_BEFORE_MENU, SA_WITH_MENU}
+TL_BEFORE_LIFT = "4a941af2f6945199c00b9a1d1cd52fcecee83600"
+TL_WITH_LIFT = "57d2c5187b42225bc68039b4da23a471f44255f0"
+TL_SIDECAR = "a895885eacb13124a06a3149f7f6d326c34549df"
+INP_BEFORE_CURRENT = "d0c2b38f14a2476019df19cfaff9c98bf1179855"
+INP_CURRENT = "479c5dbf6dbaaab40fe95497fd13ccc9fc2f5579"
+SA_TL_BINDINGS = "571ae7f9b022797389131437f4eb6cef3567bd53"
+TL_CURRENT = "9019815d92bc730d2e3b82992fce344142d84598"
+TL_VISIBLE_PLAYBACK = "8f65acb4082bc086df47fc341328442293218ae5"
+TL_VISIBLE = "535ebcdb4db1dd6122f995f249c7851b8ffe3ef0"
+UI_CURRENT = "46c72a43558309ccb96a0a2e415e3ef846d85f2e"
+BOND_CURRENT = "71da4a81693a3576330e322c471b46494de009bc"
+BOND_BEFORE_INFLUENCE = {
+    BOND_CURRENT,
+    "2e80fcf16472bd1a15de9d5b6709c25638b7c014",
+    "2bc468e783f63d624932d7b5f5e18f724ec52d95",
+    "4f975903ffcc6515d9503681b9cedb799e8a1279",
+    "8a86848ba10b1658c7253d8a6d92252ac8d682ae",
+}
+PY_CURRENT = "97c15d9f00ec8cd96f3e0c54b0a10f3b50af4634"
+SA_BEFORE_BRIDGE = SA_WITHOUT_ANIMATOR | {SA_FIRST_ANIMATOR, SA_CURRENT}
+SA_BEFORE_FOOT_IK = SA_BEFORE_BRIDGE | {SA_TL_BINDINGS, "3071d90ad46192193c96a6271b61a2d7b473acf5"}
+EXTRA_PATHS = {name: ("sa", "packages/" + name) for name in (SA_ANIMATOR, SA_TL_ANIMATOR)}
+LIFT = "Tl.Unity.Lift"
+VISIBLE = "Tl.Unity.Visible"
+TL_VISIBLE_PREVIEW = "aaef69f033d08df9bd6d3e45dca0ddb6c4f56a89"
+TL_BEFORE_VISIBLE = {TL_BEFORE_LIFT, TL_WITH_LIFT, TL_SIDECAR, TL_CURRENT}
+TL_LEGACY_PINS = TL_BEFORE_VISIBLE | {TL_VISIBLE, TL_VISIBLE_PLAYBACK, TL_VISIBLE_PREVIEW}
+TL_WITHOUT_CLIP_SOURCE = {
+    "54d7ee78735850370d950c4c64de76fd33a38867",
+    "93e787ed227a0a72b4da00b0088580a73281074b",
+}
+TL_CLIP_SOURCE = "ef648f0336808d82dfea869757654c6baffb2545"
+TL_CLIP_FIXTURE = "Tl.Unity.Tracks.Tests.TlClipSourceTests"
+TL_MOTION = "com.tl.pack.motion"
+RATE_SCRATCH = "Tl.Unity.Tracks.Tests.TlTimelineTests.ProjectRateScratchReimportsAndRebakesAnExistingPlayable"
+RUNTIME = ["SA.Runtime", "Unity.Collections", "Unity.Entities", "Unity.Mathematics", "SA.Animation"]
+TRACKS = ["Tl.Core", "Tl.Unity", "Tl.Unity.Bake", "Tl.Unity.Editor", "Tl.Unity.Tracks", "Tl.Unity.Tracks.Editor",
+          "Unity.Collections", "Unity.Entities", "Unity.Entities.Hybrid", "Unity.Mathematics",
+          "Unity.Scenes", "Unity.Transforms", "Unity.Timeline", "Unity.Timeline.Editor"]
+PURE_TRACKS = ["Tl.Core", "Tl.Unity", "Tl.Unity.Tracks", "Tl.Unity.Tracks.Editor",
+               "Unity.Timeline", "Unity.Timeline.Editor"]
+ANIMATION = ["SA.Tl", "SA.Tl.Editor", "SA.Inbetween.Clips", "SA.Inbetween.Timeline.Gen",
+             "SA.Inbetween.Timeline.Editor"]
+CASES = {
+    "py": ([BODY], ["Py"]),
+    "inp": ([INPUT], ["Inp", "Inp.Unity", "Unity.Entities", "Unity.Collections", "Unity.Burst"]),
+    "gi": (["com.gi.entities"], ["Gi"]),
+    "bond": ([BOND], ["Bond.Unity", "Bond.Core", "Bond.Author", "Unity.Entities", "Unity.Collections", "Unity.Burst"]),
+    "sv": (["com.sv.engine", SV, "com.sv.columns", "com.sv.columns.entities"], []),
+    "export": ([EXPORTER], []),
+    "clips": (["com.humanoid.clips"], []),
+    "tl": ([TL, UI, UNITY_UI, "com.tl.pack.inventory", TL_MOTION, "com.tl.pack.stats"], []),
+    "tl-pure": ([TL], []),
+    "tl-authoring": ([TL, EXPORTER], []),
+    "sa": ([MOTION, SA, SA + ".ik", SA + ".layers", SA + ".reactions",
+            "com.sa.inbetween.sa", "com.sa.inbetween.sa.timeline"], RUNTIME),
+    "sa-animator": ([SA_ANIMATOR], []),
+    "sa-tl": ([MOTION, SA, SA + ".tl", SA_TL_ANIMATOR, TL], RUNTIME),
+    "py-tl": ([BODY, BODY + ".timeline", TL], []),
+    "py-tl-pure": ([BODY, BODY + ".timeline", TL], []),
+    "inp-tl": ([INPUT, INPUT + ".tl", TL], []),
+    "bond-tl": ([BOND, TL], []),
+    "kinds": ([TL], []),
+}
+CASES["together"] = tuple(sorted(set().union(*(values for values in column)))
+                          for column in zip(*CASES.values()))
+UNITY_DEPS = {
+    "tl": ECS_HOST,
+    "sa-tl": ECS_HOST,
+    "py-tl": ECS_HOST,
+    "inp-tl": ECS_ONLY,
+    "bond-tl": ECS_ONLY,
+    "kinds": KINDS_HOST,
+    "together": ECS_HOST,
+}
+FORBIDDEN_UNITY = {
+    "tl-pure": NO_ENTITIES,
+    "py-tl-pure": NO_ENTITIES,
+    "tl-authoring": NO_ENTITIES,
+    "sa-animator": NO_ENTITIES,
+}
+MENUS = {"Py": BODY + ".timeline", "SA": SA + ".tl", "Bond": BOND, "Inp": INPUT + ".tl"}
+PACKS = {"Inventory": "inventory", "Motion": "motion", "Stats": "stats"}
+PROBES_PLAY = {"Py": "Py", "Inp": "Inp", "Gi": "Gi", "Bond.Unity": "Fireball",
+               "SA.Runtime": "ArmMoves"}
+RIG = "SA.Tests.SharedFamilyJobTests.AClipAddedToARunningRigPlaysOnTheNextUpdate"
+HEALTH = "Sv.Unity.Tests.DefaultWorldTests.The_default_play_mode_world_steps_sv_and_frees_destroyed_slots_like_a_hand_stepped_twin"
+RECORDER = "Tl.Unity.Record.Tests.TlFrameRecorderTests.RecordsTicksAndPositionsDeterministicallyAndWarnsWithoutGraphics"
+PURE_MENU_TESTS = [
+    "EntitiesIsNotLoaded",
+    "EveryInstalledTimelineOperationHasAnAuthoringCase",
+    "GameObjectLiftMenuCreatesEditablePersistentClipAndDrivesTlDirector",
+]
+PY_CHARACTER_ONLY = {
+    "688164999512d06583fd090d0d02f5c2a8cd88ae",
+    "2140dccd3d4c678d3d32c4e6605cdc78789118ae",
+    "38f5e4508bbabb6cd6d4717f1643b4d703a1ab87",
+}
+PY_CHARACTER_TESTS = [
+    "ACharacterLandsAndASecondActorDoesNotReceiveTheJump",
+    "AFailedBindAndDisplacedOwnerCannotDriveAReplacement",
+    "AuthoredCharactersRejectForeignTargetsDuplicateInputsAndUnsupportedClipsBeforeOwnership",
+    "AuthoredTracksDriveTwoBoundCharactersAcrossSilenceAndBackwardSeeks(37)",
+    "AuthoredTracksDriveTwoBoundCharactersAcrossSilenceAndBackwardSeeks(50)",
+    "AuthoredTracksDriveTwoBoundCharactersAcrossSilenceAndBackwardSeeks(60)",
+    "AuthoredTracksDriveTwoBoundCharactersAcrossSilenceAndBackwardSeeks(120)",
+    "InstalledTlMenuOffersMovementAndJumpWithoutBaking",
+    "ManualStepsBlockAtTheWallAndReplayBothCharactersWithoutAllocating(37)",
+    "ManualStepsBlockAtTheWallAndReplayBothCharactersWithoutAllocating(50)",
+    "ManualStepsBlockAtTheWallAndReplayBothCharactersWithoutAllocating(60)",
+    "ManualStepsBlockAtTheWallAndReplayBothCharactersWithoutAllocating(120)",
+    "MutingOrLosingAnActorEndsTheReadBeforeAReusedBindingCanMove",
+    "TeardownReleasesOnlyOwnedBodiesAndTheNextSessionGetsNewSlots",
+    "TheEditorSampleBuildsTwoPyCharactersAndAWall",
+]
+PY_BODY_TESTS = [
+    *(f"AuthoredBodiesMatchManualLoadsPulsesOptionsAndPlatformChannels({hz})" for hz in (37, 50, 60, 120)),
+    "WrongRolesAndMissingPresetTablesFailBeforeTheFirstStep",
+]
+ANIMATION_TESTS = [
+    "PlayClipDeliversTheSelectedAssetToTheCharacterRequestOnce",
+    "NativeGenerationTracksKeepTheirSourcesAndCharacterInTheBridgePlan",
+    "NativeGenerationStepsHaveEditableSettingsAndAPlanner",
+]
+SA_ANIMATOR_TESTS = [
+    "SA.AnimatorTimeline.Tests.AnimatorTimelineTests." + name for name in (
+        "HierarchyMenuOpensTheBoundTimelineTwice",
+        "RepeatedSetupPreservesTheAssignedGenericAvatar",
+        "UndoNewDirectorWithoutEditingPrefabOrController",
+        "ReuseParentDirectorAndUndoOnlyTheAddedBindingAndTrack",
+        "ReopenSceneAndScrubARealClipInBothDirections",
+        "RebindDisableAndDestroyLeaveIndependentCharacterPlaying",
+    )
+]
+SA_TL_ANIMATOR_METHODS = {
+    "SA.Tl.Tests.AnimatorClipContractTests.PlayUsesTheSharedClip": 1,
+    "SA.Tl.Tests.AnimatorClipContractTests.ScrubUsesTheSharedClip": 1,
+    "SA.Tl.Tests.AnimatorTrackTests.SameTypeTracksResolveDistinctSubclipsAfterReloadSeekPlayAndRelease": 4,
+    "SA.Tl.Tests.AnimatorTrackTests.NestedAnimatorKeepsItsOwnRestAcrossBackwardSeekAndStop": 2,
+    "SA.Tl.Tests.AnimatorTrackTests.SavingPreviewWritesRestAndPreservesControllerSkinAndMaterial": 1,
+    "SA.Tl.Tests.AnimatorTrackTests.ExplicitLocalTargetImportsWhenBindingsAlreadyRouteToAnotherActor": 1,
+    "SA.Tl.Tests.AnimatorTrackTests.AnimatorDrawerHintsPreserveZeroWeightAndSkipBlendSeconds": 2,
+}
+EXPORT_METHODS = {
+    "Studio.Authoring.Tests.JsonExportCatalogTests.InvalidIdentitiesAreExcluded": 12,
+    "Studio.Authoring.Tests.JsonExportCatalogTests.DuplicateIdsDisableEveryClaimantAndKeepIndependentChoicesSorted": 1,
+    "Studio.Authoring.Tests.JsonExportCatalogTests.LookupReusesTheWriterAndReadsTheCurrentContextWithoutWriting": 1,
+    "Studio.Authoring.Tests.JsonExportCatalogTests.MissingNamesAndChangedIdsCannotPublish": 1,
+    "Studio.Authoring.Tests.JsonExportCatalogTests.WarmLookupAndEligibilityChecksAllocateNothing": 1,
+    "Studio.Authoring.Tests.JsonExportCatalogTests.CancellingOrLosingTheSelectionNeverCallsWrite": 1,
+    "Studio.Authoring.Tests.JsonExportCatalogTests.ExistingFileAndEmptyFolderBothRefusePublication": 1,
+    "Studio.Authoring.Tests.JsonExportCatalogTests.OnlyAnExistingAbsoluteParentIsAccepted": 1,
+    "Studio.Authoring.Tests.JsonExportCatalogTests.AnEmptyExportIsRemoved": 1,
+    "Studio.Authoring.Tests.JsonExportCatalogTests.AFailedWriterLeavesNoPartialExport": 1,
+    "Studio.Authoring.Tests.JsonExportCatalogTests.OutputRequiresRealJson": 4,
+    "Studio.Authoring.Tests.JsonExportCatalogTests.AValidUtf8PreambleIsPreserved": 1,
+    "Studio.Authoring.Tests.JsonExportCatalogTests.InvalidUtf8InStringsOrKeysAndBadPreamblesAreRejected": 4,
+    "Studio.Authoring.Tests.JsonExportCatalogTests.OneWrongEncodingRejectsTheEntireBatch": 1,
+    "Studio.Authoring.Tests.JsonExportCatalogTests.ACompetingDestinationSurvivesTheFinalMove": 1,
+    "Studio.Authoring.Tests.JsonExportCatalogTests.TheWriterGetsAnEmptyAbsoluteFolderAndPublishesOnce": 1,
+    "Studio.Authoring.Tests.UnityDiscoveryTests.TypeCacheFindsTheTestWriterAndSharedCatalogRegistersOnlyPublicAdapters": 1,
+}
+TL_DIRECTOR_EDITOR_METHODS = {
+    "DirectorExample.TlDirectorTests.InspectorEditRepairsMissingBindingAndRestoresReplacedTarget": 1,
+    "DirectorExample.TlDirectorTests.MarkersWithoutAMixerExplainHowToActivatePlayback": 1,
+    "DirectorExample.TlDirectorTests.SettingsThatNeedTheEntityHostExplainTheDirectorClock": 4,
+    "DirectorExample.TlDirectorTests.ParameterChainCannotSilentlySampleTheLiteral": 1,
+    "DirectorExample.TlDirectorTests.FixedLengthWrapStopsBeforeTheCutEvenWhenAClipContinues": 1,
+    "DirectorExample.TlDirectorTests.LoopDeliversTheLastMarkerBeforeResetting": 1,
+    "DirectorExample.TlDirectorTests.LongTrackReplaysEveryBoundaryAndMarkerWithoutWarmAllocations": 1,
+    "DirectorExample.TlDirectorTests.NativeScrubMatchesTheEcsFadeFixtureAtEveryBoundaryAndAfterRewind": 1,
+    "DirectorExample.TlDirectorTests.RebindingAndDestroyingTheOldTargetLeavesOneReceiver": 1,
+    "DirectorExample.TlDirectorTests.MissingBindingNamesTheTypeAndHostAndCanBeRepaired": 1,
+    "DirectorExample.TlDirectorTests.RootClockAndNativeStopRestoreTheCapturedPose": 1,
+    "DirectorExample.TlDirectorTests.TwoObjectsShareAnAssetAndSwitchIndependentlyWithFreshClipFields": 1,
+    "DirectorExample.TlDirectorTests.StoppingWithADisabledReceiverClearsItsPreviousPass": 1,
+    "DirectorExample.TlDirectorTests.ADisabledBindingMissesMarkersAndAStoppedGraphReplaysFromZero": 1,
+    "DirectorExample.TlDirectorTests.WarmForwardAndBackwardDirectorSweeps": 2,
+    "DirectorExample.TlDirectorTests.WarmDirector": 1,
+}
+TL_AUTHORING_TESTS = [
+    "DirectorExample.TlDirectorTests.TimelineMenuAndStudioWritePortableClipsAndMarkers",
+    "DirectorExample.TlDirectorTests.StudioWritesSelectedHierarchyTimelines",
+]
+TL_DIRECTOR_PLAY_TESTS = [
+    "DirectorExample.TlDirectorPlayTests.UnloadingTheOwnerReleasesAnExternalTargetAndReloadUsesFreshState",
+    "DirectorExample.TlDirectorPlayTests.PauseSeekResumeDisableDestroyAndReplayBesideALiveDirector",
+]
+MOTION_PLAY_METHODS = {
+    "TlPacks.Motion.Tests.MotionGameObjectTests." + method: count for method, count in (
+        ("StepStartsWhereTheObjectStandsAndStaysThereAfterStop", 1),
+        ("RebuildingOrRebindingInTheMiddleReplaysThePassInsteadOfAddingItTwice", 4),
+        ("RebuildingAPlayingLoopNeverAddsAStepTwice", 2),
+        ("ATimelineThatEndsByItselfLeavesTheObjectThereAndTheNextPlayGoesOn", 1),
+        ("RewindReturnsToTheStartOfThePassInEitherTrackOrder", 4),
+        ("GameMovementBetweenTwoTicksIsKept", 1),
+        ("TheHighestPriorityMoveWinsInEitherTrackOrder", 2),
+        ("TwoObjectsOnOneTimelineMoveOnTheirOwn", 1),
+        ("ADisabledReceiverStaysWhereItIsAndGetsNoClips", 1),
+        ("ALoopingStepCarriesOnWhileSpinAndScaleKeepTheirRest", 1),
+        ("TintColorsItsOwnRenderersThroughABlockAndRewindClearsIt", 1),
+        ("WarmTicksAllocateNothing", 1),
+    )
+}
+TL_PLAIN_PLAY_TESTS = [
+    "PlainGame.Tests.PlainPlayTests." + name for name in (
+        "SixHundredStepScriptHashesLikeDotNet",
+        "EventScriptRaisesTheSameCuesAsTheEcsHost",
+        "TwoSessionsInOneDomainGiveTheSameHashAndInstallNoModule",
+        "StartStopPauseAndRewindMoveOneRow",
+        "ATimelineCueIsReadOnceAfterTheStepThatRaisedIt",
+        "CrossScriptStompsTheAimedRowLikeTheEcsHost",
+        "AWhistleOnOneRowStartsAStompOnTheNextRowWhichHitsTwoTicksLater",
+        "GamePulsesAndClipsWriteTheRowColumns",
+        "AStepAfterWarmUpAllocatesNothing",
+        "TheRunnerStepsInFixedUpdateMovesATransformAndDisposesOnDestroy",
+    )
+]
+
+
+def exact(names):
+    return {"mode": "exact", "names": sorted(names)}
+
+
+def required(fullnames):
+    return {"mode": "required", "fullnames": sorted(fullnames)}
+
+
+def required_methods(counts):
+    return {"mode": "required_methods", "counts": dict(counts)}
+
+
+def read(path):
+    return json.loads(path.read_text(encoding="utf-8-sig"))
+
+
+def write(path, data):
+    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+
+
+def pins():
+    tree = subprocess.check_output(["git", "ls-tree", "HEAD:libs"], cwd=ROOT, text=True)
+    revisions = {name: entry.split()[2] for entry, name in
+                 (line.split("\t") for line in tree.splitlines() if line.startswith("160000 "))}
+    revisions["studio"] = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+    return revisions
+
+
+def consumer_pins(recorded, overrides, negative_sa):
+    revisions = recorded.copy()
+    revisions.update(overrides)
+    if "tl" in overrides and revisions["tl"] not in TL_LEGACY_PINS:
+        revisions.setdefault(UI_REPO, UI_CURRENT)
+    elif "tl" in overrides and UI_REPO not in overrides:
+        revisions.pop(UI_REPO, None)
+    if negative_sa:
+        revisions["sa"] = SA_BEFORE_MENU
+    return revisions
+
+
+def consumer_cases(case, revisions):
+    if case != "matrix":
+        return [case]
+    supported = list(CASES)
+    if revisions["tl"] in TL_LEGACY_PINS:
+        supported.remove("tl-authoring")
+    reader = ROOT / "Packages" / (BODY + ".timeline") / "Runtime/GameObject/CharacterTimeline.cs"
+    if revisions["tl"] in TL_LEGACY_PINS or (not reader.is_file() and revisions["studio"] == pins()["studio"]):
+        supported.remove("py-tl-pure")
+    return supported
+
+
+def case_packages(case, revisions, animator_bridge=False):
+    names = list(CASES[case][0])
+    if case == "tl-pure" and revisions["tl"] == TL_BEFORE_LIFT:
+        raise ValueError(
+            f"Case tl-pure requires a Tl revision with optional Entities and GameObject playback; {TL_BEFORE_LIFT} requires Entities"
+        )
+    if case == "py-tl-pure" and revisions["tl"] in TL_LEGACY_PINS:
+        raise ValueError("Case py-tl-pure requires Tl GameObject track targets and a Studio revision with Py scene playback")
+    if case == "tl-authoring" and revisions["tl"] in TL_LEGACY_PINS:
+        raise ValueError("Case tl-authoring requires the Studio JSON tests introduced in Tl f9a94afd")
+    if case == "sa-animator" and revisions["sa"] in SA_WITHOUT_ANIMATOR:
+        raise ValueError(
+            f"Case sa-animator requires an SA revision containing {SA_ANIMATOR}; {revisions['sa']} predates it"
+        )
+    if case == "together" and revisions["sa"] in SA_WITHOUT_ANIMATOR:
+        names = [name for name in names if name != SA_ANIMATOR]
+    if animator_bridge and revisions["sa"] in SA_WITHOUT_ANIMATOR:
+        raise ValueError(f"SA {revisions['sa']} predates {SA_TL_ANIMATOR}")
+    if not animator_bridge and revisions["sa"] in SA_BEFORE_BRIDGE and SA_TL_ANIMATOR in names:
+        names.remove(SA_TL_ANIMATOR)
+    return names
+
+
+def addresses(names, revisions):
+    paths = read(ROOT / "Packages/manifest.json")["dependencies"]
+    bundled_ui = UI_REPO not in revisions and revisions["tl"] in TL_LEGACY_PINS
+    urls = {}
+    for name in names:
+        if name in {BODY + ".timeline", EXPORTER}:
+            repo, path = "studio", "Packages/" + name
+        elif name in {UI, UNITY_UI} and bundled_ui:
+            repo, path = "tl", "unity/" + name
+        elif name in paths:
+            repo, _, path = paths[name].removeprefix("file:../libs/").partition("/")
+        else:
+            repo, path = EXTRA_PATHS[name]
+        revision = revisions[repo]
+        subfolder = f"?path=/{path}" if path else ""
+        urls[name] = f"https://github.com/IAFahim/{repo}.git{subfolder}#{revision}"
+    return urls
+
+
+def has_foot_ik(urls):
+    if TL not in urls or SA + ".tl" not in urls or SA + ".reactions" not in urls:
+        return False
+    revision = urls[SA + ".tl"].rpartition("#")[2]
+    if not revision or revision != urls[SA + ".reactions"].rpartition("#")[2]:
+        raise ValueError("SA Timeline and Reactions must use the same SA revision")
+    return revision not in SA_BEFORE_FOOT_IK
+
+
+def menu_entries(urls, visible=False):
+    if TL not in urls:
+        return []
+    installed = []
+    for row in read(PROBES / "menus.json"):
+        operation = row[0]
+        if operation == LIFT and before_lift(urls):
+            continue
+        if operation == VISIBLE and not (visible or has_visible(urls)):
+            continue
+        if operation == "SA.Tl.TimelineFootIKClip" and not has_foot_ik(urls):
+            continue
+        if operation.startswith("Tl.Pack.Influence."):
+            if BOND not in urls or urls[BOND].rpartition("#")[2] in BOND_BEFORE_INFLUENCE:
+                continue
+            package = BOND
+        elif operation.startswith("Tl.Pack."):
+            package = "com.tl.pack." + PACKS[operation.split(".")[2]]
+        elif operation.startswith("Tl.Ui."):
+            package = UI
+        elif operation.startswith("Tl.Unity."):
+            package = TL
+        else:
+            package = MENUS[operation.split(".")[0]]
+        if package in urls:
+            installed.append(row)
+    return installed
+
+
+def has_visible(urls):
+    return urls[TL].split("#")[-1] not in TL_BEFORE_VISIBLE
+
+
+def before_lift(urls):
+    return urls[TL].endswith("#" + TL_BEFORE_LIFT)
+
+
+def kinds_expected(urls, visible=False):
+    inventory = read(PROBES / "kinds.json")
+    if before_lift(urls):
+        return required(inventory["legacy"])
+    if urls[TL].endswith("#" + TL_WITH_LIFT):
+        return required(inventory["legacy"] + inventory["fixed_length"])
+    names = inventory["legacy"] + inventory["fixed_length"] + inventory["export_sidecar"]
+    if visible or has_visible(urls):
+        fixture = "Tl.Unity.Tracks.Tests.TlTimelineTests."
+        if not urls[TL].endswith(("#" + TL_VISIBLE_PLAYBACK, "#" + TL_VISIBLE_PREVIEW)):
+            names.append(fixture + "VisibleReportsTheGraphicsRequirementOnlyForEntities")
+        if not urls[TL].endswith("#" + TL_VISIBLE_PREVIEW):
+            names.append(fixture + "VisibleFollowsItsOwnSlotWhenAnEarlierTimelineFailsToBake")
+        names += [fixture + method for method in (
+            "VisibleScrubbingRestoresAfterThePreviewSessionEnds",
+            "VisibleBakesIndependentWindowsAndCombinesOverlappingTracksOnTheBoundActor",
+        )]
+    revision = urls[TL].split("#")[-1]
+    if revision not in TL_LEGACY_PINS:
+        names.remove("Tl.Unity.Tracks.Tests.TlTimelineTests.UnityAuthoringStaysAtSixtyTicksPerSecond")
+        names += inventory["project_clock"]
+        if revision not in TL_WITHOUT_CLIP_SOURCE:
+            names += inventory["clip_source"]
+            if revision != TL_CLIP_SOURCE:
+                names += inventory["actor_selection"]
+    return required(names)
+
+
+def assembly(project, name, references, editor, *sources):
+    folder = project / "Assets" / name
+    folder.mkdir()
+    write(folder / (name + ".asmdef"), dict(name=name,
+          references=references + ["UnityEngine.TestRunner", "UnityEditor.TestRunner"],
+          includePlatforms=["Editor"] if editor else [], allowUnsafeCode=True,
+          overrideReferences=True, precompiledReferences=["nunit.framework.dll"],
+          autoReferenced=False, defineConstraints=["UNITY_INCLUDE_TESTS"],
+          versionDefines=[dict(name="com.tl.pack." + pack, expression="", define="HAS_" + pack.upper())
+                          for pack in ("motion", "inventory")] if name == "Menus" else []))
+    for probe in sources:
+        source = PROBES / (probe + ".cs")
+        (folder / source.name).write_bytes(source.read_bytes())
+
+
+def prepare(project, case, urls, references, visible=False):
+    manifest = project / "Packages/manifest.json"
+    data = read(manifest)
+    dependencies = data["dependencies"]
+    if URP not in dependencies:
+        raise ValueError(f"Expected Universal 3D template in {project}")
+    dependencies.setdefault("com.unity.test-framework", "1.9.0")
+    dependencies.update(UNITY_DEPS.get(case, {}))
+    dependencies.update(urls)
+    for forbidden in FORBIDDEN_UNITY.get(case, ()):
+        if forbidden in dependencies:
+            raise ValueError(f"Case {case} must not depend on {forbidden}")
+    for name, value in dependencies.items():
+        if (not name.startswith("com.unity.") and name not in urls) or value.startswith("file:"):
+            raise ValueError(f"Unexpected template dependency {name}={value}")
+    (project / "expected-packages.txt").write_text("\n".join(urls), encoding="utf-8")
+    editor = project / "Assets/Editor"
+    editor.mkdir(exist_ok=True)
+    (editor / "ImportCheck.cs").write_bytes((PROBES / "ImportCheck.cs").read_bytes())
+    suites = []
+    data["testables"] = []
+    if case == "kinds":
+        data["testables"].append(TL)
+        suites.append(("EditMode", ["Tl.Unity.Tracks.Tests", "Tl.Unity.Record.Tests"],
+                       ["Tl.Unity.Tracks.Tests.TlTimelineTests",
+                        "Tl.Unity.Tracks.Tests.TlTimelineSnapshotTests", RECORDER],
+                       kinds_expected(urls, visible)))
+        if urls[TL].split("#")[-1] not in TL_LEGACY_PINS | TL_WITHOUT_CLIP_SOURCE:
+            suites[0][2].append(TL_CLIP_FIXTURE)
+    if TL in urls and case != "kinds":
+        entries = menu_entries(urls, visible)
+        write(project / "menus.json", entries)
+    if case in {"tl-pure", "tl-authoring", "py-tl-pure"}:
+        names = [*PURE_MENU_TESTS, *(row[0] for row in entries if row[0] != LIFT)]
+        assembly(project, "PureMenus", PURE_TRACKS, True, "PureTimelineTests", "MenuInventory")
+        suites.append(("EditMode", ["PureMenus"], [], exact(names)))
+        if case == "py-tl-pure":
+            data["testables"].append(BODY + ".timeline")
+            revision = urls[BODY + ".timeline"].split("#")[-1]
+            tests = PY_CHARACTER_TESTS if revision in PY_CHARACTER_ONLY else PY_CHARACTER_TESTS + PY_BODY_TESTS
+            suites.append(("PlayMode", ["Py.Timeline.GameObject.Tests"], [], exact(tests)))
+        else:
+            data["testables"].append(TL)
+    if case in {"tl-pure", "tl-authoring"}:
+        director = ["Tl.Unity.Director.Editor.Tests"]
+        authoring = [f"^{re.escape(name)}$" for name in TL_AUTHORING_TESTS] if urls[TL].split("#")[-1] not in TL_LEGACY_PINS else []
+        if case == "tl-authoring":
+            suites.append(("EditMode", director, authoring, exact(TL_AUTHORING_TESTS)))
+        else:
+            editor_methods = TL_DIRECTOR_EDITOR_METHODS.copy()
+            play_tests = list(TL_DIRECTOR_PLAY_TESTS)
+            if VISIBLE in names:
+                editor_methods["DirectorExample.TlDirectorTests.VisibleSerializedWindowsScrubReversiblyWithoutWarmAllocations"] = 1
+                play_tests.append("DirectorExample.TlDirectorPlayTests.VisibleLoopsSixTimesAndRestoresTheBoundHierarchy")
+            if authoring:
+                editor_methods.update({
+                    "DirectorExample.TlDirectorTests.AReopenedPrefabResolvesItsOwnTargetOnEachInstance": 1,
+                    "DirectorExample.TlDirectorTests.BoundVisibilityRewindsWithFractionalPresentationAndRestoresOnStop": 1,
+                    "DirectorExample.TlDirectorTests.ExplicitTargetSkipsDisabledAndDestroyedActorsAndClearRestoresLocalBinding": 1,
+                    "DirectorExample.TlDirectorTests.FractionalPresentationResolvesEachReceiverAndOverlappingWindow": 1,
+                    "DirectorExample.TlDirectorTests.NativeBindingsSeparateTwoHeightTracksAndRestoreOnRebuildAndStop": 1,
+                    "DirectorExample.TlDirectorTests.ProjectRateBareReimportKeepsNestedTracksAndMarkersOnTheirOwnClocks": 1,
+                    "DirectorExample.TlDirectorTests.ProjectRateRefreshesAnAlreadyBoundDirectorAfterEdits": 1,
+                    "DirectorExample.TlDirectorTests.ProjectRateReplaysMarkersOnceOnSeekPauseAndRewind": 3,
+                    "DirectorExample.TlDirectorTests.SkippedReceiverRebasesWithoutRedeliveringGameplay": 2,
+                    "DirectorExample.TlDirectorTests.WarmForwardAndBackwardDirectorSweeps": 4,
+                    "DirectorExample.TlDirectorTests.WarmOptedInSeekAllocatesNothing": 1,
+                })
+                play_tests.extend([
+                    "DirectorExample.TlDirectorPlayTests.LogicalApplyUsesTheDeliveringSequenceRateOnSharedAndReboundActors",
+                    "DirectorExample.TlDirectorPlayTests.IndependentDirectorsDriveSharedTracksAcrossSeekRebindAndStop",
+                ])
+                revision = urls[TL].split("#")[-1]
+                if revision not in TL_WITHOUT_CLIP_SOURCE:
+                    editor_methods["DirectorExample.TlDirectorTests.ATrackNamesTheComponentThatReceivesItsClips"] = 1
+                    if revision != TL_CLIP_SOURCE:
+                        editor_methods["DirectorExample.TlDirectorTests.ATrackThatPicksItsObjectReachesTheReceiverOnIt"] = 1
+            suites.append(("EditMode", director, ["!" + name for name in authoring], required_methods(editor_methods)))
+            suites.append(("PlayMode", ["Tl.Unity.Director.Tests"], [], required(play_tests)))
+            suites.append(("PlayMode", ["Tl.Unity.Plain.Tests"], [], required(TL_PLAIN_PLAY_TESTS)))
+    if EXPORTER in urls:
+        data["testables"].append(EXPORTER)
+        suites.append(("EditMode", ["Studio.Authoring.Editor.Tests"], [], required_methods(EXPORT_METHODS)))
+    if SA in urls:
+        data["testables"].append(SA)
+    if SA_ANIMATOR in urls:
+        data["testables"].append(SA_ANIMATOR)
+        suites.append(("EditMode", ["SA.AnimatorTimeline.Tests"], [], required(SA_ANIMATOR_TESTS)))
+    if SV in urls:
+        data["testables"].append(SV)
+        suites.append(("EditMode", ["Sv.Unity.V4.Tests"], [HEALTH], exact([HEALTH])))
+    if "com.humanoid.clips" in urls:
+        assembly(project, "Models", ["HumanoidClips.Editor"], True, "Models")
+        suites.append(("EditMode", ["Models"], [], exact(["ImportedMotion"])))
+    if TL in urls and case not in {"kinds", "tl-pure", "tl-authoring", "py-tl-pure"}:
+        expected = ["EveryInstalledTimelineOperationHasAnAuthoringCase", *(row[0] for row in entries)]
+        if "com.tl.pack.motion" in urls:
+            expected.append("ExportAndReplayFollowTheReopenedMoveAfterRebinding")
+        if "com.tl.pack.inventory" in urls:
+            expected.append("InventoryPickupPersistsAsAMarker")
+        assembly(project, "Menus", TRACKS, True, "TimelineMenuTests", "MenuInventory")
+        suites.append(("EditMode", ["Menus"], [], exact(expected)))
+        if SA + ".tl" in urls and "com.sa.inbetween.sa.timeline" in urls:
+            assembly(project, "Animation", ["Menus", *TRACKS, *ANIMATION], True, "AnimationTimelineTests")
+            suites.append(("EditMode", ["Animation"], [], exact(ANIMATION_TESTS)))
+    if TL_MOTION in urls:
+        data["testables"].append(TL_MOTION)
+        suites.append(("PlayMode", ["Tl.Unity.Pack.Motion.GameObject.Tests"], [], required_methods(MOTION_PLAY_METHODS)))
+    if SA_TL_ANIMATOR in urls:
+        data["testables"].append(SA_TL_ANIMATOR)
+        suites.append(("EditMode", ["SA.Tl.Animator.Tests"], [], required_methods(SA_TL_ANIMATOR_METHODS)))
+    if SA in urls:
+        suites.append(("EditMode", ["SA.Tests"], [RIG], exact([RIG])))
+    probes = sorted(PROBES_PLAY.keys() & set(references))
+    if probes:
+        assembly(project, "Consumer", references, False, *probes)
+        suites.append(("PlayMode", ["Consumer"], [], exact([PROBES_PLAY[p] for p in probes])))
+    if not suites:
+        raise ValueError(f"No effect contract for {case}")
+    write(manifest, data)
+    return suites
+
+
+def check_lock(packages, urls, required_unity=(), forbidden_unity=()):
+    for name, url in urls.items():
+        item = packages.get(name, {})
+        if (item.get("source") != "git" or item.get("version") != url
+                or item.get("hash") != url.split("#")[1]):
+            raise ValueError(f"Expected {name} from {url}, got {item}")
+    for name in required_unity:
+        if name not in packages:
+            raise ValueError(f"Missing required Unity package {name} in lock file")
+    for name in forbidden_unity:
+        if name in packages:
+            raise ValueError(f"Forbidden Unity package {name} resolved in lock file: {packages[name]}")
+    for name, item in packages.items():
+        if item.get("source") in {"local", "local-tarball", "embedded"} or (
+                not name.startswith("com.unity.") and name not in urls):
+            raise ValueError(f"Unexpected dependency {name}: {item}")
+
+
+def results(path, expected):
+    report = ET.parse(path).getroot()
+    if report.get("result") != "Passed":
+        raise ValueError(f"Unsuccessful suite in {path}: {report.attrib} {report.findtext('.//failure/message')}")
+    tests = report.findall(".//test-case")
+    failed = [t.get("fullname") for t in tests if t.get("result") != "Passed"]
+    names = sorted(t.get("name") for t in tests)
+    actual = sorted(t.get("fullname") for t in tests)
+    if (not tests or failed or len(set(actual)) != len(tests) or any(
+            int(report.get(key, "0")) for key in ("skipped", "failed", "inconclusive"))):
+        raise ValueError(f"Expected {expected}, found {names}, failed or skipped {failed}: {path}")
+    if not isinstance(expected, dict):
+        raise ValueError(f"Expected structured test expectation, got {expected!r}")
+    mode = expected.get("mode")
+    if mode == "exact":
+        wanted = sorted(expected["names"])
+        if names != wanted and actual != wanted:
+            raise ValueError(f"Expected {wanted}, found {names}: {path}")
+    elif mode == "required":
+        missing = sorted(set(expected["fullnames"]) - set(actual))
+        if missing:
+            raise ValueError(f"Missing required tests {missing} in {path}; found {actual}")
+    elif mode == "required_methods":
+        counts = {}
+        for test in tests:
+            classname = test.get("classname")
+            methodname = test.get("methodname")
+            if not classname or not methodname:
+                raise ValueError(f"Test case missing classname or methodname in {path}: {test.attrib}")
+            key = classname + "." + methodname
+            counts[key] = counts.get(key, 0) + 1
+        short = {
+            method: (counts.get(method, 0), minimum)
+            for method, minimum in expected["counts"].items()
+            if counts.get(method, 0) < minimum
+        }
+        if short:
+            raise ValueError(f"Missing or short required test methods {short} in {path}; found {counts}")
+    else:
+        raise ValueError(f"Unknown expectation mode {mode!r}")
+    print(f"{len(names)} passed, 0 skipped: {names}")
+
+
+def diagnostics(log, urls):
+    failures = set()
+    external = set()
+    for line in log.read_text(errors="replace").splitlines():
+        if re.search(r"\berror (?:[A-Z]+\d+|:)|Scripts have compiler errors|Compilation failed", line):
+            failures.add(line)
+        elif re.search(r"\bwarning [A-Z]+\d+:", line):
+            package = re.search(r"(?:^|/)(?:Library/PackageCache|Packages)/(com\.unity\.[^/@(]+)",
+                                line.replace("\\", "/"))
+            if package and package[1] not in urls:
+                external.add(line)
+            else:
+                failures.add(line)
+    if external:
+        print(f"{len(external)} external Unity package warnings in {log}", flush=True)
+        for line in sorted(external):
+            print(line, flush=True)
+    return sorted(failures)
+
+
+def run(editor, root, case, revisions, visible=False, animator_bridge=False):
+    names = case_packages(case, revisions, animator_bridge)
+    references = CASES[case][1]
+    urls = addresses(names, revisions)
+    required_unity = UNITY_DEPS.get(case, {})
+    forbidden_unity = FORBIDDEN_UNITY.get(case, ())
+    print(json.dumps(urls, indent=2), flush=True)
+    project = root / case
+    project.mkdir()
+    templates = editor.parent / "Data/Resources/PackageManager/ProjectTemplates"
+    candidates = list(templates.glob("com.unity.template.urp-blank*.tgz"))
+    if not candidates:
+        raise ValueError(f"Missing Universal 3D template under {templates}")
+    template = max(candidates, key=lambda path: tuple(map(int, re.findall(r"\d+", path.name))))
+
+    def unity(stage, *args):
+        log = root / f"{case}-{stage}.log"
+        print(stage, log, flush=True)
+        command = [editor, "-batchmode", "-nographics", "-logFile", log, *args]
+        code = subprocess.run(command, timeout=1800, stdin=subprocess.DEVNULL).returncode
+        errors = diagnostics(log, urls)
+        if code or errors:
+            raise ValueError(f"{stage} exited {code}: {errors[:8]} in {log}")
+        if "-runTests" in args and "Csc Tl.Generated.Menus.Editor.dll" in log.read_text(errors="replace"):
+            raise ValueError(f"Generated Timeline menus compiled during {stage} instead of import: {log}")
+
+    unity("create", "-quit", "-createProject", project, "-cloneFromTemplate", template)
+    suites = prepare(project, case, urls, references, visible)
+    unity("import", "-projectPath", project, "-executeMethod", "ImportCheck.Run")
+    import_log = (root / f"{case}-import.log").read_text(errors="replace")
+    if "Editor settled after " not in import_log or "Consumer imports verified" not in import_log:
+        raise ValueError(f"No settled package import receipt for {case}")
+    check_lock(read(project / "Packages/packages-lock.json")["dependencies"], urls, required_unity, forbidden_unity)
+    def verify(stage, platform, assemblies, filters, expected, *options):
+        xml = root / f"{case}-{stage}.xml"
+        selectors = ["-testFilter", ";".join(filters)] if filters else []
+        unity(stage, "-projectPath", project, "-runTests", "-testPlatform", platform,
+              "-assemblyNames", ";".join(assemblies), "-testResults", xml, *selectors, *options)
+        check_lock(read(project / "Packages/packages-lock.json")["dependencies"], urls, required_unity, forbidden_unity)
+        results(xml, expected)
+
+    for platform, assemblies, filters, expected in suites:
+        if case == "kinds" and RATE_SCRATCH in expected["fullnames"]:
+            settings = project / "ProjectSettings/TlSettings.asset"
+            assets = project / "Assets"
+            if settings.exists() or any(path.suffix.lower() == ".playable" for path in assets.rglob("*")):
+                raise ValueError(f"Refusing -tlRateScratch in a project with existing Tl settings or timelines: {project}")
+            selector = f"^{re.escape(RATE_SCRATCH)}$"
+            verify("ProjectRateScratch", platform, assemblies, [selector], exact([RATE_SCRATCH]), "-tlRateScratch")
+            filters = [*filters, "!" + selector]
+            expected = required(name for name in expected["fullnames"] if name != RATE_SCRATCH)
+        verify(assemblies[0], platform, assemblies, filters, expected)
+
+
+@contextmanager
+def unity_lock(directory):
+    lock = ROOT / (directory or os.environ.get("STUDIO_UNITY_LOCK") or "Logs/s/unity.lock")
+    try:
+        lock.parent.mkdir(parents=True, exist_ok=True)
+        lock.mkdir()
+    except FileExistsError:
+        raise SystemExit(f"Unity lock already in use at {lock}. Check for active Studio commands and Unity processes.") from None
+    owner = Path(tempfile.mkdtemp(prefix="upm-", dir=lock))
+    try:
+        yield
+    finally:
+        try:
+            owner.rmdir()
+            lock.rmdir()
+        except OSError as error:
+            raise SystemExit(f"Could not release the Unity lock at {lock}: {error}") from None
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("case", choices=[*CASES, "matrix"])
+    parser.add_argument("--editor", required=True, type=Path)
+    parser.add_argument("--lock", type=Path,
+                        help="Unity lock directory (default: STUDIO_UNITY_LOCK or Logs/s/unity.lock, relative to Studio)")
+    parser.add_argument("--output", type=Path)
+    parser.add_argument("--pin", action="append", default=[], metavar="REPO=SHA")
+    parser.add_argument("--visible", action="store_true", help="Require Object/Visible even for a legacy Tl pin")
+    parser.add_argument("--sa-tl-animator", action="store_true", help="Require SA Tl Animator even for a legacy SA pin")
+    parser.add_argument("--negative-sa", action="store_true")
+    args = parser.parse_args()
+    if args.negative_sa and args.sa_tl_animator:
+        parser.error("The SA negative control predates the Animator bridge")
+    if args.negative_sa and args.case != "sa-tl":
+        parser.error("--negative-sa requires sa-tl")
+    recorded = pins()
+    overrides = {}
+    for pin in args.pin:
+        repo, _, revision = pin.partition("=")
+        if (repo not in recorded and repo != UI_REPO) or not re.fullmatch("[0-9a-f]{40}", revision):
+            parser.error(f"Expected repository name and full commit ID: {pin}")
+        overrides[repo] = revision
+    revisions = consumer_pins(recorded, overrides, args.negative_sa)
+    with unity_lock(args.lock):
+        root = Path(tempfile.mkdtemp(prefix="consumer-", dir=args.output)).resolve()
+        print(root, flush=True)
+        print(f"Studio checkout {recorded['studio']}", flush=True)
+        for repo, revision in revisions.items():
+            if revision != recorded.get(repo):
+                print(f"{repo} recorded {recorded.get(repo, 'unrecorded')}, installing {revision}", flush=True)
+        if args.negative_sa:
+            print(f"SA negative control at {revisions['sa']}", flush=True)
+        for case in consumer_cases(args.case, revisions):
+            run(args.editor.resolve(), root, case, revisions, args.visible, args.sa_tl_animator)
+            print(f"PASS {case}", flush=True)
+
+
+if __name__ == "__main__":
+    main()
