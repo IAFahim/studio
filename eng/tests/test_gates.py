@@ -345,6 +345,13 @@ net
         self.assertIn("Reset Sample", result.stdout)
         self.assertEqual({p.name: p.read_text() for p in imported.iterdir()}, local)
 
+    def test_an_extra_document_fails_the_check_first(self):
+        (self.project / "eng/check-docs.py").write_text("raise SystemExit('docs/extra-guide.md')")
+        result = self.studio("check")
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("docs/extra-guide.md", result.stdout)
+        self.assertNotIn("audit-unity-packages", result.stdout)
+
     def test_code_in_an_old_sample_folder_is_reported_and_preserved(self):
         _, imported = self.sample_folders()
         retired = imported.rename(imported.with_name("Retired Sample"))
