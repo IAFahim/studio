@@ -24,6 +24,7 @@
     "Unity.Entities",
     "Unity.Collections",
     "SA.Runtime",
+    "SA.Tl",
     "SA.Layers"
   ],
   "includePlatforms": [],
