@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Py.Character;
 using Tl;
 using Tl.Mathematics;
 using static Py.Timeline.PhysicsRecording;
@@ -65,6 +66,79 @@ static class SceneRecordingProof
             Actors = [new Actor { Key = "Crate", Body = box }, new Actor { Key = "Floor", Body = ground }],
             Tracks = [Track(wind, 0, 40), Track(body, 5, 65), Track(kick, 10, 11)]
         };
+        var runner = new Actor
+        {
+            Key = "Crate", Profile = new PhysicsProfile
+            {
+                CrouchHeight = 1, DashSpeed = 17, UseAnchor = true, Anchor = new V3(0, 6, 0)
+            },
+            Body = new PhysicsActor
+            {
+                Role = PhysicsRole.Character, Start = Pose.Identity, Size = new V3(1, 2, 1), Mass = 1
+            }
+        };
+        var flight = Track(new ToggleFlightClip(), 54, 55);
+        flight.Clips = [flight.Clips[0], Track(new ToggleFlightClip(), 64, 65).Clips[0]];
+        var course = new FileData
+        {
+            Version = 3, Rate = 50, Duration = 90,
+            Actors = [runner, data.Actors[1]],
+            Tracks =
+            [
+                Track(new LookClip { Right = 2 }, 0, 25),
+                Track(new CrouchClip(), 5, 10),
+                Track(new RollClip(), 12, 13),
+                Track(new HoldJumpClip(), 40, 50),
+                flight, Track(new InteractClip(), 66, 67)
+            ]
+        };
+        var controller = PhysicsRecording.Read(JsonSerializer.Serialize(course, settings));
+        var replay = new ulong[course.Duration];
+        controller.Replay((tick, scene) =>
+        {
+            replay[tick] = scene.Digest;
+            var state = scene.PlatformerAt(0);
+            if (tick == 7 && !state.Crouched) throw new InvalidDataException("Crouch did not change stance.");
+            if (tick == 14 && state.Mode != PlatformerMode.Roll) throw new InvalidDataException("Roll did not enter its ground mode.");
+            if (tick == 46 && !(state.HeldJump > 0)) throw new InvalidDataException("Jump hold did not extend the ascent.");
+            if (tick == 58 && state.Mode != PlatformerMode.Fly) throw new InvalidDataException("Flight toggle was lost.");
+            if (tick == 67 && state.Mode != PlatformerMode.Rope) throw new InvalidDataException("Interact did not grab the overhead rope.");
+        });
+        Compare(controller, replay);
+        course.Tracks = [Track(new DashClip(), 4, 5)];
+        var sprint = PhysicsRecording.Read(JsonSerializer.Serialize(course, settings));
+        using (var pass = sprint.Open())
+        {
+            var baseline = new ulong[course.Duration];
+            for (int run = 0; run < 3; run++)
+            {
+                pass.Reset();
+                long start = GC.GetAllocatedBytesForCurrentThread();
+                for (int tick = 0; tick < baseline.Length; tick++)
+                {
+                    if (tick == 4) pass.SubmitAbility(0, new AbilityCommand { Pressed = PlatformerButtons.Dash });
+                    pass.Step();
+                    if (run == 0) baseline[tick] = pass.Digest;
+                    else if (baseline[tick] != pass.Digest) throw new InvalidDataException($"Platformer reset changed tick {tick}.");
+                    if (tick == 8 && pass.PlatformerAt(0).Mode != PlatformerMode.Dash)
+                        throw new InvalidDataException("Dash did not enter its active mode.");
+                }
+                if (run > 0 && GC.GetAllocatedBytesForCurrentThread() != start)
+                    throw new InvalidDataException("Platformer allocated after warmup.");
+            }
+            Compare(sprint, baseline);
+        }
+        runner.Profile.CrouchHeight = 0.5f;
+        Reject<ArgumentException>(course);
+        runner.Profile.CrouchHeight = 1;
+        runner.Body.Role = PhysicsRole.Dynamic;
+        Reject<ArgumentException>(course);
+        runner.Body.Role = PhysicsRole.Character;
+        runner.Profile = null!;
+        Reject<InvalidDataException>(course);
+        course.Version = 1;
+        Reject<ArgumentException>(course);
+
         var motor = new JointMotorClip { Speed = -90, MaxEffort = 120 };
         var pivot = new Pose(Q.Identity, new V3(0, 5, 0));
         var link = new Link { Key = "Pivot", BodyA = "Floor", BodyB = "Crate", Pivot = pivot };

@@ -86,6 +86,13 @@ namespace Py.Timeline
                     {
                         Py_Timeline_MovementClip_TlData clip => clip.ToClip(),
                         Py_Timeline_JumpClip_TlData clip => clip.ToClip(),
+                        Py_Timeline_DashClip_TlData clip => clip.ToClip(),
+                        Py_Timeline_RollClip_TlData clip => clip.ToClip(),
+                        Py_Timeline_InteractClip_TlData clip => clip.ToClip(),
+                        Py_Timeline_ToggleFlightClip_TlData clip => clip.ToClip(),
+                        Py_Timeline_HoldJumpClip_TlData clip => clip.ToClip(),
+                        Py_Timeline_CrouchClip_TlData clip => clip.ToClip(),
+                        Py_Timeline_LookClip_TlData clip => clip.ToClip(),
                         Py_Timeline_PlatformMoveClip_TlData clip => clip.ToClip(),
                         Py_Timeline_PlatformRotateClip_TlData clip => clip.ToClip(),
                         Py_Timeline_ForceClip_TlData clip => clip.ToClip(),
@@ -140,7 +147,7 @@ namespace Py.Timeline
             if (source == null || source.playableAsset != asset || asset == null) return Release();
             foreach (var lane in lanes)
                 if (lane.Track == null || lane.Target == null || lane.Track.mutedInHierarchy ||
-                    (lane.Body != null && lane.Body.Role != lane.Body.BoundRole) ||
+                    (lane.Body != null && (lane.Body.Role != lane.Body.BoundRole || !lane.Body.ProfileValid)) ||
                     (lane.Joint != null && !lane.Joint.Valid) ||
                     TlTrack.TargetOf(source, lane.Track) != lane.Target.gameObject)
                     return Release();
@@ -160,6 +167,7 @@ namespace Py.Timeline
                     var clip = lane.Windows[lane.Cursor];
                     if (next < clip.Start) continue;
                     if (lane.Joint != null) clip.Apply(next, i, ref lane.Joint.Scene.JointInput(lane.Joint.Index));
+                    else if (clip.Ability) clip.Apply(next, i, ref lane.Body.Scene.Abilities(lane.Body.Index));
                     else clip.Apply(next, i, ref lane.Body.Scene.Commands(lane.Body.Index));
                     if (next + 1 == clip.End) lane.Cursor++;
                 }

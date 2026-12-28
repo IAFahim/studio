@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace Py.Timeline
 {
-    public abstract class PySceneBinding<T> : TlBinding<T> where T : unmanaged
+    public abstract class PyBodyTarget<T> : TlBinding<T> where T : unmanaged
     {
         PySceneBody body;
         PySceneWorld world;
@@ -43,8 +43,16 @@ namespace Py.Timeline
             if (within + 1 == length) flags |= FrameFlags.ClipEnd;
             var sample = new TlFrame<T>(new Frame<TlNoSettings<T>, T>(default, value, (ushort)tick,
                 (ushort)length, (ushort)within, 0, flags));
-            Write(in sample, ref world.Commands(body.Index));
+            Route(in sample, world, body.Index);
         }
+
+        internal abstract void Route(in TlFrame<T> sample, PySceneWorld host, int index);
+    }
+
+    public abstract class PySceneBinding<T> : PyBodyTarget<T> where T : unmanaged
+    {
+        internal sealed override void Route(in TlFrame<T> sample, PySceneWorld host, int index) =>
+            Write(in sample, ref host.Commands(index));
 
         internal abstract void Write(in TlFrame<T> sample, ref PhysicsInput input);
     }

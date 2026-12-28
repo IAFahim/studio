@@ -158,11 +158,15 @@ namespace Py.Timeline
                 var body = bodies[i];
                 body.Index = i;
                 body.BoundRole = actors[i].Role;
+                body.BoundPlatformer = body.Platformer;
+                body.BoundAnchor = body.UseAnchor;
                 body.Authored = actors[i].Start;
                 body.Scene = this;
             }
         }
 
+        internal ref AbilityCommand Abilities(int index) => ref simulation.Abilities(index);
+        internal PhysicsPlayback Playback => simulation;
         internal ref JointCommand JointInput(int index) => ref simulation.JointInput(index);
         internal Joint JointAt(int index) => simulation.JointAt(index);
 
@@ -183,7 +187,7 @@ namespace Py.Timeline
             for (int i = 0; i < bodies.Length; i++)
             {
                 var body = bodies[i];
-                if (body == null || body.Scene != this)
+                if (body == null || body.Scene != this || !body.ProfileValid)
                 {
                     Unload();
                     return;

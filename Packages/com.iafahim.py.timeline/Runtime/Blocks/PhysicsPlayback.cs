@@ -19,6 +19,27 @@ namespace Py.Timeline
         public Filter Layers = Filter.Default;
     }
 
+    public sealed class PhysicsProfile
+    {
+        public float CrouchHeight;
+        public static float DefaultDashSpeed => PlatformerParams.Default.DashSpeed;
+        public float DashSpeed = DefaultDashSpeed;
+        public bool UseAnchor;
+        public V3 Anchor;
+
+        internal void Validate(in PhysicsActor body)
+        {
+            if (body.Role != PhysicsRole.Character)
+                throw new ArgumentException("Py: enable Platformer only on a Character Scene Body.");
+            if (!(CrouchHeight >= body.Size.x && CrouchHeight <= body.Size.y && float.IsFinite(CrouchHeight)))
+                throw new ArgumentException("Py: set Crouch Height between the character diameter and standing height.");
+            if (!float.IsFinite(DashSpeed) || DashSpeed < 0)
+                throw new ArgumentException("Py: set Dash Speed to a finite nonnegative value.");
+            if (UseAnchor && !(float.IsFinite(Anchor.x) && float.IsFinite(Anchor.y) && float.IsFinite(Anchor.z)))
+                throw new ArgumentException("Py: use a finite rope anchor in world metres.");
+        }
+    }
+
     public struct PhysicsActor
     {
         public PhysicsRole Role;
@@ -26,6 +47,17 @@ namespace Py.Timeline
         public V3 Size;
         public float Mass;
         public PhysicsPreset[] Presets;
+        PhysicsProfile profile;
+        public readonly PhysicsProfile Profile => profile;
+
+        public readonly PhysicsActor WithPlatformer(PhysicsProfile settings)
+        {
+            if (settings == null) throw new ArgumentNullException(nameof(settings));
+            settings.Validate(this);
+            var actor = this;
+            actor.profile = settings;
+            return actor;
+        }
     }
 
     public struct PhysicsJoint
@@ -103,6 +135,7 @@ namespace Py.Timeline
         CharacterContext context;
         CharacterSnapshot initial;
         Buf<BasicInput> controls;
+        PlatformerHost profiles;
         Buf<byte> snapshot;
 
         public PhysicsPlayback(ReadOnlySpan<PhysicsActor> definitions, uint rate) : this(definitions, rate, default) { }
@@ -118,9 +151,11 @@ namespace Py.Timeline
                 world = World.Create(definitions.Length);
                 world.FixedDelta = 1f / rate;
                 int count = 0, tables = 0;
+                bool hasProfiles = false;
                 foreach (ref readonly var actor in definitions)
                 {
                     if (actor.Role == PhysicsRole.Character) count++;
+                    hasProfiles |= actor.Profile != null;
                     if (actor.Presets is { Length: > 0 })
                     {
                         tables++;
@@ -133,6 +168,7 @@ namespace Py.Timeline
                     context = CharacterContext.Create();
                     controls = new Buf<BasicInput>(count);
                     controls.Resize(count);
+                    if (hasProfiles) profiles = new PlatformerHost(count);
                 }
                 for (int i = 0; i < actors.Length; i++) Add(i, definitions[i]);
                 foreach (ref readonly var joint in joints) world.AddJoint(joint.Build(definitions));
@@ -153,6 +189,7 @@ namespace Py.Timeline
                     for (int i = 0; i < actors.Length; i++)
                         if (actors[i].Role == PhysicsRole.Kinematic)
                             characters.AddPlatform(world, i);
+                    profiles?.Save();
                     characters.Save(ref initial);
                 }
                 world.UpdateBroadphase();
@@ -182,6 +219,7 @@ namespace Py.Timeline
                 if (size.y < size.x) throw new ArgumentException("The character height must be at least its diameter.");
                 int capsule = world.Shapes.AddCapsule(new V3(0, radius, 0), new V3(0, size.y - radius, 0), radius);
                 item.Character = characters.Add(ref world, capsule, item.Start, Filter.Default, CharacterProperties.Default);
+                profiles?.Add(item.Character, actor, capsule, ref world);
                 return;
             }
             int box = world.Shapes.AddBox(default, size * 0.5f, Q.Identity);
@@ -251,7 +289,8 @@ namespace Py.Timeline
             get
             {
                 EnsureLive();
-                return world.Digest();
+                ulong value = world.Digest();
+                return profiles == null ? value : value ^ profiles.Digest();
             }
         }
 
@@ -267,6 +306,26 @@ namespace Py.Timeline
             EnsureLive();
             int id = actors[index].Character;
             return id >= 0 && characters.States[id].IsGrounded;
+        }
+
+        public PlatformerState PlatformerAt(int index)
+        {
+            EnsureLive();
+            int id = actors[index].Character;
+            if (profiles == null || id < 0 || !profiles.Enabled(id))
+                throw new ArgumentException("Py: select a Character with Platformer enabled.", nameof(index));
+            return profiles.State(id);
+        }
+
+        internal ref AbilityCommand Abilities(int index) => ref profiles.Commands[actors[index].Character];
+
+        public void SubmitAbility(int index, in AbilityCommand command)
+        {
+            EnsureLive();
+            int id = actors[index].Character;
+            if (profiles == null || id < 0 || !profiles.Enabled(id))
+                throw new ArgumentException("Py: enable Platformer on the receiving Character.", nameof(index));
+            AbilityKind.Combine(ref profiles.Commands[id], command);
         }
 
         public ref PhysicsInput Input(int index) => ref inputs[index];
@@ -344,7 +403,8 @@ namespace Py.Timeline
                 characters.UpdatePlatforms(world);
                 var rules = BasicRules.Create(controls);
                 rules.Base.GravityVector = world.Gravity;
-                characters.Tick(ref world, ref rules, ref context, world.FixedDelta);
+                if (profiles != null) profiles.Tick(ref world, ref characters, ref context, ref rules, controls);
+                else characters.Tick(ref world, ref rules, ref context, world.FixedDelta);
             }
             for (int i = 0; i < constraints.Length; i++)
             {
@@ -367,6 +427,7 @@ namespace Py.Timeline
             world.Restore(snapshot.Ptr);
             Array.Clear(constraints, 0, constraints.Length);
             if (characters.Count != 0) characters.Restore(initial);
+            profiles?.Reset();
             for (int row = 0; row < receivers.Length; row++)
             {
                 ref var receiver = ref receivers[row];
@@ -383,6 +444,7 @@ namespace Py.Timeline
 
         public void Dispose()
         {
+            profiles?.Dispose();
             snapshot.Dispose();
             controls.Dispose();
             initial.Dispose();

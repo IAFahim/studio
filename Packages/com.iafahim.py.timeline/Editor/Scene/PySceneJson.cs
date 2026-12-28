@@ -95,7 +95,10 @@ namespace Py.Timeline
             }
 
             for (int i = 0; i < bodies.Length; i++)
-                file.Actors[i] = new Actor { Key = Key(roster[i]), Body = bodies[i] };
+            {
+                if (bodies[i].Profile != null) file.Version = 3;
+                file.Actors[i] = new Actor { Key = Key(roster[i]), Body = bodies[i], Profile = bodies[i].Profile };
+            }
             for (int i = 0; i < links.Length; i++)
             {
                 var joint = definitions[i];

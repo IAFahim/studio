@@ -12,6 +12,7 @@ namespace Py.Timeline
     {
         public readonly int Start, End;
         public readonly object Clip;
+        public readonly bool Ability;
 
         public PhysicsWindow(int start, int end, object value, in PhysicsActor actor, string input)
         {
@@ -20,12 +21,25 @@ namespace Py.Timeline
             if (!IsJoint(value.GetType())) Validate(value, actor, input);
             Start = start;
             Clip = value;
-            End = value is JointResetClip or JumpClip or ImpulseClip or AngularImpulseClip or VelocityChangeClip
+            Ability = IsAbility(value);
+            End = value is DashClip or RollClip or InteractClip or ToggleFlightClip or
+                JointResetClip or JumpClip or ImpulseClip or AngularImpulseClip or VelocityChangeClip
                 ? start + 1 : Math.Max(start + 1, end);
         }
 
+        static bool IsAbility(object clip) =>
+            clip is DashClip or RollClip or InteractClip or ToggleFlightClip or HoldJumpClip or CrouchClip or LookClip;
+
         internal static void Validate(object value, in PhysicsActor actor, string input)
         {
+            if (IsAbility(value))
+            {
+                if (actor.Role != PhysicsRole.Character || actor.Profile == null)
+                    throw new ArgumentException($"Py: set Scene Body to Character and enable Platformer for {input}.");
+                if (value is InteractClip && !actor.Profile.UseAnchor)
+                    throw new ArgumentException($"Py: enable Use Anchor and set a rope point for {input}.");
+                return;
+            }
             bool supported = value switch
             {
                 MovementClip or JumpClip => actor.Role == PhysicsRole.Character,
@@ -47,6 +61,49 @@ namespace Py.Timeline
             };
             if ((uint)slot > (uint)(actor.Presets?.Length ?? 0))
                 throw new ArgumentException($"Py: assign preset {slot} for {input}, or use 0 for the original.");
+        }
+
+        internal static void Write(in TlFrame<DashClip> sample, ref AbilityCommand input)
+        {
+            if (sample.WithinClip == 0) AbilityKind.Combine(ref input, DashTrack.Fire(sample));
+        }
+
+        internal static void Write(in TlFrame<RollClip> sample, ref AbilityCommand input)
+        {
+            if (sample.WithinClip == 0) AbilityKind.Combine(ref input, RollTrack.Fire(sample));
+        }
+
+        internal static void Write(in TlFrame<InteractClip> sample, ref AbilityCommand input)
+        {
+            if (sample.WithinClip == 0) AbilityKind.Combine(ref input, InteractTrack.Fire(sample));
+        }
+
+        internal static void Write(in TlFrame<ToggleFlightClip> sample, ref AbilityCommand input)
+        {
+            if (sample.WithinClip == 0) AbilityKind.Combine(ref input, ToggleFlightTrack.Fire(sample));
+        }
+
+        internal static void Write(in TlFrame<HoldJumpClip> sample, ref AbilityCommand input) =>
+            AbilityKind.Combine(ref input, HoldJumpTrack.Evaluate(sample));
+
+        internal static void Write(in TlFrame<CrouchClip> sample, ref AbilityCommand input) =>
+            AbilityKind.Combine(ref input, CrouchTrack.Evaluate(sample));
+
+        internal static void Write(in TlFrame<LookClip> sample, ref AbilityCommand input) =>
+            AbilityKind.Combine(ref input, LookTrack.Evaluate(sample));
+
+        public void Apply(int tick, int lane, ref AbilityCommand input)
+        {
+            switch (Clip)
+            {
+                case DashClip value: Write(Frame(value, tick, lane), ref input); break;
+                case RollClip value: Write(Frame(value, tick, lane), ref input); break;
+                case InteractClip value: Write(Frame(value, tick, lane), ref input); break;
+                case ToggleFlightClip value: Write(Frame(value, tick, lane), ref input); break;
+                case HoldJumpClip value: Write(Frame(value, tick, lane), ref input); break;
+                case CrouchClip value: Write(Frame(value, tick, lane), ref input); break;
+                case LookClip value: Write(Frame(value, tick, lane), ref input); break;
+            }
         }
 
         internal static void Write(in TlFrame<MovementClip> sample, ref PhysicsInput input) =>
