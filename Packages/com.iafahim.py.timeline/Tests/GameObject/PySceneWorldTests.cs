@@ -1,6 +1,10 @@
 using System;
 using NUnit.Framework;
 using Tl;
+using Tl.Generated;
+using Tl.Unity;
+using UnityEngine.Playables;
+using UnityEngine.Timeline;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
@@ -89,6 +93,154 @@ namespace Py.Timeline.Tests
             }
         }
 #endif
+
+#if UNITY_EDITOR
+        [Test]
+        public void InstalledTlMenuOffersMovementAndJumpWithoutBaking()
+        {
+            var found = new System.Collections.Generic.HashSet<Type>();
+            foreach (var type in UnityEditor.TypeCache.GetTypesDerivedFrom<TlMenuTrack>())
+            {
+                if (type.IsAbstract) continue;
+                var menu = (System.ComponentModel.DisplayNameAttribute)Attribute.GetCustomAttribute(
+                    type, typeof(System.ComponentModel.DisplayNameAttribute));
+                if (menu?.DisplayName != "Physics/Movement" && menu?.DisplayName != "Physics/Jump") continue;
+                var entry = (TlMenuTrack)ScriptableObject.CreateInstance(type);
+                try
+                {
+                    var template = entry.CreateTemplate();
+                    Assert.AreEqual(menu.DisplayName, template.MenuName);
+                    found.Add(template.ClipType);
+                }
+                finally
+                {
+                    Object.DestroyImmediate(entry);
+                }
+            }
+            CollectionAssert.AreEquivalent(new[] { typeof(MovementClip), typeof(JumpClip) }, found);
+        }
+#endif
+
+        TlTrack Author(PlayableDirector director, PySceneBody target, TlClipData data, double start, double duration)
+        {
+            var asset = (TimelineAsset)director.playableAsset;
+            var track = asset.CreateTrack<TlTrack>(null, data.MenuName);
+            track.Template = data.CreateDefault();
+            var clip = track.CreateClip<TlClip>();
+            ((TlClip)clip.asset).Data = data;
+            clip.start = start;
+            clip.duration = duration;
+            director.SetGenericBinding(track, target.gameObject);
+            return track;
+        }
+
+        [TestCase(37)]
+        [TestCase(50)]
+        [TestCase(60)]
+        [TestCase(120)]
+        public void AuthoredTracksDriveTwoBoundCharactersAcrossSilenceAndBackwardSeeks(int rate)
+        {
+            var first = Body(PhysicsRole.Character, Vector3.zero, new Vector3(1, 2, 1));
+            var second = Body(PhysicsRole.Character, Vector3.forward * 2, new Vector3(1, 2, 1));
+            Body(PhysicsRole.Static, Vector3.down * 0.5f, new Vector3(20, 1, 10));
+            Body(PhysicsRole.Static, new Vector3(4, 4, 0), new Vector3(1, 8, 8));
+            var director = root.AddComponent<PlayableDirector>();
+            director.playOnAwake = false;
+            var timeline = ScriptableObject.CreateInstance<TimelineAsset>();
+            try
+            {
+                director.playableAsset = timeline;
+                director.time = 0.25;
+                var jump = new Py_Timeline_JumpClip_TlData();
+                var run = new Py_Timeline_MovementClip_TlData { Right = 1 };
+                Assert.AreEqual("Physics/Movement", run.MenuName);
+                Assert.AreEqual("Physics/Jump", jump.MenuName);
+                Assert.IsTrue(typeof(MovementClip).Assembly.IsDefined(typeof(TlMenuEntriesAttribute), false));
+                Author(director, first, jump, 12d / rate, 2);
+                var movement = Author(director, first, run, 0, 1);
+                Author(director, second, new Py_Timeline_MovementClip_TlData { Right = -0.1f }, 0, 3);
+                using (var timelinePlayer = new CharacterTimeline(host, director, (uint)rate))
+                {
+                    Assert.AreEqual(rate, timelinePlayer.Rate);
+                    Assert.IsTrue(timelinePlayer.Seek(11));
+                    Assert.IsTrue(first.Grounded);
+                    Assert.IsTrue(timelinePlayer.Seek(12));
+                    Assert.IsFalse(first.Grounded);
+                    Assert.IsTrue(timelinePlayer.Seek(rate / 2));
+                    Assert.Greater(first.transform.position.y, 0.4f);
+                    Assert.IsTrue(second.Grounded);
+                    Assert.IsTrue(timelinePlayer.Seek(rate * 3 - 1));
+                    Assert.That(first.transform.position.x, Is.InRange(2.8f, 3.01f));
+                    Assert.IsTrue(first.Grounded);
+                    Assert.Less(second.transform.position.x, -2);
+                    var endA = first.transform.position;
+                    var endB = second.transform.position;
+                    Assert.IsTrue(timelinePlayer.Seek(rate * 3 - 1));
+                    Assert.AreEqual(rate * 3, host.Steps);
+                    Assert.IsTrue(timelinePlayer.Seek(0));
+                    long before = GC.GetAllocatedBytesForCurrentThread();
+                    bool active = true;
+                    for (int tick = 1; tick < rate * 3; tick++) active &= timelinePlayer.Seek(tick);
+                    long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+                    Assert.IsTrue(active);
+                    Assert.AreEqual(0, bytes);
+                    Assert.IsTrue(endA.Equals(first.transform.position));
+                    Assert.IsTrue(endB.Equals(second.transform.position));
+                    Assert.AreEqual(0.25, director.time);
+                    director.SetGenericBinding(movement, second.gameObject);
+                    Assert.IsFalse(timelinePlayer.Seek(0));
+                    Assert.IsFalse(host.Running);
+                }
+                Assert.AreEqual(Vector3.zero, first.transform.position);
+                Assert.AreEqual(Vector3.forward * 2, second.transform.position);
+            }
+            finally
+            {
+                director.playableAsset = null;
+                Object.DestroyImmediate(timeline);
+            }
+        }
+
+        [Test]
+        public void AuthoredCharactersRejectForeignTargetsDuplicateInputsAndUnsupportedClipsBeforeOwnership()
+        {
+            var body = Body(PhysicsRole.Character, Vector3.zero, new Vector3(1, 2, 1));
+            var foreign = Body(PhysicsRole.Character, Vector3.right * 10, new Vector3(1, 2, 1));
+            foreign.transform.SetParent(null);
+            var director = root.AddComponent<PlayableDirector>();
+            director.playOnAwake = false;
+            var timeline = ScriptableObject.CreateInstance<TimelineAsset>();
+            try
+            {
+                director.playableAsset = timeline;
+                var track = Author(director, foreign, new Py_Timeline_MovementClip_TlData { Right = 1 }, 0, 1);
+                Assert.Throws<ArgumentException>(() => new CharacterTimeline(host, director, 50));
+                Assert.IsFalse(host.Running);
+                director.SetGenericBinding(track, body.gameObject);
+                var duplicate = Author(director, body, new Py_Timeline_MovementClip_TlData { Forward = 1 }, 0, 1);
+                Assert.Throws<ArgumentException>(() => new CharacterTimeline(host, director, 50));
+                Assert.IsFalse(host.Running);
+                timeline.DeleteTrack(duplicate);
+                var force = Author(director, body, new Py_Timeline_ForceClip_TlData(), 0, 1);
+                var error = Assert.Throws<ArgumentException>(() => new CharacterTimeline(host, director, 50));
+                StringAssert.Contains("Physics/Force", error.Message);
+                Assert.IsFalse(host.Running);
+                timeline.DeleteTrack(force);
+                using (var playback = new CharacterTimeline(host, director, 50))
+                {
+                    Assert.IsTrue(playback.Seek(5));
+                    Object.DestroyImmediate(body.gameObject);
+                    Assert.IsFalse(playback.Seek(6));
+                }
+                Assert.IsFalse(host.Running);
+            }
+            finally
+            {
+                director.playableAsset = null;
+                Object.DestroyImmediate(timeline);
+                Object.DestroyImmediate(foreign.gameObject);
+            }
+        }
 
         static bool Drive(PySceneWorld.ManualSession session, PySceneBody first, PySceneBody second, int tick)
         {

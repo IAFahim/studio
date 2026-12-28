@@ -666,6 +666,25 @@ Your script owns the clock. Choose the number of ticks per second when you call 
 
 A world accepts one owner at a time. Keep this example on its own clock. Timeline director playback on ordinary GameObjects still needs a binding for the physics tracks. The SubScene workflow below uses Entities.
 
+### Replay authored character tracks from a script
+
+To use the same sample with a Timeline asset, remove **WalkPair** and add a **Playable Director**. Clear **Play On Awake**. Create an asset in the Timeline window and add **Physics/Movement** and **Physics/Jump** from the **+** menu. Drag **Runner** onto both track headers. Give Movement a **Right** value of 1 and a duration of one second. Start Jump at tick 12. Add another Movement track with **Partner** as the target and **Right** set to −0.1 for three seconds.
+
+Use this in your own script when you want to step or scrub those tracks. Supply the same tick rate you chose in Tl project settings. For a 60 Hz asset, this example runs to three seconds, rewinds to the jump and plays forward again.
+
+```csharp
+using (var run = new Py.Timeline.CharacterTimeline(world, director, 60))
+{
+    run.Seek(179);
+    run.Seek(12);
+    run.Seek(179);
+}
+```
+
+Here `world` is the **Scene World** and `director` is the **Playable Director** holding the track bindings. Keep the session open while displaying the poses. Tick zero includes the first step. Seeking to the same tick holds the pose. Moving backwards restores the starting state and replays every input, including jumps and empty ticks. Each seek leaves the director's time and play state alone. Disposing restores the starting poses.
+
+The session reads the asset once. Reopen it after editing clips or targets. Keep one track per input per character, with literal values and separate clip windows. Each target must be a GameObject with an enabled character body in this world. The reader reports unsupported tracks, duplicate inputs and missing targets before taking ownership. If you change a binding while it runs, the next seek releases the world and returns false. This script-driven reader only handles Movement and Jump. To drive tracks through the **Tl Director** Play button or the Timeline window, the GameObject physics binding is still pending.
+
 ### Build a physics scene
 
 ![The Physics Blocks window next to the Momentum Relay scene in Unity](https://github.com/IAFahim/studio/releases/download/media/py-relay-blocks-v1.png)
