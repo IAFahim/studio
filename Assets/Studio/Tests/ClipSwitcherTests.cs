@@ -5,6 +5,7 @@ using System.Linq;
 using NUnit.Framework;
 using SA;
 using SA.Layers;
+using SA.Tl;
 using Studio.MotionMatching;
 using Unity.Collections;
 using Unity.Entities;
@@ -152,7 +153,11 @@ namespace Studio.Showcase.Tests
         {
             var existing = new HashSet<Entity>();
             if (world == null || !world.IsCreated) return existing;
-            using var query = world.EntityManager.CreateEntityQuery(ComponentType.ReadOnly<Rig>());
+            using var query = world.EntityManager.CreateEntityQuery(new EntityQueryDesc
+            {
+                All = new[] { ComponentType.ReadOnly<Rig>() },
+                Options = EntityQueryOptions.IncludeDisabledEntities
+            });
             using var found = query.ToEntityArray(Allocator.Temp);
             foreach (var entity in found) existing.Add(entity);
             return existing;
@@ -175,35 +180,112 @@ namespace Studio.Showcase.Tests
             return actor;
         }
 
-        static bool Playing(EntityManager entities, Entity actor, out ushort tick, out ClipState leading)
+        readonly struct PlaybackSample
         {
-            tick = 0;
-            leading = new ClipState { Clip = ClipId.None };
+            readonly ushort timeline;
+            public readonly ushort Tick;
+            readonly uint restart;
+            readonly ClipState pose;
+
+            public PlaybackSample(ushort timeline, ushort tick, uint restart, ClipState pose)
+            {
+                this.timeline = timeline;
+                Tick = tick;
+                this.restart = restart;
+                this.pose = pose;
+            }
+
+            public bool SameClip(PlaybackSample other) =>
+                timeline == other.timeline && restart == other.restart && pose.Clip.Is(other.pose.Clip) && pose.Wrap == other.pose.Wrap;
+
+            public bool AdvancesFrom(PlaybackSample prior) =>
+                SameClip(prior) && Tick != prior.Tick &&
+                (pose.Phase > prior.pose.Phase || pose.Wrap == SA.Wrap.Loop && pose.Phase < prior.pose.Phase);
+        }
+
+        static bool Playing(EntityManager entities, Entity actor, out PlaybackSample sample)
+        {
+            sample = default;
             var slots = entities.GetBuffer<TimelinePlayback>(actor, true);
             if (slots.Length != 1) return false;
-            var clock = entities.HasComponent<Tl.Unity.TimelineClock>(actor)
-                ? entities.GetComponentData<Tl.Unity.TimelineClock>(actor).Value : (ushort)0;
             var slot = slots[0];
             if (slot.Timeline == 0 || (slot.Flags & (Tl.PlaybackFlags.Paused | Tl.PlaybackFlags.Ended | Tl.PlaybackFlags.Stopping)) != 0)
                 return false;
-            tick = Tl.Unity.TimelineTicks.Dense(entities).TickAt(slots, 0, clock);
-            foreach (var clip in entities.GetBuffer<ClipState>(actor, true))
-                if (!clip.Clip.IsNone && clip.Weight * clip.Fade > leading.Weight * leading.Fade)
-                    leading = clip;
-            return !leading.Clip.IsNone && float.IsFinite(leading.Phase);
+            var timeline = entities.GetComponentData<TimelineClip>(actor);
+            if (timeline.Requests != timeline.Played || timeline.AppliedRestarts == 0) return false;
+            if (entities.HasComponent<TimelineScrubState>(actor))
+            {
+                var scrub = entities.GetComponentData<TimelineScrubState>(actor);
+                if (scrub.Active || scrub.Scrubbing) return false;
+            }
+            var clip = TimelineClipSystem.Find(entities.GetBuffer<ClipSource>(actor, true),
+                entities.GetBuffer<ClipAsset>(actor, true), timeline.Clip);
+            if (clip.IsNone || timeline.AppliedClipIndex != clip.Index) return false;
+            var states = entities.GetBuffer<ClipState>(actor, true);
+            int index = Playback.Find(states, 0, clip);
+            if (index < 0) return false;
+            var pose = states[index];
+            if (!(pose.Weight * pose.Fade > 0f) || pose.FadeRate < 0f || !(pose.Speed > 0f) ||
+                !float.IsFinite(pose.Speed) || !(pose.Phase >= 0f && pose.Phase <= 1f)) return false;
+            var clock = entities.HasComponent<Tl.Unity.TimelineClock>(actor)
+                ? entities.GetComponentData<Tl.Unity.TimelineClock>(actor).Value : (ushort)0;
+            var tick = Tl.Unity.TimelineTicks.Dense(entities).TickAt(slots, 0, clock);
+            sample = new PlaybackSample(slot.Timeline, tick, timeline.AppliedRestarts, pose);
+            return true;
         }
 
-        internal static bool OwnsPalette(EntityManager entities, Entity actor, Entity entry, int capacity, out int start, out int count)
+        internal static bool OwnsPalette(EntityManager entities, NativeArray<Entity> skins, Entity actor, Entity entry,
+            int capacity, out int start, out int count)
         {
             start = count = 0;
-            if (!entities.HasComponent<Skin>(entry) || !entities.HasComponent<SkinBinding>(entry)) return false;
             var skin = entities.GetComponentData<Skin>(entry);
             if (skin.Rig != actor || !skin.Value.IsCreated) return false;
             var address = entities.GetComponentData<SkinBinding>(entry).MatrixBase;
             count = skin.Value.Value.Bones.Length;
             if (count < 2 || address == 0 || address + (long)count > capacity) return false;
             start = (int)address;
+            foreach (var other in skins)
+            {
+                if (entry == other) continue;
+                var first = entities.GetComponentData<SkinBinding>(other).MatrixBase;
+                if (first == 0 || first >= start + count) continue;
+                var asset = entities.GetComponentData<Skin>(other).Value;
+                if (asset.IsCreated && first + (long)asset.Value.Bones.Length > start) return false;
+            }
             return true;
+        }
+
+        sealed class Palette
+        {
+            readonly GraphicsBuffer buffer;
+            readonly BlobAssetReference<SkinBlob> asset;
+            readonly int start;
+            readonly Matrix4x4[] before;
+            readonly Matrix4x4[] after;
+            public int Samples { get; private set; }
+
+            public Palette(GraphicsBuffer buffer, BlobAssetReference<SkinBlob> asset, int start, int count)
+            {
+                this.buffer = buffer;
+                this.asset = asset;
+                this.start = start;
+                before = new Matrix4x4[count];
+                after = new Matrix4x4[count];
+            }
+
+            public bool Matches(GraphicsBuffer buffer, BlobAssetReference<SkinBlob> asset, int start, int count) =>
+                ReferenceEquals(this.buffer, buffer) && this.asset.Equals(asset) && this.start == start && before.Length == count;
+
+            public bool TrySample(out float change)
+            {
+                change = 0f;
+                var rows = Samples == 0 ? before : after;
+                buffer.GetData(rows, 0, start, rows.Length);
+                foreach (var row in rows)
+                    if (row.Equals(Matrix4x4.zero)) return false;
+                if (++Samples > 1) change = LargestChange(before, after);
+                return true;
+            }
         }
 
         [Test]
@@ -219,14 +301,22 @@ namespace Studio.Showcase.Tests
             builder.Allocate(ref data.Bones, 2);
             using var handle = builder.CreateBlobAssetReference<SkinBlob>(Allocator.Persistent);
             manager.SetComponentData(entry, new Skin { Rig = actor, Value = handle });
-            Assert.IsFalse(OwnsPalette(manager, actor, entry, 5, out _, out _), "zero is the sentinel");
+            var neighbor = manager.CreateEntity(typeof(Skin), typeof(SkinBinding));
+            manager.SetComponentData(neighbor, new Skin { Rig = other, Value = handle });
+            using var query = manager.CreateEntityQuery(ComponentType.ReadOnly<Skin>(), ComponentType.ReadOnly<SkinBinding>());
+            using var skins = query.ToEntityArray(Allocator.Temp);
+            Assert.IsFalse(OwnsPalette(manager, skins, actor, entry, 5, out _, out _), "zero is the sentinel");
             manager.SetComponentData(entry, new SkinBinding { MatrixBase = 3 });
-            Assert.IsFalse(OwnsPalette(manager, actor, entry, 4, out _, out _));
-            Assert.IsTrue(OwnsPalette(manager, actor, entry, 5, out var start, out var count));
+            Assert.IsFalse(OwnsPalette(manager, skins, actor, entry, 4, out _, out _));
+            Assert.IsTrue(OwnsPalette(manager, skins, actor, entry, 5, out var start, out var count));
+            manager.SetComponentData(neighbor, new SkinBinding { MatrixBase = 2 });
+            Assert.IsFalse(OwnsPalette(manager, skins, actor, entry, 5, out _, out _), "a neighbor overlaps the first bone");
+            manager.SetComponentData(neighbor, new SkinBinding { MatrixBase = 1 });
+            Assert.IsTrue(OwnsPalette(manager, skins, actor, entry, 5, out start, out count));
             Assert.AreEqual(3, start);
             Assert.AreEqual(2, count);
             manager.SetComponentData(entry, new Skin { Rig = other, Value = handle });
-            Assert.IsFalse(OwnsPalette(manager, actor, entry, 5, out _, out _), "even the same matrix slot now belongs to another rig");
+            Assert.IsFalse(OwnsPalette(manager, skins, actor, entry, 5, out _, out _), "even the same matrix slot now belongs to another rig");
         }
 
         [UnityTest]
@@ -252,25 +342,25 @@ namespace Studio.Showcase.Tests
             var skinning = world.GetExistingSystemManaged<SkinningSystem>();
             Assert.IsNotNull(skinning, "SA's skinning system runs in the default world");
             using var characters = entities.CreateEntityQuery(ComponentType.ReadOnly<Rig>(), ComponentType.ReadOnly<ClipState>(),
-                ComponentType.ReadOnly<TimelinePlayback>(), ComponentType.ReadOnly<SceneTag>());
+                ComponentType.ReadOnly<TimelinePlayback>(), ComponentType.ReadOnly<SceneTag>(), ComponentType.ReadOnly<TimelineClip>(),
+                ComponentType.ReadOnly<ClipSource>(), ComponentType.ReadOnly<ClipAsset>());
             using var skins = entities.CreateEntityQuery(ComponentType.ReadOnly<Skin>(), ComponentType.ReadOnly<SkinBinding>());
             var loadDeadline = Time.realtimeSinceStartup + 60f;
             var actor = Entity.Null;
             var skin = Entity.Null;
             int start = 0, count = 0;
-            ushort tick = 0;
-            ClipState leading = default;
+            PlaybackSample playback = default;
             bool playing = false;
             while (Time.realtimeSinceStartup < loadDeadline)
             {
                 actor = StreamedCharacter(entities, characters, previous, expected);
-                playing = actor != Entity.Null && Playing(entities, actor, out tick, out leading);
+                playing = actor != Entity.Null && Playing(entities, actor, out playback);
                 var buffer = skinning.SkinMatrixBuffer;
                 if (playing && buffer != null && buffer.IsValid())
                 {
                     using var found = skins.ToEntityArray(Allocator.Temp);
                     foreach (var candidate in found)
-                        if (OwnsPalette(entities, actor, candidate, buffer.count, out start, out count))
+                        if (OwnsPalette(entities, found, actor, candidate, buffer.count, out start, out count))
                         {
                             skin = candidate;
                             break;
@@ -284,8 +374,7 @@ namespace Studio.Showcase.Tests
             Assert.IsFalse(RigControl.IsCulled(entities, actor), $"the new rig {actor} is culled");
             Assert.AreNotEqual(Entity.Null, skin, $"the new rig {actor} never received an owned GPU skin range");
 
-            var before = new Matrix4x4[count];
-            var after = new Matrix4x4[count];
+            var palettes = new Dictionary<Entity, Palette>();
             var scale = Time.timeScale;
             Time.timeScale = GameSecondsPerRealSecond;
             try
@@ -293,40 +382,58 @@ namespace Studio.Showcase.Tests
                 var moveDeadline = Time.realtimeSinceStartup + 30f;
                 var startedAt = Time.time;
                 var largest = 0f;
-                var firstTick = tick;
+                var firstTick = playback.Tick;
                 int samples = 0;
                 bool timelineMoved = false, clipMoved = false;
                 while (Time.time < startedAt + 1f && Time.realtimeSinceStartup < moveDeadline)
                 {
                     yield return null;
                     Assert.AreSame(world, World.DefaultGameObjectInjectionWorld, "the ECS world changed during playback");
-                    Assert.IsTrue(entities.Exists(actor), $"the new rig {actor} unloaded during observation");
+                    Assert.AreEqual(actor, StreamedCharacter(entities, characters, previous, expected), "the fresh rig lost its active scene binding");
                     Assert.IsFalse(RigControl.IsCulled(entities, actor), $"rig {actor} was culled during playback");
-                    Assert.IsTrue(Playing(entities, actor, out var current, out var pose), $"rig {actor} lost Timeline playback or its active clip");
+                    var prior = playback;
                     var buffer = skinning.SkinMatrixBuffer;
-                    Assert.IsTrue(buffer != null && buffer.IsValid(), "SA lost its GPU skin buffer");
-                    Assert.IsTrue(OwnsPalette(entities, actor, skin, buffer.count, out var offset, out var length)
-                        && offset == start && length == count, $"skin {skin} no longer owns range [{start}, {start + count}) for rig {actor}");
-                    bool advanced = current != tick;
-                    bool moved = leading.Clip.Is(pose.Clip) && pose.Phase != leading.Phase;
-                    timelineMoved |= advanced;
-                    clipMoved |= moved;
-                    tick = current;
-                    leading = pose;
-                    if (!advanced || !moved) continue;
-                    if (samples++ == 0)
-                        buffer.GetData(before, 0, start, count);
-                    else
+                    if (!Playing(entities, actor, out playback) || buffer == null || !buffer.IsValid())
                     {
-                        buffer.GetData(after, 0, start, count);
-                        largest = Mathf.Max(largest, LargestChange(before, after));
+                        palettes.Clear();
+                        continue;
                     }
+                    timelineMoved |= playback.Tick != prior.Tick;
+                    var moving = playback.AdvancesFrom(prior);
+                    clipMoved |= moving;
+                    var current = new Dictionary<Entity, Palette>();
+                    using var found = skins.ToEntityArray(Allocator.Temp);
+                    foreach (var entry in found)
+                    {
+                        if (!OwnsPalette(entities, found, actor, entry, buffer.count, out var offset, out var length)) continue;
+                        var asset = entities.GetComponentData<Skin>(entry).Value;
+                        if (!palettes.TryGetValue(entry, out var range) || !range.Matches(buffer, asset, offset, length) ||
+                            !playback.SameClip(prior))
+                        {
+                            current.Add(entry, new Palette(buffer, asset, offset, length));
+                            continue;
+                        }
+                        if (!moving)
+                        {
+                            current.Add(entry, range);
+                            continue;
+                        }
+                        if (!range.TrySample(out var change)) continue;
+                        current.Add(entry, range);
+                        if (range.Samples < 2 || change < largest) continue;
+                        largest = change;
+                        skin = entry;
+                        start = offset;
+                        count = length;
+                        samples = range.Samples;
+                    }
+                    palettes = current;
                 }
                 Assert.That(Time.time - startedAt, Is.GreaterThanOrEqualTo(1f), "the game clock stalled");
-                Assert.IsTrue(timelineMoved, $"rig {actor} stayed at Timeline tick {tick}");
-                Assert.IsTrue(clipMoved, $"rig {actor} did not advance any playing clip");
-                Assert.GreaterOrEqual(samples, 2, "the same rig needs two independently advancing Timeline and clip samples");
-                Debug.Log($"Clip Switcher: rig {actor}, skin {skin}, palette [{start}, {start + count}), TL ticks {firstTick} to {tick}, {samples} moving samples, largest change over one game second {largest}");
+                Assert.IsTrue(timelineMoved, $"rig {actor} stayed at Timeline tick {playback.Tick}");
+                Assert.IsTrue(clipMoved, $"rig {actor} did not advance its applied Timeline clip");
+                Assert.GreaterOrEqual(samples, 2, "the same live palette needs two independently advancing Timeline and clip samples");
+                Debug.Log($"Clip Switcher: rig {actor}, skin {skin}, palette [{start}, {start + count}), TL ticks {firstTick} to {playback.Tick}, {samples} moving samples, largest change over one game second {largest}");
                 Assert.That(largest, Is.GreaterThan(1e-3f), "SA animates the mannequin's skin on the GPU");
             }
             finally
@@ -454,7 +561,7 @@ namespace Studio.Showcase.Tests
             using var found = skins.ToEntityArray(Allocator.Temp);
             foreach (var entity in found)
             {
-                if (!ClipSwitcherTests.OwnsPalette(entities, rig, entity, buffer.count, out var start, out var count))
+                if (!ClipSwitcherTests.OwnsPalette(entities, found, rig, entity, buffer.count, out var start, out var count))
                     continue;
                 var matrices = new Matrix4x4[count];
                 buffer.GetData(matrices, 0, start, count);

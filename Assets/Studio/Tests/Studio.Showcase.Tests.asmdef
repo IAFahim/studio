@@ -33,6 +33,7 @@
     "Unity.Mathematics.Extensions",
     "Unity.Collections",
     "SA.Runtime",
+    "SA.Tl",
     "SA.Layers"
   ],
   "includePlatforms": [],
