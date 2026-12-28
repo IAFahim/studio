@@ -129,7 +129,12 @@ PURE_MENU_TESTS = [
     "EveryInstalledTimelineOperationHasAnAuthoringCase",
     "GameObjectLiftMenuCreatesEditablePersistentClipAndDrivesTlDirector",
 ]
-PY_SCENE_TESTS = [
+PY_CHARACTER_ONLY = {
+    "688164999512d06583fd090d0d02f5c2a8cd88ae",
+    "2140dccd3d4c678d3d32c4e6605cdc78789118ae",
+    "38f5e4508bbabb6cd6d4717f1643b4d703a1ab87",
+}
+PY_CHARACTER_TESTS = [
     "ACharacterLandsAndASecondActorDoesNotReceiveTheJump",
     "AFailedBindAndDisplacedOwnerCannotDriveAReplacement",
     "AuthoredCharactersRejectForeignTargetsDuplicateInputsAndUnsupportedClipsBeforeOwnership",
@@ -145,6 +150,10 @@ PY_SCENE_TESTS = [
     "MutingOrLosingAnActorEndsTheReadBeforeAReusedBindingCanMove",
     "TeardownReleasesOnlyOwnedBodiesAndTheNextSessionGetsNewSlots",
     "TheEditorSampleBuildsTwoPyCharactersAndAWall",
+]
+PY_BODY_TESTS = [
+    *(f"AuthoredBodiesMatchManualLoadsPulsesOptionsAndPlatformChannels({hz})" for hz in (37, 50, 60, 120)),
+    "WrongRolesAndMissingPresetTablesFailBeforeTheFirstStep",
 ]
 ANIMATION_TESTS = [
     "PlayClipDeliversTheSelectedAssetToTheCharacterRequestOnce",
@@ -468,7 +477,9 @@ def prepare(project, case, urls, references, visible=False):
         suites.append(("EditMode", ["PureMenus"], [], exact(names)))
         if case == "py-tl-pure":
             data["testables"].append(BODY + ".timeline")
-            suites.append(("PlayMode", ["Py.Timeline.GameObject.Tests"], [], exact(PY_SCENE_TESTS)))
+            revision = urls[BODY + ".timeline"].split("#")[-1]
+            tests = PY_CHARACTER_TESTS if revision in PY_CHARACTER_ONLY else PY_CHARACTER_TESTS + PY_BODY_TESTS
+            suites.append(("PlayMode", ["Py.Timeline.GameObject.Tests"], [], exact(tests)))
         else:
             data["testables"].append(TL)
     if case in {"tl-pure", "tl-authoring"}:

@@ -1179,7 +1179,7 @@ The check creates a new Universal 3D project. It installs Git packages by commit
 | Case | What to look for |
 |---|---|
 | `tl-pure` | Tl runs with no Entities or Studio exporter. Create a Lift clip, scrub the Director, then check rewind, scene unload, bindings and plain playback. |
-| `py-tl-pure` | Install Py, Py Timeline and Tl on GameObjects without Entities or Entities Graphics. Open and edit all 32 physics entries, reopen the clips and test two characters walking, jumping, hitting a wall and replaying at 37, 50, 60 and 120 Hz. Use a Studio commit that includes the GameObject reader. |
+| `py-tl-pure` | Install Py, Py Timeline and Tl on GameObjects without Entities or Entities Graphics. Open, edit and reopen all 32 physics entries. Test two characters walking, jumping and hitting a wall. Check dynamic bodies and moving platforms against a manual Py session at 37, 50, 60 and 120 Hz. Studio revision `2140dccd` runs the original character checks only. |
 | `py-tl` | Use the same three packages with Entities and Entities Graphics to check the baking and playback path. |
 | `tl-authoring` | Add Studio JSON Export without Entities. Write a hierarchy and a linked Timeline out to JSON. The two tests need the Tl adapter tests introduced in `f9a94afd`. |
 | `tl` | Tl UI comes from `tl.unity.ui`, Motion from the root of `tl.motion`, Inventory and Stats from `tl/demos/shared`. Check each Timeline entry, export and replay a Move, reopen a pickup marker and play Motion on GameObjects. |

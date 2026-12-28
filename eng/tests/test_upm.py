@@ -314,6 +314,15 @@ class ConsumerTests(unittest.TestCase):
                     upm.case_packages("py-tl-pure", old)
             self.assertEqual(["py-tl-pure"], upm.consumer_cases("py-tl-pure", selected))
 
+    def test_py_character_only_revisions_keep_their_original_fixtures(self):
+        self.pins.update(tl="a" * 40)
+        for revision in upm.PY_CHARACTER_ONLY:
+            with self.subTest(studio=revision), patch.object(self, "root", self.root / revision):
+                self.pins.update(studio=revision)
+                _, _, suites = self.project("py-tl-pure")
+                self.assertEqual(upm.exact(upm.PY_CHARACTER_TESTS), suites[1][3])
+                self.assertEqual(15, len(suites[1][3]["names"]))
+
     def test_pure_py_has_the_full_menu_and_play_contract_without_entities(self):
         self.pins.update(tl="a" * 40, studio="e" * 40)
         project, data, suites = self.project("py-tl-pure")
@@ -332,7 +341,10 @@ class ConsumerTests(unittest.TestCase):
         self.assertIn("EntitiesIsNotLoaded", suites[0][3]["names"])
         self.assertIn("Py.Timeline.MovementClip", suites[0][3]["names"])
         self.assertIn("Py.Timeline.JumpClip", suites[0][3]["names"])
-        self.assertEqual(15, len(suites[1][3]["names"]))
+        self.assertEqual(20, len(suites[1][3]["names"]))
+        for hz in (37, 50, 60, 120):
+            self.assertIn(f"AuthoredBodiesMatchManualLoadsPulsesOptionsAndPlatformChannels({hz})", suites[1][3]["names"])
+        self.assertIn("WrongRolesAndMissingPresetTablesFailBeforeTheFirstStep", suites[1][3]["names"])
         self.assertIn("AuthoredTracksDriveTwoBoundCharactersAcrossSilenceAndBackwardSeeks(37)", suites[1][3]["names"])
         self.assertIn("ManualStepsBlockAtTheWallAndReplayBothCharactersWithoutAllocating(120)", suites[1][3]["names"])
         self.assertIn("MutingOrLosingAnActorEndsTheReadBeforeAReusedBindingCanMove", suites[1][3]["names"])
