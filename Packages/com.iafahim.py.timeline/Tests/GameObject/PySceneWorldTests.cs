@@ -322,6 +322,7 @@ namespace Py.Timeline.Tests
                 director.playableAsset = timeline;
                 var move = Author(director, runner, new Py_Timeline_MovementClip_TlData { Right = 1 }, 0.1, 2);
                 var shape = Author(director, runner, new Py_Timeline_ShapeClip_TlData { Preset = 1 }, 4d / 60, 24d / 60);
+                float idleHeight;
                 using (var pass = new CharacterTimeline(host, director, 60))
                 {
                     low.Size = new V3(1, 2, 1);
@@ -330,6 +331,9 @@ namespace Py.Timeline.Tests
                     Assert.IsTrue(pass.Seek(120));
                     Assert.That(runner.transform.position.x, Is.InRange(5.8f, 6.01f));
                     Assert.AreEqual(0, partner.transform.position.x);
+                    Assert.AreEqual(5, partner.transform.position.z);
+                    idleHeight = partner.transform.position.y;
+                    Assert.That(idleHeight, Is.EqualTo(0.01f).Within(0.001f));
                     var stopped = runner.transform.position;
                     Assert.IsTrue(pass.Seek(0) && pass.Seek(120));
                     Assert.AreEqual(stopped, runner.transform.position);
@@ -351,8 +355,10 @@ namespace Py.Timeline.Tests
                         "The upper cap stops one collision offset from the underside of the first gate.");
                     Assert.IsTrue(pass.Seek(0) && pass.Seek(120));
                     Assert.AreEqual(position, partner.transform.position);
-                    Assert.AreEqual(Vector3.zero, runner.transform.position);
+                    Assert.AreEqual(Vector3.up * idleHeight, runner.transform.position,
+                        "Both idle actors settle against the same ground without receiving the movement track.");
                 }
+                Assert.AreEqual(Vector3.zero, runner.transform.position);
                 Assert.AreEqual(Vector3.forward * 5, partner.transform.position);
             }
             finally
