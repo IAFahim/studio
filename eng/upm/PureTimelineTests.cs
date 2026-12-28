@@ -87,9 +87,9 @@ namespace Studio.TimelineSurface.Tests
             Assert.AreEqual(menu, track.Template.MenuName);
             Assert.AreEqual(operation, track.Template.ClipType.FullName);
 
-            if (operation == "Tl.Unity.Visible")
+            if (operation == "Tl.Unity.Visible" || operation.StartsWith("Py.Timeline.", StringComparison.Ordinal))
             {
-                CheckVisible(track, operation, field);
+                CheckPersistedInput(track, operation, field);
                 return;
             }
             Assert.AreEqual("Tl.Unity.Lift", operation);
@@ -97,24 +97,25 @@ namespace Studio.TimelineSurface.Tests
             CheckLift(track, operation, menu);
         }
 
-        void CheckVisible(TlTrack track, string operation, string field)
+        void CheckPersistedInput(TlTrack track, string operation, string field)
         {
-            Assert.AreEqual("Visible", track.name);
+            if (operation == "Tl.Unity.Visible")
+                Assert.AreEqual("Visible", track.name);
             var clip = track.CreateClip<TlClip>();
             var asset = (TlClip)clip.asset;
             var original = Bytes(asset.Data);
-            using var inspector = new SerializedObject(asset);
-            var target = inspector.FindProperty("Data." + field);
-            Assert.AreEqual(SerializedPropertyType.Boolean, target.propertyType);
-            var edited = !target.boolValue;
-            target.boolValue = edited;
-            Assert.IsTrue(inspector.ApplyModifiedPropertiesWithoutUndo());
+            if (operation == "Tl.Unity.Visible")
+            {
+                using var inspector = new SerializedObject(asset);
+                Assert.AreEqual(SerializedPropertyType.Boolean, inspector.FindProperty("Data." + field).propertyType);
+            }
+            var edited = MenuInventory.Edit(asset, field);
             CollectionAssert.AreNotEqual(original, Bytes(asset.Data));
             EditorUtility.SetDirty(asset);
             EditorUtility.SetDirty(track);
             EditorUtility.SetDirty(timeline);
             AssetDatabase.SaveAssetIfDirty(timeline);
-            var copy = folder + "/Visible.playable";
+            var copy = folder + "/Reopened.playable";
             Assert.IsTrue(AssetDatabase.CopyAsset(AssetDatabase.GetAssetPath(timeline), copy));
             var restored = AssetDatabase.LoadAssetAtPath<TimelineAsset>(copy).GetOutputTracks().Single();
             var data = ((TlClip)restored.GetClips().Single().asset).Data;
@@ -122,7 +123,12 @@ namespace Studio.TimelineSurface.Tests
             Assert.AreNotSame(asset.Data, data);
             CollectionAssert.AreEqual(Bytes(asset.Data), Bytes(data));
             using var saved = new SerializedObject(restored.GetClips().Single().asset);
-            Assert.AreEqual(edited, saved.FindProperty("Data." + field).boolValue);
+            var target = saved.FindProperty("Data." + field);
+            Assert.IsNotNull(target, field);
+            if (target.propertyType == SerializedPropertyType.Enum)
+                Assert.AreEqual(edited, target.enumNames[target.enumValueIndex]);
+            else
+                Assert.AreEqual(edited, target.boxedValue);
         }
 
         void CheckLift(TlTrack track, string operation, string menu)

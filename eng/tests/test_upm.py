@@ -296,8 +296,60 @@ class ConsumerTests(unittest.TestCase):
             self.assertNotIn("tl-authoring", upm.consumer_cases("matrix", old))
             with self.assertRaisesRegex(ValueError, "requires the Studio JSON tests"):
                 upm.case_packages("tl-authoring", old)
-        self.assertEqual(list(upm.CASES), upm.consumer_cases("matrix", dict(self.pins, tl="c" * 40)))
+        upgraded = dict(self.pins, tl="c" * 40, studio="d" * 40)
+        self.assertEqual(list(upm.CASES), upm.consumer_cases("matrix", upgraded))
         self.assertEqual(["tl-pure"], upm.consumer_cases("tl-pure", self.pins))
+
+    def test_gameobject_physics_enters_the_matrix_only_with_a_supported_bridge_and_tl(self):
+        with patch.object(upm, "ROOT", self.root), patch.object(upm, "pins", return_value=self.pins):
+            current = dict(self.pins, tl="c" * 40)
+            self.assertEqual([case for case in upm.CASES if case != "py-tl-pure"],
+                             upm.consumer_cases("matrix", current))
+            selected = dict(current, studio="d" * 40)
+            self.assertEqual(list(upm.CASES), upm.consumer_cases("matrix", selected))
+            for pin in upm.TL_LEGACY_PINS:
+                old = dict(selected, tl=pin)
+                self.assertNotIn("py-tl-pure", upm.consumer_cases("matrix", old))
+                with self.assertRaisesRegex(ValueError, "py-tl-pure requires"):
+                    upm.case_packages("py-tl-pure", old)
+            self.assertEqual(["py-tl-pure"], upm.consumer_cases("py-tl-pure", selected))
+
+    def test_pure_py_has_the_full_menu_and_play_contract_without_entities(self):
+        self.pins.update(tl="a" * 40, studio="e" * 40)
+        project, data, suites = self.project("py-tl-pure")
+        bridge = upm.BODY + ".timeline"
+        expected = {upm.BODY, bridge, upm.TL}
+        self.assertEqual(expected, {key for key in data["dependencies"] if not key.startswith("com.unity.")})
+        self.assertEqual([bridge], data["testables"])
+        self.assertTrue(data["dependencies"][bridge].endswith("#" + self.pins["studio"]))
+        self.assertEqual(upm.NO_ENTITIES, upm.FORBIDDEN_UNITY["py-tl-pure"])
+        self.assertEqual([("EditMode", ["PureMenus"], []), ("PlayMode", ["Py.Timeline.GameObject.Tests"], [])],
+                         [suite[:3] for suite in suites])
+        assembly = upm.read(next(project.rglob("PureMenus.asmdef")))
+        self.assertEqual([*upm.PURE_TRACKS, "UnityEngine.TestRunner", "UnityEditor.TestRunner"], assembly["references"])
+        self.assertFalse(any("Entities" in item for item in assembly["references"]))
+        self.assertEqual(32, sum(name.startswith("Py.Timeline.") for name in suites[0][3]["names"]))
+        self.assertIn("EntitiesIsNotLoaded", suites[0][3]["names"])
+        self.assertIn("Py.Timeline.MovementClip", suites[0][3]["names"])
+        self.assertIn("Py.Timeline.JumpClip", suites[0][3]["names"])
+        self.assertEqual(15, len(suites[1][3]["names"]))
+        self.assertIn("AuthoredTracksDriveTwoBoundCharactersAcrossSilenceAndBackwardSeeks(37)", suites[1][3]["names"])
+        self.assertIn("ManualStepsBlockAtTheWallAndReplayBothCharactersWithoutAllocating(120)", suites[1][3]["names"])
+        self.assertIn("MutingOrLosingAnActorEndsTheReadBeforeAReusedBindingCanMove", suites[1][3]["names"])
+        urls = {key: data["dependencies"][key] for key in expected}
+        locked = {k: dict(source="git", version=v, hash=v.split("#")[1]) for k, v in urls.items()}
+        for forbidden in upm.NO_ENTITIES:
+            with self.assertRaisesRegex(ValueError, "Forbidden Unity package"):
+                upm.check_lock({**locked, forbidden: dict(source="registry", depth=2)}, urls,
+                               forbidden_unity=upm.FORBIDDEN_UNITY["py-tl-pure"])
+        xml = project / "short.xml"
+        for _, _, _, contract in suites:
+            for missing in contract["names"]:
+                rows = "".join(f'<test-case name={quoteattr(name)} fullname={quoteattr(name)} result="Passed"/>'
+                               for name in contract["names"] if name != missing)
+                xml.write_text(f'<test-run result="Passed">{rows}</test-run>', encoding="utf-8")
+                with self.assertRaises(ValueError):
+                    upm.results(xml, contract)
 
     def test_no_entities_cases_reject_legacy_pins_and_entities_lock(self):
         with self.assertRaisesRegex(ValueError, "tl-pure requires"):

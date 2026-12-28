@@ -1099,11 +1099,13 @@ The check creates a new Universal 3D project. It installs Git packages by commit
 | Case | What to look for |
 |---|---|
 | `tl-pure` | Tl runs with no Entities or Studio exporter. Create a Lift clip, scrub the Director, then check rewind, scene unload, bindings and plain playback. |
+| `py-tl-pure` | Install Py, Py Timeline and Tl on GameObjects without Entities or Entities Graphics. Open and edit all 32 physics entries, reopen the clips and test two characters walking, jumping, hitting a wall and replaying at 37, 50, 60 and 120 Hz. Use a Studio commit that includes the GameObject reader. |
+| `py-tl` | Use the same three packages with Entities and Entities Graphics to check the baking and playback path. |
 | `tl-authoring` | Add Studio JSON Export without Entities. Write a hierarchy and a linked Timeline out to JSON. The two tests need the Tl adapter tests introduced in `f9a94afd`. |
 | `tl` | Tl UI comes from `tl.unity.ui`, Motion from the root of `tl.motion`, Inventory and Stats from `tl/demos/shared`. Check each Timeline entry, export and replay a Move, reopen a pickup marker and play Motion on GameObjects. |
 | `kinds` | Test Timeline operations, snapshots and the recorder with Entities, Entities Graphics and Performance Testing. The check uses `-tlRateScratch` only in a new project without existing Tl settings or playable assets. Tl `54d7ee78` requires 121 cases. Tl `ef648f03` adds five clip source cases. Tl `8c09a5df` also checks track selection during playback and preview. |
 | `together` | Install all the packages, open every Timeline menu, and run the adapters and gameplay checks with Entities. |
-| `matrix` | Run each supported case in its own project. The recognized older Tl revisions through `535ebcd` predate the Studio adapter and retain their original set of checks. |
+| `matrix` | Run each supported case in its own project. Earlier checkouts without the character reader omit `py-tl-pure`. To test a newer bridge, use `--pin studio=FULL_COMMIT_ID` with a Tl revision that supports track targets. The recognized older Tl revisions through `535ebcd` predate the Studio adapter and retain their original set of checks. |
 
 ### Where each library lives
 

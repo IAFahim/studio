@@ -133,7 +133,7 @@ namespace Studio.TimelineSurface.Tests
             Assert.AreEqual(track.Template.GetType(), asset.Data.GetType());
             Assert.AreNotSame(track.Template, asset.Data);
             var original = Bytes(asset.Data);
-            var expected = Edit(asset, field);
+            var expected = MenuInventory.Edit(asset, field);
             CollectionAssert.AreNotEqual(original, Bytes(asset.Data), field);
             EditorUtility.SetDirty(asset);
             EditorUtility.SetDirty(track);
@@ -182,35 +182,6 @@ namespace Studio.TimelineSurface.Tests
         {
             foreach (var fields in Entries())
                 yield return new TestCaseData(fields[0], fields[1], fields[2]).SetName(fields[0]);
-        }
-
-        static object Edit(TlClip asset, string field)
-        {
-            using var inspector = new SerializedObject(asset);
-            var value = inspector.FindProperty("Data." + field);
-            Assert.IsNotNull(value, field);
-            if (asset.Data.ClipType.FullName == "SA.Tl.TimelineFootIKClip")
-                Assert.AreEqual(1f, value.floatValue, "New Foot IK Weight");
-            object expected;
-            switch (value.propertyType)
-            {
-                case SerializedPropertyType.Float:
-                    expected = value.floatValue = 0.75f;
-                    break;
-                case SerializedPropertyType.Boolean:
-                    expected = value.boolValue = !value.boolValue;
-                    break;
-                case SerializedPropertyType.Enum:
-                    value.enumValueIndex = 1;
-                    expected = value.enumNames[1];
-                    break;
-                default:
-                    Assert.AreEqual(SerializedPropertyType.Integer, value.propertyType);
-                    expected = value.intValue = 3;
-                    break;
-            }
-            Assert.IsTrue(inspector.ApplyModifiedPropertiesWithoutUndo());
-            return expected;
         }
 
         static JsonNode ExportData(TimelineAsset saved)

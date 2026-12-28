@@ -95,6 +95,7 @@ CASES = {
     "sa-animator": ([SA_ANIMATOR], []),
     "sa-tl": ([MOTION, SA, SA + ".tl", SA_TL_ANIMATOR, TL], RUNTIME),
     "py-tl": ([BODY, BODY + ".timeline", TL], []),
+    "py-tl-pure": ([BODY, BODY + ".timeline", TL], []),
     "inp-tl": ([INPUT, INPUT + ".tl", TL], []),
     "bond-tl": ([BOND, TL], []),
     "kinds": ([TL], []),
@@ -112,6 +113,7 @@ UNITY_DEPS = {
 }
 FORBIDDEN_UNITY = {
     "tl-pure": NO_ENTITIES,
+    "py-tl-pure": NO_ENTITIES,
     "tl-authoring": NO_ENTITIES,
     "sa-animator": NO_ENTITIES,
 }
@@ -126,6 +128,23 @@ PURE_MENU_TESTS = [
     "EntitiesIsNotLoaded",
     "EveryInstalledTimelineOperationHasAnAuthoringCase",
     "GameObjectLiftMenuCreatesEditablePersistentClipAndDrivesTlDirector",
+]
+PY_SCENE_TESTS = [
+    "ACharacterLandsAndASecondActorDoesNotReceiveTheJump",
+    "AFailedBindAndDisplacedOwnerCannotDriveAReplacement",
+    "AuthoredCharactersRejectForeignTargetsDuplicateInputsAndUnsupportedClipsBeforeOwnership",
+    "AuthoredTracksDriveTwoBoundCharactersAcrossSilenceAndBackwardSeeks(37)",
+    "AuthoredTracksDriveTwoBoundCharactersAcrossSilenceAndBackwardSeeks(50)",
+    "AuthoredTracksDriveTwoBoundCharactersAcrossSilenceAndBackwardSeeks(60)",
+    "AuthoredTracksDriveTwoBoundCharactersAcrossSilenceAndBackwardSeeks(120)",
+    "InstalledTlMenuOffersMovementAndJumpWithoutBaking",
+    "ManualStepsBlockAtTheWallAndReplayBothCharactersWithoutAllocating(37)",
+    "ManualStepsBlockAtTheWallAndReplayBothCharactersWithoutAllocating(50)",
+    "ManualStepsBlockAtTheWallAndReplayBothCharactersWithoutAllocating(60)",
+    "ManualStepsBlockAtTheWallAndReplayBothCharactersWithoutAllocating(120)",
+    "MutingOrLosingAnActorEndsTheReadBeforeAReusedBindingCanMove",
+    "TeardownReleasesOnlyOwnedBodiesAndTheNextSessionGetsNewSlots",
+    "TheEditorSampleBuildsTwoPyCharactersAndAWall",
 ]
 ANIMATION_TESTS = [
     "PlayClipDeliversTheSelectedAssetToTheCharacterRequestOnce",
@@ -271,9 +290,13 @@ def consumer_pins(recorded, overrides, negative_sa):
 def consumer_cases(case, revisions):
     if case != "matrix":
         return [case]
+    supported = list(CASES)
     if revisions["tl"] in TL_LEGACY_PINS:
-        return [name for name in CASES if name != "tl-authoring"]
-    return list(CASES)
+        supported.remove("tl-authoring")
+    reader = ROOT / "Packages" / (BODY + ".timeline") / "Runtime/GameObject/CharacterTimeline.cs"
+    if revisions["tl"] in TL_LEGACY_PINS or (not reader.is_file() and revisions["studio"] == pins()["studio"]):
+        supported.remove("py-tl-pure")
+    return supported
 
 
 def case_packages(case, revisions, animator_bridge=False):
@@ -282,6 +305,8 @@ def case_packages(case, revisions, animator_bridge=False):
         raise ValueError(
             f"Case tl-pure requires a Tl revision with optional Entities and GameObject playback; {TL_BEFORE_LIFT} requires Entities"
         )
+    if case == "py-tl-pure" and revisions["tl"] in TL_LEGACY_PINS:
+        raise ValueError("Case py-tl-pure requires Tl GameObject track targets and a Studio revision with Py scene playback")
     if case == "tl-authoring" and revisions["tl"] in TL_LEGACY_PINS:
         raise ValueError("Case tl-authoring requires the Studio JSON tests introduced in Tl f9a94afd")
     if case == "sa-animator" and revisions["sa"] in SA_WITHOUT_ANIMATOR:
@@ -437,13 +462,16 @@ def prepare(project, case, urls, references, visible=False):
     if TL in urls and case != "kinds":
         entries = menu_entries(urls, visible)
         write(project / "menus.json", entries)
-    if case in {"tl-pure", "tl-authoring"}:
-        data["testables"].append(TL)
-        names = list(PURE_MENU_TESTS)
-        if any(row[0] == VISIBLE for row in entries):
-            names.append(VISIBLE)
+    if case in {"tl-pure", "tl-authoring", "py-tl-pure"}:
+        names = [*PURE_MENU_TESTS, *(row[0] for row in entries if row[0] != LIFT)]
         assembly(project, "PureMenus", PURE_TRACKS, True, "PureTimelineTests", "MenuInventory")
         suites.append(("EditMode", ["PureMenus"], [], exact(names)))
+        if case == "py-tl-pure":
+            data["testables"].append(BODY + ".timeline")
+            suites.append(("PlayMode", ["Py.Timeline.GameObject.Tests"], [], exact(PY_SCENE_TESTS)))
+        else:
+            data["testables"].append(TL)
+    if case in {"tl-pure", "tl-authoring"}:
         director = ["Tl.Unity.Director.Editor.Tests"]
         authoring = [f"^{re.escape(name)}$" for name in TL_AUTHORING_TESTS] if urls[TL].split("#")[-1] not in TL_LEGACY_PINS else []
         if case == "tl-authoring":
@@ -494,7 +522,7 @@ def prepare(project, case, urls, references, visible=False):
     if "com.humanoid.clips" in urls:
         assembly(project, "Models", ["HumanoidClips.Editor"], True, "Models")
         suites.append(("EditMode", ["Models"], [], exact(["ImportedMotion"])))
-    if TL in urls and case not in {"kinds", "tl-pure", "tl-authoring"}:
+    if TL in urls and case not in {"kinds", "tl-pure", "tl-authoring", "py-tl-pure"}:
         expected = ["EveryInstalledTimelineOperationHasAnAuthoringCase", *(row[0] for row in entries)]
         if "com.tl.pack.motion" in urls:
             expected.append("ExportAndReplayFollowTheReopenedMoveAfterRebinding")
