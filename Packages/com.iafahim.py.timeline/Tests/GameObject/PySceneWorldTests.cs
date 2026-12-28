@@ -136,6 +136,101 @@ namespace Py.Timeline.Tests
         }
 
         [Test]
+        public void PlatformerRequiresAnOptedInCharacterAndInteractRequiresAnAnchor()
+        {
+            var target = Body(PhysicsRole.Character, Vector3.zero, new Vector3(1, 2, 1));
+            var interact = target.gameObject.AddComponent<PyInteractBinding>();
+            Assert.Throws<InvalidOperationException>(() => _ = interact.TickEnd);
+            target.Platformer = true;
+            Assert.Throws<InvalidOperationException>(() => _ = interact.TickEnd);
+            target.UseAnchor = true;
+            target.Anchor = Vector3.up * 4;
+            Assert.AreSame(host, interact.TickEnd);
+            target.Role = PhysicsRole.Dynamic;
+            Assert.Throws<InvalidOperationException>(() => _ = interact.TickEnd);
+            Assert.IsFalse(host.Running);
+        }
+
+        [Test]
+        public void PlatformerDirectorAndManualReplayAgreeAcrossRewindsMixedActorsAndSilentTicks()
+        {
+            Body(PhysicsRole.Static, Vector3.down * 0.5f, new Vector3(80, 1, 80));
+            var ordinary = Body(PhysicsRole.Character, Vector3.left * 5, new Vector3(1, 2, 1));
+            var runner = Body(PhysicsRole.Character, Vector3.zero, new Vector3(1, 2, 1));
+            runner.Platformer = true;
+            runner.UseAnchor = true;
+            runner.Anchor = Vector3.up * 7;
+            var player = root.AddComponent<PlayableDirector>();
+            player.playOnAwake = false;
+            var timeline = ScriptableObject.CreateInstance<TimelineAsset>();
+            try
+            {
+                timeline.durationMode = TimelineAsset.DurationMode.FixedLength;
+                timeline.fixedDuration = 2;
+                player.playableAsset = timeline;
+                Author(player, runner, new Py_Timeline_LookClip_TlData { Right = 1 }, 0 / 60d, 25 / 60d);
+                Author(player, runner, new Py_Timeline_CrouchClip_TlData(), 4 / 60d, 8 / 60d);
+                Author(player, runner, new Py_Timeline_RollClip_TlData(), 16 / 60d, 3 / 60d);
+                Author(player, runner, new Py_Timeline_HoldJumpClip_TlData(), 50 / 60d, 12 / 60d);
+                Author(player, runner, new Py_Timeline_ToggleFlightClip_TlData(), 69 / 60d, 1 / 60d);
+                Author(player, runner, new Py_Timeline_InteractClip_TlData(), 77 / 60d, 4 / 60d);
+                Author(player, runner, new Py_Timeline_DashClip_TlData(), 89 / 60d, 4 / 60d);
+                runner.gameObject.AddComponent<PyDashBinding>();
+                runner.gameObject.AddComponent<PyRollBinding>();
+                runner.gameObject.AddComponent<PyInteractBinding>();
+                runner.gameObject.AddComponent<PyToggleFlightBinding>();
+                runner.gameObject.AddComponent<PyHoldJumpBinding>();
+                runner.gameObject.AddComponent<PyCrouchBinding>();
+                runner.gameObject.AddComponent<PyLookBinding>();
+                var expected = new ulong[120];
+                using (var pass = new CharacterTimeline(host, player, 60))
+                {
+                    for (int tick = 0; tick < expected.Length; tick++)
+                    {
+                        Assert.IsTrue(pass.Seek(tick));
+                        expected[tick] = host.Digest;
+                        if (tick == 12) Assert.Greater(Mathf.Abs(runner.transform.rotation.y), 0.1f);
+                        if (tick == 55) Assert.Greater(runner.transform.position.y, 0.1f);
+                    }
+                    Assert.IsTrue(pass.Seek(0));
+                    long start = GC.GetAllocatedBytesForCurrentThread();
+                    bool valid = true;
+                    for (int tick = 1; tick < expected.Length; tick++)
+                        valid &= pass.Seek(tick) && expected[tick] == host.Digest;
+                    long bytes = GC.GetAllocatedBytesForCurrentThread() - start;
+                    Assert.IsTrue(valid);
+                    Assert.AreEqual(0, bytes);
+                }
+                var clock = root.AddComponent<TlDirector>();
+                foreach (int tick in new[] { 0, 8, 18, 49, 57, 73, 80, 90, 118, 12, 55, 55, 118, 0, 80 })
+                {
+                    clock.Seek(tick / 60d);
+                    Assert.IsNull(clock.BindingError);
+                    Assert.AreEqual(expected[clock.Tick], host.Digest, "Platformer tick " + tick);
+                    Assert.AreEqual(-5, ordinary.transform.position.x);
+                }
+                runner.Platformer = false;
+                clock.Seek(1.8);
+                Assert.IsFalse(host.Running);
+                clock.Stop();
+                Assert.AreEqual(Vector3.zero, runner.transform.position);
+                Assert.Throws<ArgumentException>(() => new CharacterTimeline(host, player, 60));
+                runner.Platformer = true;
+                using var replacement = new CharacterTimeline(host, player, 60);
+                Assert.IsTrue(replacement.Seek(57));
+                Assert.AreEqual(expected[57], host.Digest);
+                runner.UseAnchor = false;
+                Assert.IsFalse(replacement.Seek(58));
+                Assert.IsFalse(host.Running);
+            }
+            finally
+            {
+                player.playableAsset = null;
+                Object.DestroyImmediate(timeline);
+            }
+        }
+
+        [Test]
         public void JointEndpointsMustBeDistinctAndRewiringRetiresOnlyTheActiveSession()
         {
             var first = Body(PhysicsRole.Static, Vector3.up * 4, Vector3.one);

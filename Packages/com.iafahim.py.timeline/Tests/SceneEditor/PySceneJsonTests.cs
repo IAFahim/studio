@@ -97,6 +97,50 @@ namespace Py.Timeline.Tests
         }
 
         [Test]
+        public void PlatformerInspectorAndRecordingReplayAllSevenClipsOnOneBoundCharacter()
+        {
+            box.transform.position = Vector3.zero;
+            box.Role = PhysicsRole.Character;
+            box.Size = new Vector3(1, 2, 1);
+            box.Platformer = true;
+            box.UseAnchor = true;
+            box.Anchor = Vector3.up * 7;
+            Author(new Py_Timeline_LookClip_TlData { Right = 2 }, 0 / 37d, 21 / 37d);
+            Author(new Py_Timeline_CrouchClip_TlData(), 3 / 37d, 6 / 37d);
+            Author(new Py_Timeline_RollClip_TlData(), 11 / 37d, 3 / 37d);
+            Author(new Py_Timeline_HoldJumpClip_TlData(), 35 / 37d, 9 / 37d);
+            Author(new Py_Timeline_InteractClip_TlData(), 41 / 37d, 3 / 37d);
+            Author(new Py_Timeline_ToggleFlightClip_TlData(), 55 / 37d, 2 / 37d);
+            Author(new Py_Timeline_DashClip_TlData(), 68 / 37d, 4 / 37d);
+            director.gameObject.AddComponent<TlDirector>();
+            foreach (var output in timeline.GetOutputTracks())
+            {
+                if (!(output is TlTrack track)) continue;
+                Assert.IsNotNull(TlTargetTrackEditor.Problem(director, track, out var missing));
+                Assert.IsNotNull(missing);
+                Undo.AddComponent(TlTrack.TargetOf(director, track), missing);
+                Assert.IsNull(TlTargetTrackEditor.Problem(director, track, out _));
+            }
+            var json = Export();
+            using var document = JsonDocument.Parse(json);
+            Assert.AreEqual(3, document.RootElement.GetProperty("version").GetInt32());
+            var recording = PhysicsRecording.Read(json);
+            var expected = new ulong[recording.Duration];
+            using (var reader = new CharacterTimeline(scene, director, recording.Rate))
+            {
+                for (int tick = 0; tick < expected.Length; tick++)
+                {
+                    Assert.IsTrue(reader.Seek(tick));
+                    expected[tick] = scene.Digest;
+                    if (tick == 8) Assert.Greater(Mathf.Abs(box.transform.rotation.y), 0.05f);
+                    if (tick == 38) Assert.Greater(box.transform.position.y, 0.1f);
+                }
+            }
+            recording.Replay((tick, world) => Assert.AreEqual(expected[tick], world.Digest, "Platformer tick " + tick));
+            SaveEvidence(json, expected, "platformer");
+        }
+
+        [Test]
         public void JointReferencesAndClipTargetsSurviveAStoredPrefab()
         {
             string folder = "Assets/" + Guid.NewGuid().ToString("N");
