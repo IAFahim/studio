@@ -5,6 +5,7 @@
     "Bond.Unity.SvLego",
     "Bond.Unity.Sv",
     "Sv.Engine.Host",
+    "Tl.Core",
     "Tl.Unity",
     "Tl.Pack.Influence",
     "Sv.Unity.V4.Tl",
@@ -29,6 +30,7 @@
     "Py.Character",
     "Tl.Unity.UI",
     "Unity.Entities",
+    "Unity.Mathematics.Extensions",
     "Unity.Collections",
     "SA.Runtime",
     "SA.Layers"
