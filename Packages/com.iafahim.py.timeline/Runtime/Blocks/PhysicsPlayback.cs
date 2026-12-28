@@ -47,8 +47,10 @@ namespace Py.Timeline
         public V3 Size;
         public float Mass;
         public PhysicsPreset[] Presets;
-        PhysicsProfile profile;
-        public readonly PhysicsProfile Profile => profile;
+#nullable enable annotations
+        PhysicsProfile? profile;
+        public readonly PhysicsProfile? Profile => profile;
+#nullable restore annotations
 
         public readonly PhysicsActor WithPlatformer(PhysicsProfile settings)
         {
@@ -135,7 +137,9 @@ namespace Py.Timeline
         CharacterContext context;
         CharacterSnapshot initial;
         Buf<BasicInput> controls;
-        PlatformerHost profiles;
+#nullable enable annotations
+        PlatformerHost? profiles;
+#nullable restore annotations
         Buf<byte> snapshot;
 
         public PhysicsPlayback(ReadOnlySpan<PhysicsActor> definitions, uint rate) : this(definitions, rate, default) { }
@@ -317,16 +321,17 @@ namespace Py.Timeline
             return profiles.State(id);
         }
 
-        internal ref AbilityCommand Abilities(int index) => ref profiles.Commands[actors[index].Character];
-
-        public void SubmitAbility(int index, in AbilityCommand command)
+        internal ref AbilityCommand Abilities(int index)
         {
             EnsureLive();
             int id = actors[index].Character;
             if (profiles == null || id < 0 || !profiles.Enabled(id))
                 throw new ArgumentException("Py: enable Platformer on the receiving Character.", nameof(index));
-            AbilityKind.Combine(ref profiles.Commands[id], command);
+            return ref profiles.Commands[id];
         }
+
+        public void SubmitAbility(int index, in AbilityCommand command) =>
+            AbilityKind.Combine(ref Abilities(index), command);
 
         public ref PhysicsInput Input(int index) => ref inputs[index];
 

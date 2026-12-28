@@ -34,7 +34,9 @@ namespace Py.Timeline
             public string Key = string.Empty;
             public PhysicsActor Body;
             [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-            public PhysicsProfile Profile = null!;
+#nullable enable annotations
+            public PhysicsProfile? Profile;
+#nullable restore annotations
         }
 
         internal sealed class Binding
