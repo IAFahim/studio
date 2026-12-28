@@ -1,0 +1,573 @@
+using System;
+using NUnit.Framework;
+using Tl;
+using Tl.Generated;
+using Tl.Unity;
+using UnityEngine.Playables;
+using UnityEngine.Timeline;
+using UnityEngine;
+using Object = UnityEngine.Object;
+using Float3 = Tl.Mathematics.float3;
+
+namespace Py.Timeline.Tests
+{
+    public sealed class PySceneWorldTests
+    {
+        GameObject root;
+        PySceneWorld host;
+
+        [SetUp]
+        public void Open()
+        {
+            root = new GameObject("Actors");
+            host = root.AddComponent<PySceneWorld>();
+        }
+
+        [TearDown]
+        public void Close() => Object.DestroyImmediate(root);
+
+        PySceneBody Body(PhysicsRole role, Vector3 origin, Vector3 size)
+        {
+            var go = new GameObject(role.ToString());
+            go.transform.SetParent(root.transform, false);
+            go.transform.position = origin;
+            var actor = go.AddComponent<PySceneBody>();
+            actor.Role = role;
+            actor.Size = size;
+            return actor;
+        }
+
+        [Test]
+        public void ACharacterLandsAndASecondActorDoesNotReceiveTheJump()
+        {
+            var first = Body(PhysicsRole.Character, Vector3.zero, new Vector3(1, 2, 1));
+            var second = Body(PhysicsRole.Character, Vector3.right * 3f, new Vector3(1, 2, 1));
+            Body(PhysicsRole.Static, Vector3.down * 0.5f, new Vector3(60, 1, 60));
+            host.Load(60);
+            for (int i = 0; i < 12; i++) host.Advance(i);
+            Assert.IsTrue(first.Grounded);
+            Assert.IsTrue(second.Grounded);
+            host.Commands(first.Index).Driving.Channels = DrivingChannels.Jump;
+            for (int i = 12; i < 32; i++) host.Advance(i);
+            var top = first.transform.position;
+            Assert.Greater(top.y, 1);
+            Assert.Less(second.transform.position.y, 0.02f);
+            for (int i = 32; i < 180; i++) host.Advance(i);
+            Assert.IsTrue(first.Grounded);
+            host.Rewind();
+            Assert.AreEqual(Vector3.zero, first.transform.position);
+            for (int i = 0; i < 32; i++)
+            {
+                if (i == 12) host.Commands(first.Index).Driving.Channels = DrivingChannels.Jump;
+                host.Advance(i);
+            }
+            Assert.AreEqual(top, first.transform.position);
+            host.enabled = false;
+            Assert.IsFalse(host.Running);
+            Assert.AreEqual(Vector3.zero, first.transform.position);
+        }
+
+#if UNITY_EDITOR
+        [Test]
+        public void TheEditorSampleBuildsTwoPyCharactersAndAWall()
+        {
+            var sample = PySceneWorld.NewCharacterSample();
+            try
+            {
+                var world = sample.GetComponent<PySceneWorld>();
+                var first = sample.transform.Find("Runner").GetComponent<PySceneBody>();
+                var second = sample.transform.Find("Partner").GetComponent<PySceneBody>();
+                Assert.AreEqual(4, sample.GetComponentsInChildren<PySceneBody>().Length);
+                Assert.IsNull(sample.GetComponentInChildren<Collider>());
+                using (var session = world.StartManual(60))
+                {
+                    for (int tick = 0; tick < 180; tick++)
+                        Assert.IsTrue(Drive(session, first, second, tick));
+                    Assert.That(first.transform.position.x, Is.InRange(2.8f, 3.01f));
+                    Assert.Less(second.transform.position.x, -2);
+                    Assert.IsTrue(first.Grounded && second.Grounded);
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(sample);
+            }
+        }
+#endif
+
+#if UNITY_EDITOR
+        [Test]
+        public void InstalledTlMenuOffersMovementAndJumpWithoutBaking()
+        {
+            var found = new System.Collections.Generic.HashSet<Type>();
+            foreach (var type in UnityEditor.TypeCache.GetTypesDerivedFrom<TlMenuTrack>())
+            {
+                if (type.IsAbstract) continue;
+                var menu = (System.ComponentModel.DisplayNameAttribute)Attribute.GetCustomAttribute(
+                    type, typeof(System.ComponentModel.DisplayNameAttribute));
+                if (menu?.DisplayName != "Physics/Movement" && menu?.DisplayName != "Physics/Jump") continue;
+                var entry = (TlMenuTrack)ScriptableObject.CreateInstance(type);
+                try
+                {
+                    var template = entry.CreateTemplate();
+                    Assert.AreEqual(menu.DisplayName, template.MenuName);
+                    found.Add(template.ClipType);
+                }
+                finally
+                {
+                    Object.DestroyImmediate(entry);
+                }
+            }
+            CollectionAssert.AreEquivalent(new[] { typeof(MovementClip), typeof(JumpClip) }, found);
+        }
+#endif
+
+        TlTrack Author(PlayableDirector director, PySceneBody target, TlClipData data, double start, double duration)
+        {
+            var asset = (TimelineAsset)director.playableAsset;
+            var track = asset.CreateTrack<TlTrack>(null, data.MenuName);
+            track.Template = data.CreateDefault();
+            var clip = track.CreateClip<TlClip>();
+            ((TlClip)clip.asset).Data = data;
+            clip.start = start;
+            clip.duration = duration;
+            director.SetGenericBinding(track, target.gameObject);
+            return track;
+        }
+
+        [TestCase(37)]
+        [TestCase(50)]
+        [TestCase(60)]
+        [TestCase(120)]
+        public void AuthoredTracksDriveTwoBoundCharactersAcrossSilenceAndBackwardSeeks(int rate)
+        {
+            var first = Body(PhysicsRole.Character, Vector3.zero, new Vector3(1, 2, 1));
+            var second = Body(PhysicsRole.Character, Vector3.forward * 2, new Vector3(1, 2, 1));
+            Body(PhysicsRole.Static, Vector3.down * 0.5f, new Vector3(20, 1, 10));
+            Body(PhysicsRole.Static, new Vector3(4, 4, 0), new Vector3(1, 8, 8));
+            var director = root.AddComponent<PlayableDirector>();
+            director.playOnAwake = false;
+            var timeline = ScriptableObject.CreateInstance<TimelineAsset>();
+            try
+            {
+                director.playableAsset = timeline;
+                director.time = 0.25;
+                var jump = new Py_Timeline_JumpClip_TlData();
+                var run = new Py_Timeline_MovementClip_TlData { Right = 1 };
+                Assert.AreEqual("Physics/Movement", run.MenuName);
+                Assert.AreEqual("Physics/Jump", jump.MenuName);
+                Assert.IsTrue(typeof(MovementClip).Assembly.IsDefined(typeof(TlMenuEntriesAttribute), false));
+                Author(director, first, jump, 12d / rate, 2);
+                var movement = Author(director, first, run, 0, 1);
+                Author(director, second, new Py_Timeline_MovementClip_TlData { Right = -0.1f }, 0, 3);
+                using (var timelinePlayer = new CharacterTimeline(host, director, (uint)rate))
+                {
+                    Assert.AreEqual(rate, timelinePlayer.Rate);
+                    Assert.IsTrue(timelinePlayer.Seek(11));
+                    Assert.IsTrue(first.Grounded);
+                    Assert.IsTrue(timelinePlayer.Seek(12));
+                    Assert.IsFalse(first.Grounded);
+                    Assert.IsTrue(timelinePlayer.Seek(rate / 2));
+                    Assert.Greater(first.transform.position.y, 0.4f);
+                    Assert.IsTrue(second.Grounded);
+                    Assert.IsTrue(timelinePlayer.Seek(rate * 3 - 1));
+                    Assert.That(first.transform.position.x, Is.InRange(2.8f, 3.01f));
+                    Assert.IsTrue(first.Grounded);
+                    Assert.Less(second.transform.position.x, -2);
+                    var endA = first.transform.position;
+                    var endB = second.transform.position;
+                    Assert.IsTrue(timelinePlayer.Seek(rate * 3 - 1));
+                    Assert.AreEqual(rate * 3, host.Steps);
+                    Assert.IsTrue(timelinePlayer.Seek(0));
+                    long before = GC.GetAllocatedBytesForCurrentThread();
+                    bool active = true;
+                    for (int tick = 1; tick < rate * 3; tick++) active &= timelinePlayer.Seek(tick);
+                    long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+                    Assert.IsTrue(active);
+                    Assert.AreEqual(0, bytes);
+                    Assert.IsTrue(endA.Equals(first.transform.position));
+                    Assert.IsTrue(endB.Equals(second.transform.position));
+                    Assert.AreEqual(0.25, director.time);
+                    director.SetGenericBinding(movement, second.gameObject);
+                    Assert.IsFalse(timelinePlayer.Seek(0));
+                    Assert.IsFalse(host.Running);
+                }
+                Assert.AreEqual(Vector3.zero, first.transform.position);
+                Assert.AreEqual(Vector3.forward * 2, second.transform.position);
+            }
+            finally
+            {
+                director.playableAsset = null;
+                Object.DestroyImmediate(timeline);
+            }
+        }
+
+        [TestCase(37)]
+        [TestCase(50)]
+        [TestCase(60)]
+        [TestCase(120)]
+        public void AuthoredBodiesMatchManualLoadsPulsesOptionsAndPlatformChannels(int rate)
+        {
+            var origin = new Vector3(0, 2, 0);
+            var block = Body(PhysicsRole.Dynamic, origin, Vector3.one);
+            block.Mass = 2;
+            Body(PhysicsRole.Static, new Vector3(0, -0.5f, 0), new Vector3(20, 1, 20));
+            var platform = Body(PhysicsRole.Kinematic, Vector3.right * 15, Vector3.one);
+            var director = root.AddComponent<PlayableDirector>();
+            director.playOnAwake = false;
+            var timeline = ScriptableObject.CreateInstance<TimelineAsset>();
+            try
+            {
+                director.playableAsset = timeline;
+                timeline.durationMode = TimelineAsset.DurationMode.FixedLength;
+                timeline.fixedDuration = 2;
+                var load = Author(director, block, new Py_Timeline_ForceClip_TlData { Newtons = new Float3(3, 0, 0) }, 0, 1);
+                Author(director, block, new Py_Timeline_TorqueClip_TlData { NewtonMetres = new Float3(0, 0.1f, 0) }, 0, 1);
+                Author(director, block, new Py_Timeline_ImpulseClip_TlData { NewtonSeconds = new Float3(2, 0, 0) }, 2d / rate, 0.5);
+                Author(director, block, new Py_Timeline_AngularImpulseClip_TlData { NewtonMetreSeconds = new Float3(0, 0, 0.2f) }, 2d / rate, 0.5);
+                Author(director, block, new Py_Timeline_VelocityChangeClip_TlData { MetresPerSecond = new Float3(0, -8, 1) }, 2d / rate, 0.5);
+                Author(director, block, new Py_Timeline_CollisionClip_TlData { Response = CollisionResponse.None }, 0, 1);
+                Author(director, block, new Py_Timeline_GravityClip_TlData { Factor = 0.25f }, 0, 1);
+                Author(director, block, new Py_Timeline_DampingClip_TlData { Linear = 0.4f, Angular = 0.6f }, 0, 1);
+                Author(director, platform, new Py_Timeline_PlatformMoveClip_TlData { ToOffset = new Float3(2, 0, 0), Hold = true }, 0, 1);
+                Author(director, platform, new Py_Timeline_PlatformRotateClip_TlData { ToDegrees = new Float3(0, 90, 0) }, 0, 1);
+                int length = 2 * rate;
+                var positions = new Vector3[length];
+                var rotations = new Quaternion[length];
+                using (var manual = host.StartManual((uint)rate))
+                {
+                    for (int tick = 0; tick < length; tick++)
+                    {
+                        PhysicsInput command = default;
+                        if (tick < rate)
+                        {
+                            command.Load.Force = new Float3(3, 0, 0);
+                            command.Load.Torque = new Float3(0, 0.1f, 0);
+                            command.Options = new Options
+                            {
+                                Channels = BodyChannel.Response | BodyChannel.Gravity | BodyChannel.Damping,
+                                Response = CollisionResponse.None, Gravity = 0.25f, Linear = 0.4f, Angular = 0.6f
+                            };
+                        }
+                        if (tick == 2)
+                        {
+                            command.Forces.Impulse = new Float3(2, 0, 0);
+                            command.Forces.AngularImpulse = new Float3(0, 0, 0.2f);
+                            command.Forces.VelocityChange = new Float3(0, -8, 1);
+                        }
+                        Assert.IsTrue(manual.SetInput(block, command) && manual.Step());
+                        positions[tick] = block.transform.position;
+                        rotations[tick] = block.transform.rotation;
+                    }
+                }
+                Assert.Less(positions[rate - 1].y, -1);
+                using (var playback = new CharacterTimeline(host, director, (uint)rate))
+                {
+                    Assert.AreEqual(length, playback.Duration);
+                    for (int tick = 0; tick < length; tick++)
+                    {
+                        Assert.IsTrue(playback.Seek(tick));
+                        Assert.AreEqual(positions[tick], block.transform.position, "Position at " + tick);
+                        Assert.AreEqual(rotations[tick], block.transform.rotation, "Rotation at " + tick);
+                        if (tick == rate - 1)
+                        {
+                            Assert.AreEqual(Vector3.right * 17, platform.transform.position);
+                            Assert.Less(Quaternion.Angle(Quaternion.Euler(0, 90, 0), platform.transform.rotation), 0.1f);
+                        }
+                    }
+                    Assert.AreEqual(Vector3.right * 17, platform.transform.position);
+                    Assert.AreEqual(Quaternion.identity, platform.transform.rotation);
+                    Assert.IsTrue(playback.Seek(2) && playback.Seek(2));
+                    Assert.AreEqual(positions[2], block.transform.position);
+                    Assert.AreEqual(3, host.Steps);
+                    long before = GC.GetAllocatedBytesForCurrentThread();
+                    bool active = true;
+                    for (int tick = 0; tick < length; tick++) active &= playback.Seek(tick);
+                    long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+                    Assert.IsTrue(active);
+                    Assert.AreEqual(0, allocated);
+                    Assert.AreEqual(length, host.Steps);
+                    Assert.AreEqual(positions[length - 1], block.transform.position);
+                    Assert.AreEqual(rotations[length - 1], block.transform.rotation);
+                    director.SetGenericBinding(load, platform.gameObject);
+                    Assert.IsFalse(playback.Seek(0));
+                }
+                Assert.IsFalse(host.Running);
+                Assert.AreEqual(origin, block.transform.position);
+                Assert.AreEqual(Vector3.right * 15, platform.transform.position);
+            }
+            finally
+            {
+                director.playableAsset = null;
+                Object.DestroyImmediate(timeline);
+            }
+        }
+
+        [Test]
+        public void WrongRolesAndMissingPresetTablesFailBeforeTheFirstStep()
+        {
+            var box = Body(PhysicsRole.Dynamic, Vector3.up * 2, Vector3.one);
+            var lift = Body(PhysicsRole.Kinematic, Vector3.right * 5, Vector3.one);
+            var floor = Body(PhysicsRole.Static, Vector3.down, Vector3.one);
+            var director = root.AddComponent<PlayableDirector>();
+            director.playOnAwake = false;
+            var timeline = ScriptableObject.CreateInstance<TimelineAsset>();
+            try
+            {
+                director.playableAsset = timeline;
+                Reject(box, new Py_Timeline_PlatformMoveClip_TlData());
+                Reject(lift, new Py_Timeline_ImpulseClip_TlData());
+                Reject(floor, new Py_Timeline_DampingClip_TlData());
+                Reject(box, new Py_Timeline_ColliderClip_TlData { Preset = 1 });
+                Reject(box, new Py_Timeline_ShapeClip_TlData { Preset = 1 });
+                Reject(box, new Py_Timeline_SurfaceClip_TlData { Preset = 1 });
+                Reject(box, new Py_Timeline_LayersClip_TlData { Preset = 1 });
+                using var replacement = host.StartManual(50);
+                Assert.IsTrue(replacement.Step());
+
+                void Reject(PySceneBody actor, TlClipData clip)
+                {
+                    var track = Author(director, actor, clip, 0, 1);
+                    var error = Assert.Throws<ArgumentException>(() => new CharacterTimeline(host, director, 50));
+                    StringAssert.Contains(clip.MenuName, error.Message);
+                    Assert.IsFalse(host.Running);
+                    timeline.DeleteTrack(track);
+                }
+            }
+            finally
+            {
+                director.playableAsset = null;
+                Object.DestroyImmediate(timeline);
+            }
+        }
+
+        [Test]
+        public void AuthoredCharactersRejectForeignTargetsDuplicateInputsAndUnsupportedClipsBeforeOwnership()
+        {
+            var body = Body(PhysicsRole.Character, Vector3.zero, new Vector3(1, 2, 1));
+            var foreign = Body(PhysicsRole.Character, Vector3.right * 10, new Vector3(1, 2, 1));
+            foreign.transform.SetParent(null);
+            var director = root.AddComponent<PlayableDirector>();
+            director.playOnAwake = false;
+            var timeline = ScriptableObject.CreateInstance<TimelineAsset>();
+            try
+            {
+                director.playableAsset = timeline;
+                var track = Author(director, foreign, new Py_Timeline_MovementClip_TlData { Right = 1 }, 0, 1);
+                Assert.Throws<ArgumentException>(() => new CharacterTimeline(host, director, 50));
+                Assert.IsFalse(host.Running);
+                director.SetGenericBinding(track, body.gameObject);
+                var duplicate = Author(director, body, new Py_Timeline_MovementClip_TlData { Forward = 1 }, 0, 1);
+                Assert.Throws<ArgumentException>(() => new CharacterTimeline(host, director, 50));
+                Assert.IsFalse(host.Running);
+                timeline.DeleteTrack(duplicate);
+                var force = Author(director, body, new Py_Timeline_ForceClip_TlData(), 0, 1);
+                var error = Assert.Throws<ArgumentException>(() => new CharacterTimeline(host, director, 50));
+                StringAssert.Contains("Physics/Force", error.Message);
+                Assert.IsFalse(host.Running);
+                timeline.DeleteTrack(force);
+                using (var playback = new CharacterTimeline(host, director, 50))
+                {
+                    Assert.IsTrue(playback.Seek(5));
+                    Object.DestroyImmediate(body.gameObject);
+                    Assert.IsFalse(playback.Seek(6));
+                }
+                Assert.IsFalse(host.Running);
+            }
+            finally
+            {
+                director.playableAsset = null;
+                Object.DestroyImmediate(timeline);
+                Object.DestroyImmediate(foreign.gameObject);
+            }
+        }
+
+        [Test]
+        public void MutingOrLosingAnActorEndsTheReadBeforeAReusedBindingCanMove()
+        {
+            var first = Body(PhysicsRole.Character, Vector3.zero, new Vector3(1, 2, 1));
+            var other = Body(PhysicsRole.Character, Vector3.forward * 2, new Vector3(1, 2, 1));
+            Body(PhysicsRole.Static, Vector3.down * 0.5f, new Vector3(20, 1, 10));
+            var director = root.AddComponent<PlayableDirector>();
+            director.playOnAwake = false;
+            var timeline = ScriptableObject.CreateInstance<TimelineAsset>();
+            try
+            {
+                director.playableAsset = timeline;
+                var track = Author(director, first, new Py_Timeline_MovementClip_TlData { Right = 1 }, 0, 1);
+                var muted = Author(director, other, new Py_Timeline_MovementClip_TlData { Right = 1 }, 0, 1);
+                muted.muted = true;
+                using (var run = new CharacterTimeline(host, director, 60))
+                {
+                    Assert.IsTrue(run.Seek(24));
+                    Assert.Greater(first.transform.position.x, 1);
+                    Assert.AreEqual(0, other.transform.position.x);
+                    track.muted = true;
+                    Assert.IsFalse(run.Seek(25));
+                    Assert.AreEqual(Vector3.zero, first.transform.position);
+                }
+                track.muted = false;
+                var old = new CharacterTimeline(host, director, 60);
+                Assert.IsTrue(old.Seek(12));
+                director.ClearGenericBinding(track);
+                Assert.IsFalse(old.Seek(13));
+                Assert.IsFalse(host.Running);
+                Assert.AreEqual(Vector3.zero, first.transform.position);
+                director.SetGenericBinding(track, other.gameObject);
+                using (var replacement = new CharacterTimeline(host, director, 60))
+                {
+                    Assert.IsFalse(old.Seek(14));
+                    old.Dispose();
+                    Assert.IsTrue(replacement.Seek(24));
+                    Assert.AreEqual(0, first.transform.position.x);
+                    Assert.Greater(other.transform.position.x, 1);
+                    Object.DestroyImmediate(other.gameObject);
+                    Assert.IsFalse(replacement.Seek(25));
+                }
+                Assert.IsFalse(host.Running);
+            }
+            finally
+            {
+                director.playableAsset = null;
+                Object.DestroyImmediate(timeline);
+            }
+        }
+
+        static bool Drive(PySceneWorld.ManualSession session, PySceneBody first, PySceneBody second, int tick)
+        {
+            var walk = new TlFrame<MovementClip>(new Frame<TlNoSettings<MovementClip>, MovementClip>(
+                default, new MovementClip { Right = 1 }, (ushort)tick, 360, (ushort)tick, 0, default));
+            var input = new PhysicsInput { Driving = MovementTrack.Evaluate(walk) };
+            if (tick == 12)
+            {
+                var jump = new TlFrame<JumpClip>(new Frame<TlNoSettings<JumpClip>, JumpClip>(
+                    default, default, 12, 1, 0, 0, default));
+                DrivingKind.Combine(ref input.Driving, JumpTrack.Fire(jump));
+            }
+            var partner = new PhysicsInput { Driving = input.Driving };
+            partner.Driving.Channels = DrivingChannels.Movement;
+            partner.Driving.Input.Move.x = -0.1f;
+            return session.SetInput(first, input) && session.SetInput(second, partner) && session.Step();
+        }
+
+        [TestCase(37)]
+        [TestCase(50)]
+        [TestCase(60)]
+        [TestCase(120)]
+        public void ManualStepsBlockAtTheWallAndReplayBothCharactersWithoutAllocating(int rate)
+        {
+            var first = Body(PhysicsRole.Character, Vector3.zero, new Vector3(1, 2, 1));
+            var second = Body(PhysicsRole.Character, Vector3.forward * 2, new Vector3(1, 2, 1));
+            Body(PhysicsRole.Static, Vector3.down * 0.5f, new Vector3(20, 1, 10));
+            Body(PhysicsRole.Static, new Vector3(4, 4, 0), new Vector3(1, 8, 8));
+            int length = rate * 3;
+            var poses = new Vector3[length * 2];
+            using (var session = host.StartManual((uint)rate))
+            {
+                Assert.Throws<InvalidOperationException>(() => host.StartManual(50));
+                float peak = 0;
+                for (int i = 0; i < length; i++)
+                {
+                    Assert.IsTrue(Drive(session, first, second, i));
+                    poses[i] = first.transform.position;
+                    poses[length + i] = second.transform.position;
+                    peak = Mathf.Max(peak, poses[i].y);
+                    Assert.LessOrEqual(poses[i].x, 3.01f);
+                    Assert.Less(poses[length + i].y, 0.02f);
+                }
+                Assert.Greater(peak, 1);
+                Assert.Greater(first.transform.position.x, 2.8f);
+                Assert.Less(second.transform.position.x, -2);
+                Assert.IsTrue(first.Grounded && second.Grounded);
+                Assert.AreEqual(length, host.Steps);
+                Assert.IsTrue(session.Rewind());
+                for (int i = 0; i < length; i++)
+                {
+                    Assert.IsTrue(Drive(session, first, second, i));
+                    Assert.IsTrue(poses[i].Equals(first.transform.position));
+                    Assert.IsTrue(poses[length + i].Equals(second.transform.position));
+                }
+                Assert.IsTrue(session.Rewind());
+                bool ok = true;
+                long before = GC.GetAllocatedBytesForCurrentThread();
+                for (int i = 0; i < length; i++) ok &= Drive(session, first, second, i);
+                long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+                Assert.IsTrue(ok);
+                Assert.AreEqual(0, allocated);
+            }
+            Assert.IsFalse(host.Running);
+            Assert.AreEqual(Vector3.zero, first.transform.position);
+            Assert.AreEqual(Vector3.forward * 2, second.transform.position);
+        }
+
+        [Test]
+        public void AFailedBindAndDisplacedOwnerCannotDriveAReplacement()
+        {
+            var body = Body(PhysicsRole.Character, Vector3.zero, new Vector3(1, 2, 1));
+            var floor = Body(PhysicsRole.Static, Vector3.down * 0.5f, new Vector3(20, 1, 10));
+            floor.Size = Vector3.zero;
+            long live = PyMemory.Live;
+            Assert.Throws<ArgumentException>(() => host.StartManual(60));
+            Assert.AreEqual(live, PyMemory.Live);
+            Assert.IsFalse(host.Running);
+            floor.Size = new Vector3(20, 1, 10);
+            var original = host.StartManual(60);
+            Assert.IsTrue(original.SetInput(body, new PhysicsInput { Driving = new DrivingCommand { Channels = DrivingChannels.Jump } }));
+            Assert.IsTrue(original.Rewind());
+            Assert.IsTrue(original.Step());
+            body.enabled = false;
+            Assert.IsFalse(original.Active);
+            body.enabled = true;
+            var resumed = host.StartManual(50);
+            Assert.IsFalse(original.SetInput(body, default));
+            Assert.IsFalse(original.Step());
+            Assert.IsFalse(original.Rewind());
+            original.Dispose();
+            Assert.IsTrue(resumed.Step());
+            Object.DestroyImmediate(body.gameObject);
+            Assert.IsFalse(resumed.Active);
+            var replacement = Body(PhysicsRole.Character, Vector3.left, new Vector3(1, 2, 1));
+            using (var current = host.StartManual(37))
+            {
+                Assert.IsFalse(resumed.SetInput(replacement, default));
+                resumed.Dispose();
+                Assert.IsTrue(current.Step());
+                Assert.IsFalse(current.SetInput(body, default));
+                Assert.IsFalse(current.Step());
+                Assert.IsFalse(host.Running);
+            }
+            host.enabled = false;
+            host.enabled = true;
+            using (var next = host.StartManual(120))
+            {
+                Assert.IsTrue(next.Step());
+                host.enabled = false;
+                Assert.IsFalse(next.Active);
+            }
+            Assert.AreEqual(Vector3.left, replacement.transform.position);
+            Assert.AreEqual(live, PyMemory.Live);
+        }
+
+        [Test]
+        public void TeardownReleasesOnlyOwnedBodiesAndTheNextSessionGetsNewSlots()
+        {
+            var first = Body(PhysicsRole.Dynamic, Vector3.up * 3, Vector3.one);
+            var other = Body(PhysicsRole.Dynamic, Vector3.left * 2, Vector3.one);
+            host.Load(60);
+            Assert.Throws<InvalidOperationException>(() => host.Load(30));
+            host.Advance(0);
+            Assert.Less(first.transform.position.y, 3);
+            Object.DestroyImmediate(first.gameObject);
+            Assert.IsFalse(host.Running);
+            Assert.AreEqual(Vector3.left * 2, other.transform.position);
+            var next = Body(PhysicsRole.Dynamic, Vector3.forward, Vector3.one);
+            host.Load(37);
+            Assert.AreEqual(Vector3.forward, next.transform.position);
+            host.Advance(0);
+            Assert.Less(next.transform.position.y, 0);
+            host.Unload();
+            host.Unload();
+            Assert.AreEqual(Vector3.forward, next.transform.position);
+        }
+    }
+}

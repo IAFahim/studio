@@ -1,10 +1,12 @@
 import argparse
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
 import tempfile
 import xml.etree.ElementTree as ET
+from contextlib import contextmanager
 
 ROOT = Path(__file__).resolve().parents[1]
 PROBES = ROOT / "eng/upm"
@@ -93,6 +95,7 @@ CASES = {
     "sa-animator": ([SA_ANIMATOR], []),
     "sa-tl": ([MOTION, SA, SA + ".tl", SA_TL_ANIMATOR, TL], RUNTIME),
     "py-tl": ([BODY, BODY + ".timeline", TL], []),
+    "py-tl-pure": ([BODY, BODY + ".timeline", TL], []),
     "inp-tl": ([INPUT, INPUT + ".tl", TL], []),
     "bond-tl": ([BOND, TL], []),
     "kinds": ([TL], []),
@@ -110,6 +113,7 @@ UNITY_DEPS = {
 }
 FORBIDDEN_UNITY = {
     "tl-pure": NO_ENTITIES,
+    "py-tl-pure": NO_ENTITIES,
     "tl-authoring": NO_ENTITIES,
     "sa-animator": NO_ENTITIES,
 }
@@ -124,6 +128,32 @@ PURE_MENU_TESTS = [
     "EntitiesIsNotLoaded",
     "EveryInstalledTimelineOperationHasAnAuthoringCase",
     "GameObjectLiftMenuCreatesEditablePersistentClipAndDrivesTlDirector",
+]
+PY_CHARACTER_ONLY = {
+    "688164999512d06583fd090d0d02f5c2a8cd88ae",
+    "2140dccd3d4c678d3d32c4e6605cdc78789118ae",
+    "38f5e4508bbabb6cd6d4717f1643b4d703a1ab87",
+}
+PY_CHARACTER_TESTS = [
+    "ACharacterLandsAndASecondActorDoesNotReceiveTheJump",
+    "AFailedBindAndDisplacedOwnerCannotDriveAReplacement",
+    "AuthoredCharactersRejectForeignTargetsDuplicateInputsAndUnsupportedClipsBeforeOwnership",
+    "AuthoredTracksDriveTwoBoundCharactersAcrossSilenceAndBackwardSeeks(37)",
+    "AuthoredTracksDriveTwoBoundCharactersAcrossSilenceAndBackwardSeeks(50)",
+    "AuthoredTracksDriveTwoBoundCharactersAcrossSilenceAndBackwardSeeks(60)",
+    "AuthoredTracksDriveTwoBoundCharactersAcrossSilenceAndBackwardSeeks(120)",
+    "InstalledTlMenuOffersMovementAndJumpWithoutBaking",
+    "ManualStepsBlockAtTheWallAndReplayBothCharactersWithoutAllocating(37)",
+    "ManualStepsBlockAtTheWallAndReplayBothCharactersWithoutAllocating(50)",
+    "ManualStepsBlockAtTheWallAndReplayBothCharactersWithoutAllocating(60)",
+    "ManualStepsBlockAtTheWallAndReplayBothCharactersWithoutAllocating(120)",
+    "MutingOrLosingAnActorEndsTheReadBeforeAReusedBindingCanMove",
+    "TeardownReleasesOnlyOwnedBodiesAndTheNextSessionGetsNewSlots",
+    "TheEditorSampleBuildsTwoPyCharactersAndAWall",
+]
+PY_BODY_TESTS = [
+    *(f"AuthoredBodiesMatchManualLoadsPulsesOptionsAndPlatformChannels({hz})" for hz in (37, 50, 60, 120)),
+    "WrongRolesAndMissingPresetTablesFailBeforeTheFirstStep",
 ]
 ANIMATION_TESTS = [
     "PlayClipDeliversTheSelectedAssetToTheCharacterRequestOnce",
@@ -269,9 +299,13 @@ def consumer_pins(recorded, overrides, negative_sa):
 def consumer_cases(case, revisions):
     if case != "matrix":
         return [case]
+    supported = list(CASES)
     if revisions["tl"] in TL_LEGACY_PINS:
-        return [name for name in CASES if name != "tl-authoring"]
-    return list(CASES)
+        supported.remove("tl-authoring")
+    reader = ROOT / "Packages" / (BODY + ".timeline") / "Runtime/GameObject/CharacterTimeline.cs"
+    if revisions["tl"] in TL_LEGACY_PINS or (not reader.is_file() and revisions["studio"] == pins()["studio"]):
+        supported.remove("py-tl-pure")
+    return supported
 
 
 def case_packages(case, revisions, animator_bridge=False):
@@ -280,6 +314,8 @@ def case_packages(case, revisions, animator_bridge=False):
         raise ValueError(
             f"Case tl-pure requires a Tl revision with optional Entities and GameObject playback; {TL_BEFORE_LIFT} requires Entities"
         )
+    if case == "py-tl-pure" and revisions["tl"] in TL_LEGACY_PINS:
+        raise ValueError("Case py-tl-pure requires Tl GameObject track targets and a Studio revision with Py scene playback")
     if case == "tl-authoring" and revisions["tl"] in TL_LEGACY_PINS:
         raise ValueError("Case tl-authoring requires the Studio JSON tests introduced in Tl f9a94afd")
     if case == "sa-animator" and revisions["sa"] in SA_WITHOUT_ANIMATOR:
@@ -435,13 +471,18 @@ def prepare(project, case, urls, references, visible=False):
     if TL in urls and case != "kinds":
         entries = menu_entries(urls, visible)
         write(project / "menus.json", entries)
-    if case in {"tl-pure", "tl-authoring"}:
-        data["testables"].append(TL)
-        names = list(PURE_MENU_TESTS)
-        if any(row[0] == VISIBLE for row in entries):
-            names.append(VISIBLE)
+    if case in {"tl-pure", "tl-authoring", "py-tl-pure"}:
+        names = [*PURE_MENU_TESTS, *(row[0] for row in entries if row[0] != LIFT)]
         assembly(project, "PureMenus", PURE_TRACKS, True, "PureTimelineTests", "MenuInventory")
         suites.append(("EditMode", ["PureMenus"], [], exact(names)))
+        if case == "py-tl-pure":
+            data["testables"].append(BODY + ".timeline")
+            revision = urls[BODY + ".timeline"].split("#")[-1]
+            tests = PY_CHARACTER_TESTS if revision in PY_CHARACTER_ONLY else PY_CHARACTER_TESTS + PY_BODY_TESTS
+            suites.append(("PlayMode", ["Py.Timeline.GameObject.Tests"], [], exact(tests)))
+        else:
+            data["testables"].append(TL)
+    if case in {"tl-pure", "tl-authoring"}:
         director = ["Tl.Unity.Director.Editor.Tests"]
         authoring = [f"^{re.escape(name)}$" for name in TL_AUTHORING_TESTS] if urls[TL].split("#")[-1] not in TL_LEGACY_PINS else []
         if case == "tl-authoring":
@@ -492,7 +533,7 @@ def prepare(project, case, urls, references, visible=False):
     if "com.humanoid.clips" in urls:
         assembly(project, "Models", ["HumanoidClips.Editor"], True, "Models")
         suites.append(("EditMode", ["Models"], [], exact(["ImportedMotion"])))
-    if TL in urls and case not in {"kinds", "tl-pure", "tl-authoring"}:
+    if TL in urls and case not in {"kinds", "tl-pure", "tl-authoring", "py-tl-pure"}:
         expected = ["EveryInstalledTimelineOperationHasAnAuthoringCase", *(row[0] for row in entries)]
         if "com.tl.pack.motion" in urls:
             expected.append("ExportAndReplayFollowTheReopenedMoveAfterRebinding")
@@ -656,11 +697,31 @@ def run(editor, root, case, revisions, visible=False, animator_bridge=False):
         verify(assemblies[0], platform, assemblies, filters, expected)
 
 
+@contextmanager
+def unity_lock(directory):
+    lock = ROOT / (directory or os.environ.get("STUDIO_UNITY_LOCK") or "Logs/s/unity.lock")
+    try:
+        lock.parent.mkdir(parents=True, exist_ok=True)
+        lock.mkdir()
+    except FileExistsError:
+        raise SystemExit(f"Unity lock already in use at {lock}. Check for active Studio commands and Unity processes.") from None
+    owner = Path(tempfile.mkdtemp(prefix="upm-", dir=lock))
+    try:
+        yield
+    finally:
+        try:
+            owner.rmdir()
+            lock.rmdir()
+        except OSError as error:
+            raise SystemExit(f"Could not release the Unity lock at {lock}: {error}") from None
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("case", choices=[*CASES, "matrix"])
     parser.add_argument("--editor", required=True, type=Path)
-    parser.add_argument("--lock", required=True, type=Path)
+    parser.add_argument("--lock", type=Path,
+                        help="Unity lock directory (default: STUDIO_UNITY_LOCK or Logs/s/unity.lock, relative to Studio)")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--pin", action="append", default=[], metavar="REPO=SHA")
     parser.add_argument("--visible", action="store_true", help="Require Object/Visible even for a legacy Tl pin")
@@ -679,21 +740,18 @@ def main():
             parser.error(f"Expected repository name and full commit ID: {pin}")
         overrides[repo] = revision
     revisions = consumer_pins(recorded, overrides, args.negative_sa)
-    root = Path(tempfile.mkdtemp(prefix="consumer-", dir=args.output)).resolve()
-    print(root, flush=True)
-    print(f"Studio checkout {recorded['studio']}", flush=True)
-    for repo, revision in revisions.items():
-        if revision != recorded.get(repo):
-            print(f"{repo} recorded {recorded.get(repo, 'unrecorded')}, installing {revision}", flush=True)
-    if args.negative_sa:
-        print(f"SA negative control at {revisions['sa']}", flush=True)
-    args.lock.mkdir()
-    try:
+    with unity_lock(args.lock):
+        root = Path(tempfile.mkdtemp(prefix="consumer-", dir=args.output)).resolve()
+        print(root, flush=True)
+        print(f"Studio checkout {recorded['studio']}", flush=True)
+        for repo, revision in revisions.items():
+            if revision != recorded.get(repo):
+                print(f"{repo} recorded {recorded.get(repo, 'unrecorded')}, installing {revision}", flush=True)
+        if args.negative_sa:
+            print(f"SA negative control at {revisions['sa']}", flush=True)
         for case in consumer_cases(args.case, revisions):
             run(args.editor.resolve(), root, case, revisions, args.visible, args.sa_tl_animator)
             print(f"PASS {case}", flush=True)
-    finally:
-        args.lock.rmdir()
 
 
 if __name__ == "__main__":

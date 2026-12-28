@@ -15,6 +15,35 @@ namespace Studio.TimelineSurface.Tests
 {
     internal static class MenuInventory
     {
+        public static object Edit(TlClip asset, string field)
+        {
+            using var inspector = new SerializedObject(asset);
+            var value = inspector.FindProperty("Data." + field);
+            Assert.IsNotNull(value, field);
+            if (asset.Data.ClipType.FullName == "SA.Tl.TimelineFootIKClip")
+                Assert.AreEqual(1f, value.floatValue, "New Foot IK Weight");
+            object expected;
+            switch (value.propertyType)
+            {
+                case SerializedPropertyType.Float:
+                    expected = value.floatValue = 0.75f;
+                    break;
+                case SerializedPropertyType.Boolean:
+                    expected = value.boolValue = !value.boolValue;
+                    break;
+                case SerializedPropertyType.Enum:
+                    value.enumValueIndex = 1;
+                    expected = value.enumNames[1];
+                    break;
+                default:
+                    Assert.AreEqual(SerializedPropertyType.Integer, value.propertyType);
+                    expected = value.intValue = 3;
+                    break;
+            }
+            Assert.IsTrue(inspector.ApplyModifiedPropertiesWithoutUndo());
+            return expected;
+        }
+
         public static void Check(string[][] rows)
         {
             var expected = rows.Select(row => (operation: row[0], menu: row[1], marker: false)).ToList();

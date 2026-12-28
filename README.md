@@ -25,6 +25,7 @@ This page is all of Studio's documentation. Start at the top if you're new, or j
 - [Something not working?](#something-not-working)
 - [Change a demo](#change-a-demo)
 - [Build your own scene](#build-your-own-scene)
+  - [Walk and jump on ordinary GameObjects](#walk-and-jump-on-ordinary-gameobjects), [replay physics tracks from a script](#replay-authored-physics-tracks-from-a-script)
   - [A physics scene](#build-a-physics-scene), [a crowd that runs away](#make-a-crowd-run-away), [four smaller things](#four-smaller-things-to-build)
 - [Use the libraries without Unity](#use-the-libraries-without-unity)
   - [Export a demo's settings as JSON](#export-a-demos-settings-as-json), [a guard that blocks two hits](#a-guard-that-blocks-two-hits), [a physics scene on a server](#run-a-physics-scene-on-a-server)
@@ -730,6 +731,94 @@ If you can't type in the text box, look for a message about a missing model, and
 
 You can copy a demo and change it, or start with one of these.
 
+### Walk and jump on ordinary GameObjects
+
+**Studio > py > Create Manual Character Sample** makes a floor, a wall and two characters. It uses the Py character controller and collision world. You can use this sample without installing Entities. Each **Scene Body** defines its own shape in world metres. For a character, put the origin at the feet, set **Size X** to the diameter and **Size Y** to the height. Boxes use their centre and full size. Keep the **Scene World** still and give each body its own child under it.
+
+Save this as `WalkPair.cs` in your Assets folder and attach it to **Py Characters**. Drag **Runner** and **Partner** onto the two fields. Set **Project Settings > Time > Fixed Timestep** to 1/60 second and press Play. Runner jumps once and stops against the wall. Partner walks left and stays on the ground.
+
+```csharp
+using Py.Timeline;
+using Tl.Mathematics;
+using UnityEngine;
+
+public sealed class WalkPair : MonoBehaviour
+{
+    public PySceneBody Runner, Partner;
+    PySceneWorld.ManualSession session;
+    int tick;
+
+    void OnEnable()
+    {
+        tick = 0;
+        session = GetComponent<PySceneWorld>().StartManual(60);
+    }
+
+    void FixedUpdate()
+    {
+        if (tick >= 180) return;
+        var run = new PhysicsInput();
+        run.Driving.Channels = DrivingChannels.Movement;
+        run.Driving.Input.Move = new float3(1, 0, 0);
+        if (tick == 12) run.Driving.Channels |= DrivingChannels.Jump;
+        var walk = new PhysicsInput();
+        walk.Driving.Channels = DrivingChannels.Movement;
+        walk.Driving.Input.Move = new float3(-0.1f, 0, 0);
+        if (session.SetInput(Runner, run) && session.SetInput(Partner, walk) && session.Step())
+            tick++;
+        else
+            enabled = false;
+    }
+
+    void OnDisable() => session?.Dispose();
+}
+```
+
+Your script owns the clock. Choose the number of ticks per second when you call `StartManual`. Submit one combined input per actor, then call `Step()` once for the whole world, including ticks with no commands. Each step clears the inputs. Pause by skipping steps. Call `Rewind()` and replay your inputs from tick zero to seek. Disposing the session restores the starting poses. Disabling, removing or reparenting a bound body also releases the world. An invalid target ends the session and returns false. Enable the bodies and start a fresh session to pick up new settings or a replacement.
+
+A world accepts one owner at a time. Keep this example on its own clock. Timeline director playback on ordinary GameObjects still needs a binding for the physics tracks. The SubScene workflow below uses Entities.
+
+### Replay authored physics tracks from a script
+
+To use the same sample with a Timeline asset, remove **WalkPair** and add a **Playable Director**. Clear **Play On Awake**. Create an asset in the Timeline window and add **Physics/Movement** and **Physics/Jump** from the **+** menu. Drag **Runner** onto both track headers. Give Movement a **Right** value of 1 and a duration of one second. Start Jump at tick 12. Add another Movement track with **Partner** as the target and **Right** set to −0.1 for three seconds.
+
+Use this in your own script when you want to step or scrub those tracks. Supply the same tick rate you chose in Tl project settings. For a 60 Hz asset, this example runs to three seconds, rewinds to the jump and plays forward again.
+
+```csharp
+using (var run = new Py.Timeline.CharacterTimeline(world, director, 60))
+{
+    run.Seek(179);
+    run.Seek(12);
+    run.Seek(179);
+}
+```
+
+Here `world` is the **Scene World** and `director` is the **Playable Director** holding the track bindings. Keep the session open while displaying the poses. Tick zero includes the first step. Seeking to the same tick holds the pose. Moving backwards restores the starting state and replays every input, including jumps and empty ticks. Each seek leaves the director's time and play state alone. Disposing restores the starting poses.
+
+Bind each track to a GameObject with an enabled **Scene Body** under the same **Scene World**. The existing `CharacterTimeline` reader accepts these **Physics** clips:
+
+| Scene Body role | Clips |
+|---|---|
+| Character | Movement and Jump |
+| Dynamic | Force, Torque, Impulse, Angular impulse, Velocity change, Collision, Gravity and Damping |
+| Kinematic | Move and Rotate |
+
+Impulse, Angular impulse, Velocity change and Jump fire once at the first tick of a clip. Force and Torque act throughout their clips. Collision, Gravity and Damping return to the body's starting settings after their clips. Move and Rotate act relative to the starting pose. Use **Hold** on either channel to leave it at the final value.
+
+For example, bind a Force track and an Impulse track to one Dynamic box. Give the force a duration of one second and start the impulse halfway through. The reader submits both inputs on that tick and takes one physics step for the whole world. A Kinematic platform can move and rotate at the same time on two tracks.
+
+Keep one track per input per body, with literal values and separate windows. Static bodies can provide floors and walls. Clips that need presets, joints, a vehicle or a platformer controller need a different host. The reader rejects unsupported clips, wrong roles, duplicate inputs and missing targets before it takes ownership. The next seek releases the world and returns false if you change a binding, mute its track or change the body's role. Reopen the session after editing the asset or targets.
+
+The caller supplies the clock. The **Tl Director** Play button and Timeline preview do not step this reader.
+
+To check the same physics inputs in .NET 10, run this from the Studio folder after fetching the libraries:
+
+```sh
+dotnet run --project Packages/com.iafahim.py.timeline/ServerTests~ -c Release -- --gameobject-proof
+```
+
+The [playback check](Packages/com.iafahim.py.timeline/ServerTests~/PlaybackProof.cs) compares each step after rewind at 37, 50, 60 and 120 Hz. It checks the character, moving platform and box through the shared physics code. The Unity tests also check how the tracks bind to objects.
+
 ### Build a physics scene
 
 ![The Physics Blocks window next to the Momentum Relay scene in Unity](https://github.com/IAFahim/studio/releases/download/media/py-relay-blocks-v1.png)
@@ -1371,22 +1460,26 @@ This part is for programmers who want to change Studio or one of the libraries.
 
 ### Try the packages in an empty project
 
-With Git on the Editor's path and Python 3.10 or newer, close Unity first. Set `UNITY` to the full path of your Unity 7 Editor. Choose the lock directory used by your other Editor commands. The parent directory must exist. Run this from the Studio checkout whose library revisions you want to test.
+With Git on the Editor's path and Python 3.10 or newer, close Unity first. Set `UNITY` to the full path of your Unity 7 Editor. Run this from the Studio checkout whose library revisions you want to test.
 
 ```sh
-python3 eng/upm.py tl-pure --editor "$UNITY" --lock /home/os/GitHub/_work/unity.lock
+python3 eng/upm.py tl-pure --editor "$UNITY"
 ```
+
+The check takes the same directory lock as `./s`. By default it creates `Logs/s/unity.lock` in this checkout and releases it when the check ends. To share a machine across checkouts, set `STUDIO_UNITY_LOCK` to the same absolute directory path for all of them. You can override it for one run with `--lock PATH`. Relative paths start at the Studio checkout. Choose an unused directory name. If that path already exists, check for other Editor sessions and Studio commands before clearing a stale lock.
 
 The check creates a new Universal 3D project. It installs Git packages by commit, checks the lock file after import and every test run, and prints a folder with the Editor logs and NUnit results. A missing required test, skip or failure stops the run. To test a specific library revision, add `--pin tl=FULL_COMMIT_ID`. Git must be able to read every selected revision.
 
 | Case | What to look for |
 |---|---|
 | `tl-pure` | Tl runs with no Entities or Studio exporter. Create a Lift clip, scrub the Director, then check rewind, scene unload, bindings and plain playback. |
+| `py-tl-pure` | Install Py, Py Timeline and Tl on GameObjects without Entities or Entities Graphics. Open, edit and reopen all 32 physics entries. Test two characters walking, jumping and hitting a wall. Check dynamic bodies and moving platforms against a manual Py session at 37, 50, 60 and 120 Hz. Studio revision `2140dccd` runs the original character checks only. |
+| `py-tl` | Use the same three packages with Entities and Entities Graphics to check the baking and playback path. |
 | `tl-authoring` | Add Studio JSON Export without Entities. Write a hierarchy and a linked Timeline out to JSON. The two tests need the Tl adapter tests introduced in `f9a94afd`. |
 | `tl` | Tl UI comes from `tl.unity.ui`, Motion from the root of `tl.motion`, Inventory from `tl/demos/shared/Inventory` and Stats from `tl/demos/shared/Stats`. Check each Timeline entry, export and replay a Move, reopen a pickup marker and play Motion on GameObjects. |
 | `kinds` | Test Timeline operations, snapshots and the recorder with Entities, Entities Graphics and Performance Testing. The check uses `-tlRateScratch` only in a new project without existing Tl settings or playable assets. Tl `54d7ee78` requires 121 cases. Tl `ef648f03` adds five clip source cases. Tl `8c09a5df` also checks track selection during playback and preview. |
-| `together` | Install all packages and run the adapters and gameplay checks with Entities. Check the Timeline menus, including **Influence > Aura** and **Influence > Mark** from Bond when Grid Influence is installed. |
-| `matrix` | Run each supported case in its own project. The recognized older Tl revisions through `535ebcd` predate the Studio adapter and retain their original set of checks. |
+| `together` | Install all packages, check every Timeline menu and run the adapters and gameplay checks with Entities. The menu check includes **Influence > Aura** and **Influence > Mark** from Bond when Grid Influence is installed. |
+| `matrix` | Run each supported case in its own project. Earlier checkouts without the character reader omit `py-tl-pure`. To test a newer bridge, use `--pin studio=FULL_COMMIT_ID` with a Tl revision that supports track targets. The recognized older Tl revisions through `535ebcd` predate the Studio adapter and retain their original set of checks. |
 
 ### Where each library lives
 
