@@ -341,7 +341,16 @@ namespace Py.Timeline.Tests
                 using (var pass = new CharacterTimeline(host, director, 60))
                 {
                     Assert.IsTrue(pass.Seek(120));
-                    Assert.That(partner.transform.position.x, Is.InRange(1.8f, 2.01f));
+                    var position = partner.transform.position;
+                    var size = partner.Presets[0].Size;
+                    float radius = size.x * 0.5f;
+                    var cap = new Vector2(position.x, position.y + size.y - radius);
+                    var nearCorner = new Vector2(2.5f, 1.25f);
+                    Assert.Less(cap.x, nearCorner.x);
+                    Assert.That(Vector2.Distance(cap, nearCorner) - radius, Is.EqualTo(0.01f).Within(0.001f),
+                        "The upper cap stops one collision offset from the underside of the first gate.");
+                    Assert.IsTrue(pass.Seek(0) && pass.Seek(120));
+                    Assert.AreEqual(position, partner.transform.position);
                     Assert.AreEqual(Vector3.zero, runner.transform.position);
                 }
                 Assert.AreEqual(Vector3.forward * 5, partner.transform.position);

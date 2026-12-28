@@ -78,7 +78,15 @@ static class PlaybackProof
                 }
                 long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
                 if (replay != 0 && allocated != 0) throw new InvalidDataException($"Preset playback allocated {allocated} bytes.");
-                if (MathF.Abs(scene.PoseAt(0).pos.x - 6) > 0.2f || MathF.Abs(scene.PoseAt(2).pos.x - 2) > 0.2f ||
+                var partner = scene.PoseAt(2).pos;
+                var size = actors[2].Presets[0].Size;
+                float radius = size.x * 0.5f;
+                float dx = 2.5f - partner.x;
+                float dy = 1.25f - (partner.y + size.y - radius);
+                float gap = MathF.Sqrt(dx * dx + dy * dy) - radius;
+                if (!(dx > 0 && MathF.Abs(gap - 0.01f) <= 0.001f))
+                    throw new InvalidDataException("The upper cap must stop one collision offset from the first gate corner.");
+                if (MathF.Abs(scene.PoseAt(0).pos.x - 6) > 0.2f ||
                     MathF.Abs(scene.PoseAt(5).pos.y - 0.5f) > 0.05f)
                     throw new InvalidDataException("Check independent capsule slots, blocked restoration and box reset.");
                 scene.Reset();
