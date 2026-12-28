@@ -42,7 +42,7 @@ namespace Studio.Editor
 
         internal static bool BuildPending => SessionState.GetBool(BuildAfterReloadKey, false);
 
-        sealed class SetupReport
+        internal sealed class SetupReport
         {
             public readonly List<string> Actions = new List<string>();
             public readonly List<string> Failures = new List<string>();
@@ -306,8 +306,8 @@ namespace Studio.Editor
             var menuItems = MenuItems();
             var builders = SampleBuilders(settings, menuItems, result).Distinct().ToList();
             ReimportSampleScreens(settings);
-            foreach (var menu in builders)
-                RunBuilder(menuItems, menu, menu, result);
+            foreach (var builder in builders)
+                RunBuilder(menuItems, builder.menu, builder.menu, result, builder.scene);
 
             try
             {
@@ -554,11 +554,17 @@ namespace Studio.Editor
             }
         }
 
-        static void RunBuilder(Dictionary<string, MethodInfo> menuItems, string menu, string title, SetupReport result)
+        internal static void RunBuilder(Dictionary<string, MethodInfo> menuItems, string menu, string title, SetupReport result,
+            string scene = null)
         {
             try
             {
                 menuItems[menu].Invoke(null, null);
+                if (scene != null && !AssetDatabase.LoadAssetAtPath<SceneAsset>(scene))
+                {
+                    result.Add("Could not build " + title + ". Expected " + scene + ". Check the Console for missing sample dependencies.", true);
+                    return;
+                }
                 result.Add("Built " + title + ".");
             }
             catch (TargetInvocationException error)
@@ -644,20 +650,39 @@ namespace Studio.Editor
             return false;
         }
 
-        static IEnumerable<string> SampleBuilders(StudioSettings settings, Dictionary<string, MethodInfo> menuItems, SetupReport result)
+        static IEnumerable<(string menu, string scene)> SampleBuilders(StudioSettings settings, Dictionary<string, MethodInfo> menuItems, SetupReport result)
         {
             var folders = new List<string>();
             foreach (var sample in EligibleSamples(settings))
             {
                 var imported = ImportedFolders(sample).ToList();
-                if (imported.Any(folder => HasLocalAssets(sample, folder)))
+                if (imported.Count == 0) continue;
+                const string reactions = StudioSettings.UalReactionsBuilder;
+                bool needsReactions = sample.displayName == "Reactions Demo" && RunsInSetUp(settings, reactions);
+                string scene = AssetFolder(imported[0]) + "/ReactionsDemoUAL.unity";
+                if (imported.Any(folder => HasLocalAssets(sample.resolvedPath, folder)))
                 {
+                    if (needsReactions && !AssetDatabase.LoadAssetAtPath<SceneAsset>(scene))
+                    {
+                        result.Add("Could not build Reactions Demo. Kept local assets in " + AssetFolder(imported[0])
+                            + ". Back up your edits before using Reset Sample to restore missing files.", true);
+                        continue;
+                    }
                     result.Add("Kept the existing " + sample.displayName + " assets.");
                     const string control = "Tl/Samples/Build Control Demo";
                     if (sample.displayName == "Force demo" && imported.Count == 1 &&
                         menuItems.ContainsKey(control) && RunsInSetUp(settings, control) &&
                         MissingControlDemo(imported[0]))
-                        yield return control;
+                        yield return (control, null);
+                }
+                else if (needsReactions)
+                {
+                    var script = AssetFolder(imported[0]) + "/Editor/ReactionsDemoBuilder.cs";
+                    if (imported.Count != 1 || !menuItems.TryGetValue(reactions, out var method)
+                        || AssetDatabase.LoadAssetAtPath<MonoScript>(script)?.GetClass() != method.DeclaringType)
+                        result.Add("Could not build Reactions Demo. Expected one imported sample with the menu " + reactions + ".", true);
+                    else
+                        yield return (reactions, scene);
                 }
                 else
                     folders.AddRange(imported.Select(AssetFolder));
@@ -672,7 +697,7 @@ namespace Studio.Editor
 
             foreach (var item in menuItems)
                 if (typesInSamples.Contains(item.Value.DeclaringType) && RunsInSetUp(settings, item.Key))
-                    yield return item.Key;
+                    yield return (item.Key, null);
         }
 
         static bool RunsInSetUp(StudioSettings settings, string menu)
@@ -695,14 +720,24 @@ namespace Studio.Editor
                     "Dash.playable", "Push Then Dash.playable" }.Any(name => File.Exists(Path.Combine(scenes, name)));
         }
 
-        static bool HasLocalAssets(Sample sample, string folder)
+        static bool EditorPath(string path) =>
+            ("/" + path.Replace('\\', '/')).IndexOf("/Editor/", StringComparison.OrdinalIgnoreCase) >= 0;
+
+        internal static bool HasLocalAssets(string source, string folder)
         {
-            return Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
-                .Any(file => file.EndsWith(".unity", StringComparison.OrdinalIgnoreCase)
-                    || (!file.EndsWith(".meta", StringComparison.OrdinalIgnoreCase)
-                    && !file.EndsWith(".gen.csproj", StringComparison.OrdinalIgnoreCase)
-                    && !file.EndsWith(".gen.props", StringComparison.OrdinalIgnoreCase)
-                    && !File.Exists(Path.Combine(sample.resolvedPath, Path.GetRelativePath(folder, file)))));
+            foreach (var file in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories))
+            {
+                if (file.EndsWith(".meta", StringComparison.OrdinalIgnoreCase)
+                    || file.EndsWith(".gen.csproj", StringComparison.OrdinalIgnoreCase)
+                    || file.EndsWith(".gen.props", StringComparison.OrdinalIgnoreCase)) continue;
+                var relative = Path.GetRelativePath(folder, file);
+                var packageFile = Path.Combine(source, relative);
+                if (!File.Exists(packageFile)) return true;
+                if (file.EndsWith(".unity", StringComparison.OrdinalIgnoreCase)
+                    && (!EditorPath(relative) || !File.ReadAllBytes(file).SequenceEqual(File.ReadAllBytes(packageFile))))
+                    return true;
+            }
+            return false;
         }
 
         static Dictionary<string, MethodInfo> MenuItems()
@@ -774,9 +809,10 @@ namespace Studio.Editor
             }
         }
 
-        static List<string> DemoScenes(string[] folders)
+        internal static List<string> DemoScenes(string[] folders)
         {
-            var scenes = AssetDatabase.FindAssets("t:SceneAsset", folders).Select(AssetDatabase.GUIDToAssetPath).Distinct().ToList();
+            var scenes = AssetDatabase.FindAssets("t:SceneAsset", folders).Select(AssetDatabase.GUIDToAssetPath)
+                .Where(scene => !EditorPath(scene)).Distinct().ToList();
             var subScenes = new HashSet<string>(scenes.SelectMany(scene => AssetDatabase.GetDependencies(scene, false).Where(dependency => dependency != scene)));
             return scenes.Where(scene => !subScenes.Contains(scene)).OrderBy(scene => scene, StringComparer.Ordinal).ToList();
         }

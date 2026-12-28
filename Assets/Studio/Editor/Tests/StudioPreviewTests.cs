@@ -1,8 +1,10 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
+using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using NUnit.Framework;
@@ -151,6 +153,81 @@ namespace Studio.Editor.Tests
 
         static string[] Describe(SceneSetup[] scenes) => scenes
             .Select(scene => $"{scene.path} loaded={scene.isLoaded} active={scene.isActive}").ToArray();
+
+        string ImportedTemplate(out string source, out string imported)
+        {
+            source = AssetDatabase.GUIDToAssetPath(AssetDatabase.CreateFolder(folder, "Package"));
+            imported = AssetDatabase.GUIDToAssetPath(AssetDatabase.CreateFolder(folder, "Imported"));
+            AssetDatabase.CreateFolder(source, "Editor");
+            AssetDatabase.CreateFolder(imported, "Editor");
+            const string template = "/Editor/ReactionsBuildTemplate.unity";
+            Assert.IsTrue(AssetDatabase.CopyAsset(first, source + template));
+            Assert.IsTrue(AssetDatabase.CopyAsset(source + template, imported + template));
+            CollectionAssert.AreEqual(File.ReadAllBytes(source + template), File.ReadAllBytes(imported + template));
+            return imported + template;
+        }
+
+        [Test]
+        public void UnmodifiedEditorTemplateAllowsSetupButOnlyTheBuiltSceneCanOpen()
+        {
+            ImportedTemplate(out var source, out var imported);
+            Assert.IsFalse(StudioDemos.HasLocalAssets(source, imported));
+            CollectionAssert.IsEmpty(StudioDemos.DemoScenes(new[] { imported }));
+            var output = imported + "/ReactionsDemoUAL.unity";
+            Assert.IsTrue(AssetDatabase.CopyAsset(second, output));
+            Assert.IsTrue(StudioDemos.HasLocalAssets(source, imported));
+            CollectionAssert.AreEqual(new[] { output }, StudioDemos.DemoScenes(new[] { imported }));
+        }
+
+        [Test]
+        public void ModifiedTemplateStaysProtectedAndIsNeverListedAsAPlayableScene()
+        {
+            var path = ImportedTemplate(out var source, out var imported);
+            var scene = EditorSceneManager.OpenScene(path, OpenSceneMode.Additive);
+            try
+            {
+                SceneManager.MoveGameObjectToScene(new GameObject("Local edit"), scene);
+                Assert.IsTrue(EditorSceneManager.SaveScene(scene));
+            }
+            finally
+            {
+                EditorSceneManager.CloseScene(scene, true);
+            }
+            var edit = File.ReadAllBytes(path);
+            Assert.IsTrue(StudioDemos.HasLocalAssets(source, imported));
+            CollectionAssert.IsEmpty(StudioDemos.DemoScenes(new[] { imported }));
+            CollectionAssert.AreEqual(edit, File.ReadAllBytes(path));
+        }
+
+        [Test]
+        public void ShippedScenesAndUnrecognisedEditorFilesStillBlockAutomaticRebuilds()
+        {
+            ImportedTemplate(out var source, out var imported);
+            Assert.IsTrue(AssetDatabase.CopyAsset(first, imported + "/Editor/Extra.unity"));
+            Assert.IsTrue(StudioDemos.HasLocalAssets(source, imported));
+            CollectionAssert.IsEmpty(StudioDemos.DemoScenes(new[] { imported }));
+            Assert.IsTrue(AssetDatabase.DeleteAsset(imported + "/Editor/Extra.unity"));
+            Assert.IsTrue(AssetDatabase.CopyAsset(first, source + "/Crowd.unity"));
+            Assert.IsTrue(AssetDatabase.CopyAsset(first, imported + "/Crowd.unity"));
+            Assert.IsTrue(StudioDemos.HasLocalAssets(source, imported));
+            CollectionAssert.AreEqual(new[] { imported + "/Crowd.unity" }, StudioDemos.DemoScenes(new[] { imported }));
+        }
+
+        [Test]
+        public void AMenuThatReturnsWithoutTheRequiredOutputIsReportedAsAFailure()
+        {
+            var method = typeof(Directory).GetMethod(nameof(Directory.GetCurrentDirectory), Type.EmptyTypes);
+            var menus = new Dictionary<string, MethodInfo> { [StudioSettings.UalReactionsBuilder] = method };
+            var result = new StudioDemos.SetupReport();
+            var missing = folder + "/ReactionsDemoUAL.unity";
+            StudioDemos.RunBuilder(menus, StudioSettings.UalReactionsBuilder, "Reactions Demo", result, missing);
+            Assert.IsEmpty(result.Actions);
+            StringAssert.Contains(missing, result.Failures.Single());
+            Assert.IsTrue(AssetDatabase.CopyAsset(first, missing));
+            StudioDemos.RunBuilder(menus, StudioSettings.UalReactionsBuilder, "Reactions Demo", result, missing);
+            Assert.AreEqual("Built Reactions Demo.", result.Actions.Single());
+            Assert.AreEqual(1, result.Failures.Count);
+        }
 
         [Test]
         public void OpenSwitchAndUnloadRestoresOrderedLoadedAndActiveScenesTwice()
