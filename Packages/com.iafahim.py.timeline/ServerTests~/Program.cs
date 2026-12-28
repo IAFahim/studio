@@ -14,6 +14,11 @@ static class Program
     {
         try
         {
+            if (args is ["--gameobject-proof"])
+            {
+                PlaybackProof.Run();
+                return 0;
+            }
             if (args is ["--json", var directory])
             {
                 JsonProof.Run(directory);

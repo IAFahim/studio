@@ -32,6 +32,10 @@
   ],
   "autoReferenced": false,
   "defineConstraints": [
-    "UNITY_INCLUDE_TESTS"
+    "UNITY_INCLUDE_TESTS",
+    "PY_TIMELINE_GRAPHICS"
+  ],
+  "versionDefines": [
+    { "name": "com.unity.entities.graphics", "expression": "6.7.0", "define": "PY_TIMELINE_GRAPHICS" }
   ]
 }
