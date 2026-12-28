@@ -14,6 +14,7 @@ namespace Py.Timeline
     [UpdateInGroup(typeof(FixedStepSimulationSystemGroup))]
     [UpdateAfter(typeof(TlSimulationGroup))]
     [UpdateAfter(typeof(PyBodySpawnSystem))]
+    [UpdateAfter(typeof(PyDrivingSystem))]
     [UpdateBefore(typeof(PyCharacterSystem))]
     [UpdateBefore(typeof(PyVehicleSystem))]
     [UpdateBefore(typeof(PyStepSystem))]
@@ -21,6 +22,7 @@ namespace Py.Timeline
     {
         const int MaxPresets = (ushort.MaxValue + 1) / 4;
         EntityQuery worlds;
+        CharacterShapes shapes;
         EntityQuery pushes;
         EntityQuery options;
         EntityQuery edited;
@@ -53,8 +55,9 @@ namespace Py.Timeline
             bodyLookup = state.GetComponentLookup<PyBody>(true);
             bindingLookup = state.GetComponentLookup<PyTimelineBinding>();
             presetLookup = state.GetBufferLookup<PyTimelinePreset>();
+            shapes.OnCreate(ref state);
             state.RequireForUpdate(worlds);
-            state.RequireAnyForUpdate(pushes, options);
+            state.RequireAnyForUpdate(pushes, options, shapes.Receivers);
         }
 
         [BurstCompile(FloatMode = FloatMode.Strict)]
@@ -63,16 +66,22 @@ namespace Py.Timeline
             if (worlds.CalculateEntityCount() != 1)
             {
                 prepared = false;
+                shapes.Reset();
                 return;
             }
             var instance = worlds.GetSingleton<PyWorld>();
             if (instance.Value == null)
             {
                 prepared = false;
+                shapes.Reset();
                 return;
             }
-            bodies.Update(ref state);
-            if (!options.IsEmptyIgnoreFilter)
+            bool hasOptions = !options.IsEmptyIgnoreFilter;
+            bool hasForces = !pushes.IsEmptyIgnoreFilter;
+            bool hasShapes = !shapes.Receivers.IsEmptyIgnoreFilter;
+            if (hasOptions || hasForces) bodies.Update(ref state);
+            if (hasOptions || hasShapes) values.Update(ref state);
+            if (hasOptions)
             {
                 int version = options.GetCombinedComponentOrderVersion(false);
                 bool rebuild = !prepared || instance.Generation != preparedGeneration || version != preparedVersion;
@@ -91,7 +100,6 @@ namespace Py.Timeline
                     preparedVersion = version;
                     prepared = true;
                 }
-                values.Update(ref state);
                 bindings.Update(ref state);
                 presets.Update(ref state);
                 state.Dependency = new ApplyOptions
@@ -100,7 +108,7 @@ namespace Py.Timeline
                     Values = values, Bindings = bindings, Presets = presets
                 }.Schedule(options, state.Dependency);
             }
-            if (!pushes.IsEmptyIgnoreFilter)
+            if (hasForces)
             {
                 forces.Update(ref state);
                 state.Dependency = new ApplyForces
@@ -108,6 +116,8 @@ namespace Py.Timeline
                     World = instance.Value, Bodies = bodies, Values = forces
                 }.Schedule(pushes, state.Dependency);
             }
+            if (hasShapes)
+                shapes.Schedule(ref state, instance, bodyLookup, values);
         }
 
         [BurstCompile(FloatMode = FloatMode.Strict)]
