@@ -1084,6 +1084,25 @@ Unity names its IDE files after the assembly declared inside a tracked `.asmdef`
 
 This part is for programmers who want to change Studio or one of the libraries.
 
+### Try the packages in an empty project
+
+With Git on the Editor's path and Python 3.10 or newer, close Unity first. Set `UNITY` to the full path of your Unity 7 Editor. Choose the lock directory used by your other Editor commands. The parent directory must exist. Run this from the Studio checkout whose library revisions you want to test.
+
+```sh
+python3 eng/upm.py tl-pure --editor "$UNITY" --lock /home/os/GitHub/_work/unity.lock
+```
+
+The check creates a new Universal 3D project. It installs Git packages by commit, checks the lock file after import and every test run, and prints a folder with the Editor logs and NUnit results. A missing required test, skip or failure stops the run. To test a specific library revision, add `--pin tl=FULL_COMMIT_ID`. Git must be able to read every selected revision.
+
+| Case | What to look for |
+|---|---|
+| `tl-pure` | Tl runs with no Entities or Studio exporter. Create a Lift clip, scrub the Director, then check rewind, scene unload, bindings and plain playback. |
+| `tl-authoring` | Add Studio JSON Export without Entities. Write a hierarchy and a linked Timeline out to JSON. The two tests need the Tl adapter tests introduced in `f9a94afd`. |
+| `tl` | Tl UI comes from `tl.unity.ui`, Motion from the root of `tl.motion`, Inventory and Stats from `tl/demos/shared`. Check each Timeline entry, export and replay a Move, reopen a pickup marker and play Motion on GameObjects. |
+| `kinds` | Test Timeline operations, snapshots and the recorder with Entities, Entities Graphics and Performance Testing. The check uses `-tlRateScratch` only in a new project without existing Tl settings or playable assets. Tl `54d7ee78` requires 121 cases. Tl `ef648f03` adds five clip source cases. Tl `8c09a5df` also checks track selection during playback and preview. |
+| `together` | Install all the packages, open every Timeline menu, and run the adapters and gameplay checks with Entities. |
+| `matrix` | Run each supported case in its own project. The recognized older Tl revisions through `535ebcd` predate the Studio adapter and retain their original set of checks. |
+
 ### Where each library lives
 
 Run `./s i` from Studio’s root to fetch the pinned versions. Studio includes the export window. Pick a library’s [standalone menu](docs/export-guide.md#find-a-writer) to export without it.
