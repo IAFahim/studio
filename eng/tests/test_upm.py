@@ -538,6 +538,27 @@ class ConsumerTests(unittest.TestCase):
                 self.assertIn("CurrentAssemblies.GetLoadedAssemblies()", source)
                 self.assertIn("assembly.GetTypes()", source)
 
+    def test_menu_probes_match_studio_editor_compilation_api_boundary(self):
+        studio = upm.read(upm.ROOT / "Assets/Studio/Editor/Tests/Studio.Editor.Tests.asmdef")
+        for case, folder in [("tl", "Menus"), ("tl-pure", "PureMenus")]:
+            with self.subTest(case=case):
+                project, _, _ = self.project(case, tl=upm.TL_CURRENT)
+                probes = project / "Assets" / folder
+                assembly = upm.read(probes / (folder + ".asmdef"))
+                defines = assembly["versionDefines"]
+                self.assertEqual(studio["versionDefines"], [item for item in defines if item["name"] == "Unity"])
+                packs = ["HAS_MOTION", "HAS_INVENTORY"] if folder == "Menus" else []
+                self.assertEqual(packs, [item["define"] for item in defines if item["name"] != "Unity"])
+                source = (probes / "MenuInventory.cs").read_text(encoding="utf-8")
+                guarded = source.split("#if STUDIO_COMPILATION_PROJECTS")[1]
+                modern, legacy = guarded.split("#else")
+                legacy, shared = legacy.split("#endif")
+                self.assertIn("CompilationPipeline.GetProjects(ProjectTarget.Editor)", modern)
+                self.assertIn("project.sourceFileRelativePaths", modern)
+                self.assertIn("CompilationPipeline.GetAssemblies(AssembliesType.Editor)", legacy)
+                self.assertIn("assembly.sourceFiles", legacy)
+                self.assertIn('Contains("/Tests/")', shared)
+
     def test_menu_inventory_and_negative_control(self):
         for case, count in [("sa-tl", 8), ("inp-tl", 1), ("bond-tl", 3), ("py-tl", 32),
                             ("tl", 22), ("together", 66)]:

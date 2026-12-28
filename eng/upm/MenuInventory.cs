@@ -53,9 +53,16 @@ namespace Studio.TimelineSurface.Tests
             var names = expected.Select(item => item.operation).ToArray();
             CollectionAssert.AllItemsAreUnique(names);
             CollectionAssert.AllItemsAreUnique(expected.Select(item => item.menu).ToArray());
-            var fixtures = CompilationPipeline.GetProjects(ProjectTarget.Editor)
-                .Where(project => project.sourceFileRelativePaths.Any(path => path.Replace('\\', '/').Contains("/Tests/")))
-                .Select(project => project.name).ToHashSet(StringComparer.Ordinal);
+#if STUDIO_COMPILATION_PROJECTS
+            var assemblies = CompilationPipeline.GetProjects(ProjectTarget.Editor)
+                .Select(project => (project.name, sources: project.sourceFileRelativePaths));
+#else
+            var assemblies = CompilationPipeline.GetAssemblies(AssembliesType.Editor)
+                .Select(assembly => (assembly.name, sources: assembly.sourceFiles));
+#endif
+            var fixtures = assemblies
+                .Where(assembly => assembly.sources.Any(path => path.Replace('\\', '/').Contains("/Tests/")))
+                .Select(assembly => assembly.name).ToHashSet(StringComparer.Ordinal);
             var declared = Declarations(fixtures).ToArray();
             CollectionAssert.AreEquivalent(names, declared.Select(type => type.FullName).ToArray(), "Clip and marker declarations");
 

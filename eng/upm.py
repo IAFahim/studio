@@ -483,13 +483,18 @@ def kinds_expected(urls, visible=False):
 def assembly(project, name, references, editor, *sources):
     folder = project / "Assets" / name
     folder.mkdir()
+    defines = []
+    if name in ("Menus", "PureMenus"):
+        defines.append(dict(name="Unity", expression="7000.0.0a23", define="STUDIO_COMPILATION_PROJECTS"))
+    if name == "Menus":
+        defines.extend(dict(name="com.tl.pack." + pack, expression="", define="HAS_" + pack.upper())
+                       for pack in ("motion", "inventory"))
     write(folder / (name + ".asmdef"), dict(name=name,
           references=references + ["UnityEngine.TestRunner", "UnityEditor.TestRunner"],
           includePlatforms=["Editor"] if editor else [], allowUnsafeCode=True,
           overrideReferences=True, precompiledReferences=["nunit.framework.dll"],
           autoReferenced=False, defineConstraints=["UNITY_INCLUDE_TESTS"],
-          versionDefines=[dict(name="com.tl.pack." + pack, expression="", define="HAS_" + pack.upper())
-                          for pack in ("motion", "inventory")] if name == "Menus" else []))
+          versionDefines=defines))
     for probe in sources:
         source = PROBES / (probe + ".cs")
         (folder / source.name).write_bytes(source.read_bytes())
