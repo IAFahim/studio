@@ -7,6 +7,7 @@ using UnityEngine.Playables;
 using UnityEngine.Timeline;
 using UnityEngine;
 using Object = UnityEngine.Object;
+using Float3 = Tl.Mathematics.float3;
 
 namespace Py.Timeline.Tests
 {
@@ -193,6 +194,143 @@ namespace Py.Timeline.Tests
                 }
                 Assert.AreEqual(Vector3.zero, first.transform.position);
                 Assert.AreEqual(Vector3.forward * 2, second.transform.position);
+            }
+            finally
+            {
+                director.playableAsset = null;
+                Object.DestroyImmediate(timeline);
+            }
+        }
+
+        [TestCase(37)]
+        [TestCase(50)]
+        [TestCase(60)]
+        [TestCase(120)]
+        public void AuthoredBodiesMatchManualLoadsPulsesOptionsAndPlatformChannels(int rate)
+        {
+            var origin = new Vector3(0, 2, 0);
+            var block = Body(PhysicsRole.Dynamic, origin, Vector3.one);
+            block.Mass = 2;
+            Body(PhysicsRole.Static, new Vector3(0, -0.5f, 0), new Vector3(20, 1, 20));
+            var platform = Body(PhysicsRole.Kinematic, Vector3.right * 15, Vector3.one);
+            var director = root.AddComponent<PlayableDirector>();
+            director.playOnAwake = false;
+            var timeline = ScriptableObject.CreateInstance<TimelineAsset>();
+            try
+            {
+                director.playableAsset = timeline;
+                var load = Author(director, block, new Py_Timeline_ForceClip_TlData { Newtons = new Float3(3, 0, 0) }, 0, 1);
+                Author(director, block, new Py_Timeline_TorqueClip_TlData { NewtonMetres = new Float3(0, 0.1f, 0) }, 0, 1);
+                Author(director, block, new Py_Timeline_ImpulseClip_TlData { NewtonSeconds = new Float3(2, 0, 0) }, 2d / rate, 0.5);
+                Author(director, block, new Py_Timeline_AngularImpulseClip_TlData { NewtonMetreSeconds = new Float3(0, 0, 0.2f) }, 2d / rate, 0.5);
+                Author(director, block, new Py_Timeline_VelocityChangeClip_TlData { MetresPerSecond = new Float3(0, -8, 1) }, 2d / rate, 0.5);
+                Author(director, block, new Py_Timeline_CollisionClip_TlData { Response = CollisionResponse.None }, 0, 1);
+                Author(director, block, new Py_Timeline_GravityClip_TlData { Factor = 0.25f }, 0, 1);
+                Author(director, block, new Py_Timeline_DampingClip_TlData { Linear = 0.4f, Angular = 0.6f }, 0, 1);
+                Author(director, platform, new Py_Timeline_PlatformMoveClip_TlData { ToOffset = new Float3(2, 0, 0), Hold = true }, 0, 1);
+                Author(director, platform, new Py_Timeline_PlatformRotateClip_TlData { ToDegrees = new Float3(0, 90, 0) }, 0, 1);
+                int length = 2 * rate;
+                var positions = new Vector3[length];
+                var rotations = new Quaternion[length];
+                using (var manual = host.StartManual((uint)rate))
+                {
+                    for (int tick = 0; tick < length; tick++)
+                    {
+                        PhysicsInput command = default;
+                        if (tick < rate)
+                        {
+                            command.Load.Force = new Float3(3, 0, 0);
+                            command.Load.Torque = new Float3(0, 0.1f, 0);
+                            command.Options = new Options
+                            {
+                                Channels = BodyChannel.Response | BodyChannel.Gravity | BodyChannel.Damping,
+                                Response = CollisionResponse.None, Gravity = 0.25f, Linear = 0.4f, Angular = 0.6f
+                            };
+                        }
+                        if (tick == 2)
+                        {
+                            command.Forces.Impulse = new Float3(2, 0, 0);
+                            command.Forces.AngularImpulse = new Float3(0, 0, 0.2f);
+                            command.Forces.VelocityChange = new Float3(0, -8, 1);
+                        }
+                        Assert.IsTrue(manual.SetInput(block, command) && manual.Step());
+                        positions[tick] = block.transform.position;
+                        rotations[tick] = block.transform.rotation;
+                    }
+                }
+                Assert.Less(positions[rate - 1].y, -1);
+                using (var playback = new CharacterTimeline(host, director, (uint)rate))
+                {
+                    Assert.AreEqual(length, playback.Duration);
+                    for (int tick = 0; tick < length; tick++)
+                    {
+                        Assert.IsTrue(playback.Seek(tick));
+                        Assert.AreEqual(positions[tick], block.transform.position, "Position at " + tick);
+                        Assert.AreEqual(rotations[tick], block.transform.rotation, "Rotation at " + tick);
+                        if (tick == rate - 1)
+                        {
+                            Assert.AreEqual(Vector3.right * 17, platform.transform.position);
+                            Assert.Less(Quaternion.Angle(Quaternion.Euler(0, 90, 0), platform.transform.rotation), 0.1f);
+                        }
+                    }
+                    Assert.AreEqual(Vector3.right * 17, platform.transform.position);
+                    Assert.AreEqual(Quaternion.identity, platform.transform.rotation);
+                    Assert.IsTrue(playback.Seek(2) && playback.Seek(2));
+                    Assert.AreEqual(positions[2], block.transform.position);
+                    Assert.AreEqual(3, host.Steps);
+                    long before = GC.GetAllocatedBytesForCurrentThread();
+                    bool active = true;
+                    for (int tick = 0; tick < length; tick++) active &= playback.Seek(tick);
+                    long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+                    Assert.IsTrue(active);
+                    Assert.AreEqual(0, allocated);
+                    Assert.AreEqual(length, host.Steps);
+                    Assert.AreEqual(positions[length - 1], block.transform.position);
+                    Assert.AreEqual(rotations[length - 1], block.transform.rotation);
+                    director.SetGenericBinding(load, platform.gameObject);
+                    Assert.IsFalse(playback.Seek(0));
+                }
+                Assert.IsFalse(host.Running);
+                Assert.AreEqual(origin, block.transform.position);
+                Assert.AreEqual(Vector3.right * 15, platform.transform.position);
+            }
+            finally
+            {
+                director.playableAsset = null;
+                Object.DestroyImmediate(timeline);
+            }
+        }
+
+        [Test]
+        public void WrongRolesAndMissingPresetTablesFailBeforeTheFirstStep()
+        {
+            var box = Body(PhysicsRole.Dynamic, Vector3.up * 2, Vector3.one);
+            var lift = Body(PhysicsRole.Kinematic, Vector3.right * 5, Vector3.one);
+            var floor = Body(PhysicsRole.Static, Vector3.down, Vector3.one);
+            var director = root.AddComponent<PlayableDirector>();
+            director.playOnAwake = false;
+            var timeline = ScriptableObject.CreateInstance<TimelineAsset>();
+            try
+            {
+                director.playableAsset = timeline;
+                Reject(box, new Py_Timeline_PlatformMoveClip_TlData());
+                Reject(lift, new Py_Timeline_ImpulseClip_TlData());
+                Reject(floor, new Py_Timeline_DampingClip_TlData());
+                Reject(box, new Py_Timeline_ColliderClip_TlData { Preset = 1 });
+                Reject(box, new Py_Timeline_ShapeClip_TlData { Preset = 1 });
+                Reject(box, new Py_Timeline_SurfaceClip_TlData { Preset = 1 });
+                Reject(box, new Py_Timeline_LayersClip_TlData { Preset = 1 });
+                using var replacement = host.StartManual(50);
+                Assert.IsTrue(replacement.Step());
+
+                void Reject(PySceneBody actor, TlClipData clip)
+                {
+                    var track = Author(director, actor, clip, 0, 1);
+                    var error = Assert.Throws<ArgumentException>(() => new CharacterTimeline(host, director, 50));
+                    StringAssert.Contains(clip.MenuName, error.Message);
+                    Assert.IsFalse(host.Running);
+                    timeline.DeleteTrack(track);
+                }
             }
             finally
             {
