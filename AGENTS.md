@@ -3,7 +3,7 @@
 ## Start here (mandatory)
 
 1. `git -C <clone of IAFahim/unity-cli-skill> pull --ff-only`, then read `skills/unity-cli-field-notes/SKILL.md` top to bottom. Owner rules 1-23 apply here.
-2. Read this file and `README.md`. The README is the only documentation for people: it holds everything, in plain words, with pictures and working links. Write it for someone who has never seen Studio: say what a thing is before you say how it works, use full sentences, and fold the parts people only look up, near the bottom. Don't add other docs beside it. Code samples of a library belong in that library's own README, and Studio's README links there. Before you change a library under `libs/`, read that library's own `AGENTS.md`: its rules and gates apply to the change.
+2. Read this file and `README.md`. The README is the only documentation for people: it holds everything, in plain words, with pictures and working links. Write it for someone who has never seen Studio: say what a thing is before you say how it works, use full sentences, and fold the parts people only look up, near the bottom. Code samples of a library belong in that library's own README, and Studio's README links there. Before you change a library under `libs/`, read that library's own `AGENTS.md`: its rules and gates apply to the change.
 
 Hard rules that bite here:
 
@@ -11,6 +11,7 @@ Hard rules that bite here:
 - Libraries never reference each other (19). This project is a host: it may join them, they never learn about it.
 - One Unity process at a time (6): `mkdir /home/os/GitHub/_work/unity.lock` before Unity runs, `rmdir` after. `./s` takes its own lock at `$STUDIO_UNITY_LOCK` (default `Logs/s/unity.lock`, one per checkout); on a machine shared with other checkouts, set it to the machine's lock.
 - Never hand-edit Unity-serialized files (8). Zero warnings from our code (22): `Assets/Studio` has none; the libraries' own warnings are listed below.
+- One README. Nobody creates another documentation file in this repository, in any format or folder, and nobody splits the README into several. All of Studio's documentation goes into `README.md`: fold a long part with `<details>`, and add a new section to its Contents list. This file is the one exception, because it is the agents' own guide. `python3 eng/check-docs.py` fails when another documentation file appears. It runs on every pull request, on every push to `main`, and first in `./s check`. Files a tool needs are listed in that script. Don't add to that list without the owner's word.
 - Unity 7000.0.0a22. 7000.0.0a23 exists; moving to it is its own step, done when no other session is running Unity, because every script on the machine picks the newest editor.
 
 ## What this is
