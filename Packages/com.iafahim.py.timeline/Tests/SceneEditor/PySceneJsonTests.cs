@@ -134,9 +134,17 @@ namespace Py.Timeline.Tests
                     expected[tick] = scene.Digest;
                     if (tick == 8) Assert.Greater(Mathf.Abs(box.transform.rotation.y), 0.05f);
                     if (tick == 38) Assert.Greater(box.transform.position.y, 0.1f);
+                    if (tick == 40) Assert.IsFalse(scene.Playback.OnRope(box.Index));
+                    if (tick == 42) Assert.IsTrue(scene.Playback.OnRope(box.Index), "Interact must attach to the overhead rope.");
                 }
             }
             recording.Replay((tick, world) => Assert.AreEqual(expected[tick], world.Digest, "Platformer tick " + tick));
+            box.Anchor = Vector3.down;
+            using (var below = new CharacterTimeline(scene, director, recording.Rate))
+            {
+                Assert.IsTrue(below.Seek(42));
+                Assert.IsFalse(scene.Playback.OnRope(box.Index), "A point under the feet cannot catch the character.");
+            }
             SaveEvidence(json, expected, "platformer");
         }
 

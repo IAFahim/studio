@@ -66,11 +66,12 @@ static class SceneRecordingProof
             Actors = [new Actor { Key = "Crate", Body = box }, new Actor { Key = "Floor", Body = ground }],
             Tracks = [Track(wind, 0, 40), Track(body, 5, 65), Track(kick, 10, 11)]
         };
+        var anchor = new V3(0, 10, 0);
         var runner = new Actor
         {
             Key = "Crate", Profile = new PhysicsProfile
             {
-                CrouchHeight = 1, DashSpeed = 17, UseAnchor = true, Anchor = new V3(0, 6, 0)
+                CrouchHeight = 1, DashSpeed = 17, UseAnchor = true, Anchor = anchor
             },
             Body = new PhysicsActor
             {
@@ -94,6 +95,7 @@ static class SceneRecordingProof
         };
         var controller = PhysicsRecording.Read(JsonSerializer.Serialize(course, settings));
         var replay = new ulong[course.Duration];
+        V3 centerBeforeGrab = default;
         controller.Replay((tick, scene) =>
         {
             replay[tick] = scene.Digest;
@@ -102,9 +104,24 @@ static class SceneRecordingProof
             if (tick == 14 && state.Mode != PlatformerMode.Roll) throw new InvalidDataException("Roll did not enter its ground mode.");
             if (tick == 46 && !(state.HeldJump > 0)) throw new InvalidDataException("Jump hold did not extend the ascent.");
             if (tick == 58 && state.Mode != PlatformerMode.Fly) throw new InvalidDataException("Flight toggle was lost.");
-            if (tick == 67 && state.Mode != PlatformerMode.Rope) throw new InvalidDataException("Interact did not grab the overhead rope.");
+            if (tick == 65) centerBeforeGrab = scene.PoseAt(0).pos + V3.Up;
+            if (tick == 67)
+            {
+                float expectedLength = M.Length(anchor - centerBeforeGrab);
+                if (state.Mode != PlatformerMode.Rope || !state.Anchor.Equals(anchor) ||
+                    !(anchor.y > centerBeforeGrab.y && MathF.Abs(state.RopeLength - expectedLength) < 0.001f))
+                    throw new InvalidDataException($"Interact expected the rope at {anchor} from {centerBeforeGrab}, got {state.Mode} with length {state.RopeLength}.");
+            }
         });
         Compare(controller, replay);
+        runner.Profile.Anchor = V3.Down;
+        var below = PhysicsRecording.Read(JsonSerializer.Serialize(course, settings));
+        below.Replay((tick, scene) =>
+        {
+            if (tick == 67 && scene.OnRope(0))
+                throw new InvalidDataException("Interact grabbed the anchor below the character.");
+        });
+        runner.Profile.Anchor = anchor;
         course.Tracks = [Track(new DashClip(), 4, 5)];
         var sprint = PhysicsRecording.Read(JsonSerializer.Serialize(course, settings));
         using (var pass = sprint.Open())

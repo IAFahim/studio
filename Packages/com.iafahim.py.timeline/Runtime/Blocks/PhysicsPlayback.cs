@@ -312,6 +312,8 @@ namespace Py.Timeline
             return id >= 0 && characters.States[id].IsGrounded;
         }
 
+        public bool OnRope(int index) => PlatformerAt(index).Mode == PlatformerMode.Rope;
+
         public PlatformerState PlatformerAt(int index)
         {
             EnsureLive();
