@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using Tl.Unity;
 
 [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("Py.Timeline.GameObject.Tests")]
 [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("Py.Timeline.Scene.Editor")]
@@ -8,12 +9,49 @@ using UnityEngine;
 namespace Py.Timeline
 {
     [ExecuteAlways, DisallowMultipleComponent, AddComponentMenu("Py/Timeline/Scene World")]
-    public sealed class PySceneWorld : MonoBehaviour
+    public sealed class PySceneWorld : MonoBehaviour, ITlTickEnd
     {
         PySceneBody[] bodies;
         PhysicsPlayback simulation;
 
         ManualSession owner;
+        TlDirector clock;
+
+        internal bool Claimed => clock != null;
+        internal bool Receiving => Claimed && Running;
+
+        bool ITlTickEnd.TryBeginTicks(TlDirector director, uint rate)
+        {
+            if (director == null || director.GetComponentInParent<PySceneWorld>() != this)
+                throw new InvalidOperationException("Py: keep the Tl Director and all of its Physics targets under the same Scene World.");
+            if (Running || Claimed) return false;
+            Load(rate);
+            clock = director;
+            return true;
+        }
+
+        void ITlTickEnd.EndTick(TlDirector director, int tick, uint rate)
+        {
+            if (clock != director || !Running) return;
+            if (simulation.Tick != tick)
+            {
+                Unload();
+                return;
+            }
+            Advance(tick);
+        }
+
+        void ITlTickEnd.ResetTicks(TlDirector director)
+        {
+            if (clock == director) Rewind();
+        }
+
+        void ITlTickEnd.ReleaseTicks(TlDirector director)
+        {
+            if (!ReferenceEquals(clock, director)) return;
+            clock = null;
+            Unload();
+        }
 
         public ManualSession StartManual(uint rate)
         {
@@ -69,7 +107,7 @@ namespace Py.Timeline
         internal PhysicsActor[] Describe(out PySceneBody[] roster)
         {
             if (!isActiveAndEnabled) throw new InvalidOperationException("Py: enable Scene World before playback.");
-            if (Running) throw new InvalidOperationException("Py: this world is already playing. Stop its first owner or use a separate Scene World.");
+            if (Running || Claimed) throw new InvalidOperationException("Py: this world is already playing. Stop its first owner or use a separate Scene World.");
             roster = GetComponentsInChildren<PySceneBody>();
             if (roster.Length == 0) throw new InvalidOperationException("Py: add a Scene Body under Scene World before playback.");
             var actors = new PhysicsActor[roster.Length];
@@ -136,11 +174,14 @@ namespace Py.Timeline
 
         internal void Unload()
         {
-            if (simulation == null) return;
-            owner = null;
-            simulation.Dispose();
-            simulation = null;
-            Restore();
+            if (simulation != null)
+            {
+                owner = null;
+                simulation.Dispose();
+                simulation = null;
+                Restore();
+            }
+            if (Claimed || bodies == null) return;
             foreach (var body in bodies)
                 if (body != null && body.Scene == this)
                     body.Scene = null;
@@ -148,6 +189,12 @@ namespace Py.Timeline
         }
 
         void OnDisable() => Unload();
+
+        void OnDestroy()
+        {
+            clock = null;
+            Unload();
+        }
 
 #if UNITY_EDITOR
         [UnityEditor.MenuItem("Studio/py/Create Manual Character Sample")]

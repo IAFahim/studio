@@ -135,6 +135,170 @@ namespace Py.Timeline.Tests
             return track;
         }
 
+        [Test]
+        public void DirectorOwnershipRejectsASecondWriterAndRetiresInvalidActorsBeforeAnyNewSession()
+        {
+            var first = Body(PhysicsRole.Dynamic, Vector3.up * 3, Vector3.one);
+            var other = Body(PhysicsRole.Dynamic, Vector3.up * 3 + Vector3.forward * 4, Vector3.one);
+            var player = root.AddComponent<PlayableDirector>();
+            player.playOnAwake = false;
+            var second = new GameObject("Other");
+            second.transform.SetParent(root.transform, false);
+            var rival = second.AddComponent<PlayableDirector>();
+            rival.playOnAwake = false;
+            var timeline = ScriptableObject.CreateInstance<TimelineAsset>();
+            try
+            {
+                player.playableAsset = timeline;
+                rival.playableAsset = timeline;
+                var track = Author(player, first, new Py_Timeline_ImpulseClip_TlData { NewtonSeconds = new Float3(2, 0, 0) }, 0, 1);
+                rival.SetGenericBinding(track, other.gameObject);
+                first.gameObject.AddComponent<PyImpulseBinding>();
+                other.gameObject.AddComponent<PyImpulseBinding>();
+                var clock = player.gameObject.AddComponent<TlDirector>();
+                var challenger = rival.gameObject.AddComponent<TlDirector>();
+                clock.Seek(0.25);
+                Assert.IsNull(clock.BindingError);
+                Assert.Greater(first.transform.position.x, 0f);
+                Assert.AreEqual(0f, other.transform.position.x);
+                var prior = host.Digest;
+                var steps = host.Steps;
+                Assert.Throws<InvalidOperationException>(() => host.StartManual(60));
+                UnityEngine.TestTools.LogAssert.Expect(LogType.Error, new System.Text.RegularExpressions.Regex("^Tl: tick receiver unavailable"));
+                challenger.Seek(0.25);
+                Assert.IsNotNull(challenger.BindingError);
+                challenger.Stop();
+                Assert.AreEqual(steps, host.Steps);
+                Assert.AreEqual(prior, host.Digest);
+                clock.Seek(0.5);
+                Assert.AreEqual(0f, other.transform.position.x);
+                Assert.IsTrue(host.Running);
+                first.enabled = false;
+                Assert.IsFalse(host.Running);
+                Assert.AreEqual(Vector3.up * 3, first.transform.position);
+                first.enabled = true;
+                clock.Seek(0.7);
+                Assert.IsFalse(host.Running);
+                clock.Stop();
+                challenger.Seek(0.25);
+                Assert.IsNull(challenger.BindingError);
+                Assert.AreEqual(0f, first.transform.position.x);
+                Assert.Greater(other.transform.position.x, 0f);
+                challenger.enabled = false;
+                Assert.IsFalse(host.Running);
+                Assert.AreEqual(0f, other.transform.position.x);
+                using var manual = host.StartManual(60);
+                Assert.IsTrue(manual.Step());
+                clock.Stop();
+                Assert.IsTrue(manual.Active);
+            }
+            finally
+            {
+                player.playableAsset = null;
+                rival.playableAsset = null;
+                Object.DestroyImmediate(timeline);
+            }
+        }
+
+        [UnityEngine.TestTools.UnityTest]
+        public System.Collections.IEnumerator DirectorPlaybackAndSeeksMatchTheCharacterSolverThroughAWallAndSilentTail()
+        {
+            var runner = Body(PhysicsRole.Character, Vector3.zero, new Vector3(1, 2, 1));
+            var partner = Body(PhysicsRole.Character, Vector3.forward * 2, new Vector3(1, 2, 1));
+            Body(PhysicsRole.Static, Vector3.down * 0.5f, new Vector3(30, 1, 20));
+            Body(PhysicsRole.Static, new Vector3(4, 4, 0), new Vector3(1, 8, 8));
+            var player = root.AddComponent<PlayableDirector>();
+            player.playOnAwake = false;
+            player.timeUpdateMode = DirectorUpdateMode.GameTime;
+            var timeline = ScriptableObject.CreateInstance<TimelineAsset>();
+            try
+            {
+                timeline.durationMode = TimelineAsset.DurationMode.FixedLength;
+                timeline.fixedDuration = 4;
+                player.playableAsset = timeline;
+                Author(player, runner, new Py_Timeline_MovementClip_TlData { Right = 1 }, 0, 2);
+                Author(player, runner, new Py_Timeline_JumpClip_TlData(), 0.2, 1);
+                Author(player, partner, new Py_Timeline_MovementClip_TlData { Right = -0.1f }, 0, 2);
+                runner.gameObject.AddComponent<PyMovementBinding>();
+                runner.gameObject.AddComponent<PyJumpBinding>();
+                partner.gameObject.AddComponent<PyMovementBinding>();
+                var digest = new ulong[180];
+                using (var reference = new CharacterTimeline(host, player, 60))
+                {
+                    for (int i = 0; i < digest.Length; i++)
+                    {
+                        Assert.IsTrue(reference.Seek(i));
+                        digest[i] = host.Digest;
+                    }
+                }
+                var clock = root.AddComponent<TlDirector>();
+                clock.Play();
+                double deadline = Time.realtimeSinceStartupAsDouble + 5;
+                while (clock.Tick < 6 && Time.realtimeSinceStartupAsDouble < deadline) yield return null;
+                Assert.IsNull(clock.BindingError);
+                Assert.AreEqual(PlayState.Playing, player.state);
+                Assert.IsTrue(host.Running);
+                Assert.That(clock.Tick, Is.InRange(6, digest.Length - 1));
+                Assert.AreEqual(clock.Tick + 1, host.Steps);
+                Assert.AreEqual(digest[clock.Tick], host.Digest);
+                Assert.Greater(runner.transform.position.x, 0f);
+                Assert.Less(partner.transform.position.x, 0f);
+                clock.Pause();
+                long paused = host.Steps;
+                ulong pose = host.Digest;
+                yield return null;
+                Assert.AreEqual(paused, host.Steps);
+                Assert.AreEqual(pose, host.Digest);
+                clock.Stop();
+                Assert.IsFalse(host.Running);
+                Assert.AreEqual(Vector3.zero, runner.transform.position);
+                Assert.AreEqual(Vector3.forward * 2, partner.transform.position);
+                player.timeUpdateMode = DirectorUpdateMode.Manual;
+                clock.Play();
+                player.time = 0;
+                player.Evaluate();
+                Assert.IsTrue(host.Running);
+                Assert.AreEqual(digest[0], host.Digest);
+                Assert.AreEqual(1, host.Steps);
+                for (int i = 0; i < digest.Length; i++)
+                {
+                    player.time = i / 60d;
+                    player.Evaluate();
+                    Assert.AreEqual(i, clock.Tick);
+                    Assert.AreEqual(i + 1, host.Steps);
+                    Assert.AreEqual(digest[i], host.Digest, "Director tick " + i);
+                    if (i == 30)
+                    {
+                        Assert.Greater(runner.transform.position.y, 0.4f);
+                        Assert.IsTrue(partner.Grounded);
+                    }
+                }
+                Assert.That(runner.transform.position.x, Is.InRange(2.8f, 3.01f));
+                Assert.Less(partner.transform.position.x, -1);
+                Assert.IsTrue(runner.Grounded);
+                clock.Seek(3d / 60);
+                Assert.AreEqual(digest[3], host.Digest);
+                clock.Seek(179d / 60);
+                Assert.AreEqual(digest[179], host.Digest);
+                clock.Seek(179d / 60);
+                Assert.AreEqual(180, host.Steps);
+                var before = GC.GetAllocatedBytesForCurrentThread();
+                for (int i = 0; i < digest.Length; i++) clock.Seek(i / 60d);
+                long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+                Assert.AreEqual(0, bytes);
+                Assert.AreEqual(digest[179], host.Digest);
+                clock.Stop();
+                Assert.IsFalse(host.Running);
+                Assert.AreEqual(Vector3.zero, runner.transform.position);
+                Assert.AreEqual(Vector3.forward * 2, partner.transform.position);
+            }
+            finally
+            {
+                player.playableAsset = null;
+                Object.DestroyImmediate(timeline);
+            }
+        }
+
         [TestCase(37)]
         [TestCase(50)]
         [TestCase(60)]

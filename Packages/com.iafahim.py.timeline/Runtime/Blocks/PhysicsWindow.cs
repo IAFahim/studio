@@ -17,6 +17,15 @@ namespace Py.Timeline
         {
             if (start < 0 || start > ushort.MaxValue || (uint)end > ushort.MaxValue)
                 throw new ArgumentOutOfRangeException(nameof(start), "Py: use up to 65535 ticks.");
+            Validate(value, actor, input);
+            Start = start;
+            Clip = value;
+            End = value is JumpClip or ImpulseClip or AngularImpulseClip or VelocityChangeClip
+                ? start + 1 : Math.Max(start + 1, end);
+        }
+
+        internal static void Validate(object value, in PhysicsActor actor, string input)
+        {
             bool supported = value switch
             {
                 MovementClip or JumpClip => actor.Role == PhysicsRole.Character,
@@ -28,8 +37,6 @@ namespace Py.Timeline
                 _ => false
             };
             if (!supported) throw new ArgumentException($"Py: {actor.Role} cannot play {input}. Check the Scene Body role.");
-            Start = start;
-            Clip = value;
             int slot = value switch
             {
                 ShapeClip shape => shape.Preset,
@@ -40,30 +47,84 @@ namespace Py.Timeline
             };
             if ((uint)slot > (uint)(actor.Presets?.Length ?? 0))
                 throw new ArgumentException($"Py: assign preset {slot} for {input}, or use 0 for the original.");
-            End = value is JumpClip or ImpulseClip or AngularImpulseClip or VelocityChangeClip
-                ? start + 1 : Math.Max(start + 1, end);
         }
+
+        internal static void Write(in TlFrame<MovementClip> sample, ref PhysicsInput input) =>
+            DrivingKind.Combine(ref input.Driving, MovementTrack.Evaluate(sample));
+
+        internal static void Write(in TlFrame<JumpClip> sample, ref PhysicsInput input)
+        {
+            if (sample.WithinClip == 0) DrivingKind.Combine(ref input.Driving, JumpTrack.Fire(sample));
+        }
+
+        internal static void Write(in TlFrame<PlatformMoveClip> sample, ref PhysicsInput input) =>
+            PlatformMotionKind.Combine(ref input.Platform, PlatformMoveTrack.Evaluate(sample));
+
+        internal static void Write(in TlFrame<PlatformRotateClip> sample, ref PhysicsInput input) =>
+            PlatformMotionKind.Combine(ref input.Platform, PlatformRotateTrack.Evaluate(sample));
+
+        internal static void Write(in TlFrame<ForceClip> sample, ref PhysicsInput input) =>
+            LoadKind.Combine(ref input.Load, ForceTrack.Evaluate(sample));
+
+        internal static void Write(in TlFrame<TorqueClip> sample, ref PhysicsInput input) =>
+            LoadKind.Combine(ref input.Load, TorqueTrack.Evaluate(sample));
+
+        internal static void Write(in TlFrame<ImpulseClip> sample, ref PhysicsInput input)
+        {
+            if (sample.WithinClip == 0) KickKind.Apply(ImpulseTrack.Fire(sample), ref input.Forces);
+        }
+
+        internal static void Write(in TlFrame<AngularImpulseClip> sample, ref PhysicsInput input)
+        {
+            if (sample.WithinClip == 0) KickKind.Apply(AngularImpulseTrack.Fire(sample), ref input.Forces);
+        }
+
+        internal static void Write(in TlFrame<VelocityChangeClip> sample, ref PhysicsInput input)
+        {
+            if (sample.WithinClip == 0) KickKind.Apply(VelocityChangeTrack.Fire(sample), ref input.Forces);
+        }
+
+        internal static void Write(in TlFrame<ColliderClip> sample, ref PhysicsInput input) =>
+            OptionsKind.Combine(ref input.Options, ColliderTrack.Evaluate(sample));
+
+        internal static void Write(in TlFrame<ShapeClip> sample, ref PhysicsInput input) =>
+            OptionsKind.Combine(ref input.Options, ShapeTrack.Evaluate(sample));
+
+        internal static void Write(in TlFrame<SurfaceClip> sample, ref PhysicsInput input) =>
+            OptionsKind.Combine(ref input.Options, SurfaceTrack.Evaluate(sample));
+
+        internal static void Write(in TlFrame<LayersClip> sample, ref PhysicsInput input) =>
+            OptionsKind.Combine(ref input.Options, LayersTrack.Evaluate(sample));
+
+        internal static void Write(in TlFrame<CollisionClip> sample, ref PhysicsInput input) =>
+            OptionsKind.Combine(ref input.Options, CollisionTrack.Evaluate(sample));
+
+        internal static void Write(in TlFrame<GravityClip> sample, ref PhysicsInput input) =>
+            OptionsKind.Combine(ref input.Options, GravityTrack.Evaluate(sample));
+
+        internal static void Write(in TlFrame<DampingClip> sample, ref PhysicsInput input) =>
+            OptionsKind.Combine(ref input.Options, DampingTrack.Evaluate(sample));
 
         public void Apply(int tick, int lane, ref PhysicsInput input)
         {
             switch (Clip)
             {
-                case MovementClip move: DrivingKind.Combine(ref input.Driving, MovementTrack.Evaluate(Frame(move))); break;
-                case JumpClip jump: DrivingKind.Combine(ref input.Driving, JumpTrack.Fire(Frame(jump))); break;
-                case PlatformMoveClip shift: PlatformMotionKind.Combine(ref input.Platform, PlatformMoveTrack.Evaluate(Frame(shift))); break;
-                case PlatformRotateClip turn: PlatformMotionKind.Combine(ref input.Platform, PlatformRotateTrack.Evaluate(Frame(turn))); break;
-                case ForceClip force: LoadKind.Combine(ref input.Load, ForceTrack.Evaluate(Frame(force))); break;
-                case TorqueClip torque: LoadKind.Combine(ref input.Load, TorqueTrack.Evaluate(Frame(torque))); break;
-                case ImpulseClip push: KickKind.Apply(ImpulseTrack.Fire(Frame(push)), ref input.Forces); break;
-                case AngularImpulseClip spin: KickKind.Apply(AngularImpulseTrack.Fire(Frame(spin)), ref input.Forces); break;
-                case VelocityChangeClip delta: KickKind.Apply(VelocityChangeTrack.Fire(Frame(delta)), ref input.Forces); break;
-                case ColliderClip collider: OptionsKind.Combine(ref input.Options, ColliderTrack.Evaluate(Frame(collider))); break;
-                case ShapeClip shape: OptionsKind.Combine(ref input.Options, ShapeTrack.Evaluate(Frame(shape))); break;
-                case SurfaceClip surface: OptionsKind.Combine(ref input.Options, SurfaceTrack.Evaluate(Frame(surface))); break;
-                case LayersClip layers: OptionsKind.Combine(ref input.Options, LayersTrack.Evaluate(Frame(layers))); break;
-                case CollisionClip collision: OptionsKind.Combine(ref input.Options, CollisionTrack.Evaluate(Frame(collision))); break;
-                case GravityClip gravity: OptionsKind.Combine(ref input.Options, GravityTrack.Evaluate(Frame(gravity))); break;
-                case DampingClip damping: OptionsKind.Combine(ref input.Options, DampingTrack.Evaluate(Frame(damping))); break;
+                case MovementClip move: Write(Frame(move), ref input); break;
+                case JumpClip jump: Write(Frame(jump), ref input); break;
+                case PlatformMoveClip shift: Write(Frame(shift), ref input); break;
+                case PlatformRotateClip turn: Write(Frame(turn), ref input); break;
+                case ForceClip force: Write(Frame(force), ref input); break;
+                case TorqueClip torque: Write(Frame(torque), ref input); break;
+                case ImpulseClip push: Write(Frame(push), ref input); break;
+                case AngularImpulseClip spin: Write(Frame(spin), ref input); break;
+                case VelocityChangeClip delta: Write(Frame(delta), ref input); break;
+                case ColliderClip collider: Write(Frame(collider), ref input); break;
+                case ShapeClip shape: Write(Frame(shape), ref input); break;
+                case SurfaceClip surface: Write(Frame(surface), ref input); break;
+                case LayersClip layers: Write(Frame(layers), ref input); break;
+                case CollisionClip collision: Write(Frame(collision), ref input); break;
+                case GravityClip gravity: Write(Frame(gravity), ref input); break;
+                case DampingClip damping: Write(Frame(damping), ref input); break;
             }
 
             TlFrame<T> Frame<T>(T clip) where T : unmanaged
