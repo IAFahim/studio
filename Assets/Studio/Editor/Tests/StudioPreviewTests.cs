@@ -204,6 +204,42 @@ namespace Studio.Editor.Tests
         }
 
         [Test]
+        public void ExistingShowcaseKeepsItsOwnTimelineAndHealthSourceAfterReload()
+        {
+            var sources = ScriptableObject.CreateInstance<Sv.Unity.Timelines.SvWeave>();
+            var timeline = ScriptableObject.CreateInstance<UnityEngine.Timeline.TimelineAsset>();
+            var path = folder + "/Leader.playable";
+            AssetDatabase.CreateAsset(sources, folder + "/Health.asset");
+            AssetDatabase.CreateAsset(timeline, path);
+            var existing = EditorSceneManager.OpenScene(first, OpenSceneMode.Additive);
+            try
+            {
+                var owner = new GameObject("My custom Leader");
+                SceneManager.MoveGameObjectToScene(owner, existing);
+                var host = owner.AddComponent<Studio.Showcase.StudioShowcase>();
+                Assert.IsNull(host.LeaderPull);
+                Assert.IsNull(StudioShowcaseBuilder.AssignedTimeline(host));
+                host.LeaderPull = sources;
+                StudioShowcaseBuilder.AssignTimeline(host, timeline);
+                Assert.That(EditorSceneManager.SaveScene(existing), Is.True);
+                Assert.That(EditorSceneManager.CloseScene(existing, true), Is.True);
+                string moved = folder + "/Player-selected name.playable";
+                Assert.That(AssetDatabase.MoveAsset(path, moved), Is.Empty);
+                existing = EditorSceneManager.OpenScene(first, OpenSceneMode.Additive);
+                var restored = existing.GetRootGameObjects().Single().GetComponent<Studio.Showcase.StudioShowcase>();
+                Assert.AreSame(sources, restored.LeaderPull);
+                Assert.AreSame(AssetDatabase.LoadAssetAtPath<UnityEngine.Timeline.TimelineAsset>(moved),
+                    StudioShowcaseBuilder.AssignedTimeline(restored));
+                StudioShowcaseBuilder.AssignTimeline(restored, null);
+                Assert.That(restored.LeaderTimeline.IsValid, Is.False);
+            }
+            finally
+            {
+                if (existing.IsValid()) EditorSceneManager.CloseScene(existing, true);
+            }
+        }
+
+        [Test]
         public void ShowcaseRebuildCancelsBeforeSwitchAndReturnsHomeAfterSaving()
         {
             var home = Setup();

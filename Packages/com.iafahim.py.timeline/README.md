@@ -1,5 +1,7 @@
 # Py Timeline JSON
 
+The physics clips and standalone simulation work without Entities. Install Entities to build a physics scene, use Physics Blocks and export a scene in Unity. Add Entities Graphics 6.7.0 or later to switch rendered presets during playback and run the renderer tests. Studio Authoring adds the JSON exporter to its window when Entities is installed.
+
 In Edit Mode, stop Timeline preview and open the **Py Timeline Scene** component menu. Choose **Export Physics Timeline JSON** and an existing empty folder outside Assets. Keep an active child director on a physics actor with Play On Awake enabled. With Studio Authoring installed you can also select the scene root and choose **Py Physics Timeline** in Studio's JSON exporter. The window checks the active scene component and director again when you write. The full bake checks the clips and bindings. Both actions use `PyTimelineJson.Write`. Existing files prevent export.
 
 * `tl.project.json` is Tl's project list with tick rate and channel names. Each listed `<Timeline name>.json` contains the tracks, clip intervals and values, for example `NewtonSeconds` on an impulse. Use unique, file-safe Timeline names. Reserve `py.rig` and `tl.project`.

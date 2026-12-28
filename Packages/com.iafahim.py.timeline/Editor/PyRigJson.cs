@@ -211,12 +211,12 @@ namespace Py.Timeline
         void Transfer(JsonObject root, byte[] bytes, string[]? jointKeys)
         {
             uint? header = source?.ReadUInt32();
-            if (header.HasValue && header != 0x35475950u && header != 0x36475950u)
-                throw new InvalidDataException("Expected PYG5 or PYG6.");
-            int version = Field(root, "version", header == 0x36475950u ? 6 : 5)!.GetValue<int>();
+            if (header.HasValue && header != 0x35475950u && header != 0x36475950u && header != 0x37475950u)
+                throw new InvalidDataException("Expected PYG5, PYG6 or PYG7.");
+            int version = Field(root, "version", header == 0x37475950u ? 7 : header == 0x36475950u ? 6 : 5)!.GetValue<int>();
             source?.ReadBytes(32);
-            if (version != 5 && version != 6) throw new InvalidDataException("Expected PYG5 or PYG6.");
-            target?.Write(version == 6 ? 0x36475950u : 0x35475950u);
+            if (version < 5 || version > 7) throw new InvalidDataException("Expected PYG5, PYG6 or PYG7.");
+            target?.Write(version == 7 ? 0x37475950u : version == 6 ? 0x36475950u : 0x35475950u);
             target?.Write(bytes, bytes.Length - 32, 32);
             if (Integer(root, "tickRate") != BitConverter.ToUInt32(bytes, 24))
                 throw new InvalidDataException("Physics and timeline tick rates must match.");
@@ -260,7 +260,24 @@ namespace Py.Timeline
             if (mode < 3) Pose(row, "authored");
             Pose(row, "initial");
             if (mode == 4) Vehicle(Child(row, "vehicle"));
-            else if (mode == 3) Character(Child(row, "character"));
+            else if (mode == 3)
+            {
+                var character = Child(row, "character");
+                Character(character);
+                if (version >= 7)
+                {
+                    if (source == null && !character.ContainsKey("capsules")) character.Add("capsules", new JsonArray());
+                    if (source == null && character["capsules"] is not JsonArray)
+                        throw new InvalidDataException($"Provide a list of capsules on {key}.");
+                    foreach (var item in ArrayField(character, "capsules"))
+                    {
+                        if (item is not JsonObject slot || (source == null && (slot["radius"] == null || slot["height"] == null)))
+                            throw new InvalidDataException($"Give each capsule on {key} a radius and height.");
+                        Numbers(slot, "radius height");
+                    }
+                }
+                else if (character.ContainsKey("capsules")) throw new InvalidDataException("Character capsules require version 7.");
+            }
             else
             {
                 Shape(Child(row, "collider"));
@@ -286,7 +303,7 @@ namespace Py.Timeline
                 Small(cue, "when");
                 Small(cue, "contacts");
                 Small(cue, "receiver");
-                if (version == 6)
+                if (version >= 6)
                 {
                     Small(cue, "action");
                     Integer(cue, "signalId");

@@ -20,5 +20,9 @@
     "Unity.Burst",
     "Unity.Collections"
   ],
-  "allowUnsafeCode": true
+  "allowUnsafeCode": true,
+  "versionDefines": [
+    { "name": "com.unity.entities", "expression": "1.0.0", "define": "PY_TIMELINE_ENTITIES" }
+  ],
+  "defineConstraints": ["PY_TIMELINE_ENTITIES"]
 }

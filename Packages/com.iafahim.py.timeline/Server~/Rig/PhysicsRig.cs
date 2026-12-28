@@ -240,6 +240,8 @@ public sealed partial class PhysicsRig : IDisposable
                 throw new InvalidDataException($"Collider update failed on {actor.Name} at tick {Tick + 1}.");
             dirty |= changed;
         }
+        if (characters != null && characters.Selected.Length != 0)
+            active |= characters.ApplyCapsules(ref world, options, ref dirty);
         if (dirty) world.UpdateBroadphase();
         var forces = kinds.Column<BodyForces>();
         for (int id = 0; id < data.BodyRows; id++)

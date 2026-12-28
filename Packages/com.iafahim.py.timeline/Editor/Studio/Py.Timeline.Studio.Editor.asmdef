@@ -4,7 +4,8 @@
   "includePlatforms": ["Editor"],
   "autoReferenced": false,
   "versionDefines": [
+    { "name": "com.unity.entities", "expression": "1.0.0", "define": "PY_TIMELINE_ENTITIES" },
     { "name": "com.iafahim.studio.editor", "expression": "0.1.0", "define": "STUDIO_AUTHORING" }
   ],
-  "defineConstraints": ["STUDIO_AUTHORING"]
+  "defineConstraints": ["PY_TIMELINE_ENTITIES", "STUDIO_AUTHORING"]
 }

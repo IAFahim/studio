@@ -2,6 +2,13 @@
   "name": "Studio.Showcase.Tests",
   "rootNamespace": "Studio.Showcase.Tests",
   "references": [
+    "Bond.Unity.SvLego",
+    "Bond.Unity.Sv",
+    "Sv.Engine.Host",
+    "Tl.Unity",
+    "Tl.Pack.Influence",
+    "Sv.Unity.V4.Tl",
+    "Gi.Entities",
     "Gi",
     "SA.Animation",
     "SA.Motion",

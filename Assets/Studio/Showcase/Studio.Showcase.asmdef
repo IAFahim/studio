@@ -2,6 +2,8 @@
   "name": "Studio.Showcase",
   "rootNamespace": "Studio.Showcase",
   "references": [
+    "Sv.Unity.V4.Tl",
+    "Tl.Pack.Influence",
     "Bond.Core",
     "Bond.Unity.Sv",
     "Bond.Unity.SvLego",

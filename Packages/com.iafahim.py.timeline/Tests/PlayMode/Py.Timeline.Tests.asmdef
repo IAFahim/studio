@@ -31,7 +31,9 @@
     "nunit.framework.dll"
   ],
   "autoReferenced": false,
-  "defineConstraints": [
-    "UNITY_INCLUDE_TESTS"
-  ]
+  "versionDefines": [
+    { "name": "com.unity.entities", "expression": "1.0.0", "define": "PY_TIMELINE_ENTITIES" },
+    { "name": "com.unity.entities.graphics", "expression": "6.7.0", "define": "PY_TIMELINE_GRAPHICS" }
+  ],
+  "defineConstraints": ["UNITY_INCLUDE_TESTS", "PY_TIMELINE_ENTITIES"]
 }

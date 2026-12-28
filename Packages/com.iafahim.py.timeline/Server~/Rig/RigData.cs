@@ -90,6 +90,7 @@ internal sealed class RigData
     public readonly RigJoint[] Joints;
     public readonly int PlayerCount;
     public readonly int CharacterCount;
+    public readonly int CapsuleReceiverCount;
     public readonly int[] ProfileOrder;
     public readonly int[] VehicleOrder;
     public int BodyRows => Actors.Length - CharacterCount - VehicleOrder.Length;
@@ -101,7 +102,7 @@ internal sealed class RigData
         using var stream = new MemoryStream(rig, 0, rig.Length - 32, false);
         using var r = new BinaryReader(stream);
         uint version = r.ReadUInt32();
-        if (version is not (0x31475950u or 0x32475950u or 0x33475950u or 0x34475950u or 0x35475950u or 0x36475950u)) throw new InvalidDataException("Unsupported .pyrig version.");
+        if (version is not (0x31475950u or 0x32475950u or 0x33475950u or 0x34475950u or 0x35475950u or 0x36475950u or 0x37475950u)) throw new InvalidDataException("Unsupported .pyrig version.");
         if (!r.ReadBytes(32).AsSpan().SequenceEqual(library.AsSpan(library.Length - 32)))
             throw new InvalidDataException("The .pyrig belongs to a different .tlib.");
         Rate = r.ReadUInt32();
@@ -130,6 +131,22 @@ internal sealed class RigData
                 CharacterCount++;
                 actor.Initial = Pose();
                 actor.Character = Character();
+                if (version >= 0x37475950u)
+                {
+                    int length = Count(8);
+                    if (length > 0)
+                    {
+                        CapsuleReceiverCount++;
+                        var slots = actor.Character.Capsules = new (float Radius, float Height)[length];
+                        for (int i = 0; i < length; i++)
+                        {
+                            float radius = Number(), height = Number();
+                            if (radius <= 0 || height < 2 * radius)
+                                throw new InvalidDataException($"Invalid capsule {i + 1} on {actor.Name}.");
+                            slots[i] = (radius, height);
+                        }
+                    }
+                }
                 if (actor.Character.HasProfile) profiles++;
             }
             else

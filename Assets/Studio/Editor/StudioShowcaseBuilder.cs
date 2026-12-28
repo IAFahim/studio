@@ -1,5 +1,12 @@
 using System;
 using System.IO;
+using System.Linq;
+using Sv.Unity.Editor;
+using Sv.Unity.Timelines;
+using Tl.Unity;
+using Tl.Unity.Editor;
+using UnityEngine.Playables;
+using UnityEngine.Timeline;
 using Bond.Lego;
 using Bond.Unity.SvLego;
 using Gi.Entities.Authoring;
@@ -31,6 +38,11 @@ namespace Studio.Editor
         const string ScreenPath = "Assets/Studio/Showcase/Studio Showcase.uxml";
         const string InfluenceProfilePath = "Assets/BondInfluencePlayground/World/Influence Profile.asset";
         const string GroundMaterialPath = "Assets/BondInfluencePlayground/World/Ground.mat";
+        const string PullTimeline = Folder + "/Leader Pull.playable";
+        const string PullScene = Folder + "/Leader and Crowd.unity";
+        const string PullSources = Folder + "/Leader Health.asset";
+        const string PullJson = Folder + "/leader-pull.json";
+        const string PackFolder = Folder + "/Lego";
         const string SvWorldPath = "Assets/BondSvPlayground/Settings/BondSvLegoWorld.asset";
 
         public static bool IsBuilt => File.Exists(ScenePath);
@@ -127,11 +139,80 @@ namespace Studio.Editor
             panel.Panel = panelRenderer;
             panel.DataSource = view;
 
-            new GameObject("Showcase").AddComponent<StudioShowcase>().SvWorld = svWorld;
+            var showcase = new GameObject("Showcase").AddComponent<StudioShowcase>();
+            showcase.SvWorld = svWorld;
+            BuildPull(showcase);
 
             var subScene = new GameObject("Influence Playground Objects").AddComponent<SubScene>();
-            subScene.SceneAsset = AssetDatabase.LoadAssetAtPath<SceneAsset>(InfluenceObjectsPath);
+            subScene.SceneAsset = AssetDatabase.LoadAssetAtPath<SceneAsset>(PullScene);
             subScene.AutoLoadScene = true;
+        }
+
+        static void BuildPull(StudioShowcase showcase)
+        {
+            var binding = AssetDatabase.LoadAssetAtPath<SvWeave>(PullSources);
+            var timeline = AssetDatabase.LoadAssetAtPath<TimelineAsset>(PullTimeline);
+            if (binding == null && timeline == null && !File.Exists(PullScene))
+            {
+                const string leaderPath = "Assets/BondInfluencePlayground/Leader/Leader Timeline.playable";
+                if (!AssetDatabase.IsValidFolder(PackFolder)) AssetDatabase.CreateFolder(Folder, "Lego");
+                foreach (var file in SvPackAuthoring.FileNames)
+                {
+                    var path = PackFolder + "/" + file;
+                    if (!File.Exists(path)) File.Copy("libs/sv/packs/lego/" + file, path);
+                    AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
+                }
+
+                if (!File.Exists(PullJson)) File.WriteAllText(PullJson, "{}");
+                AssetDatabase.ImportAsset(PullJson, ImportAssetOptions.ForceSynchronousImport);
+                binding = ScriptableObject.CreateInstance<SvWeave>();
+                binding.Values = AssetDatabase.LoadAssetAtPath<TextAsset>(PackFolder + "/values.sv.json");
+                binding.Timelines = AssetDatabase.LoadAssetAtPath<TextAsset>(PullJson);
+                if (!AssetDatabase.CopyAsset(leaderPath, PullTimeline))
+                    throw new IOException("Could not copy " + leaderPath);
+                timeline = AssetDatabase.LoadAssetAtPath<TimelineAsset>(PullTimeline);
+                var pull = timeline.GetOutputTracks().SelectMany(track => track.GetClips())
+                    .Select(clip => clip.asset).OfType<TlClip>().Single(clip => clip.Data.ClipType == typeof(global::Tl.Pack.Influence.AuraClip));
+                AssetDatabase.CreateAsset(binding, PullSources);
+                SvWeaveChain.Chain(new TlClipEditor.TlChainRequest
+                {
+                    Clip = pull, ParamPath = "Data.Gain_Param", Type = global::Tl.ParamType.Int
+                }, binding, "showcase_pull", "*", @"{""terms"":[[""self.Health"",""0.16""]]}");
+                AssetDatabase.SaveAssets();
+
+                if (!AssetDatabase.CopyAsset(InfluenceObjectsPath, PullScene))
+                    throw new IOException("Could not copy " + InfluenceObjectsPath);
+                var objects = EditorSceneManager.OpenScene(PullScene, OpenSceneMode.Additive);
+                try
+                {
+                    var leader = objects.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<PlayableDirector>())
+                        .Single(director => director.playableAsset == AssetDatabase.LoadAssetAtPath<TimelineAsset>(leaderPath));
+                    leader.playableAsset = timeline;
+                    PrefabUtility.RecordPrefabInstancePropertyModifications(leader);
+                    if (!EditorSceneManager.SaveScene(objects))
+                        throw new IOException("Could not save " + PullScene);
+                }
+                finally
+                {
+                    EditorSceneManager.CloseScene(objects, true);
+                }
+            }
+            if (binding == null || timeline == null || !File.Exists(PullScene))
+                throw new InvalidOperationException("Restore Leader Health, Leader Pull and Leader and Crowd in Assets/Showcase before rebuilding.");
+            showcase.LeaderPull = binding;
+            AssignTimeline(showcase, timeline);
+        }
+
+        internal static void AssignTimeline(StudioShowcase showcase, TimelineAsset timeline)
+        {
+            showcase.LeaderTimeline = TlClipData.TimelineOf(timeline);
+        }
+
+        internal static TimelineAsset AssignedTimeline(StudioShowcase showcase)
+        {
+            if (!showcase.LeaderTimeline.IsValid) return null;
+            string guid = global::Tl.TlAssetIds.ToHash128(showcase.LeaderTimeline.Asset).ToString();
+            return AssetDatabase.LoadAssetAtPath<TimelineAsset>(AssetDatabase.GUIDToAssetPath(guid));
         }
 
         static void RegisterNewSceneObjects(Scene scene)
@@ -258,6 +339,13 @@ namespace Studio.Editor
                 new GUIContent("Stat simulation steps per second", "Controls the health and power demo update rate."));
             DrawPackRule(serializedObject.FindProperty(nameof(StudioShowcase.PackRuleName)));
             serializedObject.ApplyModifiedProperties();
+            if (serializedObject.isEditingMultipleObjects || !(target is StudioShowcase showcase)) return;
+            var selected = StudioShowcaseBuilder.AssignedTimeline(showcase);
+            var picked = (TimelineAsset)EditorGUILayout.ObjectField("Leader Timeline", selected, typeof(TimelineAsset), false);
+            if (picked == selected) return;
+            Undo.RecordObject(showcase, "Assign Leader Timeline");
+            StudioShowcaseBuilder.AssignTimeline(showcase, picked);
+            PrefabUtility.RecordPrefabInstancePropertyModifications(showcase);
         }
 
         static void DrawPackRule(SerializedProperty ruleName)
