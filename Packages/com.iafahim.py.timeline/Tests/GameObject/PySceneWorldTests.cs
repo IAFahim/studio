@@ -242,6 +242,57 @@ namespace Py.Timeline.Tests
             }
         }
 
+        [Test]
+        public void MutingOrLosingAnActorEndsTheReadBeforeAReusedBindingCanMove()
+        {
+            var first = Body(PhysicsRole.Character, Vector3.zero, new Vector3(1, 2, 1));
+            var other = Body(PhysicsRole.Character, Vector3.forward * 2, new Vector3(1, 2, 1));
+            Body(PhysicsRole.Static, Vector3.down * 0.5f, new Vector3(20, 1, 10));
+            var director = root.AddComponent<PlayableDirector>();
+            director.playOnAwake = false;
+            var timeline = ScriptableObject.CreateInstance<TimelineAsset>();
+            try
+            {
+                director.playableAsset = timeline;
+                var track = Author(director, first, new Py_Timeline_MovementClip_TlData { Right = 1 }, 0, 1);
+                var muted = Author(director, other, new Py_Timeline_MovementClip_TlData { Right = 1 }, 0, 1);
+                muted.muted = true;
+                using (var run = new CharacterTimeline(host, director, 60))
+                {
+                    Assert.IsTrue(run.Seek(24));
+                    Assert.Greater(first.transform.position.x, 1);
+                    Assert.AreEqual(0, other.transform.position.x);
+                    track.muted = true;
+                    Assert.IsFalse(run.Seek(25));
+                    Assert.AreEqual(Vector3.zero, first.transform.position);
+                }
+                track.muted = false;
+                var old = new CharacterTimeline(host, director, 60);
+                Assert.IsTrue(old.Seek(12));
+                director.ClearGenericBinding(track);
+                Assert.IsFalse(old.Seek(13));
+                Assert.IsFalse(host.Running);
+                Assert.AreEqual(Vector3.zero, first.transform.position);
+                director.SetGenericBinding(track, other.gameObject);
+                using (var replacement = new CharacterTimeline(host, director, 60))
+                {
+                    Assert.IsFalse(old.Seek(14));
+                    old.Dispose();
+                    Assert.IsTrue(replacement.Seek(24));
+                    Assert.AreEqual(0, first.transform.position.x);
+                    Assert.Greater(other.transform.position.x, 1);
+                    Object.DestroyImmediate(other.gameObject);
+                    Assert.IsFalse(replacement.Seek(25));
+                }
+                Assert.IsFalse(host.Running);
+            }
+            finally
+            {
+                director.playableAsset = null;
+                Object.DestroyImmediate(timeline);
+            }
+        }
+
         static bool Drive(PySceneWorld.ManualSession session, PySceneBody first, PySceneBody second, int tick)
         {
             var walk = new TlFrame<MovementClip>(new Frame<TlNoSettings<MovementClip>, MovementClip>(

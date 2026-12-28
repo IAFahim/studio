@@ -52,10 +52,10 @@ namespace Py.Timeline
             foreach (var output in asset.GetOutputTracks())
             {
                 if (output.mutedInHierarchy || output == asset.markerTrack) continue;
-                if (!(output is TlTrack track) || track.Pick != null || track.GetMarkerCount() != 0)
+                if (!(output is TlTrack track) || track.GetMarkerCount() != 0)
                     throw new ArgumentException($"Py: use ordinary Movement and Jump tracks with GameObject targets on {output.name}.");
                 if (!track.hasClips) continue;
-                var target = source.GetGenericBinding(track) as GameObject;
+                var target = TlTrack.TargetOf(source, track);
                 if (target == null)
                     throw new ArgumentException($"Py: select an explicit Character target on {track.name}.");
                 if (!target.TryGetComponent<PySceneBody>(out var body) ||
@@ -115,8 +115,8 @@ namespace Py.Timeline
             if ((uint)tick >= (uint)Duration) throw new ArgumentOutOfRangeException(nameof(tick));
             if (source == null || source.playableAsset != asset || asset == null) return Release();
             foreach (var lane in lanes)
-                if (lane.Track == null || lane.Body == null || lane.Track.Pick != null ||
-                    source.GetGenericBinding(lane.Track) != lane.Body.gameObject)
+                if (lane.Track == null || lane.Body == null || lane.Track.mutedInHierarchy ||
+                    TlTrack.TargetOf(source, lane.Track) != lane.Body.gameObject)
                     return Release();
             if (tick < Tick)
             {
