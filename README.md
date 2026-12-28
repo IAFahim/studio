@@ -676,7 +676,7 @@ Your script owns the clock. Choose the number of ticks per second when you call 
 
 A world accepts one owner at a time. Keep this example on its own clock. Timeline director playback on ordinary GameObjects still needs a binding for the physics tracks. The SubScene workflow below uses Entities.
 
-### Replay authored character tracks from a script
+### Replay authored physics tracks from a script
 
 To use the same sample with a Timeline asset, remove **WalkPair** and add a **Playable Director**. Clear **Play On Awake**. Create an asset in the Timeline window and add **Physics/Movement** and **Physics/Jump** from the **+** menu. Drag **Runner** onto both track headers. Give Movement a **Right** value of 1 and a duration of one second. Start Jump at tick 12. Add another Movement track with **Partner** as the target and **Right** set to −0.1 for three seconds.
 
@@ -693,7 +693,21 @@ using (var run = new Py.Timeline.CharacterTimeline(world, director, 60))
 
 Here `world` is the **Scene World** and `director` is the **Playable Director** holding the track bindings. Keep the session open while displaying the poses. Tick zero includes the first step. Seeking to the same tick holds the pose. Moving backwards restores the starting state and replays every input, including jumps and empty ticks. Each seek leaves the director's time and play state alone. Disposing restores the starting poses.
 
-The session reads the asset once. Reopen it after editing clips or targets. Keep one track per input per character, with literal values and separate clip windows. Each target must be a GameObject with an enabled character body in this world. The reader reports unsupported tracks, duplicate inputs and missing targets before taking ownership. If you change a binding while it runs, the next seek releases the world and returns false. This script-driven reader only handles Movement and Jump. To drive tracks through the **Tl Director** Play button or the Timeline window, the GameObject physics binding is still pending.
+Bind each track to a GameObject with an enabled **Scene Body** under the same **Scene World**. The existing `CharacterTimeline` reader accepts these **Physics** clips:
+
+| Scene Body role | Clips |
+|---|---|
+| Character | Movement and Jump |
+| Dynamic | Force, Torque, Impulse, Angular impulse, Velocity change, Collision, Gravity and Damping |
+| Kinematic | Move and Rotate |
+
+Impulse, Angular impulse, Velocity change and Jump fire once at the first tick of a clip. Force and Torque act throughout their clips. Collision, Gravity and Damping return to the body's starting settings after their clips. Move and Rotate act relative to the starting pose. Use **Hold** on either channel to leave it at the final value.
+
+For example, bind a Force track and an Impulse track to one Dynamic box. Give the force a duration of one second and start the impulse halfway through. The reader submits both inputs on that tick and takes one physics step for the whole world. A Kinematic platform can move and rotate at the same time on two tracks.
+
+Keep one track per input per body, with literal values and separate windows. Static bodies can provide floors and walls. Clips that need presets, joints, a vehicle or a platformer controller need a different host. The reader rejects unsupported clips, wrong roles, duplicate inputs and missing targets before it takes ownership. The next seek releases the world and returns false if you change a binding, mute its track or change the body's role. Reopen the session after editing the asset or targets.
+
+The caller supplies the clock. The **Tl Director** Play button and Timeline preview do not step this reader.
 
 ### Build a physics scene
 
