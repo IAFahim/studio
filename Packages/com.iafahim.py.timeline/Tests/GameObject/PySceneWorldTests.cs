@@ -136,6 +136,124 @@ namespace Py.Timeline.Tests
         }
 
         [Test]
+        public void VehicleControlsRejectOrdinaryBoxesAndInvalidWheelSettings()
+        {
+            var chassis = Body(PhysicsRole.Dynamic, Vector3.up, Vector3.one);
+            var receiver = chassis.gameObject.AddComponent<PyAccelerationBinding>();
+            Assert.Throws<InvalidOperationException>(() => _ = receiver.TickEnd);
+            var setup = chassis.gameObject.AddComponent<PySceneVehicle>();
+            setup.ApplyCarPreset();
+            Assert.AreSame(host, receiver.TickEnd);
+            setup.Settings.Wheels[0].Radius = 0;
+            Assert.Throws<InvalidOperationException>(() => _ = receiver.TickEnd);
+            Assert.Throws<ArgumentException>(() => host.StartManual(60));
+            Assert.IsFalse(host.Running);
+            setup.ApplyCarPreset();
+            chassis.Role = PhysicsRole.Kinematic;
+            Assert.Throws<InvalidOperationException>(() => _ = receiver.TickEnd);
+            chassis.Role = PhysicsRole.Dynamic;
+            setup.enabled = false;
+            Assert.Throws<InvalidOperationException>(() => _ = receiver.TickEnd);
+        }
+
+        [Test]
+        public void VehicleDirectorTargetsTwoCarsAndReplaysAfterInputGapsBackwardSeeksAndDisable()
+        {
+            Body(PhysicsRole.Static, Vector3.down * 0.5f, new Vector3(100, 1, 120));
+            var left = Car(-6);
+            var right = Car(6);
+            var leftBody = left.GetComponent<PySceneBody>();
+            var rightBody = right.GetComponent<PySceneBody>();
+            var player = root.AddComponent<PlayableDirector>();
+            player.playOnAwake = false;
+            var timeline = ScriptableObject.CreateInstance<TimelineAsset>();
+            try
+            {
+                timeline.durationMode = TimelineAsset.DurationMode.FixedLength;
+                timeline.fixedDuration = 3;
+                player.playableAsset = timeline;
+                Author(player, left, new Py_Timeline_AccelerationClip_TlData { Throttle = 1 }, 6 / 60d, 80 / 60d);
+                Author(player, left, new Py_Timeline_SteeringClip_TlData { Turn = 0.35f }, 45 / 60d, 23 / 60d);
+                Author(player, left, new Py_Timeline_BrakeClip_TlData { Pressure = 0.7f }, 110 / 60d, 16 / 60d);
+                Author(player, left, new Py_Timeline_HandbrakeClip_TlData { Pressure = 1 }, 132 / 60d, 14 / 60d);
+                Author(player, right, new Py_Timeline_AccelerationClip_TlData { Throttle = 0.8f }, 94 / 60d, 47 / 60d);
+                Author(player, right, new Py_Timeline_SteeringClip_TlData { Turn = -0.2f }, 118 / 60d, 19 / 60d);
+                var expected = new ulong[180];
+                using (var reader = new CharacterTimeline(host, player, 60))
+                {
+                    for (int tick = 0; tick < expected.Length; tick++)
+                    {
+                        Assert.IsTrue(reader.Seek(tick));
+                        expected[tick] = host.Digest;
+                        if (tick == 60)
+                        {
+                            Assert.Greater(left.transform.position.z, 0.1f);
+                            Assert.Greater(left.Steering, 0.05f);
+                            Assert.Greater(left.ForwardSpeed, 0.1f);
+                            Assert.Greater(left.Gear, 0);
+                            Assert.Less(Mathf.Abs(right.transform.position.z), 0.01f);
+                            Assert.Zero(right.Steering);
+                        }
+                        if (tick == 103) Assert.Zero(host.Playback.TelemetryAt(leftBody.Index).ThrottlePosition);
+                        if (tick == 116) Assert.Greater(host.Playback.TelemetryAt(leftBody.Index).BrakePosition, 0);
+                        if (tick == 129) Assert.Less(right.Steering, -0.05f);
+                        if (tick == 138)
+                        {
+                            Assert.Greater(host.Playback.ContactsAt(leftBody.Index)[2].BrakeTorque, 0);
+                            Assert.Greater(right.transform.position.z, 0.1f);
+                        }
+                        if (tick == 172) Assert.Zero(host.Playback.TelemetryAt(rightBody.Index).ThrottlePosition);
+                    }
+                    Assert.IsTrue(reader.Seek(0));
+                    long start = GC.GetAllocatedBytesForCurrentThread();
+                    bool valid = true;
+                    for (int tick = 1; tick < expected.Length; tick++)
+                        valid &= reader.Seek(tick) && expected[tick] == host.Digest;
+                    long bytes = GC.GetAllocatedBytesForCurrentThread() - start;
+                    Assert.IsTrue(valid);
+                    Assert.AreEqual(0, bytes);
+                }
+                var clock = root.AddComponent<TlDirector>();
+                foreach (int tick in new[] { 0, 8, 60, 89, 115, 125, 137, 166, 113, 42, 0, 134, 134, 167 })
+                {
+                    clock.Seek(tick / 60d);
+                    Assert.IsNull(clock.BindingError);
+                    Assert.AreEqual(expected[clock.Tick], host.Digest, "Vehicle tick " + tick);
+                }
+                left.enabled = false;
+                Assert.IsFalse(host.Running);
+                Assert.AreEqual(0, left.Gear);
+                Assert.AreEqual(0, right.ForwardSpeed);
+                clock.Stop();
+                Assert.Throws<ArgumentException>(() => new CharacterTimeline(host, player, 60));
+                left.enabled = true;
+                using var bound = new CharacterTimeline(host, player, 60);
+                Assert.IsTrue(bound.Seek(60));
+                Assert.AreEqual(expected[60], host.Digest);
+                Object.DestroyImmediate(right);
+                Assert.IsFalse(bound.Active);
+                Assert.IsFalse(host.Running);
+            }
+            finally
+            {
+                player.playableAsset = null;
+                Object.DestroyImmediate(timeline);
+            }
+
+            PySceneVehicle Car(float x)
+            {
+                var body = Body(PhysicsRole.Dynamic, new Vector3(x, 0.8f, 0), Vector3.one);
+                var car = body.gameObject.AddComponent<PySceneVehicle>();
+                car.ApplyCarPreset();
+                body.gameObject.AddComponent<PyAccelerationBinding>();
+                body.gameObject.AddComponent<PyBrakeBinding>();
+                body.gameObject.AddComponent<PySteeringBinding>();
+                body.gameObject.AddComponent<PyHandbrakeBinding>();
+                return car;
+            }
+        }
+
+        [Test]
         public void PlatformerRequiresAnOptedInCharacterAndInteractRequiresAnAnchor()
         {
             var target = Body(PhysicsRole.Character, Vector3.zero, new Vector3(1, 2, 1));

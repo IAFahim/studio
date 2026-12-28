@@ -97,6 +97,57 @@ namespace Py.Timeline.Tests
         }
 
         [Test]
+        public void VehicleInspectorAndRecordingReplayFourVehicleControlsOnTheBoundChassis()
+        {
+            box.transform.position = Vector3.up * 0.8f;
+            box.Presets = Array.Empty<PhysicsPreset>();
+            var vehicle = box.gameObject.AddComponent<PySceneVehicle>();
+            vehicle.ApplyCarPreset();
+            vehicle.Settings.EngineMaxTorque *= 1.25f;
+            vehicle.Settings.Wheels[2].SpringStiffness *= 0.96f;
+            Author(new Py_Timeline_AccelerationClip_TlData { Throttle = 1 }, 1 / 37d, 37 / 37d);
+            Author(new Py_Timeline_SteeringClip_TlData { Turn = 0.23f }, 14 / 37d, 13 / 37d);
+            Author(new Py_Timeline_HandbrakeClip_TlData { Pressure = 1 }, 41 / 37d, 5 / 37d);
+            Author(new Py_Timeline_BrakeClip_TlData { Pressure = 0.7f }, 49 / 37d, 12 / 37d);
+            director.gameObject.AddComponent<TlDirector>();
+            foreach (var output in timeline.GetOutputTracks())
+            {
+                if (!(output is TlTrack track)) continue;
+                Assert.IsNotNull(TlTargetTrackEditor.Problem(director, track, out var missing));
+                Assert.IsNotNull(missing);
+                Undo.AddComponent(TlTrack.TargetOf(director, track), missing);
+                Assert.IsNull(TlTargetTrackEditor.Problem(director, track, out _));
+            }
+            var json = Export();
+            using var document = JsonDocument.Parse(json);
+            Assert.AreEqual(4, document.RootElement.GetProperty("version").GetInt32());
+            var recording = PhysicsRecording.Read(json);
+            var expected = new ulong[recording.Duration];
+            using (var reader = new CharacterTimeline(scene, director, recording.Rate))
+            {
+                for (int tick = 0; tick < expected.Length; tick++)
+                {
+                    Assert.IsTrue(reader.Seek(tick));
+                    expected[tick] = scene.Digest;
+                    if (tick == 25)
+                    {
+                        Assert.Greater(vehicle.Steering, 0.05f);
+                        Assert.Greater(vehicle.ForwardSpeed, 0.1f);
+                        Assert.AreNotEqual(0, scene.Playback.ContactsAt(box.Index)[0].Grounded);
+                    }
+                    if (tick == 35) Assert.Greater(box.transform.position.z, 0.1f);
+                }
+            }
+            recording.Replay((tick, world) => Assert.AreEqual(expected[tick], world.Digest, "Vehicle tick " + tick));
+            vehicle.enabled = false;
+            Assert.Throws<ArgumentException>(() => new CharacterTimeline(scene, director, 37));
+            vehicle.enabled = true;
+            vehicle.Settings.ForwardGears = Array.Empty<float>();
+            Assert.Throws<ArgumentException>(() => new CharacterTimeline(scene, director, 37));
+            SaveEvidence(json, expected, "vehicle");
+        }
+
+        [Test]
         public void PlatformerInspectorAndRecordingReplayAllSevenClipsOnOneBoundCharacter()
         {
             box.transform.position = Vector3.zero;
