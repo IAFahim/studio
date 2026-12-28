@@ -45,6 +45,13 @@ TL_VISIBLE_PLAYBACK = "8f65acb4082bc086df47fc341328442293218ae5"
 TL_VISIBLE = "535ebcdb4db1dd6122f995f249c7851b8ffe3ef0"
 UI_CURRENT = "46c72a43558309ccb96a0a2e415e3ef846d85f2e"
 BOND_CURRENT = "71da4a81693a3576330e322c471b46494de009bc"
+BOND_BEFORE_INFLUENCE = {
+    BOND_CURRENT,
+    "2e80fcf16472bd1a15de9d5b6709c25638b7c014",
+    "2bc468e783f63d624932d7b5f5e18f724ec52d95",
+    "4f975903ffcc6515d9503681b9cedb799e8a1279",
+    "8a86848ba10b1658c7253d8a6d92252ac8d682ae",
+}
 PY_CURRENT = "97c15d9f00ec8cd96f3e0c54b0a10f3b50af4634"
 SA_BEFORE_BRIDGE = SA_WITHOUT_ANIMATOR | {SA_FIRST_ANIMATOR, SA_CURRENT}
 SA_BEFORE_FOOT_IK = SA_BEFORE_BRIDGE | {SA_TL_BINDINGS, "3071d90ad46192193c96a6271b61a2d7b473acf5"}
@@ -317,6 +324,8 @@ def has_foot_ik(urls):
 
 
 def menu_entries(urls, visible=False):
+    if TL not in urls:
+        return []
     installed = []
     for row in read(PROBES / "menus.json"):
         operation = row[0]
@@ -326,7 +335,11 @@ def menu_entries(urls, visible=False):
             continue
         if operation == "SA.Tl.TimelineFootIKClip" and not has_foot_ik(urls):
             continue
-        if operation.startswith("Tl.Pack."):
+        if operation.startswith("Tl.Pack.Influence."):
+            if BOND not in urls or urls[BOND].rpartition("#")[2] in BOND_BEFORE_INFLUENCE:
+                continue
+            package = BOND
+        elif operation.startswith("Tl.Pack."):
             package = "com.tl.pack." + PACKS[operation.split(".")[2]]
         elif operation.startswith("Tl.Ui."):
             package = UI

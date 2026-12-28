@@ -16,6 +16,10 @@ import upm
 
 SA_BEFORE_FOOT = "3071d90ad46192193c96a6271b61a2d7b473acf5"
 SA_WITH_FOOT = "1a3d8bcdeae920ea0afc1bf3bff73ffc18dcfd5a"
+INFLUENCE = [
+    ["Tl.Pack.Influence.AuraClip", "Influence/Aura", "Gain"],
+    ["Tl.Pack.Influence.MarkClip", "Influence/Mark", "Ticks"],
+]
 FOOT = ["SA.Tl.TimelineFootIKClip", "SA/Foot IK Weight", "Weight"]
 
 
@@ -132,7 +136,7 @@ class ConsumerTests(unittest.TestCase):
             count = 1 if sa == SA_WITH_FOOT else 0
             self.assertEqual(count, rows.count(FOOT), sa)
             self.assertEqual(count, expected["names"].count(FOOT[0]), sa)
-            self.assertEqual(66 + count, len(rows), sa)
+            self.assertEqual(68 + count, len(rows), sa)
         project, data, suites = self.project("sa-tl", tl=upm.TL_VISIBLE, sa=SA_WITH_FOOT)
         self.assertNotIn("com.sa.unity.reactions", data["dependencies"])
         self.assertEqual(8, sum(row[0].startswith("SA.") for row in upm.read(project / "menus.json")))
@@ -148,6 +152,22 @@ class ConsumerTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "same SA revision"):
             upm.menu_entries(urls)
 
+    def test_bond_influence_requires_both_packages_and_matches_legacy_pins(self):
+        for case in ("bond-tl", "together"):
+            project, data, suites = self.project(case)
+            rows = upm.read(project / "menus.json")
+            expected = next(item for _, assemblies, _, item in suites if assemblies == ["Menus"])
+            self.assertEqual(INFLUENCE, [row for row in rows if row[0].startswith("Tl.Pack.Influence.")])
+            for name, _, _ in INFLUENCE:
+                self.assertEqual(1, expected["names"].count(name))
+            packages = data["dependencies"]
+            for pin in ("71da4a81693a3576330e322c471b46494de009bc", "8a86848ba10b1658c7253d8a6d92252ac8d682ae"):
+                previous = dict(packages)
+                previous.update(upm.addresses([upm.BOND], dict(self.pins, bond=pin)))
+                self.assertEqual([row for row in rows if row not in INFLUENCE], upm.menu_entries(previous))
+        self.assertFalse(upm.menu_entries(upm.addresses([upm.BOND], self.pins)))
+        self.assertFalse(any(row in INFLUENCE for row in upm.menu_entries(upm.addresses([upm.TL], self.pins))))
+
     def test_missing_current_menu_fails_each_timeline_project(self):
         self.pins.update(tl="a" * 40, sa="b" * 40)
         path = self.root / "missing.xml"
@@ -157,7 +177,10 @@ class ConsumerTests(unittest.TestCase):
             with self.subTest(case=case):
                 _, _, suites = self.project(case)
                 expected = next(item for _, assemblies, _, item in suites if assemblies[0] in {"Menus", "PureMenus"})
-                for missing in ([upm.VISIBLE, FOOT[0]] if case == "together" else [upm.VISIBLE]):
+                required = [upm.VISIBLE, FOOT[0]] if case == "together" else [upm.VISIBLE]
+                if case in {"bond-tl", "together"}:
+                    required.extend(row[0] for row in INFLUENCE)
+                for missing in required:
                     rows = "".join(f'<test-case name={quoteattr(name)} fullname={quoteattr(name)} result="Passed"/>'
                                    for name in expected["names"] if name != missing)
                     path.write_text(f'<test-run result="Passed">{rows}</test-run>', encoding="utf-8")
@@ -277,7 +300,7 @@ class ConsumerTests(unittest.TestCase):
         urls = upm.addresses(upm.case_packages("together", revisions, animator_bridge=True), revisions)
         self.assertIn(upm.SA_TL_ANIMATOR, urls)
         self.assertTrue(urls[upm.UI].endswith("#" + overrides[upm.UI_REPO]))
-        self.assertEqual(67, len(upm.menu_entries(urls, visible=True)))
+        self.assertEqual(69, len(upm.menu_entries(urls, visible=True)))
         self.assertEqual(128, len(upm.kinds_expected(urls, visible=True)["fullnames"]))
         negative = upm.consumer_pins(self.pins, overrides, True)
         negative_urls = upm.addresses(upm.case_packages("sa-tl", negative), negative)
@@ -353,8 +376,8 @@ class ConsumerTests(unittest.TestCase):
                 self.assertIn("assembly.GetTypes()", source)
 
     def test_menu_inventory_and_negative_control(self):
-        for case, count in [("sa-tl", 8), ("inp-tl", 1), ("bond-tl", 1), ("py-tl", 32),
-                            ("tl", 22), ("together", 64)]:
+        for case, count in [("sa-tl", 8), ("inp-tl", 1), ("bond-tl", 3), ("py-tl", 32),
+                            ("tl", 22), ("together", 66)]:
             for revision, clips in [(upm.TL_BEFORE_LIFT, []), (upm.TL_WITH_LIFT, [upm.LIFT]),
                                     ("5" * 40, [upm.VISIBLE, upm.LIFT])]:
                 project, _, suites = self.project(case, tl=revision, sa=SA_BEFORE_FOOT)

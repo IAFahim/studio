@@ -12,6 +12,8 @@
   ["Inp.Timeline.InputWindowClip","Input/Window","Window"],
   ["Tl.Unity.Visible","Object/Visible","TargetOnly"],
   ["Tl.Unity.Lift","GameObject/Lift","Height"],
+  ["Tl.Pack.Influence.AuraClip","Influence/Aura","Gain"],
+  ["Tl.Pack.Influence.MarkClip","Influence/Mark","Ticks"],
   ["Tl.Pack.Inventory.CraftClip","Inventory/Craft","InputCount"],
   ["Tl.Pack.Inventory.GiveClip","Inventory/Give","Count"],
   ["Tl.Pack.Motion.MoveClip","Motion/Move","Priority"],
