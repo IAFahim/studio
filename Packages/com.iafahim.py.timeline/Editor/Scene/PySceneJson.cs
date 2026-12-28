@@ -73,7 +73,7 @@ namespace Py.Timeline
             var file = new FileData
             {
                 Version = links.Length == 0 ? 1 : 2,
-                Joints = new Link[links.Length],
+                Joints = links.Length == 0 ? null : new Link[links.Length],
                 Rate = rate,
                 Duration = duration,
                 Actors = new Actor[roster.Length],

@@ -886,7 +886,7 @@ Clips include the first tick and exclude the end tick. The file stores 16 sample
 
 Choose trusted local exports. The [reader](Packages/com.iafahim.py.timeline/Editor/Scene/PhysicsRecording.cs) uses the same clip evaluator and `PhysicsPlayback` as the Unity session. Call `PhysicsRecording.Read(json).Replay((tick, world) => ...)` to inspect each step. Copy any pose you need before the callback returns.
 
-For a comparison with the Unity run, give the Edit Mode test `PySceneJsonTests.BoundSlotsLayersAndPulsesReplayEveryPoseIncludingTheEmptyTail` the argument `-pySceneProof` followed by an empty folder. Run the command above with that folder’s JSON file and append the path to its `py.scene.digests` file. The check reports the first different tick. The digests are optional test data.
+For a comparison with the Unity run, give the Edit Mode test `PySceneJsonTests.BoundSlotsLayersAndPulsesReplayEveryPoseIncludingTheEmptyTail` the argument `-pySceneProof` followed by an empty folder. Run the command above with that folder’s JSON file and append the path to its `py.scene.digests` file. The check reports the first different tick. The digests are optional test data. Give `PySceneJsonTests.JointPathsAndPivotsReplayTheAuthoredMotor` the same argument to write `joint/py.scene.json` and `joint/py.scene.digests` under that folder. Pass both joint paths to the same replay command. Each run needs fresh output files.
 
 </details>
 

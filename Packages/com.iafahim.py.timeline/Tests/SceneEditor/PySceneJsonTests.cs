@@ -164,18 +164,67 @@ namespace Py.Timeline.Tests
             }
         }
 
-        [Test]
-        public void JointPathsAndPivotsReplayTheAuthoredMotor()
+        TlTrack Motor(out PySceneJoint joint)
         {
             var pivot = new GameObject("Pin");
             pivot.transform.SetParent(root.transform, false);
             pivot.transform.position = box.transform.position + Vector3.up * 2;
-            var joint = pivot.AddComponent<PySceneJoint>();
+            joint = pivot.AddComponent<PySceneJoint>();
             joint.BodyA = root.transform.Find("Floor").GetComponent<PySceneBody>();
             joint.BodyB = box;
             var track = Author(new Py_Timeline_JointMotorClip_TlData { Speed = 100, MaxEffort = 120 });
             director.SetGenericBinding(track, pivot);
-            var recording = PhysicsRecording.Read(Export());
+            return track;
+        }
+
+        static void SaveEvidence(string json, ulong[] digests, string child = null)
+        {
+            var arguments = Environment.GetCommandLineArgs();
+            int option = Array.IndexOf(arguments, "-pySceneProof");
+            if (option < 0) return;
+            string destination = arguments[option + 1];
+            if (child != null) destination = Path.Combine(destination, child);
+            Directory.CreateDirectory(destination);
+            using (var output = new StreamWriter(new FileStream(Path.Combine(destination, PySceneJson.FileName),
+                FileMode.CreateNew, FileAccess.Write)))
+                output.Write(json);
+            using var proof = new StreamWriter(new FileStream(Path.Combine(destination, "py.scene.digests"),
+                FileMode.CreateNew, FileAccess.Write));
+            foreach (var digest in digests) proof.WriteLine(digest.ToString("x16", System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        [Test]
+        public void JointInspectorOffersMotorOnTheBoundPivotAndUndoPreservesTheConnection()
+        {
+            var track = Motor(out var joint);
+            var pivot = joint.gameObject;
+            director.gameObject.AddComponent<TlDirector>();
+            Assert.IsNotNull(TlTargetTrackEditor.Problem(director, track, out var missing));
+            Assert.AreEqual(typeof(PyJointMotorBinding), missing);
+            Undo.IncrementCurrentGroup();
+            Undo.AddComponent(TlTrack.TargetOf(director, track), missing);
+            Assert.IsNull(TlTargetTrackEditor.Problem(director, track, out _));
+            Assert.AreSame(scene, pivot.GetComponent<PyJointMotorBinding>().TickEnd);
+            Assert.IsNull(box.GetComponent<PyJointMotorBinding>());
+            Undo.PerformUndo();
+            Assert.IsNull(pivot.GetComponent<PyJointMotorBinding>());
+            Assert.AreSame(joint, pivot.GetComponent<PySceneJoint>());
+            Assert.AreSame(box, joint.BodyB);
+            Assert.IsNotNull(TlTargetTrackEditor.Problem(director, track, out missing));
+            Assert.AreEqual(typeof(PyJointMotorBinding), missing);
+            Undo.PerformRedo();
+            Assert.IsNull(TlTargetTrackEditor.Problem(director, track, out _));
+        }
+
+        [Test]
+        public void JointPathsAndPivotsReplayTheAuthoredMotor()
+        {
+            Motor(out _);
+            var json = Export();
+            using var document = JsonDocument.Parse(json);
+            Assert.AreEqual(2, document.RootElement.GetProperty("version").GetInt32());
+            Assert.AreEqual("Pin", document.RootElement.GetProperty("joints")[0].GetProperty("key").GetString());
+            var recording = PhysicsRecording.Read(json);
             var expected = new ulong[recording.Duration];
             using (var session = new CharacterTimeline(scene, director, recording.Rate))
             {
@@ -187,6 +236,7 @@ namespace Py.Timeline.Tests
                 }
             }
             recording.Replay((tick, world) => Assert.AreEqual(expected[tick], world.Digest, "Joint tick " + tick));
+            SaveEvidence(json, expected, "joint");
         }
 
         [Test]
@@ -294,9 +344,8 @@ namespace Py.Timeline.Tests
             Assert.AreEqual(-4, row.GetProperty("layers").GetProperty("groupIndex").GetInt32());
             Assert.AreEqual(0.15625f, row.GetProperty("surface").GetProperty("friction").GetSingle());
             var recording = PhysicsRecording.Read(json);
-            var arguments = Environment.GetCommandLineArgs();
-            int requested = Array.IndexOf(arguments, "-pySceneProof");
-            if (requested >= 0) PySceneJson.Write(scene, director, recording.Rate, arguments[requested + 1]);
+            Assert.AreEqual(1, document.RootElement.GetProperty("version").GetInt32());
+            Assert.IsFalse(document.RootElement.TryGetProperty("joints", out _));
             Assert.AreEqual(37, recording.Rate);
             Assert.AreEqual(74, recording.Duration);
             CollectionAssert.AreEqual(new[] { "Box", "Partner", "Floor" }, recording.Keys);
@@ -319,12 +368,7 @@ namespace Py.Timeline.Tests
                 V3 at = simulation.PoseAt(0).pos;
                 Assert.AreEqual(expected[tick], new Vector3(at.x, at.y, at.z), "Tick " + tick);
             });
-            if (requested >= 0)
-            {
-                using var proof = new StreamWriter(new FileStream(Path.Combine(arguments[requested + 1], "py.scene.digests"),
-                    FileMode.CreateNew, FileAccess.Write));
-                foreach (var digest in live) proof.WriteLine(digest.ToString("x16", System.Globalization.CultureInfo.InvariantCulture));
-            }
+            SaveEvidence(json, live);
             Assert.Throws<IOException>(() => Export());
             Assert.AreEqual(json, File.ReadAllText(Path.Combine(directory, PySceneJson.FileName)));
         }
