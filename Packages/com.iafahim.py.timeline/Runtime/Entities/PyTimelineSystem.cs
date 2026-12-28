@@ -56,8 +56,8 @@ namespace Py.Timeline
             bindingLookup = state.GetComponentLookup<PyTimelineBinding>();
             presetLookup = state.GetBufferLookup<PyTimelinePreset>();
             shapes.OnCreate(ref state);
-            state.RequireForUpdate(worlds);
             state.RequireAnyForUpdate(pushes, options, shapes.Receivers);
+            state.RequireForUpdate(worlds);
         }
 
         [BurstCompile(FloatMode = FloatMode.Strict)]
