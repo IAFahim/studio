@@ -209,7 +209,7 @@ namespace Py.Timeline.Tests
             Body(PhysicsRole.Static, new Vector3(4, 4, 0), new Vector3(1, 8, 8));
             var player = root.AddComponent<PlayableDirector>();
             player.playOnAwake = false;
-            player.timeUpdateMode = DirectorUpdateMode.Manual;
+            player.timeUpdateMode = DirectorUpdateMode.GameTime;
             var timeline = ScriptableObject.CreateInstance<TimelineAsset>();
             try
             {
@@ -233,11 +233,32 @@ namespace Py.Timeline.Tests
                 }
                 var clock = root.AddComponent<TlDirector>();
                 clock.Play();
-                yield return null;
+                double deadline = Time.realtimeSinceStartupAsDouble + 5;
+                while (clock.Tick < 6 && Time.realtimeSinceStartupAsDouble < deadline) yield return null;
                 Assert.IsNull(clock.BindingError);
+                Assert.AreEqual(PlayState.Playing, player.state);
                 Assert.IsTrue(host.Running);
+                Assert.That(clock.Tick, Is.InRange(6, digest.Length - 1));
+                Assert.AreEqual(clock.Tick + 1, host.Steps);
+                Assert.AreEqual(digest[clock.Tick], host.Digest);
+                Assert.Greater(runner.transform.position.x, 0f);
+                Assert.Less(partner.transform.position.x, 0f);
                 clock.Pause();
-                clock.Seek(0);
+                long paused = host.Steps;
+                ulong pose = host.Digest;
+                yield return null;
+                Assert.AreEqual(paused, host.Steps);
+                Assert.AreEqual(pose, host.Digest);
+                clock.Stop();
+                Assert.IsFalse(host.Running);
+                Assert.AreEqual(Vector3.zero, runner.transform.position);
+                Assert.AreEqual(Vector3.forward * 2, partner.transform.position);
+                player.timeUpdateMode = DirectorUpdateMode.Manual;
+                clock.Play();
+                player.time = 0;
+                player.Evaluate();
+                Assert.IsTrue(host.Running);
+                Assert.AreEqual(digest[0], host.Digest);
                 Assert.AreEqual(1, host.Steps);
                 for (int i = 0; i < digest.Length; i++)
                 {
