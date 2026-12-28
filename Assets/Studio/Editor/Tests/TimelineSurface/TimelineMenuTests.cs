@@ -148,7 +148,7 @@ namespace Studio.TimelineSurface.Tests
 
         [TestCase("Inp.Timeline.InputWindowClip", "Input/Window", "Window")]
 
-        [TestCase("Tl.Pack.Force.ForceClip", "Force/Force", "Strength")]
+        [TestCase("ForceClip", "Force", "Strength")]
 
         [TestCase("Tl.Pack.Influence.AuraClip", "Influence/Aura", "Gain")]
         [TestCase("Tl.Pack.Influence.MarkClip", "Influence/Mark", "Ticks")]
@@ -238,7 +238,8 @@ namespace Studio.TimelineSurface.Tests
             Assert.AreEqual(operation, data.ClipType.FullName);
             CollectionAssert.AreEqual(Bytes(asset.Data), Bytes(data));
             var exported = ExportData(reopened)["tracks"][0]["clips"][0];
-            Assert.AreEqual(operation, exported["namespace"].GetValue<string>() + "." + exported["type"].GetValue<string>());
+            Assert.AreEqual(data.ClipType.Namespace ?? string.Empty, exported["namespace"].GetValue<string>());
+            Assert.AreEqual(data.ClipType.Name, exported["type"].GetValue<string>());
             Assert.AreEqual(15, exported["start"].GetValue<int>());
             Assert.AreEqual(105, exported["end"].GetValue<int>());
             var output = exported["data"];

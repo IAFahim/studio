@@ -55,7 +55,7 @@ namespace Studio.TimelineSurface.Tests
 
         TlTrack Push(float strength)
         {
-            var track = AddTrack("Tl.Pack.Force.ForceClip", "Force/Force");
+            var track = AddTrack("ForceClip", "Force");
             var clip = track.CreateClip<TlClip>();
             clip.start = 0;
             clip.duration = 2;
