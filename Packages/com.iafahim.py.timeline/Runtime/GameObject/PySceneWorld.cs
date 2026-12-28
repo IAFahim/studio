@@ -1,0 +1,180 @@
+using System;
+using UnityEngine;
+
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("Py.Timeline.GameObject.Tests")]
+
+namespace Py.Timeline
+{
+    [ExecuteAlways, DisallowMultipleComponent, AddComponentMenu("Py/Timeline/Scene World")]
+    public sealed class PySceneWorld : MonoBehaviour
+    {
+        PySceneBody[] bodies;
+        PhysicsPlayback simulation;
+
+        ManualSession owner;
+
+        public ManualSession StartManual(uint rate)
+        {
+            Load(rate);
+            owner = new ManualSession(this);
+            return owner;
+        }
+
+        public sealed class ManualSession : IDisposable
+        {
+            readonly PySceneWorld world;
+
+            internal ManualSession(PySceneWorld world) => this.world = world;
+
+            public bool Active => world != null && world.owner == this;
+
+            public bool SetInput(PySceneBody target, in PhysicsInput input)
+            {
+                if (!Active) return false;
+                if (target == null || target.Scene != world || world.bodies[target.Index] != target)
+                {
+                    Dispose();
+                    return false;
+                }
+                world.Commands(target.Index) = input;
+                return true;
+            }
+
+            public bool Step()
+            {
+                if (!Active) return false;
+                world.Advance(world.Steps);
+                return Active;
+            }
+
+            public bool Rewind()
+            {
+                if (!Active) return false;
+                world.Rewind();
+                return true;
+            }
+
+            public void Dispose()
+            {
+                if (Active) world.Unload();
+            }
+        }
+
+        public bool Running => simulation != null;
+        public long Steps => simulation?.Tick ?? 0;
+
+        internal void Load(uint rate)
+        {
+            if (!isActiveAndEnabled) throw new InvalidOperationException("Py: enable Scene World before playback.");
+            if (Running) throw new InvalidOperationException("Py: this world is already playing. Stop its first owner or use a separate Scene World.");
+            var roster = GetComponentsInChildren<PySceneBody>();
+            if (roster.Length == 0) throw new InvalidOperationException("Py: add a Scene Body under Scene World before playback.");
+            var actors = new PhysicsActor[roster.Length];
+            for (int i = 0; i < roster.Length; i++)
+            {
+                var body = roster[i];
+                if (!body.isActiveAndEnabled || body.GetComponentInParent<PySceneWorld>() != this || body.Scene != null)
+                    throw new InvalidOperationException($"Py: enable {body.name} and keep each body under one Scene World.");
+                actors[i] = body.Describe();
+            }
+            simulation = new PhysicsPlayback(actors, rate);
+            bodies = roster;
+            for (int i = 0; i < bodies.Length; i++)
+            {
+                var body = bodies[i];
+                body.Index = i;
+                body.BoundRole = actors[i].Role;
+                body.Authored = actors[i].Start;
+                body.Scene = this;
+            }
+        }
+
+        internal ref PhysicsInput Commands(int index) => ref simulation.Input(index);
+        internal bool Grounded(int index) => simulation.Grounded(index);
+
+        internal void Advance(long tick)
+        {
+            if (simulation == null) return;
+            if (tick != simulation.Tick) throw new InvalidOperationException("Py: evaluate continuous ticks or reset the physics world before a seek.");
+            simulation.Step();
+            for (int i = 0; i < bodies.Length; i++)
+            {
+                var body = bodies[i];
+                if (body == null || body.Scene != this)
+                {
+                    Unload();
+                    return;
+                }
+                if (body.BoundRole != PhysicsRole.Static) body.Present(simulation.PoseAt(i));
+            }
+        }
+
+        internal void Rewind()
+        {
+            if (simulation == null) return;
+            simulation.Reset();
+            Restore();
+        }
+
+        void Restore()
+        {
+            for (int i = 0; i < bodies.Length; i++)
+            {
+                var body = bodies[i];
+                if (body != null && body.Scene == this && body.BoundRole != PhysicsRole.Static) body.Present(body.Authored);
+            }
+        }
+
+        internal void Unload()
+        {
+            if (simulation == null) return;
+            owner = null;
+            simulation.Dispose();
+            simulation = null;
+            Restore();
+            foreach (var body in bodies)
+                if (body != null && body.Scene == this)
+                    body.Scene = null;
+            bodies = null;
+        }
+
+        void OnDisable() => Unload();
+
+#if UNITY_EDITOR
+        [UnityEditor.MenuItem("Studio/py/Create Manual Character Sample")]
+        static void CreateSample()
+        {
+            var root = NewCharacterSample();
+            UnityEditor.Undo.RegisterCreatedObjectUndo(root, "Create Py Characters");
+            UnityEditor.Selection.activeGameObject = root;
+        }
+
+        internal static GameObject NewCharacterSample()
+        {
+            var root = new GameObject("Py Characters", typeof(PySceneWorld));
+            Add("Floor", PhysicsRole.Static, Vector3.down * 0.5f, new Vector3(20, 1, 10));
+            Add("Wall", PhysicsRole.Static, new Vector3(4, 4, 0), new Vector3(1, 8, 8));
+            Add("Runner", PhysicsRole.Character, Vector3.zero, new Vector3(1, 2, 1));
+            Add("Partner", PhysicsRole.Character, new Vector3(0, 0, 2), new Vector3(1, 2, 1));
+
+            return root;
+
+            void Add(string label, PhysicsRole role, Vector3 origin, Vector3 size)
+            {
+                var actor = new GameObject(label);
+                actor.transform.SetParent(root.transform, false);
+                actor.transform.localPosition = origin;
+                var body = actor.AddComponent<PySceneBody>();
+                body.Role = role;
+                body.Size = size;
+                bool character = role == PhysicsRole.Character;
+                var model = GameObject.CreatePrimitive(character ? PrimitiveType.Capsule : PrimitiveType.Cube);
+                UnityEngine.Object.DestroyImmediate(model.GetComponent<Collider>());
+                model.transform.SetParent(actor.transform, false);
+                model.transform.localPosition = character ? Vector3.up : Vector3.zero;
+                model.transform.localScale = character ? Vector3.one : size;
+            }
+        }
+#endif
+    }
+}
