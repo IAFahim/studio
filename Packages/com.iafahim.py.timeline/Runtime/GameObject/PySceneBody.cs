@@ -13,6 +13,7 @@ namespace Py.Timeline
         internal PySceneWorld Scene;
         internal int Index;
         internal Pose Authored;
+        internal PhysicsRole BoundRole;
 
         public bool Grounded => Scene != null && Scene.Running && Scene.Grounded(Index);
 

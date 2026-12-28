@@ -619,6 +619,53 @@ If you can't type in the text box, look for a message about a missing model, and
 
 You can copy a demo and change it, or start with one of these.
 
+### Walk and jump on ordinary GameObjects
+
+**Studio > py > Create Manual Character Sample** makes a floor, a wall and two characters. It uses the Py character controller and collision world. You can use this sample without installing Entities. Each **Scene Body** defines its own shape in world metres. For a character, put the origin at the feet, set **Size X** to the diameter and **Size Y** to the height. Boxes use their centre and full size. Keep the **Scene World** still and give each body its own child under it.
+
+Save this as `WalkPair.cs` in your Assets folder and attach it to **Py Characters**. Drag **Runner** and **Partner** onto the two fields. Set **Project Settings > Time > Fixed Timestep** to 1/60 second and press Play. Runner jumps once and stops against the wall. Partner walks left and stays on the ground.
+
+```csharp
+using Py.Timeline;
+using Tl.Mathematics;
+using UnityEngine;
+
+public sealed class WalkPair : MonoBehaviour
+{
+    public PySceneBody Runner, Partner;
+    PySceneWorld.ManualSession session;
+    int tick;
+
+    void OnEnable()
+    {
+        tick = 0;
+        session = GetComponent<PySceneWorld>().StartManual(60);
+    }
+
+    void FixedUpdate()
+    {
+        if (tick >= 180) return;
+        var run = new PhysicsInput();
+        run.Driving.Channels = DrivingChannels.Movement;
+        run.Driving.Input.Move = new float3(1, 0, 0);
+        if (tick == 12) run.Driving.Channels |= DrivingChannels.Jump;
+        var walk = new PhysicsInput();
+        walk.Driving.Channels = DrivingChannels.Movement;
+        walk.Driving.Input.Move = new float3(-0.1f, 0, 0);
+        if (session.SetInput(Runner, run) && session.SetInput(Partner, walk) && session.Step())
+            tick++;
+        else
+            enabled = false;
+    }
+
+    void OnDisable() => session?.Dispose();
+}
+```
+
+Your script owns the clock. Choose the number of ticks per second when you call `StartManual`. Submit one combined input per actor, then call `Step()` once for the whole world, including ticks with no commands. Each step clears the inputs. Pause by skipping steps. Call `Rewind()` and replay your inputs from tick zero to seek. Disposing the session restores the starting poses. Disabling, removing or reparenting a bound body also releases the world. An invalid target ends the session and returns false. Enable the bodies and start a fresh session to pick up new settings or a replacement.
+
+A world accepts one owner at a time. Keep this example on its own clock. Timeline director playback on ordinary GameObjects still needs a binding for the physics tracks. The SubScene workflow below uses Entities.
+
 ### Build a physics scene
 
 ![The Physics Blocks window next to the Momentum Relay scene in Unity](https://github.com/IAFahim/studio/releases/download/media/py-relay-blocks-v1.png)
