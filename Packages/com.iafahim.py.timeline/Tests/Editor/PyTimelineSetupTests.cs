@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Text.Json;
 using NUnit.Framework;
 using Py.Unity;
 using Tl.Generated;
@@ -192,6 +193,87 @@ namespace Py.Timeline
             Assert.IsTrue(PyPhysicsBlocks.Compatible(local, block));
             actor.SetActive(false);
             Assert.IsFalse(PyPhysicsBlocks.Compatible(local, block));
+        }
+
+        [Test]
+        public void SavedMovementBindingsDriveBothActorsAfterReopeningAndExportSeparateStarts()
+        {
+            var root = Spawn(new GameObject("Course")).AddComponent<PyTimelineScene>();
+            root.GetComponent<PyWorldAuthoring>().Settings = Asset<PyWorldAsset>("World");
+            var profile = Asset<PyCharacterAsset>("Runner");
+            var owner = Spawn(new GameObject("Walk")).AddComponent<PlayableDirector>();
+            owner.transform.SetParent(root.transform, false);
+            owner.playOnAwake = true;
+            var timeline = TlTimelines.CreateAsset();
+            AssetDatabase.CreateAsset(timeline, Path);
+            owner.playableAsset = timeline;
+            void Bind(string name, float x, float direction)
+            {
+                var actor = Spawn(new GameObject(name));
+                actor.transform.SetParent(root.transform, false);
+                actor.transform.localPosition = new Vector3(x, 2, 0);
+                actor.AddComponent<PyCharacterAuthoring>().Character = profile;
+                var move = Block<Py_Timeline_MovementClip_TlData>();
+                Assert.IsTrue(PyPhysicsBlocks.TryAdd(owner, actor, move, 0, 60, 0, out var clip, out var message), message);
+                ((TlClip)clip.asset).Data = new Py_Timeline_MovementClip_TlData { Right = direction };
+                EditorUtility.SetDirty(clip.asset);
+            }
+            Bind("East", 10, 1);
+            Bind("West", -10, -1);
+            AssetDatabase.SaveAssetIfDirty(timeline);
+            var prefab = folder + "/Course.prefab";
+            Assert.IsNotNull(PrefabUtility.SaveAsPrefabAsset(root.gameObject, prefab));
+            UnityEngine.Object.DestroyImmediate(root.gameObject);
+            AssetDatabase.ImportAsset(prefab, ImportAssetOptions.ForceSynchronousImport | ImportAssetOptions.ForceUpdate);
+            var instance = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(prefab), test);
+            var scene = instance.GetComponent<PyTimelineScene>();
+            var director = instance.GetComponentInChildren<PlayableDirector>();
+            var tracks = ((TimelineAsset)director.playableAsset).GetOutputTracks().OfType<TlTrack>().ToArray();
+            Assert.AreEqual(2, tracks.Length);
+            var east = instance.transform.Find("East");
+            var west = instance.transform.Find("West");
+            Assert.AreSame(east.gameObject, director.GetGenericBinding(tracks[0]));
+            Assert.AreSame(west.gameObject, director.GetGenericBinding(tracks[1]));
+            using (var preview = new PyPreviewCache(scene, director))
+            {
+                int Slot(Transform actor) => Array.FindIndex(preview.Actors, item => item.Transform == actor);
+                preview.Seek(25, false, false);
+                var right = preview.Frame(25, Slot(east)).Position;
+                var left = preview.Frame(25, Slot(west)).Position;
+                Assert.Greater(right.x, 10f);
+                Assert.Less(left.x, -10f);
+                preview.Seek(0, false, false);
+                preview.Seek(25, false, false);
+                Assert.AreEqual(right, preview.Frame(25, Slot(east)).Position);
+                Assert.AreEqual(left, preview.Frame(25, Slot(west)).Position);
+                Assert.AreEqual(Vector3.zero, director.transform.position);
+            }
+
+            var directory = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "py-walk-" + Guid.NewGuid().ToString("N"));
+            System.IO.Directory.CreateDirectory(directory);
+            try
+            {
+                PyTimelineJson.Write(scene, directory);
+                JsonDocument Read(string name) => JsonDocument.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(directory, name + ".json")));
+                using var rig = Read("py.rig");
+                var rows = rig.RootElement.GetProperty("actors").EnumerateArray().ToDictionary(item => item.GetProperty("key").GetString());
+                void Check(string key, string suffix, float direction)
+                {
+                    var starts = rows[key].GetProperty("starts").EnumerateArray().Single();
+                    string name = starts.GetProperty("timeline").GetString();
+                    Assert.AreEqual("Start__tl_actor" + suffix, name);
+                    using var file = Read(name);
+                    var clip = file.RootElement.GetProperty("tracks").EnumerateArray()
+                        .SelectMany(track => track.GetProperty("clips").EnumerateArray()).Single();
+                    Assert.AreEqual(direction, clip.GetProperty("data").GetProperty("Right").GetSingle());
+                }
+                Check("East", "10", 1f);
+                Check("West", "01", -1f);
+            }
+            finally
+            {
+                System.IO.Directory.Delete(directory, true);
+            }
         }
 
         [Test]

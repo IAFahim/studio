@@ -225,6 +225,7 @@ static class JsonProof
         other["initial"]!["position"]![0] = 4;
         other["character"]!["capsules"]![0]!["radius"] = 0.25f;
         actors.Add(other);
+        BoundMovement(directory, document.DeepClone());
         var bytes = PyRigJson.Build(library, document.ToJsonString());
         var json = PyRigJson.Export(library, bytes, ["Ball", "Neighbor"], []);
         if (!bytes.AsSpan().SequenceEqual(PyRigJson.Build(library, json))) throw new Exception("Capsule round trip failed.");
@@ -396,6 +397,55 @@ static class JsonProof
         ride.Step();
         if (ride.StateDigest() != grown) throw new Exception("Rising exit replay diverged.");
         Console.WriteLine($"Two character capsule lists, restore and replay {after:X16}.");
+    }
+
+    static void BoundMovement(string directory, JsonNode scene)
+    {
+        string[] names = ["Walk__tl_actor10", "Walk__tl_actor01", "Gate"];
+        var gate = new TypedTimeline { Name = names[2], Duration = 90 };
+        Fixture.Add<PlatformMoveTrack, PlatformMoveClip>(gate, 40, 50, new() { ToOffset = new float3(0, 7, 0), Hold = true });
+        File.WriteAllText(Path.Combine(directory, "Gate.json"), TimelineJson.Export(gate));
+        var actors = scene["actors"]!.AsArray();
+        for (int i = 0; i < 2; i++)
+        {
+            var walk = new TypedTimeline { Name = names[i], Duration = 90 };
+            Fixture.Add<MovementTrack, MovementClip>(walk, 0, 89, new() { Right = i == 0 ? 1 : -1 });
+            File.WriteAllText(Path.Combine(directory, names[i] + ".json"), TimelineJson.Export(walk));
+            var actor = actors[i]!;
+            actor["starts"]![0]!["timeline"] = names[i];
+            actor["slots"]![0]!["timeline"] = names[i];
+            actor["character"]!["airAcceleration"] = 24;
+            actor["character"]!["airMaxSpeed"] = 6;
+            actor["initial"]!["position"]![2] = i * 4;
+        }
+        var wall = JsonNode.Parse(Example)!["actors"]![0]!.DeepClone();
+        wall["key"] = "Gate";
+        wall["mode"] = 2;
+        wall["starts"]![0]!["timeline"] = names[2];
+        wall["slots"]![0]!["timeline"] = names[2];
+        wall["initial"]!["position"]![0] = 2;
+        wall["authored"]!["position"]![0] = 2;
+        wall["collider"]!["size"] = JsonNode.Parse("[0.5,4,2]");
+        actors.Insert(0, wall);
+        File.WriteAllText(Path.Combine(directory, "tl.project.json"), TlJson.ExportProject(names.Select(name => name + ".json").ToArray(), [], 60));
+        var library = Library(directory);
+        var bytes = PyRigJson.Build(library, scene.ToJsonString());
+        using var rig = new PhysicsRig(library, bytes);
+        for (int i = 0; i < 38; i++) rig.Step();
+        float blocked = rig.Body(1).Pose.pos.x;
+        float neighbor = rig.Body(2).Pose.pos.x;
+        if (Math.Abs(blocked - (2f - 0.5f - 0.4f - 0.01f)) > 0.001f || neighbor >= 2f)
+            throw new Exception($"Movement must stop at the wall while its neighbor walks left. X={blocked}, {neighbor}.");
+        using var checkpoint = rig.Capture();
+        for (int i = 0; i < 46; i++) rig.Step();
+        float released = rig.Body(1).Pose.pos.x;
+        if (rig.Body(0).Pose.pos.y - 4 <= rig.Body(1).Pose.pos.y + 2 || released <= 2.5f || rig.Body(2).Pose.pos.x >= neighbor)
+            throw new Exception($"Both characters must keep walking when the gate opens. Gate Y={rig.Body(0).Pose.pos.y}, X={released}, neighbor X={rig.Body(2).Pose.pos.x}.");
+        ulong expected = rig.StateDigest();
+        rig.Restore(checkpoint);
+        for (int i = 0; i < 46; i++) rig.Step();
+        if (rig.StateDigest() != expected) throw new Exception("Movement through the gate diverged after restore.");
+        Console.WriteLine($"Two Movement targets, blocked at {blocked:R}, released at {released:R}, replay {expected:X16}.");
     }
 
     const string Example = """
