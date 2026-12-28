@@ -219,6 +219,8 @@ namespace Py.Timeline.Tests
             try
             {
                 director.playableAsset = timeline;
+                timeline.durationMode = TimelineAsset.DurationMode.FixedLength;
+                timeline.fixedDuration = 2;
                 var load = Author(director, block, new Py_Timeline_ForceClip_TlData { Newtons = new Float3(3, 0, 0) }, 0, 1);
                 Author(director, block, new Py_Timeline_TorqueClip_TlData { NewtonMetres = new Float3(0, 0.1f, 0) }, 0, 1);
                 Author(director, block, new Py_Timeline_ImpulseClip_TlData { NewtonSeconds = new Float3(2, 0, 0) }, 2d / rate, 0.5);
