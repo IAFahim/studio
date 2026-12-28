@@ -14,9 +14,9 @@ static class Program
     {
         try
         {
-            if (args is ["--scene-json", var sceneFile])
+            if (args.Length is 2 or 3 && args[0] == "--scene-json")
             {
-                SceneRecordingProof.Read(sceneFile);
+                SceneRecordingProof.Read(args[1], args.Length == 3 ? args[2] : null);
                 return 0;
             }
             if (args is ["--gameobject-proof"])

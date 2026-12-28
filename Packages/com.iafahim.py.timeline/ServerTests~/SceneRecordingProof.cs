@@ -7,19 +7,36 @@ namespace Py.Timeline.ServerTests;
 
 static class SceneRecordingProof
 {
-    public static void Read(string path)
+    public static void Read(string path, string? digestFile = null)
     {
         string file = Directory.Exists(path) ? Path.Combine(path, "py.scene.json") : path;
         var recording = PhysicsRecording.Read(File.ReadAllText(file));
         var expected = new ulong[recording.Duration];
         long baseline = PyMemory.Live;
-        recording.Replay((tick, world) => expected[tick] = world.Digest);
-        recording.Replay((tick, world) =>
+        if (digestFile == null)
+            recording.Replay((tick, world) => expected[tick] = world.Digest);
+        else
         {
-            if (world.Digest != expected[tick]) throw new InvalidDataException($"Py scene changed at tick {tick}.");
-        });
+            var rows = File.ReadAllLines(digestFile);
+            if (rows.Length != expected.Length)
+                throw new InvalidDataException($"Expected {expected.Length} live digests, found {rows.Length}.");
+            for (int tick = 0; tick < rows.Length; tick++)
+                if (rows[tick].Length != 16 || !ulong.TryParse(rows[tick], System.Globalization.NumberStyles.AllowHexSpecifier,
+                    System.Globalization.CultureInfo.InvariantCulture, out expected[tick]))
+                    throw new InvalidDataException($"Use 16 hex digits at tick {tick}.");
+        }
+        Compare(recording, expected);
         if (baseline != PyMemory.Live) throw new InvalidDataException("Py scene still owns native buffers.");
         Console.WriteLine($"Actors: {string.Join(", ", recording.Keys)}, {recording.Rate} Hz, {expected.Length} matching ticks, digest {expected[^1]:x16}");
+    }
+
+    static void Compare(PhysicsRecording recording, ulong[] expected)
+    {
+        recording.Replay((tick, world) =>
+        {
+            if (world.Digest != expected[tick])
+                throw new InvalidDataException($"Py scene changed at tick {tick}. Expected {expected[tick]:x16}, got {world.Digest:x16}.");
+        });
     }
 
     public static void Check()
@@ -61,6 +78,7 @@ static class SceneRecordingProof
         data.Actors[0].Body.Role = PhysicsRole.Dynamic;
         data.Tracks[0].Kind = "UnknownClip";
         Reject<InvalidDataException>();
+        var digest = new ulong[recording.Duration];
         using var manual = new PhysicsPlayback(new[] { box, ground }, 50);
         recording.Replay((tick, playback) =>
         {
@@ -73,8 +91,19 @@ static class SceneRecordingProof
                 manual.Input(0).Options = new Options { Channels = BodyChannel.Collider, Shape = 1, Surface = 1, Layers = 1 };
             if (tick == 10) manual.Input(0).Forces.Impulse = kick.NewtonSeconds;
             manual.Step();
+            digest[tick] = manual.Digest;
             if (playback.Digest != manual.Digest) throw new InvalidDataException($"Scene JSON disagrees with manual tick {tick}.");
         });
+        Compare(recording, digest);
+        digest[17] ^= 1;
+        try
+        {
+            Compare(recording, digest);
+            throw new InvalidDataException("An altered intermediate digest was accepted.");
+        }
+        catch (InvalidDataException error) when (error.Message.Contains("tick 17."))
+        {
+        }
         if (manual.PoseAt(0).pos.x <= 0 || manual.PoseAt(0).pos.y >= -1)
             throw new InvalidDataException("Expected the force curve to move the filtered box past the floor.");
         Console.WriteLine($"Scene JSON: {recording.Duration} ticks matched manual input, digest {manual.Digest:x16}.");

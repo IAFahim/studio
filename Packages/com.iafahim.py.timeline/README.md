@@ -15,7 +15,7 @@ dotnet run --project ServerTests~ -c Release -- --scene-json "/absolute/export/f
 dotnet run --project ServerTests~ -c Release -- --gameobject-proof
 ```
 
-The first command loads the scene twice and checks every tick. The second compares a filtered box, a force curve and an impulse against manual inputs. The [reader](Editor/Scene/PhysicsRecording.cs) shares the clip evaluator and `PhysicsPlayback` with the Unity session. Use `PhysicsRecording.Read(json).Replay((tick, world) => ...)` to observe the pose or digest after each step. Copy any poses you want to keep before the callback returns. Use trusted local exports.
+The first command replays the scene twice and compares every tick. For a cross-host check, run the Unity EditMode test `PySceneJsonTests.BoundSlotsLayersAndPulsesReplayEveryPoseIncludingTheEmptyTail` with `-pySceneProof` followed by an empty folder. Append the generated `py.scene.digests` path after the JSON path in the first command. It checks each step against the live Unity session and reports the first mismatch. The digest file is optional test output. The second compares a filtered box, a force curve and an impulse against manual inputs. The [reader](Editor/Scene/PhysicsRecording.cs) shares the clip evaluator and `PhysicsPlayback` with the Unity session. Use `PhysicsRecording.Read(json).Replay((tick, world) => ...)` to observe the pose or digest after each step. Copy any poses you want to keep before the callback returns. Use trusted local exports.
 
 ## Baked Physics Timeline
 

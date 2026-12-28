@@ -20,13 +20,16 @@ namespace Py.Timeline
 
         public bool Grounded => Scene != null && Scene.Running && Scene.Grounded(Index);
 
+        static float Canonical(float value) => System.BitConverter.SingleToInt32Bits(value) == int.MinValue ? 0f : value;
+
         internal PhysicsActor Describe()
         {
             var p = transform.position;
             var q = transform.rotation;
             return new PhysicsActor
             {
-                Start = new Pose(new Q(q.x, q.y, q.z, q.w), new V3(p.x, p.y, p.z)),
+                Start = new Pose(new Q(Canonical(q.x), Canonical(q.y), Canonical(q.z), Canonical(q.w)),
+                    new V3(Canonical(p.x), Canonical(p.y), Canonical(p.z))),
                 Role = Role,
                 Size = new V3(Size.x, Size.y, Size.z),
                 Mass = Mass,

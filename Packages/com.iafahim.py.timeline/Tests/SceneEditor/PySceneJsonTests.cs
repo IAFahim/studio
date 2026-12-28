@@ -102,6 +102,14 @@ namespace Py.Timeline.Tests
             Author(new Py_Timeline_ImpulseClip_TlData { NewtonSeconds = new Float3(1, 0, 0) }, 3d / 37, 0.5);
             var json = Export();
             using var document = JsonDocument.Parse(json);
+            foreach (var item in document.RootElement.GetProperty("actors").EnumerateArray())
+            {
+                var start = item.GetProperty("body").GetProperty("start");
+                foreach (var vector in start.EnumerateObject())
+                    foreach (var component in vector.Value.EnumerateObject())
+                        Assert.AreNotEqual(int.MinValue, BitConverter.SingleToInt32Bits(component.Value.GetSingle()),
+                            $"{item.GetProperty("key").GetString()} {vector.Name}.{component.Name} was negative zero.");
+            }
             var actor = document.RootElement.GetProperty("actors")[0].GetProperty("body");
             Assert.AreEqual("Dynamic", actor.GetProperty("role").GetString());
             var row = actor.GetProperty("presets")[0];
@@ -117,21 +125,30 @@ namespace Py.Timeline.Tests
             Assert.AreEqual(74, recording.Duration);
             CollectionAssert.AreEqual(new[] { "Box", "Partner", "Floor" }, recording.Keys);
             var expected = new Vector3[recording.Duration];
+            var live = new ulong[recording.Duration];
             using (var reader = new CharacterTimeline(scene, director, recording.Rate))
                 for (int tick = 0; tick < expected.Length; tick++)
                 {
                     Assert.IsTrue(reader.Seek(tick));
                     expected[tick] = box.transform.position;
+                    live[tick] = scene.Digest;
                 }
             Assert.Greater(expected[73].x, 0.5f);
             Assert.Less(expected[73].y, -2);
             recording.Replay((tick, simulation) =>
             {
+                Assert.AreEqual(live[tick], simulation.Digest, "Physics digest at tick " + tick);
                 if (tick == recording.Duration - 1)
                     TestContext.Out.WriteLine($"Py Scene replay: {tick + 1} ticks, digest {simulation.Digest:x16}.");
                 V3 at = simulation.PoseAt(0).pos;
                 Assert.AreEqual(expected[tick], new Vector3(at.x, at.y, at.z), "Tick " + tick);
             });
+            if (requested >= 0)
+            {
+                using var proof = new StreamWriter(new FileStream(Path.Combine(arguments[requested + 1], "py.scene.digests"),
+                    FileMode.CreateNew, FileAccess.Write));
+                foreach (var digest in live) proof.WriteLine(digest.ToString("x16", System.Globalization.CultureInfo.InvariantCulture));
+            }
             Assert.Throws<IOException>(() => Export());
             Assert.AreEqual(json, File.ReadAllText(Path.Combine(directory, PySceneJson.FileName)));
         }

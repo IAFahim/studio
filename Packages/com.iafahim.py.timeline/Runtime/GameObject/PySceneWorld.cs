@@ -3,6 +3,7 @@ using UnityEngine;
 
 [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("Py.Timeline.GameObject.Tests")]
 [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("Py.Timeline.Scene.Editor")]
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("Py.Timeline.Scene.Editor.Tests")]
 
 namespace Py.Timeline
 {
@@ -61,6 +62,7 @@ namespace Py.Timeline
             }
         }
 
+        internal ulong Digest => simulation.Digest;
         public bool Running => simulation != null;
         public long Steps => simulation?.Tick ?? 0;
 
