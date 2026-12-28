@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Text.Json;
 using NUnit.Framework;
 using Py.Unity;
 using Tl.Generated;
@@ -80,6 +81,271 @@ namespace Py.Timeline
                 Assert.AreNotSame(sample, block.Create(null, 1));
                 Assert.Greater(block.Length, 0);
             }
+        }
+
+        [Test]
+        public void EveryPhysicsTrackNamesItsRequiredComponentAndMovementRequiresCharacterInput()
+        {
+            var track = ScriptableObject.CreateInstance<TlTrack>();
+            var receiver = Spawn(new GameObject("Character"));
+            try
+            {
+                Assert.IsNull(PyPhysicsBlocks.MissingComponent(track, receiver));
+                foreach (var block in PyPhysicsBlocks.All)
+                {
+                    track.Template = block.Create(null, 0);
+                    var expected = block.Group switch
+                    {
+                        PyBlockGroup.Character or PyBlockGroup.Platformer => typeof(PyCharacterAuthoring),
+                        PyBlockGroup.Vehicle => typeof(PyVehicleAuthoring),
+                        PyBlockGroup.Joint or PyBlockGroup.Drive or PyBlockGroup.Limits => typeof(PyJointAuthoring),
+                        _ => typeof(PyBodyAuthoring)
+                    };
+                    Assert.AreEqual(expected, PyPhysicsBlocks.MissingComponent(track, receiver), block.Menu);
+                }
+                track.Template = new Py_Timeline_MovementClip_TlData();
+                Undo.IncrementCurrentGroup();
+                Undo.AddComponent<PyCharacterAuthoring>(receiver);
+                Undo.FlushUndoRecordObjects();
+                Assert.IsNull(PyPhysicsBlocks.MissingComponent(track, receiver));
+                Undo.PerformUndo();
+                Assert.AreEqual(typeof(PyCharacterAuthoring), PyPhysicsBlocks.MissingComponent(track, receiver));
+                receiver.AddComponent<PyVehicleAuthoring>();
+                Assert.AreEqual(typeof(PyCharacterAuthoring), PyPhysicsBlocks.MissingComponent(track, receiver));
+                track.Template = new Py_Timeline_JumpClip_TlData();
+                Assert.AreEqual(typeof(PyCharacterAuthoring), PyPhysicsBlocks.MissingComponent(track, receiver));
+                track.Template = new Py_Timeline_SteeringClip_TlData();
+                Assert.IsNull(PyPhysicsBlocks.MissingComponent(track, receiver));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(track);
+            }
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void CharacterShapeSetupBelongsToTheReceiver(bool prefab)
+        {
+            var source = Spawn(new GameObject("Skater"));
+            source.AddComponent<PyCharacterAuthoring>().Character = Asset<PyCharacterAsset>("Standing");
+            var target = prefab ? (GameObject)PrefabUtility.InstantiatePrefab(
+                PrefabUtility.SaveAsPrefabAsset(source, folder + "/Skater.prefab"), test) : source;
+            var track = ScriptableObject.CreateInstance<TlTrack>();
+            try
+            {
+                track.Template = new Py_Timeline_ShapeClip_TlData();
+                Assert.AreEqual(typeof(PyCharacterPresets), PyPhysicsBlocks.MissingComponent(track, target));
+                Undo.IncrementCurrentGroup();
+                var list = Undo.AddComponent<PyCharacterPresets>(target);
+                Undo.FlushUndoRecordObjects();
+                Assert.IsNull(PyPhysicsBlocks.MissingComponent(track, target));
+                Assert.IsFalse(target.GetComponent<PyBodyAuthoring>());
+                if (prefab) Assert.IsFalse(source.GetComponent<PyCharacterPresets>());
+                Undo.PerformUndo();
+                Assert.IsFalse(list);
+                Undo.PerformRedo();
+                list = target.GetComponent<PyCharacterPresets>();
+                var shape = Block<Py_Timeline_ShapeClip_TlData>();
+                var owner = target.AddComponent<PlayableDirector>();
+                Assert.IsTrue(PyPhysicsBlocks.Compatible(owner, shape));
+                list.enabled = false;
+                Assert.IsFalse(PyPhysicsBlocks.Compatible(owner, shape));
+                Assert.IsFalse(PyPhysicsBlocks.Compatible(owner, Block<Py_Timeline_ColliderClip_TlData>()));
+                UnityEngine.Object.DestroyImmediate(target);
+                Assert.IsNull(PyPhysicsBlocks.MissingComponent(track, target));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(track);
+            }
+        }
+
+        [Test]
+        public void CharacterShapeTemplateKeepsTheChosenSlotAndWarningsFollowTheBoundTarget()
+        {
+            var root = Spawn(new GameObject("Scene")).AddComponent<PyTimelineScene>();
+            root.GetComponent<PyWorldAuthoring>().Settings = Asset<PyWorldAsset>("World");
+            var actor = Spawn(new GameObject("Actor"));
+            actor.transform.SetParent(root.transform);
+            var asset = Asset<PyCharacterAsset>("Original");
+            actor.AddComponent<PyCharacterAuthoring>().Character = asset;
+            var list = actor.AddComponent<PyCharacterPresets>();
+            list.Presets = new[] { asset, Asset<PyCharacterAsset>("Low") };
+            var owner = Spawn(new GameObject("Timeline")).AddComponent<PlayableDirector>();
+            owner.transform.SetParent(root.transform);
+            var timeline = TlTimelines.CreateAsset();
+            AssetDatabase.CreateAsset(timeline, Path);
+            owner.playableAsset = timeline;
+            var block = Block<Py_Timeline_ShapeClip_TlData>();
+            Assert.IsTrue(PyPhysicsBlocks.TryAdd(owner, actor, block, 0, 10, 2, out var clip, out var problem), problem);
+            var track = (TlTrack)clip.GetParentTrack();
+            Assert.AreEqual(2, ((Py_Timeline_ShapeClip_TlData)track.Template).Preset);
+            Assert.AreNotSame(track.Template, ((TlClip)clip.asset).Data);
+            Assert.IsEmpty(PyCharacterPresetsInspector.Warnings(list));
+            list.Presets = new[] { asset };
+            StringAssert.Contains("preset 2", PyCharacterPresetsInspector.Warnings(list).Single());
+            owner.SetGenericBinding(track, null);
+            Assert.IsEmpty(PyCharacterPresetsInspector.Warnings(list));
+            Assert.IsTrue(PyPhysicsBlocks.TryAdd(owner, actor, block, 0, 10, 1, out var replacement, out problem), problem);
+            Assert.AreNotSame(track, replacement.GetParentTrack());
+            var local = actor.AddComponent<PlayableDirector>();
+            Assert.IsTrue(PyPhysicsBlocks.Compatible(local, block));
+            actor.SetActive(false);
+            Assert.IsFalse(PyPhysicsBlocks.Compatible(local, block));
+        }
+
+        [Test]
+        public void SavedMovementBindingsDriveBothActorsAfterReopeningAndExportSeparateStarts()
+        {
+            var root = Spawn(new GameObject("Course")).AddComponent<PyTimelineScene>();
+            root.GetComponent<PyWorldAuthoring>().Settings = Asset<PyWorldAsset>("World");
+            var profile = Asset<PyCharacterAsset>("Runner");
+            var owner = Spawn(new GameObject("Walk")).AddComponent<PlayableDirector>();
+            owner.transform.SetParent(root.transform, false);
+            owner.playOnAwake = true;
+            var timeline = TlTimelines.CreateAsset();
+            AssetDatabase.CreateAsset(timeline, Path);
+            owner.playableAsset = timeline;
+            void Bind(string name, float x, float direction)
+            {
+                var actor = Spawn(new GameObject(name));
+                actor.transform.SetParent(root.transform, false);
+                actor.transform.localPosition = new Vector3(x, 2, 0);
+                actor.AddComponent<PyCharacterAuthoring>().Character = profile;
+                var move = Block<Py_Timeline_MovementClip_TlData>();
+                Assert.IsTrue(PyPhysicsBlocks.TryAdd(owner, actor, move, 0, 60, 0, out var clip, out var message), message);
+                ((TlClip)clip.asset).Data = new Py_Timeline_MovementClip_TlData { Right = direction };
+                EditorUtility.SetDirty(clip.asset);
+            }
+            Bind("East", 10, 1);
+            Bind("West", -10, -1);
+            AssetDatabase.SaveAssetIfDirty(timeline);
+            var prefab = folder + "/Course.prefab";
+            Assert.IsNotNull(PrefabUtility.SaveAsPrefabAsset(root.gameObject, prefab));
+            UnityEngine.Object.DestroyImmediate(root.gameObject);
+            AssetDatabase.ImportAsset(prefab, ImportAssetOptions.ForceSynchronousImport | ImportAssetOptions.ForceUpdate);
+            var instance = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(prefab), test);
+            var scene = instance.GetComponent<PyTimelineScene>();
+            var director = instance.GetComponentInChildren<PlayableDirector>();
+            var tracks = ((TimelineAsset)director.playableAsset).GetOutputTracks().OfType<TlTrack>().ToArray();
+            Assert.AreEqual(2, tracks.Length);
+            var east = instance.transform.Find("East");
+            var west = instance.transform.Find("West");
+            Assert.AreSame(east.gameObject, director.GetGenericBinding(tracks[0]));
+            Assert.AreSame(west.gameObject, director.GetGenericBinding(tracks[1]));
+            using (var preview = new PyPreviewCache(scene, director))
+            {
+                int Slot(Transform actor) => Array.FindIndex(preview.Actors, item => item.Transform == actor);
+                preview.Seek(25, false, false);
+                var right = preview.Frame(25, Slot(east)).Position;
+                var left = preview.Frame(25, Slot(west)).Position;
+                Assert.Greater(right.x, 10f);
+                Assert.Less(left.x, -10f);
+                preview.Seek(0, false, false);
+                preview.Seek(25, false, false);
+                Assert.AreEqual(right, preview.Frame(25, Slot(east)).Position);
+                Assert.AreEqual(left, preview.Frame(25, Slot(west)).Position);
+                Assert.AreEqual(Vector3.zero, director.transform.position);
+            }
+
+            var directory = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "py-walk-" + Guid.NewGuid().ToString("N"));
+            System.IO.Directory.CreateDirectory(directory);
+            try
+            {
+                PyTimelineJson.Write(scene, directory);
+                JsonDocument Read(string name) => JsonDocument.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(directory, name + ".json")));
+                using var rig = Read("py.rig");
+                var rows = rig.RootElement.GetProperty("actors").EnumerateArray().ToDictionary(item => item.GetProperty("key").GetString());
+                void Check(string key, string suffix, float direction)
+                {
+                    var starts = rows[key].GetProperty("starts").EnumerateArray().Single();
+                    string name = starts.GetProperty("timeline").GetString();
+                    Assert.AreEqual("Start__tl_actor" + suffix, name);
+                    using var file = Read(name);
+                    var clip = file.RootElement.GetProperty("tracks").EnumerateArray()
+                        .SelectMany(track => track.GetProperty("clips").EnumerateArray()).Single();
+                    Assert.AreEqual(direction, clip.GetProperty("data").GetProperty("Right").GetSingle());
+                }
+                Check("East", "10", 1f);
+                Check("West", "01", -1f);
+            }
+            finally
+            {
+                System.IO.Directory.Delete(directory, true);
+            }
+        }
+
+        [Test]
+        public void WalkTargetsTwoCharactersIndependentlyAcrossReimportAndRebind()
+        {
+            var root = Spawn(new GameObject("GamePlay")).AddComponent<PyTimelineScene>();
+            root.GetComponent<PyWorldAuthoring>().Settings = Asset<PyWorldAsset>("World");
+            var rig = Spawn(new GameObject("Raider"));
+            rig.transform.SetParent(root.transform);
+            var director = Spawn(new GameObject("Walk")).AddComponent<PlayableDirector>();
+            director.transform.SetParent(rig.transform);
+            var timeline = TlTimelines.CreateAsset();
+            AssetDatabase.CreateAsset(timeline, Path);
+            director.playableAsset = timeline;
+            var profile = Asset<PyCharacterAsset>("Shared");
+            GameObject Runner(Transform parent)
+            {
+                var child = Spawn(new GameObject("Character"));
+                child.transform.SetParent(parent);
+                child.AddComponent<PyCharacterAuthoring>().Character = profile;
+                return child;
+            }
+            var a = Runner(rig.transform);
+            var b = Runner(root.transform);
+            var move = Block<Py_Timeline_MovementClip_TlData>();
+            Assert.IsTrue(PyPhysicsBlocks.TryAdd(director, a, move, 0, 30, 0, out var first, out var error), error);
+            Assert.IsTrue(PyPhysicsBlocks.TryAdd(director, b, move, 0, 30, 0, out var second, out error), error);
+            Assert.AreNotSame(first.GetParentTrack(), second.GetParentTrack());
+            Assert.IsFalse(PyPhysicsBlocks.TryAdd(director, a, move, 1, 10, 0, out _, out _));
+            Assert.IsFalse(PyPhysicsBlocks.TryAdd(director, move, 30, 10, 0, out _, out _));
+            Assert.IsFalse(PyPhysicsBlocks.TryAdd(director, a, Block<Py_Timeline_GravityClip_TlData>(), 30, 10, 0, out _, out _));
+            AssetDatabase.SaveAssetIfDirty(timeline);
+            AssetDatabase.ImportAsset(Path, ImportAssetOptions.ForceSynchronousImport | ImportAssetOptions.ForceUpdate);
+            var tracks = ((TimelineAsset)director.playableAsset).GetOutputTracks().OfType<TlTrack>().ToArray();
+            Assert.AreEqual(2, tracks.Length);
+            Assert.AreSame(a, director.GetGenericBinding(tracks[0]));
+            Assert.AreSame(b, director.GetGenericBinding(tracks[1]));
+            var other = Spawn(new GameObject("Walk")).AddComponent<PlayableDirector>();
+            other.transform.SetParent(root.transform);
+            other.playableAsset = director.playableAsset;
+            other.SetGenericBinding(tracks[0], b);
+            Assert.AreSame(a, director.GetGenericBinding(tracks[0]));
+            a.SetActive(false);
+            Assert.IsFalse(PyPhysicsBlocks.TryAdd(director, a, move, 30, 10, 0, out _, out _));
+            a.SetActive(true);
+            director.SetGenericBinding(tracks[0], null);
+            Assert.IsTrue(PyPhysicsBlocks.TryAdd(director, a, move, 0, 10, 0, out var replacement, out error), error);
+            Assert.AreNotSame(tracks[0], replacement.GetParentTrack());
+            director.SetGenericBinding(tracks[0], b);
+            Assert.AreSame(b, director.GetGenericBinding(tracks[0]));
+        }
+
+        [Test]
+        public void SameImpulseOnTwoBodiesUsesDifferentTracksAndUndoRestoresBindings()
+        {
+            var owner = Spawn(GameObject.CreatePrimitive(PrimitiveType.Sphere));
+            Assert.IsTrue(PyTimelineSetup.TryCreate(owner, Path, out var director, out var error), error);
+            var other = Spawn(new GameObject("Other"));
+            other.transform.SetParent(owner.transform.parent);
+            other.AddComponent<PyBodyAuthoring>().Body = owner.GetComponent<PyBodyAuthoring>().Body;
+            var timeline = (TimelineAsset)director.playableAsset;
+            var original = timeline.GetOutputTrack(0);
+            var impulse = Block<Py_Timeline_ImpulseClip_TlData>();
+            Assert.IsTrue(PyPhysicsBlocks.TryAdd(director, other, impulse, 0, 10, 0, out var clip, out error), error);
+            Assert.AreSame(other, director.GetGenericBinding(clip.GetParentTrack()));
+            Assert.IsNull(director.GetGenericBinding(original));
+            Undo.PerformUndo();
+            Assert.AreEqual(1, timeline.GetOutputTracks().Count());
+            Undo.PerformRedo();
+            Assert.AreSame(other, director.GetGenericBinding(timeline.GetOutputTrack(1)));
+            UnityEngine.Object.DestroyImmediate(other);
+            Assert.IsFalse(PyPhysicsBlocks.TryAdd(director, other, impulse, 45, 10, 0, out _, out _));
         }
 
         [Test]

@@ -26,10 +26,11 @@ namespace Py.Timeline
             else if (joint.gameObject.scene != a.gameObject.scene || joint.gameObject.scene != b.gameObject.scene)
                 Warn("Keep the joint and both bodies in the same SubScene.");
 
-            var director = joint.GetComponent<PlayableDirector>();
-            if (!director)
+            var scene = joint.GetComponentInParent<PyTimelineScene>();
+            var directors = scene ? scene.GetComponentsInChildren<PlayableDirector>() : joint.GetComponents<PlayableDirector>();
+            if (directors.Length == 0)
             {
-                EditorGUILayout.HelpBox("To animate the joint, add a Playable Director here and choose Physics/Joint clips in its Timeline.", MessageType.Info);
+                EditorGUILayout.HelpBox("To animate the joint, choose this joint as the Target of a Physics/Joint track.", MessageType.Info);
                 return;
             }
             var actuation = joint.Kind == PyJointKind.Hinge || joint.Kind == PyJointKind.Prismatic;
@@ -40,10 +41,15 @@ namespace Py.Timeline
                 : distance ? "Set Limits in metres. Use zero Minimum for a slack rope."
                 : "Use Enabled to release or reconnect this joint.";
             EditorGUILayout.HelpBox(units + " Clips restore the previous settings when they end. Hold keeps a setting until another clip replaces it or Reset releases it. Reset leaves broken joints alone.", MessageType.Info);
+            foreach (var director in directors) CheckTracks(joint, director, actuation, distance);
+        }
+
+        static void CheckTracks(PyJointAuthoring joint, PlayableDirector director, bool actuation, bool distance)
+        {
             if (!(director.playableAsset is TimelineAsset timeline)) return;
             foreach (var track in timeline.GetOutputTracks())
             {
-                if (!(track is TlTrack) || track.mutedInHierarchy) continue;
+                if (!(track is TlTrack tl) || track.mutedInHierarchy || PyPhysicsBlocks.TargetOf(director, tl) != joint.gameObject) continue;
                 foreach (var clip in track.GetClips())
                 {
                     if (!(clip.asset is TlClip source)) continue;

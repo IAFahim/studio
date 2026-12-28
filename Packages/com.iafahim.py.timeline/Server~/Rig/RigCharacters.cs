@@ -6,6 +6,7 @@ namespace Py.Timeline;
 
 internal sealed class RigCharacter
 {
+    public (float Radius, float Height)[] Capsules = [];
     public float Radius;
     public float Height;
     public Filter Filter;
@@ -21,6 +22,9 @@ internal sealed class RigCharacter
 internal sealed unsafe class RigCharacters : IDisposable
 {
     readonly RigData data;
+    readonly int[] receivers;
+    readonly int[][] shapes;
+    internal readonly int[] Selected;
     readonly int first;
     CharacterSystem characters;
     CharacterContext context;
@@ -31,8 +35,22 @@ internal sealed unsafe class RigCharacters : IDisposable
     {
         this.data = data;
         first = data.BodyRows;
+        int count = data.CapsuleReceiverCount;
+        receivers = count == 0 ? [] : new int[count];
+        shapes = count == 0 ? [] : new int[count][];
+        Selected = count == 0 ? [] : new int[count];
         try
         {
+            int row = 0;
+            for (int id = first; row < count; id++)
+            {
+                var capsules = data.Actors[id].Character!.Capsules;
+                if (capsules.Length == 0) continue;
+                receivers[row] = id;
+                var slots = shapes[row++] = new int[capsules.Length];
+                for (int i = 0; i < slots.Length; i++)
+                    slots[i] = CapsuleShape(ref world.Shapes, capsules[i].Radius, capsules[i].Height);
+            }
             characters = CharacterSystem.Create(data.CharacterCount);
             context = CharacterContext.Create();
             inputs = new Buf<BasicInput>(data.CharacterCount);
@@ -54,7 +72,8 @@ internal sealed unsafe class RigCharacters : IDisposable
                 ref var p = ref c.Settings;
                 p.StandShape = characters.Colliders[id - first].Shape;
                 p.CrouchShape = (p.Abilities & (PlatformerAbilities.Roll | PlatformerAbilities.Crouch)) == 0
-                    ? p.StandShape : CrouchingShape(ref world.Shapes, p.Radius, c.CrouchHeight);
+                    ? p.StandShape : FindCapsule(ref world.Shapes, p.Radius, new V3(0, p.Radius, 0),
+                        new V3(0, M.Max(c.CrouchHeight, 2 * p.Radius) - p.Radius, 0));
             }
         }
         catch
@@ -64,10 +83,15 @@ internal sealed unsafe class RigCharacters : IDisposable
         }
     }
 
-    static int CrouchingShape(ref ShapeStore shapes, float radius, float height)
+    static int CapsuleShape(ref ShapeStore shapes, float radius, float height)
     {
-        var a = new V3(0, radius, 0);
-        var b = new V3(0, M.Max(height, 2 * radius) - radius, 0);
+        var mid = new V3(0, height * 0.5f, 0);
+        var half = new V3(0, M.Max(0, height * 0.5f - radius), 0);
+        return FindCapsule(ref shapes, radius, mid - half, mid + half);
+    }
+
+    static int FindCapsule(ref ShapeStore shapes, float radius, V3 a, V3 b)
+    {
         for (int i = 0; i < shapes.Shapes.Length; i++)
         {
             ref readonly var s = ref shapes.Shapes[i];
@@ -78,6 +102,32 @@ internal sealed unsafe class RigCharacters : IDisposable
 
     public CharacterState State(int id) => characters.States[id - first];
     public PlatformerState Profile(int id) => platformer.States[id - first];
+
+    public bool ApplyCapsules(ref World world, Span<BodyOptions> options, ref bool dirty)
+    {
+        bool active = false;
+        bool refreshed = false;
+        for (int i = 0; i < receivers.Length; i++)
+        {
+            int id = receivers[i];
+            var next = options[id].Value;
+            options[id] = default;
+            if (next.Channels != 0 && (next.Channels != BodyChannel.Shape || (uint)next.Shape > (uint)shapes[i].Length))
+                throw new InvalidDataException($"Invalid Character preset {next.Shape} on {data.Actors[id].Name} at tick {world.Tick + 1}.");
+            int slot = next.CharacterSlot(shapes[i].Length);
+            active |= slot != 0;
+            if (Selected[i] == slot) continue;
+            if (!refreshed)
+            {
+                world.UpdateBroadphase();
+                dirty = false;
+                refreshed = true;
+            }
+            int shape = slot == 0 ? -1 : shapes[i][slot - 1];
+            if (characters.TrySetCapsule(ref world, id, shape)) Selected[i] = slot;
+        }
+        return active;
+    }
 
     public bool Step(ref World world, Span<DrivingState> driving, Span<AbilityState> abilities, ReadOnlySpan<RigInput> samples)
     {
@@ -137,8 +187,8 @@ internal sealed unsafe class RigCharacters : IDisposable
         {
             int index = id - first;
             ref var p = ref data.Actors[id].Character!.Settings;
-            Platformer.ApplyShapes(world.Bodies.Ptr, characters.Bodies.Ptr, platformer.States.Ptr,
-                p.StandShape, p.CrouchShape, index, index + 1);
+            int stance = platformer.States[index].Crouched ? p.CrouchShape : p.StandShape;
+            world.Bodies.Ptr[id].Shape = characters.ResolveStance(index, stance);
         }
         characters.WriteBack(ref world);
         return active;
@@ -169,6 +219,11 @@ internal sealed unsafe class RigCharacters : IDisposable
             hash.Int(characters.StatefulCount(i));
             for (int j = 0; j < characters.StatefulCount(i); j++) hash.Column(characters.StatefulAt(i, j));
             if (data.Actors[first + i].Character!.HasProfile) hash.Column(platformer.States[i]);
+        }
+        if (Selected.Length != 0)
+        {
+            hash.Lane(characters.CapsuleDigest());
+            foreach (int slot in Selected) hash.Int(slot);
         }
         foreach (ref readonly var platform in characters.Platforms.AsSpan()) hash.Column(platform);
     }

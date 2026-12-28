@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Py.Character;
 using Py.Unity;
 using Tl.Generated;
@@ -44,9 +45,12 @@ namespace Py.Timeline
         }
 
         public TlClipData Create(PlayableDirector director, int slot)
+            => CreateFor(director ? director.gameObject : null, slot);
+
+        internal TlClipData CreateFor(GameObject target, int slot)
         {
             var data = create(slot);
-            if (director && director.TryGetComponent<PyJointAuthoring>(out var joint) && joint.Kind != PyJointKind.Hinge)
+            if (target && target.TryGetComponent<PyJointAuthoring>(out var joint) && joint.Kind != PyJointKind.Hinge)
             {
                 if (data is Py_Timeline_JointMotorClip_TlData motor) motor.Speed = 1;
                 if (data is Py_Timeline_JointServoClip_TlData servo) servo.Target = 0.5f;
@@ -133,25 +137,131 @@ namespace Py.Timeline
 
         static AnimationCurve Ease() => AnimationCurve.EaseInOut(0, 0, 1, 1);
 
+        [InitializeOnLoadMethod]
+        static void RegisterPhysicsTargets()
+        {
+            var inspector = typeof(TlExport).Assembly.GetType("Tl.Unity.Editor.TlTargetTrackEditor");
+            var hook = inspector?.GetEvent("MissingComponent");
+            if (hook == null) return;
+            Func<TlTrack, GameObject, Type> resolve = MissingComponent;
+            hook.RemoveEventHandler(null, resolve);
+            hook.AddEventHandler(null, resolve);
+        }
+
+        public static Type MissingComponent(TlTrack track, GameObject target)
+        {
+            if (!track || !target) return null;
+            var block = BlockFor(track);
+            if (block == null) return null;
+            var required = CharacterShape(target, block) ? typeof(PyCharacterPresets) : RequiredComponent(block);
+            return target.GetComponent(required) ? null : required;
+        }
+
+        internal static PyPhysicsBlock BlockFor(TlTrack track)
+        {
+            var type = track.Template?.GetType();
+            return All.FirstOrDefault(item => item.Type == type);
+        }
+
+        internal static bool CharacterShape(GameObject target, PyPhysicsBlock block) =>
+            block.Type == typeof(Py_Timeline_ShapeClip_TlData) && target.GetComponent<PyCharacterAuthoring>();
+
+        internal static Type RequiredComponent(PyPhysicsBlock block) => block.Group switch
+        {
+            PyBlockGroup.Character or PyBlockGroup.Platformer => typeof(PyCharacterAuthoring),
+            PyBlockGroup.Vehicle => typeof(PyVehicleAuthoring),
+            PyBlockGroup.Joint or PyBlockGroup.Drive or PyBlockGroup.Limits => typeof(PyJointAuthoring),
+            _ => typeof(PyBodyAuthoring)
+        };
+
+        internal static string TargetProblem(GameObject target, PyPhysicsBlock block, out Type missing)
+        {
+            missing = null;
+            if (!target) return $"Assign a Target to {block.Menu} or reset the track to its director.";
+            if (!target.activeInHierarchy) return $"Activate {target.name} to use {block.Menu}.";
+            if (block.Type == typeof(Py_Timeline_MovementClip_TlData) && target.GetComponent<PyVehicleAuthoring>() &&
+                !target.GetComponent<PyCharacterAuthoring>())
+                return $"Use Physics/Acceleration and Physics/Steering for {target.name}. Physics/Movement writes the Character direction.";
+            var required = CharacterShape(target, block) ? typeof(PyCharacterPresets) : RequiredComponent(block);
+            if (!(target.GetComponent(required) is Behaviour component))
+            {
+                if (required != typeof(PyCharacterPresets) && required != typeof(PyJointAuthoring) && (target.GetComponent<PyBodyAuthoring>() ||
+                    target.GetComponent<PyCharacterAuthoring>() || target.GetComponent<PyVehicleAuthoring>()))
+                    return $"{block.Menu} needs {required.Name}. Choose a different Target than {target.name}.";
+                missing = required;
+                return $"{block.Menu} needs {required.Name} on {target.name}.";
+            }
+            if (!component.isActiveAndEnabled) return $"Enable {required.Name} on {target.name} for {block.Menu}.";
+            if (CharacterShape(target, block))
+            {
+                var receiver = target.GetComponent<PyCharacterAuthoring>();
+                if (!receiver.isActiveAndEnabled || !receiver.Character) return $"Enable Character and assign its asset on {target.name}.";
+                return target.GetComponent<PyCharacterPresets>().Problem();
+            }
+            if (Supports(target, block)) return null;
+            string setup = block.Group switch
+            {
+                PyBlockGroup.Character => "Assign the Character asset",
+                PyBlockGroup.Platformer => "Assign Character and Platformer assets",
+                PyBlockGroup.Vehicle => "Assign the Vehicle asset",
+                PyBlockGroup.Drive => "Choose a hinge or prismatic joint",
+                PyBlockGroup.Limits => "Choose a joint that supports limits",
+                PyBlockGroup.Dynamic => "Assign a dynamic Body asset",
+                PyBlockGroup.Kinematic => "Assign a kinematic Body asset",
+                _ => "Assign the Body asset"
+            };
+            return $"{setup} on {target.name} for {block.Menu}.";
+        }
+
+        internal static void DrawTargetProblem(PlayableDirector director, TlTrack track)
+        {
+            var block = BlockFor(track);
+            if (block == null || track.mutedInHierarchy) return;
+            var target = TargetOf(director, track);
+            var problem = TargetProblem(target, block, out var missing);
+            if (problem == null) return;
+            EditorGUILayout.HelpBox(problem, MessageType.Warning);
+            if (missing == null || EditorApplication.isPlayingOrWillChangePlaymode ||
+                target.GetComponentInParent<PyTimelineScene>() != director.GetComponentInParent<PyTimelineScene>()) return;
+            if (GUILayout.Button($"Add {missing.Name} to {target.name}"))
+            {
+                var component = Undo.AddComponent(target, missing);
+                if (component) Selection.activeObject = component;
+                UnityEditor.Timeline.TimelineEditor.Refresh(UnityEditor.Timeline.RefreshReason.ContentsModified);
+                GUIUtility.ExitGUI();
+            }
+        }
+
         public static bool Compatible(PlayableDirector director, PyPhysicsBlock block)
         {
-            if (!director || block == null) return false;
+            return director && director.isActiveAndEnabled && Supports(director.gameObject, block);
+        }
+
+        internal static bool Supports(GameObject target, PyPhysicsBlock block)
+        {
+            if (!target || !target.activeInHierarchy || block == null) return false;
+            if (CharacterShape(target, block))
+            {
+                var receiver = target.GetComponent<PyCharacterAuthoring>();
+                return receiver.isActiveAndEnabled && receiver.Character &&
+                    target.TryGetComponent<PyCharacterPresets>(out var shapes) && shapes.isActiveAndEnabled && shapes.Problem() == null;
+            }
             switch (block.Group)
             {
                 case PyBlockGroup.Vehicle:
-                    return director.TryGetComponent<PyVehicleAuthoring>(out var vehicle) && vehicle.isActiveAndEnabled && vehicle.Vehicle;
+                    return target.TryGetComponent<PyVehicleAuthoring>(out var vehicle) && vehicle.isActiveAndEnabled && vehicle.Vehicle;
                 case PyBlockGroup.Character:
                 case PyBlockGroup.Platformer:
-                    return director.TryGetComponent<PyCharacterAuthoring>(out var character) && character.isActiveAndEnabled &&
+                    return target.TryGetComponent<PyCharacterAuthoring>(out var character) && character.isActiveAndEnabled &&
                         character.Character && (block.Group == PyBlockGroup.Character || character.Platformer);
                 case PyBlockGroup.Joint:
                 case PyBlockGroup.Drive:
                 case PyBlockGroup.Limits:
-                    if (!director.TryGetComponent<PyJointAuthoring>(out var joint) || !joint.isActiveAndEnabled) return false;
+                    if (!target.TryGetComponent<PyJointAuthoring>(out var joint) || !joint.isActiveAndEnabled) return false;
                     return block.Group == PyBlockGroup.Joint || joint.Kind == PyJointKind.Hinge || joint.Kind == PyJointKind.Prismatic ||
                         (block.Group == PyBlockGroup.Limits && (joint.Kind == PyJointKind.Distance || joint.Kind == PyJointKind.Rope));
                 default:
-                    if (!director.TryGetComponent<PyBodyAuthoring>(out var body) || !body.isActiveAndEnabled || !body.Body) return false;
+                    if (!target.TryGetComponent<PyBodyAuthoring>(out var body) || !body.isActiveAndEnabled || !body.Body) return false;
                     return block.Group switch
                     {
                         PyBlockGroup.Dynamic => body.Body.Mode == PyBodyMode.Dynamic,
@@ -162,24 +272,34 @@ namespace Py.Timeline
         }
 
         public static string Check(PlayableDirector director, PyPhysicsBlock block, int tick, int length, int preset)
+            => Check(director, director ? director.gameObject : null, block, tick, length, preset);
+
+        internal static string Check(PlayableDirector director, GameObject target, PyPhysicsBlock block, int tick, int length, int preset)
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode) return "Exit Play Mode to edit physics clips.";
             if (!director || !director.isActiveAndEnabled || !(director.playableAsset is TimelineAsset timeline))
                 return "Open a Timeline on an enabled py actor.";
             if (!director.GetComponentInParent<PyTimelineScene>()) return "Place this actor under a py Timeline Scene.";
-            if (!Compatible(director, block)) return "This clip needs a different actor or controller.";
+            if (!target || target.GetComponentInParent<PyTimelineScene>() != director.GetComponentInParent<PyTimelineScene>())
+                return "Choose a target in this py Timeline Scene.";
+            if (!Supports(target, block)) return TargetProblem(target, block, out _);
             if (block.Ability != PlatformerAbilities.None &&
-                (director.GetComponent<PyCharacterAuthoring>().Platformer.Abilities & block.Ability) == 0)
+                (target.GetComponent<PyCharacterAuthoring>().Platformer.Abilities & block.Ability) == 0)
                 return $"Enable {block.Ability} on the Platformer asset first.";
             if (tick < 0 || length < 1 || tick >= int.MaxValue - length)
                 return "Choose a nonnegative start tick and a length of at least one tick.";
-            if (block.Group == PyBlockGroup.Presets && preset != 0)
+            if (CharacterShape(target, block))
             {
-                var palette = director.GetComponent<PyTimelinePresets>();
+                if ((uint)preset > (uint)target.GetComponent<PyCharacterPresets>().Presets.Length)
+                    return "Choose an assigned Character preset or 0 for the original capsule.";
+            }
+            else if (block.Group == PyBlockGroup.Presets && preset != 0)
+            {
+                var palette = target.GetComponent<PyTimelinePresets>();
                 if (!palette || palette.Presets == null || preset < 0 || preset > palette.Presets.Length || !palette.Presets[preset - 1])
                     return "Assign this slot on Timeline Presets or select the original collider.";
             }
-            var track = Find(timeline, block);
+            var track = Find(director, target, timeline, block);
             if (!track) return null;
             if (track.lockedInHierarchy) return $"Unlock {track.name} before inserting a clip.";
             if (track.mutedInHierarchy) return $"Unmute {track.name} to see its effect.";
@@ -194,18 +314,61 @@ namespace Py.Timeline
             return null;
         }
 
-        static TlTrack Find(TimelineAsset timeline, PyPhysicsBlock block)
+        static TlTrack Find(PlayableDirector director, GameObject target, TimelineAsset timeline, PyPhysicsBlock block)
         {
             foreach (var track in timeline.GetOutputTracks())
-                if (track is TlTrack tl && tl.Template?.GetType() == block.Type) return tl;
+            {
+                if (!(track is TlTrack tl) || tl.Template?.GetType() != block.Type) continue;
+                if (TargetOf(director, tl) == target) return tl;
+            }
             return null;
+        }
+
+        static readonly Func<PlayableDirector, TlTrack, GameObject> Resolve =
+            typeof(TlTrack).GetMethod("TargetOf", new[] { typeof(PlayableDirector), typeof(TlTrack) })
+                ?.CreateDelegate<Func<PlayableDirector, TlTrack, GameObject>>();
+
+        internal static GameObject TargetOf(PlayableDirector director, TlTrack track)
+        {
+            if (Resolve != null) return Resolve(director, track);
+            var binding = director.GetGenericBinding(track);
+            if (binding is GameObject receiver) return receiver && receiver.activeInHierarchy ? receiver : null;
+            if (!ReferenceEquals(binding, null)) return null;
+            using var serialized = new SerializedObject(director);
+            var entries = serialized.FindProperty("m_SceneBindings");
+            if (entries == null) return null;
+            for (int i = 0; i < entries.arraySize; i++)
+                if (entries.GetArrayElementAtIndex(i).FindPropertyRelative("key").objectReferenceValue == track) return null;
+            return director.gameObject;
+        }
+
+        internal static GameObject Receiver(PlayableDirector director, TlTrack track)
+        {
+            if (!director || !director.isActiveAndEnabled)
+                throw new InvalidOperationException($"Enable the Timeline director for {track.name}.");
+            var target = TargetOf(director, track);
+            if (!target || !target.activeInHierarchy ||
+                target.GetComponentInParent<PyTimelineScene>() != director.GetComponentInParent<PyTimelineScene>())
+                throw new InvalidOperationException($"Choose an active Target in this py Timeline Scene for {director.name} / {track.name}.");
+            var block = BlockFor(track);
+            if (block != null && (block.Type == typeof(Py_Timeline_MovementClip_TlData) || CharacterShape(target, block) ||
+                target != director.gameObject || director.GetGenericBinding(track)))
+            {
+                var problem = TargetProblem(target, block, out _);
+                if (problem != null) throw new InvalidOperationException($"{director.name} / {track.name}. {problem}");
+            }
+            return target;
         }
 
         public static bool TryAdd(PlayableDirector director, PyPhysicsBlock block, int tick, int length, int preset,
             out TimelineClip created, out string problem, bool selectClip = false)
+            => TryAdd(director, director ? director.gameObject : null, block, tick, length, preset, out created, out problem, selectClip);
+
+        public static bool TryAdd(PlayableDirector director, GameObject target, PyPhysicsBlock block, int tick, int length, int preset,
+            out TimelineClip created, out string problem, bool selectClip = false)
         {
             created = null;
-            problem = Check(director, block, tick, length, preset);
+            problem = Check(director, target, block, tick, length, preset);
             if (problem != null) return false;
             var timeline = (TimelineAsset)director.playableAsset;
             uint rate = TlProjectSettings.instance.TicksPerSecond;
@@ -215,12 +378,19 @@ namespace Py.Timeline
             try
             {
                 Undo.RegisterCompleteObjectUndo(timeline, action);
-                var data = block.Create(director, preset);
-                var track = Find(timeline, block);
+                var data = block.CreateFor(target, preset);
+                var track = Find(director, target, timeline, block);
                 if (!track)
                 {
                     track = timeline.CreateTrack<TlTrack>(null, block.Name);
-                    track.Template = data.CreateDefault();
+                    track.Template = CharacterShape(target, block) ? block.CreateFor(target, preset) : data.CreateDefault();
+                    if (target != director.gameObject)
+                    {
+                        Undo.RegisterCompleteObjectUndo(director, action);
+                        director.SetGenericBinding(track, target);
+                        PrefabUtility.RecordPrefabInstancePropertyModifications(director);
+                        EditorUtility.SetDirty(director);
+                    }
                 }
                 var clip = track.CreateClip<TlClip>();
                 clip.start = tick / (double)rate;

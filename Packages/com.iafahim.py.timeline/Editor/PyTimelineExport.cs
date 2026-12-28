@@ -25,7 +25,7 @@ namespace Py.Timeline
         {
             var scene = (PyTimelineScene)command.context;
             var owner = scene.GetComponentsInChildren<PlayableDirector>().FirstOrDefault(d =>
-                d.isActiveAndEnabled && d.playOnAwake && (d.GetComponent<PyBodyAuthoring>() || d.GetComponent<PyContactCueAuthoring>() || d.GetComponent<PyCharacterAuthoring>() || d.GetComponent<PyVehicleAuthoring>()));
+                d.isActiveAndEnabled && d.playOnAwake && PyTimelineSimulation.HasPhysics(d));
             if (!owner)
             {
                 EditorUtility.DisplayDialog("Export Physics Timeline", "Enable Play On Awake on a child Timeline director.", "OK");
@@ -127,7 +127,9 @@ namespace Py.Timeline
             CheckBindings(scene, actors.Concat(extra).ToArray(), entities, ids);
             using var data = new MemoryStream();
             using var writer = new BinaryWriter(data);
-            writer.Write(extended ? 0x36475950u : 0x35475950u);
+            bool capsules = actors.Any(actor => actor.CapsuleRequests);
+            extended |= capsules;
+            writer.Write(capsules ? 0x37475950u : extended ? 0x36475950u : 0x35475950u);
             writer.Write(library.Bytes, library.Bytes.Length - 32, 32);
             writer.Write(library.TickRate);
             writer.Write(settings.Capacity);
@@ -136,7 +138,7 @@ namespace Py.Timeline
             Write(writer, settings.Gravity);
             writer.Write(actors.Length);
             foreach (var actor in actors)
-                WriteActor(writer, actor, scene, entities, poses[actor.Entity], ids, library, extended);
+                WriteActor(writer, actor, scene, entities, poses[actor.Entity], ids, library, extended, capsules);
             using var options = entities.CreateEntityQuery(ComponentType.ReadWrite<BodyOptions>(), ComponentType.ReadOnly<PyBody>(),
                 ComponentType.ReadWrite<PyTimelineBinding>(), ComponentType.ReadWrite<PyTimelinePreset>());
             using var ordered = options.ToEntityArray(Allocator.Temp);
@@ -198,7 +200,7 @@ namespace Py.Timeline
                 }
                 if (!item.isActiveAndEnabled)
                     throw new InvalidOperationException(item.name + " has a disabled " + type.Name + ". Export active actors only.");
-                if (!(item is PyBodyAuthoring || item is PyCharacterAuthoring || item is PyVehicleAuthoring || item is PyJointAuthoring || item is PyWorldAuthoring || item is PyTimelineScene || item is PyTimelinePresets
+                if (!(item is PyBodyAuthoring || item is PyCharacterAuthoring || item is PyVehicleAuthoring || item is PyJointAuthoring || item is PyWorldAuthoring || item is PyTimelineScene || item is PyTimelinePresets || item is PyCharacterPresets
                     || item is PyContactCueAuthoring || item is PlayableDirector || item is TlAlsoPlays))
                     throw new InvalidOperationException(type.Name + " on " + item.name + " is unsupported in a physics rig.");
                 if (item is PyContactCueAuthoring source)
@@ -219,6 +221,8 @@ namespace Py.Timeline
                     throw new InvalidOperationException("Assign a Py character on " + item.name + ".");
                 if (item is PyBodyAuthoring body && !body.Body)
                     throw new InvalidOperationException("Assign a Py body on " + item.name + ".");
+                if (item is PyCharacterPresets palette && palette.Problem() is string issue)
+                    throw new InvalidOperationException(item.name + ". " + issue);
                 if (item is PyTimelinePresets presets && (presets.Presets == null || presets.Presets.Any(p => !p)))
                     throw new InvalidOperationException("Assign every Timeline preset on " + item.name + ".");
             }
@@ -229,20 +233,23 @@ namespace Py.Timeline
         {
             var bound = new HashSet<Transform>(actors.Select(actor => actor.Transform));
             foreach (var item in scene.GetComponentsInChildren<Behaviour>())
-                if ((item is PyBodyAuthoring || item is PyCharacterAuthoring || item is PyVehicleAuthoring || item is PyContactCueAuthoring || item is PlayableDirector) && !bound.Contains(item.transform))
+                if ((item is PyBodyAuthoring || item is PyCharacterAuthoring || item is PyVehicleAuthoring || item is PyContactCueAuthoring) && !bound.Contains(item.transform))
                     throw new InvalidOperationException("No baked body on " + item.name + ".");
+            var byTransform = actors.ToDictionary(actor => actor.Transform);
+            foreach (var director in scene.GetComponentsInChildren<PlayableDirector>())
+            {
+                var t = director.transform;
+                if (!(director.playableAsset is TimelineAsset root))
+                    throw new InvalidOperationException("Assign a Tl Timeline on " + t.name + ".");
+                CheckTimeline(entities, byTransform, director, root);
+                if (t.TryGetComponent<TlAlsoPlays>(out var also))
+                    foreach (var timeline in also.Timelines.Concat(also.PlayOnAwake))
+                        CheckTimeline(entities, byTransform, director, timeline);
+            }
             foreach (var actor in actors)
             {
                 var e = actor.Entity;
                 var t = actor.Transform;
-                if (t.TryGetComponent<PlayableDirector>(out var director))
-                {
-                    if (!entities.HasBuffer<TlTimelineSet>(e) || !(director.playableAsset is TimelineAsset root))
-                        throw new InvalidOperationException("Assign a Tl Timeline on " + t.name + ".");
-                    CheckTimeline(entities, actor, root);
-                    if (t.TryGetComponent<TlAlsoPlays>(out var also))
-                        foreach (var timeline in also.Timelines.Concat(also.PlayOnAwake)) CheckTimeline(entities, actor, timeline);
-                }
                 if (!t.TryGetComponent<PyContactCueAuthoring>(out var source)) continue;
                 if (!entities.HasBuffer<PyContactCue>(e) || entities.GetBuffer<PyContactCue>(e).Length != source.Rules.Length)
                     throw new InvalidOperationException("The contact rules on " + t.name + " failed to bake.");
@@ -267,7 +274,7 @@ namespace Py.Timeline
                             ? target == e || (cue.Policy.RequireOther && target != cue.OnlyOther)
                             : target != (cue.Policy.Receiver == PyContactReceiver.Self ? e : cue.Target)) continue;
                         if (!entities.HasBuffer<TimelineRequest>(target)) continue;
-                        CheckTimeline(entities, receiver, source.Rules[i].Timeline);
+                        CheckTimeline(entities, byTransform, receiver.Transform.GetComponent<PlayableDirector>(), source.Rules[i].Timeline);
                         found = true;
                     }
                     if (!found) throw new InvalidOperationException("Add a receiving Timeline director for rule " + (i + 1) + " on " + t.name + ".");
@@ -275,13 +282,15 @@ namespace Py.Timeline
             }
         }
 
-        static void CheckTimeline(EntityManager entities, PyTimelineSimulation.Actor actor, TimelineAsset timeline)
+        static void CheckTimeline(EntityManager entities, Dictionary<Transform, PyTimelineSimulation.Actor> actors,
+            PlayableDirector director, TimelineAsset timeline)
         {
+            if (!director) throw new InvalidOperationException("Add a Timeline director to the contact receiver.");
             var seen = new HashSet<TimelineAsset>();
             var chains = new List<TlClipChain>();
             while (true)
             {
-                if (!timeline) throw new InvalidOperationException("Assign each Timeline on " + actor.Transform.name + ".");
+                if (!timeline) throw new InvalidOperationException("Assign each Timeline on " + director.name + ".");
                 if (!seen.Add(timeline)) return;
                 bool any = false;
                 if (TlDirectorTimelines.AllMarkers(timeline).Any())
@@ -290,6 +299,9 @@ namespace Py.Timeline
                 {
                     if (track == timeline.markerTrack || track.mutedInHierarchy) continue;
                     if (!(track is TlTrack tl)) throw new InvalidOperationException("Unsupported track " + track.name + " on " + timeline.name + ".");
+                    var receiver = PyPhysicsBlocks.Receiver(director, tl);
+                    if (!actors.TryGetValue(receiver.transform, out var actor) || !entities.HasBuffer<TlTimelineSet>(actor.Entity))
+                        throw new InvalidOperationException($"Assign a baked physics Target for {track.name} on {director.name}.");
                     foreach (var clip in track.GetClips())
                     {
                         if (!(clip.asset is TlClip asset) || asset.Data == null || tl.Template == null || tl.Template.ClipType != asset.Data.ClipType)
@@ -333,6 +345,12 @@ namespace Py.Timeline
             }
             if (entities.HasComponent<PyCharacterDefinition>(e))
             {
+                if (type == typeof(ShapeClip) && entities.HasComponent<BodyOptions>(e))
+                {
+                    int count = actor.CapsuleRequests ? entities.GetBuffer<PyCharacterPreset>(e, true).Length : 0;
+                    if (data is global::Tl.Generated.Py_Timeline_ShapeClip_TlData shape && (uint)shape.Preset <= (uint)count) return;
+                    throw new InvalidOperationException($"Choose a Character preset from 0 to {count} on {actor.Transform.name}.");
+                }
                 if ((type == typeof(MovementClip) || type == typeof(JumpClip)) && entities.HasComponent<DrivingState>(e)) return;
                 if ((type == typeof(DashClip) || type == typeof(RollClip) || type == typeof(InteractClip) ||
                     type == typeof(ToggleFlightClip) || type == typeof(HoldJumpClip) || type == typeof(CrouchClip) || type == typeof(LookClip))
@@ -368,7 +386,7 @@ namespace Py.Timeline
         }
 
         static void WriteActor(BinaryWriter w, PyTimelineSimulation.Actor actor, PyTimelineScene scene, EntityManager entities,
-            Pose pose, Dictionary<Entity, int> ids, TlLibrary library, bool extended)
+            Pose pose, Dictionary<Entity, int> ids, TlLibrary library, bool extended, bool capsules)
         {
             var e = actor.Entity;
             w.Write(AnimationUtility.CalculateTransformPath(actor.Transform, scene.transform));
@@ -383,6 +401,20 @@ namespace Py.Timeline
                 w.Write((byte)3);
                 Write(w, pose);
                 WriteCharacter(w, entities, e);
+                if (capsules)
+                {
+                    if (actor.CapsuleRequests)
+                    {
+                        var slots = entities.GetBuffer<PyCharacterPreset>(e, true);
+                        w.Write(slots.Length);
+                        foreach (var slot in slots)
+                        {
+                            w.Write(slot.Radius);
+                            w.Write(slot.Height);
+                        }
+                    }
+                    else w.Write(0);
+                }
             }
             else
             {

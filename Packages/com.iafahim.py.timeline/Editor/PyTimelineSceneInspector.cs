@@ -1,6 +1,8 @@
 using System;
 using Py.Unity;
+using Tl.Unity;
 using Tl.Unity.Editor;
+using UnityEngine.Timeline;
 using UnityEditor;
 using UnityEditor.Timeline;
 using UnityEngine;
@@ -35,7 +37,7 @@ namespace Py.Timeline
                 EditorGUILayout.HelpBox("Select a child with a py Body, Character or Vehicle. Choose GameObject > py > Create Physics Timeline.", MessageType.Info);
                 return;
             }
-            EditorGUILayout.HelpBox("Open a body's Timeline and turn on Preview. Drag the playhead to see collisions. Move a clip to change when it takes effect. Turn off Preview to restore all bodies.", MessageType.Info);
+            EditorGUILayout.HelpBox("Open a Timeline and turn on Preview. Drag a physics object to Target on each track. Scrub to see collisions. Turn off Preview to restore all bodies.", MessageType.Info);
             foreach (var director in directors)
             {
                 if (!director.playableAsset) continue;
@@ -54,6 +56,9 @@ namespace Py.Timeline
                         GUIUtility.ExitGUI();
                     }
                 }
+                if (director.playableAsset is TimelineAsset timeline)
+                    foreach (var track in timeline.GetOutputTracks())
+                        if (track is TlTrack tl) PyPhysicsBlocks.DrawTargetProblem(director, tl);
             }
             if (current != null && current.Scene == scene && current.Displayed >= current.FirstAvailable)
             {

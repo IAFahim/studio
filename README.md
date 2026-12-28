@@ -75,6 +75,12 @@ These are all of them. A blue name opens that demo's own page. If you want to ch
 
 This one opens first and runs by itself, so you can just watch. The Leader walks in a square and warms up the floor, and 600 followers feel that heat and crowd around. On the left, one unit takes hits until its health is low, and then it heals. Five libraries are working together here: tl, grid-influence, bond, sv and tl.unity.ui.
 
+**Watch Health change the crowd.** Choose **Studio > Build Showcase** in a fresh Studio checkout. For an older generated scene, save your edits and choose **Studio > Rebuild Showcase...**. Press Play and compare Health on the left with the strength of the Leader’s pull. The first unit in the Lego cast drives the orange Leader. At 100 health the pull reaches 16. At 20 health it reaches 3. The original Timeline envelope still fades it in and out.
+
+To edit the link, open **Assets/Showcase/Leader Pull.playable**, select **Pull** on **Pull the crowd** and look at **Gain**. Choose **Chain…** to pick another source. For a different scale, open **Assets/Showcase/leader-pull.json**, change the multiplier beside `self.Health`, save, select **Leader Health** and click **Compile Timeline sources**. Clear **Leader Pull** on the **Showcase** object to try the baked value of 16. Reassign **Leader Health** to reconnect it. The generated copies in **Assets/Showcase** keep your edits when you rebuild.
+
+In an existing scene, select the **Showcase** component and assign your own **Leader Timeline** and **Leader Pull** assets. Use a unique Timeline for one Leader with a Gi emitter and a Pull clip. Leave the other timelines on their own assets. The source uses the cast’s first live unit, so keep that unit first in the Lego world settings.
+
 ### Five physics scenes
 
 You don't have to press Play for these. Click **Build and open** on the card and turn on **Preview** in the Timeline window. Then drag the line that marks the time, and the scene runs forwards or backwards with your mouse. They're made with [py](https://github.com/IAFahim/py) and [tl](https://github.com/IAFahim/tl).
@@ -164,6 +170,10 @@ You don't have to press Play for these. Click **Build and open** on the card and
 </table>
 
 ### Character animation
+
+**Animate a character already in your scene.** Give a GameObject a **Playable Director** and create a Timeline. In Timeline choose **+ > SA > Play Clip** for normal playback or **SA > Scrub Clip** to move between two poses. Drag the GameObject with the Animator onto the track, add a Tl clip and drop a non-legacy AnimationClip from the Project window onto **Clip**. For Scrub, use layer 0, Override and Weight 1. Set the start phase to 1 and end phase to 0 to reverse the movement.
+
+Select the director and choose **Tools > SA > Bind Tl Animator Clips**. Save the scene. Run that command again after changing a clip or its target. Drag the playhead both ways, then stop to restore the pose. To show the model during only part of the move, add **Object > Visible**, bind it to the same actor and place a clip where the meshes should show. The Animator keeps moving while hidden. The [scene Animator guide](libs/sa/packages/com.sa.unity.tl.animator/README.md) explains the limits and how to use this setup in another project.
 
 <table>
 <tr>
@@ -719,13 +729,19 @@ Put everything that takes part under one **Py Timeline Scene** object, and don't
 | Anything that collides | Collider, shape, surface, layers, collision response |
 | A joint | Switch on or off, motor, servo, limits, reset |
 | A car | Acceleration, steering, brake, handbrake |
-| A character | Movement and jump |
+| A character | Movement, jump and capsule shape |
 | A platformer hero | Look, hold jump, interact, crouch, dash, roll, fly |
 
 </details>
 
 <details>
 <summary><b>Change an object's shape halfway, like Finn</b></summary>
+
+For a **Character**, open **Physics Blocks** and choose the character as **Target**. Choose **Add Character Presets** and drag Character assets into the list on that object. Only their radius and height in metres affect the capsule. Keep the height at least twice the radius. Two characters can share a timeline and use different lists.
+
+Choose **Physics > Shape**. Preset **0** uses the character’s own capsule. The first item is **1**. Drag the playhead across both ends of the clip with **Show Shapes** on. The capsule stays at the character’s feet. A shape clip controls the capsule while crouch still controls movement. When the clip ends, the character tries to return to the current stance. A change that would put the capsule inside a wall or ceiling waits until there’s room. The server reads the same list from **character.capsules** in version 7 of the exported rig.
+
+For a **Body**, follow these steps.
 
 1. On a **Shape** clip, choose **New preset…**. Copy the original, set the new size and save it. The first slot is always the original shape.
 2. Put the clip where the change should happen, and drag the playhead over both ends to check it.

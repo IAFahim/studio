@@ -6,7 +6,9 @@ using Py.Timeline;
 using Py.Unity;
 using Unity.Burst;
 using Unity.Entities;
+#if PY_TIMELINE_GRAPHICS
 using Unity.Rendering;
+#endif
 using Unity.Transforms;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -69,11 +71,14 @@ namespace Studio.TimelineTests
                 sample.RotationError = Mathf.Max(sample.RotationError, differenceQ);
                 sample.Poses++;
             }
+#if PY_TIMELINE_GRAPHICS
             var renderers = SystemAPI.GetComponentLookup<MaterialMeshInfo>(true);
+#endif
             foreach (var (binding, parts) in SystemAPI.Query<RefRO<PyTimelineBinding>, DynamicBuffer<PyPresetRenderer>>())
             {
                 sample.ActiveShape = binding.ValueRO.ActiveShape;
                 sample.Linked += parts.Length;
+#if PY_TIMELINE_GRAPHICS
                 foreach (var part in parts)
                 {
                     if (!renderers.HasComponent(part.Target)) continue;
@@ -81,6 +86,7 @@ namespace Studio.TimelineTests
                     if (renderers.IsComponentEnabled(part.Target) != (part.Slot == sample.ActiveShape))
                         sample.Mismatches++;
                 }
+#endif
             }
             samples.Add(sample);
         }
@@ -180,9 +186,11 @@ namespace Studio.TimelineTests
                     bool folded = i >= PyPostDemo.Squeeze && i < PyPostDemo.Squeeze + PyPostDemo.Span;
                     Assert.AreEqual(folded ? 1 : 0, sample.ActiveShape, "Shape at tick " + sample.Tick);
                     Assert.GreaterOrEqual(sample.Linked, 2);
+#if PY_TIMELINE_GRAPHICS
                     if (SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null)
                         Assert.AreEqual(sample.Linked, sample.Renderers, "Renderer count at tick " + sample.Tick);
                     Assert.Zero(sample.Mismatches, "Visibility at tick " + sample.Tick);
+#endif
                 }
                 poses += sample.Poses;
                 error = Mathf.Max(error, sample.PositionError);

@@ -1,7 +1,7 @@
 {
     "name": "Studio.Editor.Tests",
     "rootNamespace": "Studio.Editor.Tests",
-    "references": ["Studio.Editor", "Studio.Authoring.Editor", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
+    "references": ["Studio.Editor", "Studio.Showcase", "Sv.Unity.V4.Tl", "Tl.Core", "Unity.Timeline", "Studio.Authoring.Editor", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
     "includePlatforms": ["Editor"],
     "overrideReferences": true,
     "precompiledReferences": ["nunit.framework.dll"],

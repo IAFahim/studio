@@ -1,0 +1,42 @@
+{
+  "name": "Studio.TimelineSurface.Animation.Editor.Tests",
+  "rootNamespace": "Studio.TimelineSurface.Tests",
+  "references": [
+    "Studio.TimelineSurface.Editor.Tests",
+    "Tl.Unity",
+    "Tl.Unity.Tracks",
+    "SA.Tl",
+    "SA.Tl.Editor",
+    "SA.Tl.Animator",
+    "SA.Tl.Animator.Editor",
+    "SA.Inbetween.Clips",
+    "SA.Inbetween.Timeline.Gen",
+    "SA.Inbetween.Timeline.Editor",
+    "Unity.Entities",
+    "Unity.Timeline",
+    "UnityEngine.TestRunner",
+    "UnityEditor.TestRunner"
+  ],
+  "includePlatforms": ["Editor"],
+  "overrideReferences": true,
+  "precompiledReferences": ["nunit.framework.dll"],
+  "autoReferenced": false,
+  "defineConstraints": ["UNITY_INCLUDE_TESTS", "STUDIO_TEST_TL", "STUDIO_TEST_SA_TL", "STUDIO_TEST_INBETWEEN"],
+  "versionDefines": [
+    {
+      "name": "com.tl.unity",
+      "expression": "",
+      "define": "STUDIO_TEST_TL"
+    },
+    {
+      "name": "com.sa.unity.tl",
+      "expression": "",
+      "define": "STUDIO_TEST_SA_TL"
+    },
+    {
+      "name": "com.sa.inbetween.sa.timeline",
+      "expression": "",
+      "define": "STUDIO_TEST_INBETWEEN"
+    }
+  ]
+}

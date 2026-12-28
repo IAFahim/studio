@@ -10,7 +10,7 @@ namespace Studio.Editor
         const int CurrentVersion = 3;
         internal const string TimelineUnitBuilder = "Bond/Build Timeline Unit Playground";
         internal const string ElementsBuilder = "Bond/Elements/Build Elements Playground";
-        const string UalReactionsBuilder = "Tools/SA/Build Reactions Demo (UAL)";
+        internal const string UalReactionsBuilder = "Tools/SA/Build Reactions Demo (UAL)";
 
         [Tooltip("Samples that Set Up All Demos does not import, written as package name / sample name. Leave out samples that build players, and tl's own Demo hub, because this window is the hub.")]
         public List<string> SamplesNotImported = new List<string>

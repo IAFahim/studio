@@ -25,6 +25,9 @@ namespace Py.Timeline
         public float Gravity;
         public float Linear;
         public float Angular;
+
+        public readonly int CharacterSlot(int count) =>
+            Channels == BodyChannel.Shape && (uint)Shape <= (uint)count ? Shape : 0;
     }
 
     [TlState]

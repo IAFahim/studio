@@ -13,14 +13,14 @@ namespace Py.Timeline
     public sealed class PyPresetCreator : EditorWindow
     {
         [SerializeField] PyPhysicsBlocksWindow blocks;
-        [SerializeField] PlayableDirector owner;
+        [SerializeField] GameObject owner;
         [SerializeField] PyBodyAsset draft;
         [SerializeField] bool geometry, surface, layers;
         SerializedObject fields;
         Vector2 scroll;
         string error;
 
-        internal static void Open(PyPhysicsBlocksWindow window, PlayableDirector actor, PyBodyAsset source, PyPhysicsBlock choice)
+        internal static void Open(PyPhysicsBlocksWindow window, GameObject actor, PyBodyAsset source, PyPhysicsBlock choice)
         {
             var editor = CreateInstance<PyPresetCreator>();
             editor.owner = actor;
@@ -119,14 +119,14 @@ namespace Py.Timeline
 
         static bool Positive(float value) => value > 0f && float.IsFinite(value);
 
-        static string Problem(PlayableDirector actor, PyBodyAsset source)
+        static string Problem(GameObject actor, PyBodyAsset source)
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode) return "Exit Play Mode to add a preset.";
-            if (!actor || !actor.isActiveAndEnabled || EditorUtility.IsPersistent(actor) ||
-                !actor.gameObject.scene.isLoaded || PrefabStageUtility.GetPrefabStage(actor.gameObject) != null ||
-                !actor.GetComponentInParent<PyTimelineScene>() || !(actor.playableAsset is TimelineAsset) ||
+            if (!actor || !actor.activeInHierarchy || EditorUtility.IsPersistent(actor) ||
+                !actor.scene.isLoaded || PrefabStageUtility.GetPrefabStage(actor) != null ||
+                !actor.GetComponentInParent<PyTimelineScene>() ||
                 !actor.TryGetComponent<PyBodyAuthoring>(out var body) || !body.isActiveAndEnabled || !body.Body)
-                return "Choose a py Body with a Timeline in an open scene.";
+                return "Choose a py Body in a Timeline Scene in an open scene.";
             if (!source) return "Select an assigned preset to copy.";
             if (!float.IsFinite(source.Center.sqrMagnitude)) return "Use a finite shape centre.";
             if (source.Shape == PyShapeKind.Box)
@@ -148,6 +148,17 @@ namespace Py.Timeline
         }
 
         public static bool TrySave(PlayableDirector actor, PyBodyAsset source, string path, out int slot, out string error)
+        {
+            if (!actor || !actor.isActiveAndEnabled || !(actor.playableAsset is TimelineAsset))
+            {
+                slot = 0;
+                error = "Choose an enabled Timeline director.";
+                return false;
+            }
+            return TrySave(actor.gameObject, source, path, out slot, out error);
+        }
+
+        static bool TrySave(GameObject actor, PyBodyAsset source, string path, out int slot, out string error)
         {
             slot = 0;
             error = Problem(actor, source);
@@ -171,7 +182,7 @@ namespace Py.Timeline
                 AssetDatabase.CreateAsset(asset, path);
                 if (!AssetDatabase.Contains(asset)) throw new IOException("The preset could not be saved.");
                 if (!actor.TryGetComponent<PyTimelinePresets>(out var palette))
-                    palette = Undo.AddComponent<PyTimelinePresets>(actor.gameObject);
+                    palette = Undo.AddComponent<PyTimelinePresets>(actor);
                 Undo.RecordObject(palette, action);
                 var items = palette.Presets ?? Array.Empty<PyBodyAsset>();
                 Array.Resize(ref items, items.Length + 1);
@@ -180,7 +191,7 @@ namespace Py.Timeline
                 if (PrefabUtility.IsPartOfPrefabInstance(palette))
                     PrefabUtility.RecordPrefabInstancePropertyModifications(palette);
                 Undo.FlushUndoRecordObjects();
-                EditorSceneManager.MarkSceneDirty(actor.gameObject.scene);
+                EditorSceneManager.MarkSceneDirty(actor.scene);
                 Undo.SetCurrentGroupName(action);
                 Undo.CollapseUndoOperations(group);
                 slot = items.Length;
