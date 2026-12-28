@@ -312,6 +312,28 @@ class UnityPackageAuditTests(unittest.TestCase):
         result = self.audit()
         self.assertEqual(result.returncode, 0, result.stdout)
 
+    def test_needle_requires_both_player_assemblies(self):
+        name = "com.needle.inference"
+        local = self.package(name, "needle-cs")
+        embedded = self.root / "Packages" / name
+        for package in (local, embedded):
+            if package == embedded:
+                self.local_packages.clear()
+            runtime = package / "Runtime"
+            package.mkdir(exist_ok=True)
+            (package / "package.json").write_text(json.dumps({"name": name, "version": "0.2.1"}))
+            for restricted in ({"Needle.Inference"}, {"Needle.Unity"}, {"Needle.Inference", "Needle.Unity"}, set()):
+                with self.subTest(package=package, restricted=restricted):
+                    for assembly, folder, references in (("Needle.Inference", runtime / "Inference", []),
+                                                         ("Needle.Unity", runtime, ["Needle.Inference"])):
+                        platforms = ["Editor"] if assembly in restricted else []
+                        self.assembly(folder, assembly, references=references, includePlatforms=platforms)
+                    result = self.audit()
+                    self.assertEqual(result.returncode, 2 if restricted else 0, result.stdout)
+                    if restricted:
+                        self.assertIn("player", result.stdout)
+                        self.assertTrue(any(assembly in result.stdout for assembly in restricted), result.stdout)
+
     def test_embedded_needle_cannot_hide_an_extra_runtime_plugin_beside_source(self):
         name = "com.needle.inference"
         embedded = self.root / "Packages" / name

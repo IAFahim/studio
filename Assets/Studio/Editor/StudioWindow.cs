@@ -289,6 +289,25 @@ namespace Studio.Editor
                     buttons.Add(EditModeButton("Open older scene", () => OpenScene(demo.PreviousScene, false)));
                 if (scene == StudioPyGrabBuilder.ScenePath)
                     buttons.Add(EditModeButton("Grab settings", () => SelectAsset(StudioPyGrabBuilder.SettingsPath)));
+                if (scene == StudioTimeLabBuilder.ScenePath)
+                    buttons.Add(EditModeButton("Lab settings", () => SelectAsset(StudioTimeLabBuilder.SettingsPath)));
+                if (scene == StudioStuntDummiesBuilder.ScenePath)
+                    buttons.Add(EditModeButton("Stunt settings", () => SelectAsset(StudioStuntDummiesBuilder.SettingsPath)));
+                if (scene == StudioParcelFactoryBuilder.ScenePath)
+                    buttons.Add(EditModeButton("Factory settings", () => SelectAsset(StudioParcelFactoryBuilder.SettingsPath)));
+                if (scene == StudioPinballBuilder.ScenePath)
+                    buttons.Add(EditModeButton("Pinball settings", () => SelectAsset(StudioPinballBuilder.SettingsPath)));
+
+                if (scene == StudioStampedeBuilder.ScenePath)
+                    buttons.Add(EditModeButton("Park settings", () => SelectAsset(StudioStampedeBuilder.SettingsPath)));
+                if (scene == StudioSmashYardBuilder.ScenePath)
+                    buttons.Add(EditModeButton("Yard settings", () => SelectAsset(StudioSmashYardBuilder.SettingsPath)));
+                if (scene == StudioRaftRapidsBuilder.ScenePath)
+                    buttons.Add(EditModeButton("River settings", () => SelectAsset(StudioRaftRapidsBuilder.SettingsPath)));
+                if (scene == StudioLaggyRaceBuilder.ScenePath)
+                    buttons.Add(EditModeButton("Race settings", () => SelectAsset(StudioLaggyRaceBuilder.SettingsPath)));
+                if (scene == StudioPipsIslandBuilder.ScenePath)
+                    buttons.Add(EditModeButton("Island settings", () => SelectAsset(StudioPipsIslandBuilder.SettingsPath)));
                 if (scene == StudioPySurfacesBuilder.ScenePath)
                     buttons.Add(EditModeButton("Surface settings", () => SelectAsset(StudioPySurfacesBuilder.SettingsPath)));
                 if (scene == StudioInputLabBuilder.ScenePath)

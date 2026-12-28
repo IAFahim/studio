@@ -153,6 +153,8 @@ namespace Studio.Showcase.Tests
             var end = Time.realtimeSinceStartup + 5f;
             while (demo.Tick < start + 10 && Time.realtimeSinceStartup < end) yield return null;
             Assert.That(demo.Tick, Is.GreaterThanOrEqualTo(start + 10), "the demo steps py while it plays");
+            Assert.That(demo.Settings.Point.action.enabled || demo.Settings.Press.action.enabled || demo.Settings.PutBack.action.enabled,
+                Is.False, "the demo reads its own copies and leaves the project's actions alone");
 
             var heaviest = 0;
             var lightest = 0;

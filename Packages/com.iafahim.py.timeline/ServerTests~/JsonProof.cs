@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using System.Text.Json;
 using Tl;
 using Tl.Gen.Tlb;
@@ -65,11 +66,12 @@ static class JsonProof
             Fixture.Add<ImpulseTrack, ImpulseClip>(launch, 0, 1, new() { NewtonSeconds = new float3(6, 0, 0) });
             string asset = Path.Combine(directory, "Launch.json");
             File.WriteAllText(asset, TimelineJson.Export(launch));
-            var idle = new TypedTimeline { Name = "Idle", Duration = 8 };
-            Fixture.Add<ImpulseTrack, ImpulseClip>(idle, 0, 1, default);
-            File.WriteAllText(Path.Combine(directory, "Idle.json"), TimelineJson.Export(idle));
-            File.WriteAllText(Path.Combine(directory, "tl.project.json"), TlJson.ExportProject(["Launch.json", "Idle.json"], [], 60));
+            var delayed = new TypedTimeline { Name = "Delayed", Duration = 8 };
+            Fixture.Add<ImpulseTrack, ImpulseClip>(delayed, 2, 3, new() { NewtonSeconds = new float3(8, 0, 0) });
+            File.WriteAllText(Path.Combine(directory, "Delayed.json"), TimelineJson.Export(delayed));
+            File.WriteAllText(Path.Combine(directory, "tl.project.json"), TlJson.ExportProject(["Launch.json", "Delayed.json"], [], 60));
             var library = Library(directory);
+            ContactVersions(library);
             byte[] rig = PyRigJson.Build(library, Example);
             var json = PyRigJson.Export(library, rig, ["Ball"], []);
             string path = Path.Combine(directory, "py.rig.json");
@@ -88,6 +90,79 @@ static class JsonProof
         finally
         {
             Directory.Delete(directory, true);
+        }
+    }
+
+    static void ContactVersions(byte[] library)
+    {
+        var document = JsonNode.Parse(Example)!.AsObject();
+        var actors = document["actors"]!.AsArray();
+        var ball = actors[0]!;
+        ball["starts"]![0]!["timeline"] = "Delayed";
+        ball["slots"]![0]!["timeline"] = "Delayed";
+        var trigger = ball.DeepClone();
+        trigger["key"] = "Sensor";
+        trigger["mode"] = 0;
+        trigger["collider"]!["response"] = 2;
+        trigger["starts"] = new JsonArray();
+        trigger["slots"] = new JsonArray();
+        trigger["director"] = false;
+        actors.Add(trigger);
+        var rule = JsonNode.Parse("""
+            {"timeline":"Delayed","onlyOther":null,"target":null,"otherLayers":1,
+             "instanceKey":0,"when":1,"contacts":1,"receiver":0}
+            """)!.AsObject();
+        ball["contacts"]!.AsArray().Add(rule);
+        Check(PyContactAction.Start);
+        rule["action"] = 1;
+        rule["signalId"] = 0;
+        RejectDowngrade();
+        rule.Remove("action");
+        RejectDowngrade();
+        rule.Remove("signalId");
+        rule["action"] = 0;
+        RejectDowngrade();
+        document["version"] = 6;
+        rule["signalId"] = 0;
+        Check(PyContactAction.Start);
+        rule["action"] = 1;
+        Check(PyContactAction.Stop);
+        rule["action"] = 2;
+        rule["timeline"] = null;
+        rule["signalId"] = 42;
+        Check(PyContactAction.Signal);
+
+        void Check(PyContactAction action)
+        {
+            var bytes = PyRigJson.Build(library, document.ToJsonString());
+            string exported = PyRigJson.Export(library, bytes, ["Ball", "Sensor"], []);
+            using var host = new PhysicsRig(library, PyRigJson.Build(library, exported));
+            host.Step();
+            long starts = action == PyContactAction.Start ? 1 : 0;
+            if (host.ContactStarts != starts) throw new Exception($"Unexpected contact starts for {action}");
+            if (action == PyContactAction.Signal && (host.GetSignals(0).Length != 1 || host.GetSignals(0)[0].Id != 42))
+                throw new Exception("Missing contact signal");
+            host.Step();
+            host.Step();
+            float expected = action == PyContactAction.Stop ? 0 : 4;
+            if (Math.Abs(host.Motion(0).Linear.x - expected) > 0.0001f)
+                throw new Exception($"Unexpected velocity after {action}: {host.Motion(0).Linear.x}");
+            Console.WriteLine($"Version {document["version"]} {action} read by the host.");
+        }
+
+        void RejectDowngrade()
+        {
+            try
+            {
+                var bytes = PyRigJson.Build(library, document.ToJsonString());
+                using var host = new PhysicsRig(library, bytes);
+                host.Step();
+                throw new Exception($"Version 5 ignored incompatible contact fields and started {host.ContactStarts} Timelines.");
+            }
+            catch (InvalidDataException error) when (error.Message.Contains("version 6"))
+            {
+                Console.WriteLine(error.Message);
+            }
         }
     }
 

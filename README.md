@@ -1,6 +1,6 @@
 # Studio
 
-Studio is a Unity project full of small demos you can play and change. There are more than 40, and they show what nine game libraries can do.
+Studio is a Unity project full of small demos you can play and change. There are more than 40, and they show what eleven game libraries can do.
 
 ![Finn the courier lands on the far pier and a green tick pops up. The scene is Puff Post, one of the demos in Studio.](https://github.com/IAFahim/studio/releases/download/media/py-post-delivery-v1.png)
 
@@ -32,7 +32,7 @@ This page is all of Studio's documentation. Start at the top if you're new, or j
 - [How fast it is](#how-fast-it-is)
 - [All the commands](#all-the-commands)
 - [Work on Studio's code](#work-on-studios-code)
-  - [Where each library lives](#where-each-library-lives), [add a library to the Editor tools](#add-a-library-to-the-editor-tools), [update an older checkout](#update-an-older-checkout)
+  - [Try the packages in an empty project](#try-the-packages-in-an-empty-project), [where each library lives](#where-each-library-lives), [add a library to the Editor tools](#add-a-library-to-the-editor-tools), [update an older checkout](#update-an-older-checkout)
   - [Change a library](#change-a-library), [test your change](#test-your-change), [make new pictures](#make-new-pictures)
 - [What's been tested, and what hasn't](#whats-been-tested-and-what-hasnt)
 
@@ -66,7 +66,8 @@ The tl and SA libraries each include several packages. Click a name to see its i
 |---|---|---|
 | [**tl**](https://github.com/IAFahim/tl) | Makes things happen at the right moment, like a jump or a hit, and can play them backwards. | [Small programs](https://github.com/IAFahim/tl/blob/main/demos/README.md) and a [3 minute film](https://github.com/IAFahim/tl/blob/main/demos/film/release.mp4) |
 | [**tl.unity**](https://github.com/IAFahim/tl/tree/main/unity) | Puts tl in Unity's Timeline window. | [9 demos](#tlunity-timelines) |
-| [**tl.unity.ui**](https://github.com/IAFahim/tl/tree/main/unity/ui) | Animates menus, health bars and other screens. | [5 demos](#tlunityui-menus-and-screens) |
+| [**tl.unity.ui**](https://github.com/IAFahim/tl.unity.ui) | Animates menus, health bars and other screens. | [5 demos](#tlunityui-menus-and-screens) |
+| [**tl.motion**](https://github.com/IAFahim/tl.motion) | Moves, turns, resizes and colours things on a timeline. | [Motion Demo](#tlunity-timelines) |
 | [**sv**](https://github.com/IAFahim/sv) | Keeps track of health, shields and stats. | [2 demos](#sv-health-and-damage) |
 | [**grid-influence**](https://github.com/IAFahim/grid-influence) | Lays an invisible heat map over your level, for crowds to follow and guards to hear with. Its menu is called **Gi**. | [4 demos](#grid-influence-crowds-and-guards) |
 | [**bond**](https://github.com/IAFahim/bond) | Lets you write game rules as sentences, and connects the other libraries. | [5 demos](#bond-game-rules) |
@@ -74,7 +75,7 @@ The tl and SA libraries each include several packages. Click a name to see its i
 | [**sa**](https://github.com/IAFahim/sa) | Lets characters look, reach, plant their feet and take a hit. | [3 demos](#character-animation) |
 | [**SA Inbetween**](https://github.com/IAFahim/sa/tree/main/inbetween) | Creates the movement between two poses. | [A first try, step by step](https://github.com/IAFahim/sa/blob/main/inbetween/docs/designer-guide.md) |
 | [**humanoid-clips**](https://github.com/IAFahim/humanoid-clips) | 84 ready-made moves and two mannequins, made by Quaternius and free to use (CC0). | [What's in it](https://github.com/IAFahim/humanoid-clips/blob/main/com.humanoid.clips/README.md) |
-| [**py**](https://github.com/IAFahim/py) | Physics that comes out exactly the same every time, so you can rewind it. | [5 scenes](#five-physics-scenes) and [4 more](#py-physics) |
+| [**py**](https://github.com/IAFahim/py) | Physics that comes out exactly the same every time, so you can rewind it. | [5 scenes](#five-physics-scenes) and [5 more](#py-physics) |
 | [**inp**](https://github.com/IAFahim/inp) | Reads buttons and combos, for one fighter or a hundred at once. | [Input Lab](#inp-buttons-and-combos) |
 | [**needle-cs**](https://github.com/IAFahim/needle-cs) | A small AI on your own computer. You type an order, and the characters follow it. | [2 demos](#needle-cs-typed-orders) |
 
@@ -132,7 +133,7 @@ You don't have to press Play for these. Click **Build and open** on the card and
 <table>
 <tr>
 <td valign="top" width="33%"><a href="https://github.com/IAFahim/tl/blob/main/unity/com.tl.unity/Samples~/HelloTl/README.md"><img src="https://github.com/IAFahim/tl.unity/releases/download/media/hello-v2.png" width="270" alt="A blue cube standing on a grey floor at X 5"></a><br><b><a href="https://github.com/IAFahim/tl/blob/main/unity/com.tl.unity/Samples~/HelloTl/README.md">Hello Tl</a></b><br>A cube jumps on time. A good one to start with.</td>
-<td valign="top" width="33%"><a href="https://github.com/IAFahim/tl/blob/main/unity/com.tl.unity/Samples~/MotionDemo/README.md"><img src="https://github.com/IAFahim/tl.unity/releases/download/media/motion-demo-v2.png" width="270" alt="A red ball, a blue cube and a green capsule on a floor"></a><br><b><a href="https://github.com/IAFahim/tl/blob/main/unity/com.tl.unity/Samples~/MotionDemo/README.md">Motion Demo</a></b><br>Objects slide, grow, spin and change colour.</td>
+<td valign="top" width="33%"><a href="https://github.com/IAFahim/tl.motion/blob/main/Samples~/MotionDemo/README.md"><img src="https://github.com/IAFahim/tl.unity/releases/download/media/motion-demo-v2.png" width="270" alt="A red ball, a blue cube and a green capsule on a floor"></a><br><b><a href="https://github.com/IAFahim/tl.motion/blob/main/Samples~/MotionDemo/README.md">Motion Demo</a></b><br>Objects slide, grow, spin and change colour.</td>
 <td valign="top" width="33%"><a href="https://github.com/IAFahim/tl/blob/main/unity/com.tl.unity/Samples~/ManyAtOnce/README.md"><img src="https://github.com/IAFahim/tl.unity/releases/download/media/many-at-once-v2.png" width="270" alt="An orange platform floating above the floor"></a><br><b><a href="https://github.com/IAFahim/tl/blob/main/unity/com.tl.unity/Samples~/ManyAtOnce/README.md">Many At Once</a></b><br>One platform shakes, bobs and rises together.</td>
 </tr>
 <tr>
@@ -151,13 +152,13 @@ You don't have to press Play for these. Click **Build and open** on the card and
 
 <table>
 <tr>
-<td valign="top" width="33%"><a href="https://github.com/IAFahim/tl/blob/main/unity/ui/README.md#try-it-in-five-minutes"><img src="https://github.com/IAFahim/tl.unity.ui/releases/download/media/basics-v2.png" width="270" alt="A small screen with captions, a Go button and a progress bar"></a><br><b><a href="https://github.com/IAFahim/tl/blob/main/unity/ui/README.md#try-it-in-five-minutes">Basics</a></b><br>Text appears and a progress bar fills up.</td>
-<td valign="top" width="33%"><a href="https://github.com/IAFahim/tl/blob/main/unity/ui/README.md#try-it-in-five-minutes"><img src="https://github.com/IAFahim/tl.unity.ui/releases/download/media/hud-v2.png" width="270" alt="A panel showing health, coins, time and three buttons"></a><br><b><a href="https://github.com/IAFahim/tl/blob/main/unity/ui/README.md#try-it-in-five-minutes">Hud</a></b><br>Your health keeps dropping. Press <b>Heal</b> in time.</td>
-<td valign="top" width="33%"><a href="https://github.com/IAFahim/tl/blob/main/unity/ui/README.md#try-it-in-five-minutes"><img src="https://github.com/IAFahim/tl.unity.ui/releases/download/media/menu-v2.png" width="270" alt="A settings screen with a volume slider and a Back button"></a><br><b><a href="https://github.com/IAFahim/tl/blob/main/unity/ui/README.md#try-it-in-five-minutes">Menu</a></b><br>Settings slide in over the main menu.</td>
+<td valign="top" width="33%"><a href="https://github.com/IAFahim/tl.unity.ui/blob/main/README.md#try-it-in-five-minutes"><img src="https://github.com/IAFahim/tl.unity.ui/releases/download/media/basics-v2.png" width="270" alt="A small screen with captions, a Go button and a progress bar"></a><br><b><a href="https://github.com/IAFahim/tl.unity.ui/blob/main/README.md#try-it-in-five-minutes">Basics</a></b><br>Text appears and a progress bar fills up.</td>
+<td valign="top" width="33%"><a href="https://github.com/IAFahim/tl.unity.ui/blob/main/README.md#try-it-in-five-minutes"><img src="https://github.com/IAFahim/tl.unity.ui/releases/download/media/hud-v2.png" width="270" alt="A panel showing health, coins, time and three buttons"></a><br><b><a href="https://github.com/IAFahim/tl.unity.ui/blob/main/README.md#try-it-in-five-minutes">Hud</a></b><br>Your health keeps dropping. Press <b>Heal</b> in time.</td>
+<td valign="top" width="33%"><a href="https://github.com/IAFahim/tl.unity.ui/blob/main/README.md#try-it-in-five-minutes"><img src="https://github.com/IAFahim/tl.unity.ui/releases/download/media/menu-v2.png" width="270" alt="A settings screen with a volume slider and a Back button"></a><br><b><a href="https://github.com/IAFahim/tl.unity.ui/blob/main/README.md#try-it-in-five-minutes">Menu</a></b><br>Settings slide in over the main menu.</td>
 </tr>
 <tr>
-<td valign="top" width="33%"><a href="https://github.com/IAFahim/tl/blob/main/unity/ui/README.md#6-cards-inventory-drag-and-drop"><img src="https://github.com/IAFahim/tl.unity.ui/releases/download/media/cards-v2.png" width="270" alt="A green card table with four cards in hand"></a><br><b><a href="https://github.com/IAFahim/tl/blob/main/unity/ui/README.md#6-cards-inventory-drag-and-drop">Cards</a></b><br>Drag a card to the table, if you can afford it.</td>
-<td valign="top" width="33%"><a href="https://github.com/IAFahim/tl/blob/main/unity/ui/README.md#6-cards-inventory-drag-and-drop"><img src="https://github.com/IAFahim/tl.unity.ui/releases/download/media/inventory-v2.png" width="270" alt="A bag, equipment slots and a shop list"></a><br><b><a href="https://github.com/IAFahim/tl/blob/main/unity/ui/README.md#6-cards-inventory-drag-and-drop">Inventory</a></b><br>A bag, an equipment slot and a shop.</td>
+<td valign="top" width="33%"><a href="https://github.com/IAFahim/tl.unity.ui/blob/main/README.md#6-cards-inventory-drag-and-drop"><img src="https://github.com/IAFahim/tl.unity.ui/releases/download/media/cards-v2.png" width="270" alt="A green card table with four cards in hand"></a><br><b><a href="https://github.com/IAFahim/tl.unity.ui/blob/main/README.md#6-cards-inventory-drag-and-drop">Cards</a></b><br>Drag a card to the table, if you can afford it.</td>
+<td valign="top" width="33%"><a href="https://github.com/IAFahim/tl.unity.ui/blob/main/README.md#6-cards-inventory-drag-and-drop"><img src="https://github.com/IAFahim/tl.unity.ui/releases/download/media/inventory-v2.png" width="270" alt="A bag, equipment slots and a shop list"></a><br><b><a href="https://github.com/IAFahim/tl.unity.ui/blob/main/README.md#6-cards-inventory-drag-and-drop">Inventory</a></b><br>A bag, an equipment slot and a shop.</td>
 </tr>
 </table>
 
@@ -193,7 +194,7 @@ You don't have to press Play for these. Click **Build and open** on the card and
 </tr>
 <tr>
 <td valign="top" width="33%"><a href="https://github.com/IAFahim/bond/blob/main/packages/com.bond.unity/README.md#try-it"><img src="https://github.com/IAFahim/studio/releases/download/media/bondplayground-v2.png" width="270" alt="A blue unit in the middle of rows of small red units"></a><br><b><a href="https://github.com/IAFahim/bond/blob/main/packages/com.bond.unity/README.md#try-it">Bond playground</a></b><br>Give one unit an order and watch the squad react.</td>
-<td valign="top" width="33%"><b><a href="https://github.com/IAFahim/bond/blob/main/docs/ELEMENTS.md">Elements playground</a></b><br>The torch sets the grass on fire, the wind spreads it, and the wet crate survives. (No picture yet.)</td>
+<td valign="top" width="33%"><a href="https://github.com/IAFahim/bond/blob/main/docs/ELEMENTS.md"><img src="https://github.com/IAFahim/studio/releases/download/media/elements-playground-v1.png" width="270" alt="Fire spreading through the grass around a wet crate beside the pond"></a><br><b><a href="https://github.com/IAFahim/bond/blob/main/docs/ELEMENTS.md">Elements playground</a></b><br>The torch sets the grass on fire, the wind spreads it, and the wet crate survives.</td>
 </tr>
 </table>
 
@@ -218,8 +219,27 @@ You don't have to press Play for these. Click **Build and open** on the card and
 <td valign="top" width="50%"><a href="https://github.com/IAFahim/py/blob/main/unity/com.iafahim.py/Samples~/Playground/README.md"><img src="https://github.com/IAFahim/py/releases/download/media/playground-v2.png" width="380" alt="A runner and a yellow car near a ramp and loose balls"></a><br><b><a href="https://github.com/IAFahim/py/blob/main/unity/com.iafahim.py/Samples~/Playground/README.md">Playground</a></b><br>Run with WASD, jump with Space and drive with the arrow keys.</td>
 </tr>
 <tr>
-<td valign="top" width="50%"><b>Py Grab</b><br>Pick up crates with the mouse. The 150 kg one won't lift. (No picture yet.)</td>
-<td valign="top" width="50%"><b>Py Surfaces</b><br>Crates and cars race over ice, mud and grass. (No picture yet.)</td>
+<td valign="top" width="50%"><img src="https://github.com/IAFahim/studio/releases/download/media/py-grab-v2.png" width="380" alt="The orange crate hangs above the floor beside the heavy grey crate"><br><b>Py Grab</b><br>Pick up crates with the mouse. The 150 kg one won't lift.</td>
+<td valign="top" width="50%"><img src="https://github.com/IAFahim/studio/releases/download/media/py-surfaces-v1.png" width="380" alt="Cars and crates braking on blue ice, brown mud and green grass"><br><b>Py Surfaces</b><br>Crates and cars race over ice, mud and grass.</td>
+</tr>
+<tr>
+<td valign="top" width="50%"><img src="https://github.com/IAFahim/studio/releases/download/media/py-smash-yard-v2.png" width="380" alt="A boulder punches through a brick target beside a blue window and a stack of crates"><br><b>Smash Yard</b><br>Knock a hole in a wall, then replay the throw and watch the same bricks fly.</td>
+<td valign="top" width="50%"><img src="https://github.com/IAFahim/studio/releases/download/media/py-raft-rapids-v1.png" width="380" alt="A red sail on a log raft approaching a rock in a sandstone canyon"><br><b>Raft Rapids</b><br>Catch the wind, tow a crate and put the raft back together after a crash.</td>
+</tr>
+<tr>
+<td valign="top" width="50%"><img src="https://github.com/IAFahim/studio/releases/download/media/py-stunt-dummies-v1.png" width="380" alt="A yellow crash dummy flies over the spinning arm towards a red and gold net"><br><b>Stunt Dummies</b><br>Clip the spinning arm and land in the net for a double score.</td>
+<td valign="top" width="50%"><img src="https://github.com/IAFahim/studio/releases/download/media/py-pips-island-v1.png" width="380" alt="Pip approaching the rope from the rocks"><br><b><a href="#pips-island">Pip's Island</a></b><br>Race up a cliff, across the bay and around a moon to reach the flag.</td>
+</tr>
+<tr>
+<td valign="top" width="50%"><img src="https://github.com/IAFahim/studio/releases/download/media/py-time-lab-v1.png" width="380" alt="A blue boulder stores five hits on a brass ramp facing the red door"><br><b>Time Lab</b><br>Freeze a falling boulder, hit it five times and watch it knock the door off its hinges.</td>
+<td valign="top" width="50%"><img src="https://github.com/IAFahim/studio/releases/download/media/py-parcel-factory-v1.png" width="380" alt="A striped flap diverts a red box from a belt beside a blue lift and truck"><br><b>Parcel Factory</b><br>Sort a batch of ten boxes, then race the belt and rescue a stray with the crane.</td>
+</tr>
+<tr>
+<td valign="top" width="50%"><img src="https://github.com/IAFahim/studio/releases/download/media/py-pinball-v1.png" width="380" alt="A silver ball between pink and gold bumpers above two flippers on a midnight blue pinball table"><br><b>Pinball</b><br>Light all three bumpers and catch the ball with the left flipper.</td>
+<td valign="top" width="50%"><a href="#stampede"><img src="https://github.com/IAFahim/studio/releases/download/media/py-stampede-v1.png" width="380" alt="Thousands of colourful Pips chasing an ice cream truck up the park steps"></a><br><b><a href="#stampede">Stampede</a></b><br>Lead 5,000 Pips through the park and make the whole crowd jump.</td>
+</tr>
+<tr>
+<td valign="top" width="50%"><a href="#laggy-race"><img src="https://github.com/IAFahim/studio/releases/download/media/py-laggy-race-v1.png" width="380" alt="A gold kart pulling ahead of its cyan server ghost on a bend lined with fruit trees"></a><br><b><a href="#laggy-race">Laggy Race</a></b><br>Race for three laps, turn up the delay and see how far the server falls behind.</td>
 </tr>
 </table>
 
@@ -314,6 +334,9 @@ To stop it jumping at all, untick **Play On Awake** on its **Playable Director**
 If the text on screen stays on its loading message, check that **Play On Awake** is ticked, that the SubScene is loaded, and that the Console has no baking errors. **Tl Hello > Rebuild Scene…** makes the scenes again and keeps your timeline. **Tl Hello > Reset Hello Tl Assets…** resets the timeline too.
 
 **A bigger sphere** (Motion Demo)
+
+Import **Motion demo** from **Tl Motion Pack** in Package Manager. Choose **Tl > Samples > Build Motion Demo** or open **Motion Demo** in **Studio > Demos**.
+
 1. In the **Motion Demo Objects** SubScene, select **Sphere** and open its timeline.
 2. Click the clip on the **Scale** track and change **To** from `(1.5, 1.5, 1.5)` to `(2, 2, 2)`.
 3. Play. The sphere grows more, at the same moment as before. With `(1, 1, 1)` it only changes colour.
@@ -341,7 +364,7 @@ Restart Play to give the dummy its health back.
 2. Set **By** to `(0, 0, -2)` and the length to one second. Make **Ease** a straight line from `(0, 0)` to `(1, 1)`.
 3. Play. **Move** says where an object should be, and **Step** adds a bit on top.
 
-You can use **Move**, **Step**, **Scale**, **Spin** and **Tint** clips on any object. If you need a clip that does something new, a programmer writes it once and then you can use it everywhere.
+The **Tl Motion Pack** supplies **Move**, **Step**, **Scale**, **Spin** and **Tint**. Check **Tint** in the Game view during playback. If you need a clip that does something new, a programmer writes it once and then you can use it everywhere.
 
 In your own game, something has to start the timeline. A bond rule can do that, as in [Make a crowd run away](#make-a-crowd-run-away), or a programmer can connect it to your game.
 
@@ -520,6 +543,107 @@ Press **R** to rewind, and the panel tells you whether the second run came out e
 
 To add something new, duplicate any object under **Py Demo**, then move it, resize it, and change its **Friction** and its **Restitution**, which is how much it bounces. **Studio > Rebuild Py Demo...** makes a fresh scene and throws your changes away.
 
+**Break out of the clock room** (Time Lab, **Studio > Build Time Lab**)
+
+You control the mint ball. Point at the falling boulder and press **F**. It turns blue for two seconds. Click it five times before the clock runs out. The arrow grows with each click. When the boulder flies through the door, roll onto the green pad with **WASD**. You can also press **G** to roll through the striped wall for one second.
+
+Point at a moving object and hold **R** to send it back along its trail while its neighbours keep moving. Hold **Shift + R** to rewind the entire room, including the door and any hits you saved. Release to play forwards from there. **Space** starts over.
+
+Stop Play and choose **Lab settings** on the card. Py runs at 60 ticks per second. **Freeze Ticks** controls how long you have to click, **Hit Impulse** changes the strength of each click and **Break Speed** sets how fast the boulder has to strike. **History Ticks** sets how far back you can go. **Studio > Rebuild Time Lab...** keeps your edits in `Assets/Time Lab/Time Lab Settings.asset`.
+
+**Catch a crash dummy** (Stunt Dummies, **Studio > Build Stunt Dummies**)
+
+1. Press Play and click once in the sky. Watch the yellow dummy brush the arm for 250 points. The net dips under its weight, gives it 100 more points and throws it back into the air.
+2. Hold **Space** to slow the bounce. Press **5** to fire five dummies side by side. Press **Left** or **Right** to change the arm speed. The ball swings from the tip on four loose links.
+3. Drag up and right to aim the barrel. A longer drag gives the shot more speed. Release to start a new round with the selected number of dummies. Each shot starts the arm from the same angle so you can repeat it.
+4. Click the standing dummy under **ROOKIE**. A ball knocks it off balance and its powered joints pull it upright. Press **R** to restore the opening shot.
+
+Each dummy has twelve rounded bodies with joint limits. Py steps the 40 by 40 net sixteen times per physics tick and feeds its impulses back into the bodies. Stop Play and choose **Stunt settings** on the card to tune the launch speed, arm length, net mass or recovery spring. **Studio > Rebuild Stunt Dummies...** keeps your edits in `Assets/Stunt Dummies/Stunt Settings.asset`.
+
+**Sort ten parcels** (Parcel Factory, **Studio > Build Parcel Factory**)
+
+Press **Play**. The yellow hopper drops alternating red and blue boxes. Watch the beam change colour when it reads a label. The striped flap sends red boxes down the slide. Blue boxes ride the lift up to the truck. At the starting speed the counter should reach ten sorted and zero missed in about 31 seconds.
+
+Click the plus on the hopper to add a box. Drag **Speed** to the right to crowd the belt. The flap takes time to turn and the lift can still be on its way down when the next box arrives. Hold the mouse button on a box to pick it up with the crane. Move slowly, then release it over the red slide or the blue platform. Press **E** to swap which colour the scanner diverts. The truck still expects blue, so press **E** again to switch back.
+
+Stop Play and select **Factory settings** on the card. **Speed** sets metres per second. **Interval** sets the seconds between drops at that speed. The defaults leave about four metres between parcels. Try **Interval** at `1.67` to close the gap to two and a half metres. **Torque** limits how hard the flap pushes, **Lift Speed** sets the platform speed in metres per second and **Crane Force** caps the pull in newtons. Set it to `1` and try lifting a box. **Studio > Rebuild Parcel Factory...** keeps `Assets/Parcel Factory/Factory Settings.asset`.
+
+**Save the ball** (Pinball, **Studio > Build Pinball**)
+
+Pinball is a flat arcade table. Each bumper flashes, swells and adds 100 points when the ball hits it. The score carries over when the next ball rolls into the launch lane.
+
+1. Press **Play** and click the Game view. Hold **Space** to fill the pink bar on the right. Release to fire. A short press gives a gentler launch.
+2. Press **Left** or **Right** just before the ball reaches that flipper. Try a short launch and a late left flip to send the ball back up the ramp.
+3. Press **M** for three balls. **Up** nudges every ball at once. A third nudge lights **TILT** and cuts power to the flippers and bumpers until the last ball drains.
+
+Stop Play and choose **Pinball settings** on the card. Under **Rules**, lower **Kick** to soften bumper hits or raise **Points** to make the score climb faster. The same asset holds the colours and five button references. To change a button, open the **Pinball** map in [InputSystem_Actions](Assets/InputSystem_Actions.inputactions), edit its binding and save. On a gamepad, hold and release the bottom face button to launch, use the shoulder buttons to flip, press up on the D-pad to nudge and press the top face button for multiball. **Studio > Rebuild Pinball...** keeps `Assets/Pinball/Pinball Settings.asset` and connects the five actions on older tables. Reapply any custom keys from the older settings in the Pinball map. The table uses py to lock the balls to one plane and drive each flipper on its own hinge.
+
+**Break a wall twice** (Smash Yard, **Studio > Build Smash Yard**)
+1. Press **Play** and click the left bullseye. A 300 kg boulder punches through the wall. Look for the eight bricks still fixed to the floor.
+2. Press **2** and click the other wall. The grenade bounces twice before it explodes. Press **T** to return to the moment before the throw and watch it again. The first wall already has a hole in it.
+3. Press **3** and click the blue window. The arrow splits the pane into 24 shards. Point at the crates and press **Space** to scatter them.
+4. Press **R** to rebuild the yard. Press **1** to pick the boulder again.
+
+To change how the walls break, stop Play and choose **Yard settings** on the card. Under **Physics**, raise **Threshold** from `300` to `30000` and aim at the same bullseye. The wall can now withstand the boulder. **Studio > Rebuild Smash Yard...** keeps the settings in `Assets/Smash Yard/Yard Settings.asset`.
+
+<a id="stampede"></a>
+
+**Lead the crowd** (Stampede, **Studio > Build Stampede**)
+
+Press **Play** and watch the camera pull back from the ice cream truck. Each little runner is a Pip with a body in py. Watch the front row leap over the log on the left, push the bench across the path and run up the steps.
+
+1. Drag the truck back down the steps. Lead the crowd along the mint wall on the right. Press **J** to make every Pip on the ground jump.
+2. Drag the slider and release it to start a new chase with 100 to 10,000 Pips.
+3. Press **L** and watch **ms / step**. This is the average time for 15 physics steps, in milliseconds per step. Pips at least 30 metres from the truck take turns every other step. At 60 metres they move every fourth step. Press **L** again to update everyone on every step.
+
+To compare timings from the same starting positions, start Play twice with the same crowd size and press **L** at the start of the second run. For a closer look, stop Play and choose **Park settings** on the card. Under **Park**, set **Fans** to `100` or change **Near** and **Far** in metres. **Workers** divides the crowd into groups. Unity jobs move those groups in parallel, then py applies pushes in Pip order. To change a button, open the **Stampede** map in [InputSystem_Actions](Assets/InputSystem_Actions.inputactions), edit its binding and save. On a gamepad, the bottom face button jumps and the top face button rests the far runners. **Studio > Rebuild Stampede...** keeps `Assets/Stampede/Park Settings.asset`.
+
+**Sail through the canyon** (Raft Rapids, **Studio > Build Raft Rapids**)
+
+Five logs float side by side in the current. Watch the crates bob while the anvil sinks. Press **Space** to hoist the sail. The wind pulls the raft through the four corners of the cloth. Press **Space** again to lower it.
+
+1. Click a crate to tie a rope to it. Click another crate to move the rope.
+2. Let the raft hit the rock. Once the middle log clears it, press **G** to gather the logs and glue them together again.
+3. Hold **W** when the camera turns to the cart on the beach. Each of its four wheels has a motor.
+4. Press **R** to start again. Hold **D** for the first second to push the stern left. Try **A** on the next run and watch which logs hit the rock.
+
+Stop Play and choose **River settings** on the card. Under **Physics**, set **Current** to `0` and leave the sail down to see the logs float in place. Raise the sail to let the wind do the work. Restore **Current** to `1.5` and raise **Break Impulse** to make the logs harder to split. **Studio > Rebuild Raft Rapids...** keeps your changes in `Assets/Raft Rapids/River Settings.asset`.
+
+<a id="pips-island"></a>
+
+**Walk around the moon** (Pip's Island, **Studio > Build Pip's Island**)
+
+Pip's Island is a timed obstacle course. Press **2** to watch Pip take the whole route, then press **1** to race. The clock starts with your first move. The fastest race stays on screen until you stop Play. **R** takes you back to the last flag and keeps the clock running. **1** starts a fresh race.
+
+1. Hold **D** to run right and climb the vines. Keep moving right for the whole course. **A** takes you back.
+2. At the far edge of the cliff, press and hold **Space**. The sail opens as Pip starts to fall. Release it above the lagoon, just past the little island.
+3. Swim against the right bank and tap **Space** to jump onto the rocks. The red flag saves your place.
+4. Tap **Space** near the tip of the rocks. Press **E** in the air as the hook comes close, then tap **Space** under the hook to let go.
+5. Keep running along the striped wall. Tap **Space** at the last gold stripe to kick off. Pip catches the lip and pulls up while you hold **D**.
+6. Run over the red jump pad. Pip lands upside down. Keep holding **D** to follow the curve of the moon to the flag. The clock stops there.
+
+Stop Play and choose **Island settings** on the card. Under **Course**, **Moves** switches individual py abilities on and off. Clear **Climb** and try the vines again. Turn it back on and change **Climb Speed** from `6` to `2` metres per second to slow the ascent. **Hook X** moves the rope along the course in metres. **Pull** controls gravity on land and on the moon in metres per second squared. The tour replays button presses at fixed times, so restore the original settings to see it finish. **Studio > Rebuild Pip's Island...** keeps your changes in `Assets/Pip's Island/Island Settings.asset`.
+
+[IslandRun.cs](Assets/Studio/Py/IslandRun.cs) sends the player's direction and buttons to py 60 times a second. The moon pulls Pip towards its centre. The direction Pip considers up turns with that pull, so the same button carries him around the moon. [The Play Mode tests](Assets/Studio/Tests/StudioPipsIslandTests.cs) compare two runs tick by tick and check that Pip stays on the surface from touchdown to the flag.
+
+<a id="laggy-race"></a>
+
+**Race on a slow connection** (Laggy Race, **Studio > Build Laggy Race**)
+
+Your gold kart and the pink rival race around an orchard. The cyan ghost shows where the server sees your kart. Both computers in this race run inside the scene. You can play offline.
+
+1. Press Play, hold **Up** and tap **Right** as the first bend comes into view. At full speed, try holding Right for two thirds of a second and releasing it for a third. **Left** opens the turn and **Down** brakes. Release the steering to straighten the wheels. The brown mud inside and the grass outside cost grip. Hold the gas if you stall against a rail and the server will put you back at the last gate.
+2. At speed, press **L** to switch between zero and 300 milliseconds of delay each way. The cyan ghost falls back. The **Server gap** is the distance between your kart and that ghost.
+3. Press **P** to turn prediction off. Now the gold kart waits for the latest position that reached you. Steer, press **P** again and steer back.
+4. Drag **Loss** to 30% and watch the lost message count climb. The graph shows how far the client corrected its prediction after replaying your inputs. Each bar covers three ticks. Drag **Delay** back to zero to watch the two karts close up.
+5. Cross the chequered line three times after the start. The server checks the gates in order and decides who won. Press **R** for another race with the same network settings.
+
+Stop Play and choose **Race settings** on the card. Set **Rival Speed** to `10` metres per second for an easier pass. **Seed** repeats the sequence of dropped packets and **Jitter Ticks** adds up to that many ticks of extra delay in either direction. Each tick lasts one sixtieth of a second. **Steering Lock** sets how sharply you can turn. **Lane Reach**, **Look Ahead** and **Steering Gain** tune the rival. The karts can pass through each other.
+
+You can also drive with **WASD**, the left stick or the directional pad. On a gamepad use the west button for prediction, the right shoulder for delay and the north button to restart. Rebind the driving controls and the three race buttons in the LaggyRace map of [InputSystem_Actions](Assets/InputSystem_Actions.inputactions). Restart the race to refresh the controls on screen. **Studio > Rebuild Laggy Race...** keeps `Assets/Laggy Race/Race Settings.asset` and repairs missing action references.
+
+[The race loop](Assets/Studio/Py/LaggyRace.cs) sends controls and changes to vehicle state through two py links. The server drives the rival and the client draws it between received poses. [The Play Mode tests](Assets/Studio/Tests/StudioLaggyRaceTests.cs) repeat a seeded drive, compare both worlds tick by tick and finish three laps at maximum delay and loss.
+
 **Lift the heavy crate** (Py Grab, **Studio > Build Py Grab Demo**)
 1. Hold the left mouse button on a crate and drag it. The heavy one slides but won't lift.
 2. Stop Play and press **Grab settings** on the card. Set **Max Force** and **Stiffness** to `2000`.
@@ -593,7 +717,7 @@ If you can't type in the text box, look for a message about a missing model, and
 <summary><b>More pictures from the libraries</b></summary>
 
 - **tl.unity, a push:** the blue cube at the [start](https://github.com/IAFahim/tl/blob/main/unity/docs/design/phase4/force-demo-start.png) and at the [end](https://github.com/IAFahim/tl/blob/main/unity/docs/design/phase4/force-demo-end.png) of the Force Demo.
-- **tl.unity.ui, a clip:** [the Inspector](https://github.com/IAFahim/tl/blob/main/unity/ui/docs/images/unity-clip-and-scrub.png) with **From**, **To**, **Ease** and **Hold**. The progress bar uses the same fields.
+- **tl.unity.ui, a clip:** [the Inspector](https://github.com/IAFahim/tl.unity.ui/blob/main/docs/images/unity-clip-and-scrub.png) with **From**, **To**, **Ease** and **Hold**. The progress bar uses the same fields.
 - **Connecting a screen to data:** [the list in UI Builder](https://github.com/IAFahim/sv/blob/0fa09a65fedf8c67bc5faac1337028c6fa862422/docs/consult/weave-params-ui-builder-picker.png) with Health, MaxHealth and HealthFraction.
 - **grid-influence, the heat colours:** [a test image](https://github.com/IAFahim/grid-influence/blob/343cfdc1bd53c67631697a37f6226d6fbc33b6dd/docs/images/gi-heatmap.png) with cold, warm and full squares.
 - **sa, a fall:** [six frames](https://github.com/IAFahim/sa/blob/main/docs/demo/reactions-demo.png) of Robot Kyle falling and getting up again.
@@ -614,7 +738,7 @@ You can copy a demo and change it, or start with one of these.
 2. Open **Studio > py > Physics Blocks**. Choose the object, move the playhead to the right moment, choose a block and click **Add**.
 3. Turn on **Preview** and drag the playhead. Change the clip in the Inspector until you like it.
 
-Put everything that takes part under one **Py Timeline Scene** object, and don't move that object. Time counts in frames, 60 a second, starting at 0.
+Put everything that takes part under one **Py Timeline Scene** object, and don't move that object. Tick zero is the start. Physics Blocks, preview and export use your project's Tl rate. At the default 60 ticks per second, one tick lasts 1/60 of a second. Use the same interval for the SubScene's fixed step. Timeline's display frame rate controls the ruler.
 
 <details>
 <summary><b>Everything you can add</b></summary>
@@ -701,16 +825,11 @@ This one uses almost every library. You press a button, a bond rule notices, the
 <details>
 <summary><b>Push a cube</b></summary>
 
-1. Put a cube at the origin, `(0, 0, 0)`, in a SubScene. Make a timeline with **Create > Tl > Timeline** and set **When it ends** to **Stop**.
-2. Put the timeline on the cube's **Playable Director** and tick **Play On Awake**.
-3. In the Timeline window choose **+ > Force > Force**, then **Add Tl Clip**. Set **Start** to `0`, **Duration** to `2` seconds, **Direction** to `(1, 0, 0)` and **Strength** to `2`. Make **Falloff** a flat line at `1`.
-4. Play. The cube slides about four metres and stops.
+1. In Package Manager, open **Tl Unity Playback > Samples** and import **Force demo**. Press **Play**. The blue cube travels about four metres to the right, pauses and returns.
+2. Open the **Force Demo Objects** SubScene and select **Cube**. Open **Window > Sequencing > Timeline**. Select the **Force** clip on **Push** and set **Strength** to `10`. The next push travels about ten metres.
+3. Set **Strength** back to `4`. Stop Play and scrub the sequence in the Scene view to check the shorter push.
 
-This push goes through walls. If your object has to bump into things, build a physics scene instead.
-
-If **Force** isn't in the menu, check that `com.tl.pack.force` is in Package Manager. If the cube doesn't move, check that the SubScene is loaded, that the right timeline is on the **Playable Director**, and that **Play On Awake** is ticked.
-
-![The Force Demo, where the push fades and the cube stops just past the four metre line](docs/images/tl-force.png)
+The [Force demo](https://github.com/IAFahim/tl/blob/main/unity/com.tl.unity/Samples~/ForceDemo/README.md) includes its own Force track. Install Entities and Entities Graphics before importing the sample.
 
 </details>
 
@@ -735,7 +854,7 @@ The sphere only feels where the smell comes from. To make something walk there, 
 1. Import the Stats or Inventory demo, then choose **Tl > Samples > Build Stats Demo** or **Build Inventory Demo**.
 2. In the main scene choose **GameObject > Tl UI > Screen**. On **Screen**, add **Tl UI Stats View** or **Tl UI Bag View** and drag it into **Data Source** on **Tl UI Panel**.
 3. Choose **Layout**. For Stats, bind a label's **Text** to `Health` with `tl-integer`, and a progress bar's **Value** to `HealthFraction`. For Inventory, bind a label's **Text** to `Coin`. Use **To Target** for all of them.
-4. Play. In the Stats demo, health drops from 100 to 88 after about a second. In the Inventory demo, you have 10 coins after seven seconds.
+4. Play. In the Stats demo, the first **Hit** at tick 60 takes 12 health, from 100 to 88. That takes one second at the sample’s 60 Hz. In the Inventory demo, you have 10 coins after seven seconds.
 
 This works when there's one hero in the scene. If there are more, your game has to say which one to show.
 
@@ -852,6 +971,8 @@ dotnet test libs/grid-influence/unity/tests/Gi.Entities.Columns.Tests -c Release
 <details>
 <summary><b>Try it with a physics scene</b></summary>
 
+In Edit Mode, stop Timeline preview. For a direct export, open the **Py Timeline Scene** component menu. Choose **Export Physics Timeline JSON** and an existing empty folder outside Assets. Keep an active child director on a physics actor with **Play On Awake** enabled. With Studio Authoring installed you can also select the scene root and choose **Py Physics Timeline** in Studio's JSON exporter. The window checks the active scene component and director again when you write. The full bake checks the clips and bindings. Both actions use `PyTimelineJson.Write`. Existing files prevent export.
+
 1. Open **Momentum Relay** and its **Relay Bodies** SubScene, and select **Momentum Relay** inside it. Switch off the Timeline window's **Preview**.
 2. Export **Py Physics Timeline** into `/tmp/relay`.
 3. In Studio's folder, run:
@@ -860,9 +981,9 @@ dotnet test libs/grid-influence/unity/tests/Gi.Entities.Columns.Tests -c Release
    dotnet run --project Packages/com.iafahim.py.timeline/ServerTests~ -c Release -- --json "/tmp/relay/com.iafahim.py.timeline"
    ```
 
-It rebuilds the scene from the files, runs one step and prints how fast everything moves. Our Relay had 11 objects at 60 steps a second. In the files you can follow the striker from `py.rig.json` to its timeline `01   Roll`. The first push starts at step 18 and has a strength of 4.9.
+It rebuilds the scene from the files, runs one step and prints the simulation digest and actor velocities. Our Relay had 11 objects at 60 steps a second. In the files you can follow the striker from `py.rig.json` to its timeline `01   Roll`. The first push starts at step 18 and has a strength of 4.9.
 
-To see what a change in the numbers does, run the same program without a Unity export:
+To see what changes when you edit a mass or an impulse, run the same program without a Unity export:
 
 ```sh
 dotnet run --project Packages/com.iafahim.py.timeline/ServerTests~ -c Release -- --json-proof
@@ -876,20 +997,12 @@ A push of 6 moves a 2 kg ball at 3 metres a second, and a 3 kg ball at 2.
 <summary><b>What's in the files of a physics scene</b></summary>
 
 - **`tl.project.json`** lists the timelines and says how many steps there are in a second. Each timeline has a file of its own with its tracks, clips and values, such as `NewtonSeconds` for a push.
-- **`py.rig.json`** has the scene: gravity, the objects, their shapes and mass, the joints, the cars and the rules that start a timeline.
+- `py.rig.json` describes the same authored simulation as the binary export. Versions 5 and 6 correspond to PYG5 and PYG6. Version 6 includes stop and signal actions. The root gives ticks per second, capacity, solver iterations, substeps and gravity. Actors have unique hierarchy paths relative to the scene root. Rename ambiguous siblings and avoid slashes. Renaming or reparenting changes a key.
+- Version 5 contacts always start a Timeline. Leave out both `action` and `signalId` in that version. To add a stop or signal, change the rig version to 6 and add both fields to every contact. Use `action` 0 to start or 1 to stop, with a Timeline name and `signalId` 0. A stop needs `instanceKey` 0. To send a signal, use `action` 2, a positive `signalId`, a null Timeline, self as receiver and `instanceKey` 0.
+- Actor modes 0–4 represent static, dynamic, kinematic, character and vehicle. Poses use XYZ positions and XYZW quaternions. Body definitions include colliders, damping, mass, velocities and presets. Character profiles, vehicle settings, wheels and joints carry the baked values. A vehicle table stores torque samples, forward ratios and reverse ratios in that order with their counts. Numeric policies, flags and masks use the package's Py enums and filters.
+- Keep array order for simulation rows, joints, presets, rules, slots and processing order. Actor references use paths. A joint's key identifies its authoring object. A shared owner uses the actor's starts. Timeline references use exact Tl names. Starts give the initial tick in `at`, slots expose available bindings, and contact rules specify the receiver and trigger conditions. A signal has a null Timeline. Null actor references denote unused bindings.
 
-If you write your own reader, these help:
-
-- Objects are named by their path in the Hierarchy. Two objects can't have the same path, and a name can't contain a slash. If you rename or move an object, its name in the file changes too.
-- An object's `mode` is a number: 0 stands still, 1 moves freely, 2 follows its timeline, 3 is a character and 4 is a car.
-- Positions are X, Y, Z. Rotations are quaternions in the order X, Y, Z, W.
-- Keep every list in its order, because the order decides which object goes first.
-- A car's table has the engine's power first, then the forward gears, then the reverse gears, each with its count.
-- If something refers to nothing, it says `null`. A signal has no timeline, so its timeline is `null` too.
-- Files are version 5 or 6. Version 6 can also stop a timeline and send a signal.
-- Give every timeline its own name that also works as a file name. `py.rig` and `tl.project` are taken.
-
-The files hold the start of the scene and the physics tracks. Pictures, live input, what a signal does and the loop that keeps the game going are up to your program. [`JsonProof.cs`](Packages/com.iafahim.py.timeline/ServerTests~/JsonProof.cs) shows how to read them, with a scene of one ball as its smallest example. Only open exports you trust.
+The [shared reader](Packages/com.iafahim.py.timeline/Editor/PyRigJson.cs) looks up each timeline by its exact name and rebuilds the rig in memory. Both export modes check the same physics tracks, markers and parameter bindings. Pictures, live input, what a signal does and the loop that keeps the game going are up to your program. [`JsonProof.cs`](Packages/com.iafahim.py.timeline/ServerTests~/JsonProof.cs) shows how to read them, with a scene of one ball as its smallest example. Only open exports you trust.
 
 For `.tlib` and `.pyrig` files, which are ready for a server, see [Run a physics scene on a server](#run-a-physics-scene-on-a-server).
 
@@ -898,9 +1011,13 @@ For `.tlib` and `.pyrig` files, which are ready for a server, see [Run a physics
 <details>
 <summary><b>What an export keeps, and what it doesn't</b></summary>
 
-An export keeps the settings its format knows about, in the same order and with the same names. If you read the files back, you get the same settings.
+For writer *i*, take a valid selection *x* with supported features, unique keys and values in range. Its projection *Pᵢ(x)* contains the fields, ordering and logical bindings the format represents, at the documented units and precision. Crowd stores a seed and spawn count. Different live positions can give the same projection.
 
-It doesn't keep the whole scene. The Crowd export, for example, has the number of walkers and the seed, but not where each walker is right now. So two scenes that look different can give the same files. If you rename an object that something else refers to, export again.
+For a matching schema version, reader *Dᵢ* and writer *Eᵢ*, check **Dᵢ(Eᵢ(v)) ≡ v** for supported *v = Pᵢ(x)*. If each scalar survives to the specified precision, arrays retain their order and keys resolve uniquely under the same bindings, records agree field by field. Renaming an actor can break a path. These checks cover selected readers and behaviors. Byte equality and scene reconstruction require separate evidence.
+
+In the [catalog](Packages/com.iafahim.studio.editor/Editor/JsonExportCatalog.cs), each ID has nonempty dot-separated segments of lowercase ASCII letters, digits or hyphens. The first valid claim reserves that ordinal key. A duplicate removes its entry and the reservation blocks all later claims. Hence each ID selects at most one writer. For *n* candidates with bounded names and IDs, cold lookup pays Unity type discovery, reflection and constructors plus expected O(n log n) work for validation and two sorts. The cache retains O(n) entries. Warm lookup hashes the key and averages O(1) probes. Refresh visits each writer and pays its selection cost, including any scene scans.
+
+The [publisher](Packages/com.iafahim.studio.editor/Editor/JsonPublisher.cs) checks eligibility, stages in a sibling directory and rejects links. It requires at least one JSON file and validates every JSON file as UTF-8 and JSON before moving the directory once. Cancellation skips writing. Writer or validation failure triggers cleanup. An existing destination blocks publication. Cleanup can fail on I/O errors. This assumes trusted writers on a local filesystem, with no crash or concurrent tampering. With bounded path lengths, validating *f* entries and *b* JSON bytes takes O(f + b) work. It buffers one file at a time, plus traversal state.
 
 </details>
 
@@ -928,19 +1045,26 @@ The example reads two sets of files, one for each library. Neither library knows
 - **From sv:** [`pack.json`](eng/Binding.Tests/pack.json) with the rules, and [`initial.json`](eng/Binding.Tests/initial.json) with the two characters and the player's 80 health.
 - **In the code:** [`Immunity.cs`](eng/Binding.Tests/Immunity.cs) says what the clip does, and [`ImmunityTests.cs`](eng/Binding.Tests/ImmunityTests.cs) runs the six steps. On each step it first moves the timeline on, then tells sv who's protected, and then sends the hits.
 
-The clip starts on step 2 and lasts two steps, so it covers steps 2 and 3 and nothing after them. The tests also try other values. If the guard starts one step earlier and belongs to the ally, the player ends at 20 and the ally at 60. A wrong name, a missing timeline or a missing rule stops the test with an error.
+The clip starts at tick 2 and ends just before tick 4. It blocks damage on ticks 2 and 3. The tests also try other values. If the guard starts one step earlier and belongs to the ally, the player ends at 20 and the ally at 60. A wrong name, a missing timeline or a missing rule stops the test with an error.
 
 To make the same files in Unity:
 
 1. Make a timeline called `guard` and play it from an object called `Player`. Tick **Play On Awake**.
-2. At 60 steps a second, add an `Immunity` track with a **Combat/Immunity** clip called `Guard`. Start it at frame 2, make it 2 frames long and set **Channel Mask** to 1.
+2. With the project rate at 60 ticks per second, add an `Immunity` track with a **Combat/Immunity** clip called `Guard`. Start it at frame 2, make it 2 frames long and set **Channel Mask** to 1. Physical is the first channel. If you move it to the second slot, set the mask to 2.
 3. Add a Columns world with a capacity of 64 and give it `pack.json`.
 4. Put **Columns Entity** on `Player` and `Ally`. Set both templates to Hero, connect both to the world, and set the player's Health to 80.
 5. Export both libraries into two empty folders.
 
 To check that Unity writes exactly these files, open **Window > General > Test Runner** and run [`GuardBindingTests`](Assets/Studio/Editor/Tests/TimelineSv/GuardBindingTests.cs) in Edit Mode. It uses a temporary scene and puts your selection back afterwards.
 
-The example has one timeline, one start and two characters. Nothing else changes the damage.
+**Why the health table follows**
+
+
+For the base files, TL starts at zero and its `While<Immunity>` state selects Physical exactly for the half-open interval 2 ≤ t < 4. It yields zero outside the clip, including after playback ends. Let B(e,t) equal 1 when e is the bound entity and t lies in that interval, and 0 otherwise. The mask rule rejects that hit exactly when B is 1. The flow rule subtracts each accepted hit.
+
+Let H(e,t) be health before tick t. Then H(e,t+1) = H(e,t) − 10(1 − B(e,t)). At t = 0 the template and override give 100 and 80. If health after t steps equals starting health minus 10 times the number of accepted hits so far, the next step adds exactly one hit to that count when B is zero and zero otherwise. Induction gives the table, including damage on the first tick after the clip.
+
+For E names the sample uses expected O(E) dictionary work and O(E) slots for the name map. With the two fixed recipients it adds one mask write and two sends per tick, O(1) extra work and state, plus O(T) stored results for T ticks. These bounds exclude file reading, baking, pack compilation and both libraries' simulation costs. The proof assumes one forward, one-shot clip and no other writes or damage modifiers. The fixture supports one named director and one start, with no scene states, requests or direction changes.
 
 </details>
 
@@ -1025,10 +1149,13 @@ It prints `Applied`, and both cars have now steered at tick 9. A tick is one ste
 |---|---|
 | `Applied` | Carry on. |
 | `Queued` | Send the earlier ticks again, and it catches up. |
+| `NeedsCheckpoint` | The preceding tick has left history and the local state differs. Rebuild the replica from the last agreed state. |
 | `Future` | Try again when the player gets to that tick. |
 | `Duplicate`, `Stale` | Ignore it. |
 | `Conflict`, `WrongSession`, `WrongRig`, `Invalid` | Reject it, and check who sent it. |
 | `Diverged` | Don't trust this copy any more. Look at `DivergentTick` and replay from a tick you both agree on. |
+
+Check `ExpiredCorrections` after every replica `Advance`, even when no packet arrives. It increases as soon as a queued update loses its preceding tick. Treat an increase like `NeedsCheckpoint`. Start a fresh replica with the same files and session and replay the server’s inputs from tick one through the latest tick. Compare state digests before resuming. A checkpoint belongs to its own rig. Keep enough input history for this replay, or restart together in a new session.
 
 You still have to add the network, the logins and the rules about who may move what. The checksum finds damaged packets, but it doesn't stop cheaters. Keep a list of all inputs for players who join late.
 
@@ -1242,6 +1369,25 @@ Unity names its IDE files after the assembly declared inside a tracked `.asmdef`
 
 This part is for programmers who want to change Studio or one of the libraries.
 
+### Try the packages in an empty project
+
+With Git on the Editor's path and Python 3.10 or newer, close Unity first. Set `UNITY` to the full path of your Unity 7 Editor. Choose the lock directory used by your other Editor commands. The parent directory must exist. Run this from the Studio checkout whose library revisions you want to test.
+
+```sh
+python3 eng/upm.py tl-pure --editor "$UNITY" --lock /home/os/GitHub/_work/unity.lock
+```
+
+The check creates a new Universal 3D project. It installs Git packages by commit, checks the lock file after import and every test run, and prints a folder with the Editor logs and NUnit results. A missing required test, skip or failure stops the run. To test a specific library revision, add `--pin tl=FULL_COMMIT_ID`. Git must be able to read every selected revision.
+
+| Case | What to look for |
+|---|---|
+| `tl-pure` | Tl runs with no Entities or Studio exporter. Create a Lift clip, scrub the Director, then check rewind, scene unload, bindings and plain playback. |
+| `tl-authoring` | Add Studio JSON Export without Entities. Write a hierarchy and a linked Timeline out to JSON. The two tests need the Tl adapter tests introduced in `f9a94afd`. |
+| `tl` | Tl UI comes from `tl.unity.ui`, Motion from the root of `tl.motion`, Inventory from `tl/demos/shared/Inventory` and Stats from `tl/demos/shared/Stats`. Check each Timeline entry, export and replay a Move, reopen a pickup marker and play Motion on GameObjects. |
+| `kinds` | Test Timeline operations, snapshots and the recorder with Entities, Entities Graphics and Performance Testing. The check uses `-tlRateScratch` only in a new project without existing Tl settings or playable assets. Tl `54d7ee78` requires 121 cases. Tl `ef648f03` adds five clip source cases. Tl `8c09a5df` also checks track selection during playback and preview. |
+| `together` | Install all packages and run the adapters and gameplay checks with Entities. Check the Timeline menus, including **Influence > Aura** and **Influence > Mark** from Bond when Grid Influence is installed. |
+| `matrix` | Run each supported case in its own project. The recognized older Tl revisions through `535ebcd` predate the Studio adapter and retain their original set of checks. |
+
 ### Where each library lives
 
 Run `./s i` from Studio’s root to fetch the pinned versions. Studio includes the export window. To export without it, use the [library’s own command](#export-a-demos-settings-as-json).
@@ -1253,6 +1399,8 @@ Begin in `libs/<repository>/`. The next two paths start there. The final two sta
 | Repository | Shared C# or assets | Unity package | Unity runtime or assets | Standalone JSON writer |
 |---|---|---|---|---|
 | `tl` | `src/Tl.Core` | `unity/com.tl.unity` | `Core` and `Runtime` | `Editor/Timeline` |
+| `tl.motion` | Move, Step, Scale, Spin and Tint | Repository root | Motion tracks | Use Timeline export |
+| `tl.unity.ui` | UI clips | `com.tl.ui` and `com.tl.unity.ui` | Screen playback in `com.tl.unity.ui` | Use Timeline export |
 | `sv` | `src/Sv.Core` and `src/Sv.Columns` | `packages/com.sv.unity.v4` and `packages/com.sv.columns.entities` | `Runtime` in each | `Editor` in each |
 | `grid-influence` | `src/Gi` and `samples/profile` | `unity/com.gi.entities` | `Runtime` and `Authoring` | `Editor/Profile` and `Editor/Samples` |
 | `sa` | `src/SA.Animation` and `src/SA.Motion` | `packages/com.sa.unity` | `Runtime` | `Editor` |
@@ -1264,7 +1412,7 @@ Begin in `libs/<repository>/`. The next two paths start there. The final two sta
 
 Optional connections have their own packages or assemblies. Input’s TL package is `Packages/com.iafahim.inp.tl`. SA Layers enables `packages/com.sa.unity.layers/Runtime/Timeline` with `packages/com.sa.unity.tl` version 0.1.3 or later. The two sv packages above put their TL assemblies in `Tl/`. Bond groups integrations under `Runtime/`, including `SvTl/`.
 
-Studio's [Py Timeline](Packages/com.iafahim.py.timeline) package connects Py and TL. Its [standalone reader](Packages/com.iafahim.py.timeline/ServerTests~/JsonProof.cs) lives beside the Unity code.
+Studio's [Py Timeline](#build-a-physics-scene) package connects Py and TL. Its [standalone reader](Packages/com.iafahim.py.timeline/ServerTests~/JsonProof.cs) lives beside the Unity code.
 
 The [shared export window](Packages/com.iafahim.studio.editor/Editor/JsonExportWindow.cs) and its adapters compile for the Editor only. [StudioExportTests](Assets/Studio/Editor/Tests/StudioPreviewTests.cs) checks that player code neither includes nor references these tools. Clicking **Export...** writes the files. Your program chooses what to load and when to step each library. Studio adds no per-frame export or shared simulation to player builds. [Try a crowd and a physics scene](#export-a-demos-settings-as-json) with .NET 10.
 
@@ -1281,10 +1429,9 @@ Use a unique lowercase package ID for `Id`, a readable `DisplayName` and a quick
 <details>
 <summary><b>How Studio keeps your exports and scenes safe</b></summary>
 
-- **Every exporter has its own ID.** An [ID](Packages/com.iafahim.studio.editor/Editor/JsonExportCatalog.cs) is lowercase, with letters, digits and hyphens between dots. If two exporters use the same one, Studio lists neither.
-- **An export is complete or it isn't there.** Studio [writes to a temporary folder](Packages/com.iafahim.studio.editor/Editor/JsonPublisher.cs) next to the one you chose and checks that every JSON file can be read. Only then does it give the folder its real name. If something fails, it deletes the temporary folder. It never replaces an existing folder, and it doesn't accept links to other places. If Unity crashes halfway, a folder that starts with `.studio-` can stay behind.
-- **It stays quick.** Studio looks for exporters once and remembers them. **Refresh** asks each one again whether it can export what you've selected, and some have to look through the open scenes for that.
-- **You get your own scenes back.** Before the first demo opens, [DemoScenes](Packages/com.iafahim.studio.editor/Editor/DemoScenes.cs) writes down which scenes were open, which were loaded and which was active. It keeps that list while you go from demo to demo, and checks it again after **Unload demo**.
+Close the demo with **Unload demo** to return to your original scenes. To stay where you are, choose **Keep scenes...**.
+
+Let *S* list scene paths, GUIDs, loaded and active flags in order. [Opening A](Packages/com.iafahim.studio.editor/Editor/DemoScenes.cs) records *S*. Each switch checks the clean demo setup and retains *S*, changing only the expected demo list. By induction **Unload(Open B(Open A(S))) = S** when operations succeed, scene identities persist and you keep the same Editor session. **Unload demo** checks equality after restoration. Saved edits, imports, selection and Undo history lie outside *S*.
 
 If you change any of this, run **StudioExportTests**, **JsonExportCatalogTests** and **DemoSceneTests** in Edit Mode.
 
@@ -1292,7 +1439,7 @@ If you change any of this, run **StudioExportTests**, **JsonExportCatalogTests**
 
 ### Update an older checkout
 
-Studio now gets the Timeline player and UI from the same checkout as tl. The SA animation packages and Inbetween share one checkout too. After you pull Studio, Git can leave the old folders in `libs/`. Unity reads the new paths from the package list. The old folders can still contain local work.
+Studio gets the Timeline player from `libs/tl`, UI from `libs/tl.unity.ui` and Motion from `libs/tl.motion`. The SA animation packages and Inbetween share one checkout too. After you pull Studio, Git can leave the old folders in `libs/`. Unity reads the new paths from the package list. The old folders can still contain local work.
 
 1. Close Unity. Back up your entire old Studio folder, including hidden `.git` files and folders. Run `git status` in Studio and in each library you edited. If you committed changes while the library was detached, run `git branch before-upgrade HEAD` in that library to give your work a name.
 2. From the folder containing your old Studio folder, make a fresh checkout beside it.
@@ -1306,7 +1453,8 @@ Studio now gets the Timeline player and UI from the same checkout as tl. The SA 
    | Old folder under `libs/` | New folder under `libs/` |
    |---|---|
    | `tl.unity` | `tl/unity` |
-   | `tl.unity.ui` | The two packages live under `tl/unity`. The UI guide and pictures live in `tl/unity/ui`. |
+   | `tl/unity/ui` | `tl.unity.ui` for the UI packages, guide and pictures. |
+   | `tl/demos/shared/Motion` | `tl.motion` for the Motion pack and sample. |
    | `sa-motion` | `sa` |
    | `com.sa.unity` | `sa/packages/com.sa.unity` |
    | `sa-inbetween` | `sa/inbetween` |
@@ -1327,12 +1475,12 @@ The folders directly under `libs/` are real git repositories, and Unity uses the
 
 | Folder | What's inside |
 |---|---|
-| `libs/` | Studio pins one version of each of the nine library repositories. |
+| `libs/` | Studio pins one version of each of the eleven library repositories. |
 | `Assets/Studio/Showcase` | The Studio Showcase and its panel. |
 | `Assets/Studio/AnimationLab` | Animation Studio. |
 | `Assets/Studio/InputLab` | Input Lab. |
 | `Assets/Studio/MotionMatching` | The Motion Matching Demo. |
-| `Assets/Studio/Py` | Py Demo, Py Grab and Py Surfaces. |
+| `Assets/Studio/Py` | Py Demo, Py Grab, Py Surfaces, Time Lab, Stunt Dummies, Parcel Factory, Pinball, Stampede, Smash Yard, Raft Rapids, Pip's Island and Laggy Race. |
 | `Assets/Studio/Editor` | The Studio window, the demo builders and the preview recorder. |
 | `Assets/Phone` | The Android app's launcher. |
 | `Packages/com.iafahim.studio.editor` | The Editor window and interface for [JSON export](#export-a-demos-settings-as-json). |

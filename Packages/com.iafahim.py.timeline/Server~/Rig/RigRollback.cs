@@ -23,7 +23,8 @@ public enum RigCorrection
     WrongSession,
     WrongRig,
     Invalid,
-    Diverged
+    Diverged,
+    NeedsCheckpoint
 }
 
 public sealed partial class RigRollback : IDisposable
@@ -144,7 +145,6 @@ public sealed partial class RigRollback : IDisposable
         CheckInputs(inputs);
         long tick = checked(Tick + 1);
         var slot = At(tick);
-        if (slot.Pending.Revision != 0) ExpiredCorrections++;
         slot.Pending = default;
         slot.Confirmed = default;
         slot.Assign(inputs);
@@ -152,6 +152,8 @@ public sealed partial class RigRollback : IDisposable
         slot.Frame = Simulate(tick, IsAuthority ? 1u : 0u, slot.Current.AsSpan(0, slot.Count));
         Tick = tick;
         State = slot.Frame.State;
+        if (!IsAuthority && tick > Capacity && At(OldestTick).Pending.Revision != 0)
+            ExpiredCorrections++;
         return slot.Frame;
     }
 
@@ -193,7 +195,12 @@ public sealed partial class RigRollback : IDisposable
         var slot = At(frame.Tick);
         var latest = slot.Pending.Revision != 0 ? slot.Pending : slot.Confirmed;
         if (frame.Revision < latest.Revision) return RigCorrection.Stale;
-        if (frame.Revision == latest.Revision) return frame == latest ? RigCorrection.Duplicate : RigCorrection.Conflict;
+        if (frame.Revision == latest.Revision)
+        {
+            if (frame != latest) return RigCorrection.Conflict;
+            if (slot.Pending.Revision != 0 && frame.Tick == OldestTick) return RigCorrection.NeedsCheckpoint;
+            return RigCorrection.Duplicate;
+        }
         if (frame.Previous == slot.Frame.Previous && frame.Input == slot.Frame.Input)
         {
             if (frame.State != slot.Frame.State)
@@ -205,7 +212,7 @@ public sealed partial class RigRollback : IDisposable
             slot.Pending = default;
             return RigCorrection.Applied;
         }
-        if (frame.Previous != slot.Frame.Previous && frame.Tick == OldestTick) return RigCorrection.Stale;
+        if (frame.Previous != slot.Frame.Previous && frame.Tick == OldestTick) return RigCorrection.NeedsCheckpoint;
         slot.Pending = frame;
         inputs.CopyTo(slot.Incoming);
         slot.IncomingCount = inputs.Length;

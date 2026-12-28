@@ -19,6 +19,20 @@ namespace Studio.Editor.Tests
 {
     public sealed class StudioExportTests
     {
+        static (string name, string[] sources, string[] references)[] Assemblies(bool player)
+        {
+#if STUDIO_COMPILATION_PROJECTS
+            var target = player ? ProjectTarget.PlayerWithTestAssemblies : ProjectTarget.Editor;
+            return CompilationPipeline.GetProjects(target)
+                .Select(project => (project.name, project.sourceFileRelativePaths,
+                    project.referencedProjects.Concat(project.referencePaths).ToArray())).ToArray();
+#else
+            var target = player ? AssembliesType.Player : AssembliesType.Editor;
+            return CompilationPipeline.GetAssemblies(target)
+                .Select(assembly => (assembly.name, assembly.sourceFiles, assembly.allReferences)).ToArray();
+#endif
+        }
+
         [Test]
         public void StudioJsonToolkitAndInstalledAdaptersStayOutOfPlayerAssemblies()
         {
@@ -28,21 +42,21 @@ namespace Studio.Editor.Tests
             Assert.That(excluded, Is.Not.Empty);
             excluded.Add(typeof(IJsonExport).Assembly.GetName().Name);
 
-            var editor = CompilationPipeline.GetAssemblies(AssembliesType.Editor);
+            var editor = Assemblies(false);
             CollectionAssert.IsSubsetOf(excluded, editor.Select(assembly => assembly.name).ToArray());
             var sources = editor.Where(assembly => excluded.Contains(assembly.name))
-                .SelectMany(assembly => assembly.sourceFiles)
+                .SelectMany(assembly => assembly.sources)
                 .Select(path => path.Replace('\\', '/')).ToHashSet(StringComparer.Ordinal);
 
-            var player = CompilationPipeline.GetAssemblies(AssembliesType.Player);
+            var player = Assemblies(true);
             Assert.That(player, Is.Not.Empty);
             foreach (var assembly in player)
             {
                 Assert.That(excluded.Contains(assembly.name), Is.False, assembly.name);
-                foreach (var reference in assembly.allReferences)
-                    if (excluded.Contains(Path.GetFileNameWithoutExtension(reference)))
+                foreach (var reference in assembly.references)
+                    if (excluded.Contains(reference) || excluded.Contains(Path.GetFileNameWithoutExtension(reference)))
                         Assert.Fail($"{assembly.name} references {reference}");
-                foreach (var source in assembly.sourceFiles)
+                foreach (var source in assembly.sources)
                     if (sources.Contains(source.Replace('\\', '/')))
                         Assert.Fail($"{assembly.name} compiles Editor export code from {source}");
             }

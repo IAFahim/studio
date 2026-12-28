@@ -3,6 +3,10 @@
   "rootNamespace": "Studio.PyDemo",
   "references": [
     "Py",
+    "Py.Character",
+    "Py.Unity",
+    "Unity.Burst",
+    "Unity.Collections",
     "Py.Vehicles",
     "Unity.InputSystem"
   ],

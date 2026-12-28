@@ -19,6 +19,7 @@
     "Bond.Core",
     "Sv.Columns",
     "Py",
+    "Py.Character",
     "Tl.Unity.UI",
     "Unity.Entities",
     "Unity.Collections",

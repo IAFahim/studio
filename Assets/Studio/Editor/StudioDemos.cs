@@ -376,6 +376,121 @@ namespace Studio.Editor
                     result.Add("Could not build Py Grab Demo. " + error.Message, true);
                 }
 
+            if (StudioStuntDummiesBuilder.IsBuilt)
+                result.Add("Kept the existing Stunt Dummies.");
+            else
+                try
+                {
+                    StudioStuntDummiesBuilder.BuildMissing();
+                    result.Add("Built Stunt Dummies.");
+                }
+                catch (Exception error)
+                {
+                    result.Add("Could not build Stunt Dummies. " + error.Message, true);
+                }
+
+            if (StudioTimeLabBuilder.IsBuilt)
+                result.Add("Kept the existing Time Lab.");
+            else
+                try
+                {
+                    StudioTimeLabBuilder.BuildMissing();
+                    result.Add("Built Time Lab.");
+                }
+                catch (Exception error)
+                {
+                    result.Add("Could not build Time Lab. " + error.Message, true);
+                }
+
+            if (StudioPinballBuilder.IsBuilt)
+                result.Add("Kept the existing Pinball.");
+            else
+                try
+                {
+                    StudioPinballBuilder.BuildMissing();
+                    result.Add("Built Pinball.");
+                }
+                catch (Exception error)
+                {
+                    result.Add("Could not build Pinball. " + error.Message, true);
+                }
+
+            if (StudioStampedeBuilder.IsBuilt)
+                result.Add("Kept the existing Stampede.");
+            else
+                try
+                {
+                    StudioStampedeBuilder.BuildMissing();
+                    result.Add("Built Stampede.");
+                }
+                catch (Exception error)
+                {
+                    result.Add("Could not build Stampede. " + error.Message, true);
+                }
+
+            if (StudioSmashYardBuilder.IsBuilt)
+                result.Add("Kept the existing Smash Yard.");
+            else
+                try
+                {
+                    StudioSmashYardBuilder.BuildMissing();
+                    result.Add("Built Smash Yard.");
+                }
+                catch (Exception error)
+                {
+                    result.Add("Could not build Smash Yard. " + error.Message, true);
+                }
+
+            if (StudioParcelFactoryBuilder.IsBuilt)
+                result.Add("Kept the existing Parcel Factory.");
+            else
+                try
+                {
+                    StudioParcelFactoryBuilder.BuildMissing();
+                    result.Add("Built Parcel Factory.");
+                }
+                catch (Exception error)
+                {
+                    result.Add("Could not build Parcel Factory. " + error.Message, true);
+                }
+
+            if (StudioRaftRapidsBuilder.IsBuilt)
+                result.Add("Kept the existing Raft Rapids.");
+            else
+                try
+                {
+                    StudioRaftRapidsBuilder.BuildMissing();
+                    result.Add("Built Raft Rapids.");
+                }
+                catch (Exception error)
+                {
+                    result.Add("Could not build Raft Rapids. " + error.Message, true);
+                }
+
+            if (StudioPipsIslandBuilder.IsBuilt)
+                result.Add("Kept the existing Pip's Island.");
+            else
+                try
+                {
+                    StudioPipsIslandBuilder.BuildMissing();
+                    result.Add("Built Pip's Island.");
+                }
+                catch (Exception error)
+                {
+                    result.Add("Could not build Pip's Island. " + error.Message, true);
+                }
+
+            try
+            {
+                bool existing = StudioLaggyRaceBuilder.IsBuilt;
+                StudioLaggyRaceBuilder.BuildMissing();
+                result.Add(existing ? "Kept the existing Laggy Race." : "Built Laggy Race.");
+            }
+            catch (Exception error)
+            {
+                result.Add("Could not build Laggy Race. " + error.Message, true);
+            }
+
             if (StudioPySurfacesBuilder.IsBuilt)
                 result.Add("Kept the existing Py Surfaces Demo.");
             else
@@ -647,7 +762,7 @@ namespace Studio.Editor
                 var readme = Readme(Path.GetFullPath(folder));
                 yield return new StudioDemo
                 {
-                    Library = physicsFolder || folder == StudioPyDemoBuilder.Folder || folder == StudioPyGrabBuilder.Folder || folder == StudioPySurfacesBuilder.Folder ? "py" :
+                    Library = physicsFolder || folder == StudioPyDemoBuilder.Folder || folder == StudioTimeLabBuilder.Folder || folder == StudioStuntDummiesBuilder.Folder || folder == StudioParcelFactoryBuilder.Folder || folder == StudioPinballBuilder.Folder || folder == StudioStampedeBuilder.Folder || folder == StudioSmashYardBuilder.Folder || folder == StudioLaggyRaceBuilder.Folder || folder == StudioPipsIslandBuilder.Folder || folder == StudioRaftRapidsBuilder.Folder || folder == StudioPyGrabBuilder.Folder || folder == StudioPySurfacesBuilder.Folder ? "py" :
                         folder == StudioInputLabBuilder.Folder ? "inp" : MoreDemosLibrary,
                     Title = physicsFolder && scenes.Count == 1 ? Path.GetFileNameWithoutExtension(scenes[0]) :
                         ObjectNames.NicifyVariableName(Path.GetFileName(folder)),

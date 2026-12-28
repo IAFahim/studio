@@ -177,7 +177,14 @@ def build(source, media):
     title = next(root.find('h1'))
     root.children.remove(title)
     embed_pictures(root, folder, media)
-    link_references(root, folder, headings)
+    ids = set(headings)
+    for link in root.find('a'):
+        anchor = link.attrs.get('id')
+        if anchor:
+            if anchor in ids:
+                raise ValueError(f'Duplicate in-page link: #{anchor}')
+            ids.add(anchor)
+    link_references(root, folder, ids)
     for table in root.find('table'):
         table.attrs['class'] = 'guide-table'
     nav = ''.join(Node('li', [Node('a', [heading.text()], {'href': '#' + anchor})], {'class': heading.tag}).html()

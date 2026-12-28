@@ -363,18 +363,301 @@
       ]
     },
     {
+      "sample": "Time Lab",
+      "scene": "Time Lab",
+      "shows": "A boulder hangs above a ramp in a clockwork room with a sealed exit.",
+      "changes": "Each hit on a frozen object grows an arrow until two seconds run out and the stored force sends it flying.",
+      "tryIt": "Point at the boulder, press F and click five times to break the door. Roll with WASD, press G to cross a wall, or hold R over an object to rewind it and Shift + R to rewind the room.",
+      "media": [
+        {
+          "kind": "video",
+          "url": "https://github.com/IAFahim/studio/releases/download/media/py-time-lab-v1.jpg",
+          "title": "Watch",
+          "seconds": 5,
+          "captions": [
+            { "start": 0, "end": 0.45, "text": "Freeze" },
+            { "start": 0.45, "end": 2.1, "text": "Save up five hits" },
+            { "start": 2.1, "end": 3.5, "text": "Go!" },
+            { "start": 3.5, "end": 5, "text": "And back" }
+          ]
+        },
+        {
+          "kind": "image",
+          "url": "https://github.com/IAFahim/studio/releases/download/media/py-time-lab-v1.png",
+          "title": "Still"
+        }
+      ]
+    },
+    {
+      "sample": "Stunt Dummies",
+      "scene": "Stunt Dummies",
+      "shows": "A striped cannon faces a spinning arm, a swinging ball and a square safety net at the fair.",
+      "changes": "Each dummy earns 250 points for clipping the arm and 100 for bouncing on the net.",
+      "tryIt": "Click to fire, drag up and right to aim or press 5 for a volley. Use the arrows to change the spin, hold Space to slow time and click the rookie to throw a ball.",
+      "media": [
+        {
+          "kind": "video",
+          "url": "https://github.com/IAFahim/studio/releases/download/media/py-stunt-dummies-v1.jpg",
+          "title": "Watch",
+          "seconds": 4,
+          "captions": [
+            { "start": 0, "end": 0.8, "text": "Fire" },
+            { "start": 0.8, "end": 2.3, "text": "Mind the arm" },
+            { "start": 2.3, "end": 4, "text": "Caught" }
+          ]
+        },
+        {
+          "kind": "image",
+          "url": "https://github.com/IAFahim/studio/releases/download/media/py-stunt-dummies-v1.png",
+          "title": "Still"
+        }
+      ]
+    },
+    {
+      "sample": "Parcel Factory",
+      "scene": "Parcel Factory",
+      "shows": "Red and blue parcels roll under a scanner on a motorised sorting line.",
+      "changes": "A hinged flap guides red parcels down the slide while a lift takes blue ones to the truck.",
+      "tryIt": "Click the hopper, turn up the speed and drag a stray box back onto the belt.",
+      "media": [
+        {
+          "kind": "video",
+          "url": "https://github.com/IAFahim/studio/releases/download/media/py-parcel-factory-v1.jpg",
+          "title": "Watch",
+          "seconds": 7,
+          "captions": [
+            { "start": 0, "end": 1.2, "text": "The beam sees red" },
+            { "start": 1.2, "end": 3.2, "text": "The flap swings out" },
+            { "start": 5.45, "end": 7, "text": "Blue rides up" }
+          ]
+        },
+        {
+          "kind": "image",
+          "url": "https://github.com/IAFahim/studio/releases/download/media/py-parcel-factory-v1.png",
+          "title": "Still"
+        }
+      ]
+    },
+    {
+      "sample": "Pinball",
+      "scene": "Pinball",
+      "shows": "Three bright bumpers sit above two flippers on a midnight pinball table.",
+      "changes": "Each hit lights a bumper and rolls another 100 points onto the score.",
+      "tryIt": "Hold Space and release to launch, flip with Left and Right, nudge with Up and press M for three balls.",
+      "media": [
+        {
+          "kind": "video",
+          "url": "https://github.com/IAFahim/studio/releases/download/media/py-pinball-v1.jpg",
+          "title": "Watch",
+          "seconds": 4,
+          "captions": [
+            { "start": 0, "end": 1.35, "text": "Launch" },
+            { "start": 1.35, "end": 3.1, "text": "300 points" },
+            { "start": 3.1, "end": 4, "text": "Saved" }
+          ]
+        },
+        {
+          "kind": "image",
+          "url": "https://github.com/IAFahim/studio/releases/download/media/py-pinball-v1.png",
+          "title": "Still"
+        }
+      ]
+    },
+    {
+      "sample": "Stampede",
+      "scene": "Stampede",
+      "shows": "An ice cream truck rounds up 5,000 Pips in a park.",
+      "changes": "The Pips hop a log, shove a bench and scramble up the stairs after the truck.",
+      "tryIt": "Drag the truck, press J to jump and try L to see how much time you save by updating distant Pips less often.",
+      "media": [
+        {
+          "kind": "video",
+          "url": "https://github.com/IAFahim/studio/releases/download/media/py-stampede-v1.jpg",
+          "title": "Watch",
+          "seconds": 4,
+          "captions": [
+            { "start": 0, "end": 1, "text": "A few fans" },
+            { "start": 1, "end": 2.4, "text": "A few more" },
+            { "start": 2.4, "end": 4, "text": "5,000 of them" }
+          ]
+        },
+        {
+          "kind": "image",
+          "url": "https://github.com/IAFahim/studio/releases/download/media/py-stampede-v1.png",
+          "title": "Still"
+        }
+      ]
+    },
+    {
+      "sample": "Smash Yard",
+      "scene": "Smash Yard",
+      "shows": "Two brick walls, a sheet of glass and a pyramid of crates fill a sunny demolition yard.",
+      "changes": "Bricks fly off in groups, the bottom row holds and an arrow splits the window into 24 shards.",
+      "tryIt": "Click the first wall, press 2 and click the second, then press R to repair both and T to replay the grenade.",
+      "media": [
+        {
+          "kind": "video",
+          "url": "https://github.com/IAFahim/studio/releases/download/media/py-smash-yard-v2.jpg",
+          "title": "Watch",
+          "seconds": 4,
+          "captions": [
+            { "start": 0, "end": 1.1, "text": "Throw a boulder" },
+            { "start": 1.1, "end": 3.35, "text": "Two bounces, then boom" },
+            { "start": 3.35, "end": 4, "text": "R puts it back" }
+          ]
+        },
+        {
+          "kind": "image",
+          "url": "https://github.com/IAFahim/studio/releases/download/media/py-smash-yard-v2.png",
+          "title": "Still"
+        }
+      ]
+    },
+    {
+      "sample": "Raft Rapids",
+      "scene": "Raft Rapids",
+      "shows": "Five cedar logs carry a red sail past floating crates in a sandstone canyon.",
+      "changes": "Wind fills the sail and a hard hit on the rock snaps the raft apart.",
+      "tryIt": "Press Space to raise the sail, steer with A and D, click a crate to tow it, press G to mend the raft and hold W at the beach to drive the cart.",
+      "media": [
+        {
+          "kind": "video",
+          "url": "https://github.com/IAFahim/studio/releases/download/media/py-raft-rapids-v1.jpg",
+          "title": "Watch",
+          "seconds": 5,
+          "captions": [
+            { "start": 0, "end": 0.5, "text": "The river carries you" },
+            { "start": 0.5, "end": 3.2, "text": "Sail up" },
+            { "start": 3.2, "end": 5, "text": "Hold on!" }
+          ]
+        },
+        {
+          "kind": "image",
+          "url": "https://github.com/IAFahim/studio/releases/download/media/py-raft-rapids-v1.png",
+          "title": "Still"
+        }
+      ]
+    },
+    {
+      "sample": "Laggy Race",
+      "scene": "Laggy Race",
+      "shows": "Race the pink kart for three laps and watch the cyan ghost mark where the server sees your gold kart.",
+      "changes": "Drag Delay and Loss to make messages late or lose them, then watch the graph trace each correction.",
+      "tryIt": "Hold Up and tap Right around the bend. Left widens the turn and Down brakes. Press P to feel the delay without prediction and R to race again.",
+      "media": [
+        {
+          "kind": "video",
+          "url": "https://github.com/IAFahim/studio/releases/download/media/py-laggy-race-v1.jpg",
+          "title": "Watch",
+          "seconds": 5,
+          "captions": [
+            {"start": 0, "end": 1.35, "text": "Good internet"},
+            {"start": 1.35, "end": 2.6, "text": "Bad internet"},
+            {"start": 2.6, "end": 5, "text": "You still steer at once"}
+          ]
+        },
+        {
+          "kind": "image",
+          "url": "https://github.com/IAFahim/studio/releases/download/media/py-laggy-race-v1.png",
+          "title": "Still"
+        }
+      ]
+    },
+    {
+      "sample": "Pip's Island",
+      "scene": "Pip's Island",
+      "shows": "Pip races from a beach to a flag on the far side of a tiny moon.",
+      "changes": "One py character climbs vines, glides, swims, swings and runs along a wall before gravity turns beneath his feet.",
+      "tryIt": "Press 2 to watch the route or hold D to climb and hold Space at the rim to glide.",
+      "media": [
+        {
+          "kind": "video",
+          "url": "https://github.com/IAFahim/studio/releases/download/media/py-pips-island-v1.jpg",
+          "title": "Watch",
+          "seconds": 8,
+          "captions": [
+            {"start": 0, "end": 2.5, "text": "Climb the vines and glide"},
+            {"start": 2.5, "end": 4.9, "text": "Swim to the rope and swing"},
+            {"start": 4.9, "end": 6.2, "text": "Wall jump and pull up"},
+            {"start": 6.2, "end": 8, "text": "Walk around the moon"}
+          ]
+        },
+        {
+          "kind": "image",
+          "url": "https://github.com/IAFahim/studio/releases/download/media/py-pips-island-v1.png",
+          "title": "Still"
+        }
+      ]
+    },
+    {
       "sample": "Py Grab",
       "scene": "Py Grab",
       "shows": "A soft grab drags crates with a spring that has a force cap.",
       "changes": "Light crates lift and swing toward the pointer. The 150 kg crate is heavier than the 600 N cap, so it stays on the floor.",
-      "tryIt": "Hold the left button on a crate and drag. Open Grab settings, set Max Force and Stiffness to 2,000, then press E and lift the heavy crate."
+      "tryIt": "Hold the left button on a crate and drag. Open Grab settings, set Max Force and Stiffness to 2,000, then press E and lift the heavy crate.",
+      "media": [
+        {
+          "kind": "video",
+          "url": "https://github.com/IAFahim/studio/releases/download/media/py-grab-v2.jpg",
+          "title": "Watch",
+          "seconds": 6,
+          "captions": [
+            {
+              "start": 0,
+              "end": 3.6,
+              "text": "12 kg: it lifts"
+            },
+            {
+              "start": 3.6,
+              "end": 6,
+              "text": "150 kg: it won't"
+            }
+          ]
+        },
+        {
+          "kind": "image",
+          "url": "https://github.com/IAFahim/studio/releases/download/media/py-grab-v2.png",
+          "title": "Still"
+        }
+      ]
     },
     {
       "sample": "Py Surfaces",
       "scene": "Py Surfaces",
       "shows": "One py mesh with ice, mud and grass lanes, where each triangle names its surface.",
       "changes": "Crates and cars start at the same speed. Wood slides far on ice and stops quickly in mud. Rubber on ice uses a pair override, so it stops fast. The cars brake worst on ice because their tyres keep less grip there.",
-      "tryIt": "Press Space to launch everything again. Open Surface settings, delete the Ice and Rubber entry under Pairs, then press Space: the rubber crate slides on the ice as well."
+      "tryIt": "Press Space to launch everything again. Open Surface settings, delete the Ice and Rubber entry under Pairs, then press Space: the rubber crate slides on the ice as well.",
+      "media": [
+        {
+          "kind": "video",
+          "url": "https://github.com/IAFahim/studio/releases/download/media/py-surfaces-v1.jpg",
+          "title": "Watch",
+          "seconds": 4,
+          "captions": [
+            {
+              "start": 0,
+              "end": 1,
+              "text": "Crates and cars start at 8 m/s."
+            },
+            {
+              "start": 1,
+              "end": 2.4,
+              "text": "Wood stops first in mud, then on grass."
+            },
+            {
+              "start": 2.4,
+              "end": 4,
+              "text": "On ice, wood and cars slide farthest."
+            }
+          ],
+          "captionAtTop": true
+        },
+        {
+          "kind": "image",
+          "url": "https://github.com/IAFahim/studio/releases/download/media/py-surfaces-v1.png",
+          "title": "Still"
+        }
+      ]
     },
     {
       "sample": "Bond Timeline Unit",
@@ -535,7 +818,37 @@
       "scene": "ElementsPlayground",
       "shows": "Fire, frost, water and charge as bond rules over sv, Gi fields and py bodies, all on the fixed tick.",
       "changes": "A torch lights the field and the crate downwind burns before the closer one upwind. The fire thaws the frosty crate, and a strike charges the fence posts and the wet pond tiles.",
-      "tryIt": "Press Play and watch the fire spread from the torch, then the strike reach the fence and the pond. The elements guide in bond's docs explains each tuning value."
+      "tryIt": "Press Play and watch the fire spread from the torch, then the strike reach the fence and the pond. The elements guide in bond's docs explains each tuning value.",
+      "media": [
+        {
+          "kind": "video",
+          "url": "https://github.com/IAFahim/studio/releases/download/media/elements-playground-v1.jpg",
+          "title": "Watch",
+          "seconds": 8.6,
+          "captions": [
+            {
+              "start": 0,
+              "end": 3,
+              "text": "Fire follows the wind"
+            },
+            {
+              "start": 3,
+              "end": 6.88,
+              "text": "Wet things don't burn"
+            },
+            {
+              "start": 6.88,
+              "end": 8.6,
+              "text": "The fence carries the shock to the pond."
+            }
+          ]
+        },
+        {
+          "kind": "image",
+          "url": "https://github.com/IAFahim/studio/releases/download/media/elements-playground-v1.png",
+          "title": "Still"
+        }
+      ]
     },
     {
       "sample": "Motion Matching Demo",
