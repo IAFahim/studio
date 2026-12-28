@@ -68,12 +68,12 @@ static class SceneRecordingProof
         var motor = new JointMotorClip { Speed = -90, MaxEffort = 120 };
         var pivot = new Pose(Q.Identity, new V3(0, 5, 0));
         var link = new Link { Key = "Pivot", BodyA = "Floor", BodyB = "Crate", Pivot = pivot };
-        var hinge = Track(motor, 0, 40);
-        hinge.Target = link.Key;
+        var drive = Track(motor, 0, 40);
+        drive.Target = link.Key;
         var rig = new FileData
         {
             Version = 2, Rate = data.Rate, Duration = data.Duration,
-            Actors = data.Actors, Joints = [link], Tracks = [hinge]
+            Actors = data.Actors, Joints = [link], Tracks = [drive]
         };
         var driven = PhysicsRecording.Read(JsonSerializer.Serialize(rig, settings));
         using (var reference = new PhysicsPlayback([box, ground], rig.Rate,
@@ -90,7 +90,9 @@ static class SceneRecordingProof
                 reference.Step();
                 expected[tick] = reference.Digest;
                 if (expected[tick] != playback.Digest) throw new InvalidDataException($"Joint replay changed at tick {tick}.");
-                if (tick == 16 && MathF.Abs(playback.PoseAt(0).pos.z) < 0.05f)
+                if (playback.JointAt(0).Type != JointType.Hinge)
+                    throw new InvalidDataException("Expected a hinge at the authored pivot.");
+                if (tick == 16 && !(MathF.Abs(playback.PoseAt(0).pos.z) > 0.05f))
                     throw new InvalidDataException("The authored hinge did not move the box.");
             });
             Compare(driven, expected);
@@ -109,15 +111,37 @@ static class SceneRecordingProof
             if (GC.GetAllocatedBytesForCurrentThread() != before)
                 throw new InvalidDataException("Joint replay allocated after warmup.");
         }
+        link.Slider = true;
+        var slide = Track(new JointMotorClip { Speed = 2, MaxEffort = 120 }, 0, 40);
+        slide.Target = link.Key;
+        rig.Tracks = [slide];
+        var rail = PhysicsRecording.Read(JsonSerializer.Serialize(rig, settings));
+        var travel = new ulong[rig.Duration];
+        rail.Replay((tick, playback) =>
+        {
+            travel[tick] = playback.Digest;
+            if (playback.JointAt(0).Type != JointType.Prismatic)
+                throw new InvalidDataException("Expected a prismatic joint for the exported slider.");
+            if (tick != 24) return;
+            var pose = playback.PoseAt(0);
+            if (!(MathF.Abs(pose.pos.x) > 0.5f && MathF.Abs(pose.pos.z) < 0.001f && MathF.Abs(pose.rot.w) > 0.999f))
+                throw new InvalidDataException("Expected the slider to move the crate along X without rotating it.");
+        });
+        Compare(rail, travel);
+        rig.Version = 1;
+        Reject<InvalidDataException>(rig);
+        rig.Version = 2;
+        slide.Target = link.BodyB;
+        Reject<InvalidDataException>(rig);
+        slide.Target = link.Key;
         link.BodyA = string.Empty;
-        try
-        {
-            PhysicsRecording.Read(JsonSerializer.Serialize(rig, settings));
-            throw new InvalidOperationException("Missing joint body was accepted.");
-        }
-        catch (InvalidDataException)
-        {
-        }
+        Reject<InvalidDataException>(rig);
+        link.BodyA = link.BodyB;
+        Reject<ArgumentException>(rig);
+        link.BodyA = "Floor";
+        link.Pivot = default;
+        Reject<ArgumentException>(rig);
+
         var json = JsonSerializer.Serialize(data, settings);
         var recording = PhysicsRecording.Read(json);
         data.Tracks[0].Target = "Missing";
@@ -161,11 +185,11 @@ static class SceneRecordingProof
             throw new InvalidDataException("Expected the force curve to move the filtered box past the floor.");
         Console.WriteLine($"Scene JSON: {recording.Duration} ticks matched manual input, digest {manual.Digest:x16}.");
 
-        void Reject<T>() where T : Exception
+        void Reject<T>(FileData? input = null) where T : Exception
         {
             try
             {
-                PhysicsRecording.Read(JsonSerializer.Serialize(data, settings));
+                PhysicsRecording.Read(JsonSerializer.Serialize(input ?? data, settings));
             }
             catch (T)
             {
