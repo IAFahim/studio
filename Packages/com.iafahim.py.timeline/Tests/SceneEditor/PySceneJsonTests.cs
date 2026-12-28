@@ -1,13 +1,16 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 using NUnit.Framework;
 using Tl.Generated;
 using Tl.Unity;
 using Tl.Unity.Editor;
 using UnityEditor;
+using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Playables;
+using UnityEngine.SceneManagement;
 using UnityEngine.Timeline;
 using Object = UnityEngine.Object;
 using Float3 = Tl.Mathematics.float3;
@@ -22,14 +25,26 @@ namespace Py.Timeline.Tests
         PlayableDirector director;
         PySceneBody box, partner;
         string directory;
-        GameObject[] selected;
+        Object[] selected;
+        Scene originalScene;
+        (Scene Scene, bool Dirty)[] originalScenes;
+        Scene preview;
+        int undoGroup;
+
+        static (Scene Scene, bool Dirty)[] OpenScenes() =>
+            Enumerable.Range(0, SceneManager.sceneCount).Select(SceneManager.GetSceneAt).Select(scene => (scene, scene.isDirty)).ToArray();
 
         [SetUp]
         public void SetUp()
         {
-            selected = Selection.gameObjects;
+            selected = Selection.objects;
+            originalScene = SceneManager.GetActiveScene();
+            originalScenes = OpenScenes();
+            Undo.IncrementCurrentGroup();
+            undoGroup = Undo.GetCurrentGroup();
+            preview = EditorSceneManager.NewPreviewScene();
             directory = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"))).FullName;
-            root = new GameObject("Physics");
+            root = Spawn("Physics");
             scene = root.AddComponent<PySceneWorld>();
             timeline = ScriptableObject.CreateInstance<TimelineAsset>();
             timeline.durationMode = TimelineAsset.DurationMode.FixedLength;
@@ -50,15 +65,34 @@ namespace Py.Timeline.Tests
         [TearDown]
         public void TearDown()
         {
-            Selection.objects = selected;
-            Object.DestroyImmediate(root);
-            Object.DestroyImmediate(timeline);
-            Directory.Delete(directory, true);
+            try
+            {
+                Undo.FlushUndoRecordObjects();
+                Undo.RevertAllDownToGroup(undoGroup);
+            }
+            finally
+            {
+                Undo.IncrementCurrentGroup();
+                Selection.objects = selected;
+                if (preview.IsValid()) EditorSceneManager.ClosePreviewScene(preview);
+                Object.DestroyImmediate(timeline);
+                Directory.Delete(directory, true);
+            }
+            Assert.AreEqual(originalScene, SceneManager.GetActiveScene());
+            CollectionAssert.AreEqual(originalScenes, OpenScenes());
+        }
+
+        GameObject Spawn(string label)
+        {
+            var actor = new GameObject(label);
+            SceneManager.MoveGameObjectToScene(actor, preview);
+            Assert.AreEqual(preview, actor.scene);
+            return actor;
         }
 
         PlayableDirector Director(string label)
         {
-            var child = new GameObject(label);
+            var child = Spawn(label);
             child.transform.SetParent(root.transform, false);
             var player = child.AddComponent<PlayableDirector>();
             player.playOnAwake = false;
@@ -68,7 +102,7 @@ namespace Py.Timeline.Tests
 
         PySceneBody Body(string label, Vector3 position)
         {
-            var child = new GameObject(label);
+            var child = Spawn(label);
             child.transform.SetParent(root.transform, false);
             child.transform.position = position;
             var body = child.AddComponent<PySceneBody>();
@@ -208,7 +242,7 @@ namespace Py.Timeline.Tests
             {
                 var asset = ScriptableObject.CreateInstance<TimelineAsset>();
                 AssetDatabase.CreateAsset(asset, folder + "/Drive.playable");
-                var owner = new GameObject("Saved rig");
+                var owner = Spawn("Saved rig");
                 GameObject loaded = null;
                 try
                 {
@@ -256,7 +290,7 @@ namespace Py.Timeline.Tests
 
                 GameObject Child(string label)
                 {
-                    var child = new GameObject(label);
+                    var child = Spawn(label);
                     child.transform.SetParent(owner.transform, false);
                     return child;
                 }
@@ -269,7 +303,7 @@ namespace Py.Timeline.Tests
 
         TlTrack Motor(out PySceneJoint joint)
         {
-            var pivot = new GameObject("Pin");
+            var pivot = Spawn("Pin");
             pivot.transform.SetParent(root.transform, false);
             pivot.transform.position = box.transform.position + Vector3.up * 2;
             joint = pivot.AddComponent<PySceneJoint>();
