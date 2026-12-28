@@ -17,10 +17,10 @@ namespace Py.Timeline
         {
             if (start < 0 || start > ushort.MaxValue || (uint)end > ushort.MaxValue)
                 throw new ArgumentOutOfRangeException(nameof(start), "Py: use up to 65535 ticks.");
-            Validate(value, actor, input);
+            if (!IsJoint(value.GetType())) Validate(value, actor, input);
             Start = start;
             Clip = value;
-            End = value is JumpClip or ImpulseClip or AngularImpulseClip or VelocityChangeClip
+            End = value is JointResetClip or JumpClip or ImpulseClip or AngularImpulseClip or VelocityChangeClip
                 ? start + 1 : Math.Max(start + 1, end);
         }
 
@@ -105,35 +105,68 @@ namespace Py.Timeline
         internal static void Write(in TlFrame<DampingClip> sample, ref PhysicsInput input) =>
             OptionsKind.Combine(ref input.Options, DampingTrack.Evaluate(sample));
 
+        internal static bool IsJoint(Type type) =>
+            type == typeof(JointEnabledClip) || type == typeof(JointMotorClip) || type == typeof(JointServoClip) ||
+            type == typeof(JointLimitsClip) || type == typeof(JointResetClip);
+
+        internal static void Write(in TlFrame<JointEnabledClip> sample, ref JointCommand input) =>
+            JointTimelineKind.Combine(ref input, JointEnabledTrack.Evaluate(sample));
+
+        internal static void Write(in TlFrame<JointMotorClip> sample, ref JointCommand input) =>
+            JointTimelineKind.Combine(ref input, JointMotorTrack.Evaluate(sample));
+
+        internal static void Write(in TlFrame<JointServoClip> sample, ref JointCommand input) =>
+            JointTimelineKind.Combine(ref input, JointServoTrack.Evaluate(sample));
+
+        internal static void Write(in TlFrame<JointLimitsClip> sample, ref JointCommand input) =>
+            JointTimelineKind.Combine(ref input, JointLimitsTrack.Evaluate(sample));
+
+        internal static void Write(in TlFrame<JointResetClip> sample, ref JointCommand input)
+        {
+            if (sample.WithinClip == 0) JointTimelineKind.Combine(ref input, JointResetTrack.Fire(sample));
+        }
+
+        public void Apply(int tick, int lane, ref JointCommand input)
+        {
+            switch (Clip)
+            {
+                case JointEnabledClip value: Write(Frame(value, tick, lane), ref input); break;
+                case JointMotorClip value: Write(Frame(value, tick, lane), ref input); break;
+                case JointServoClip value: Write(Frame(value, tick, lane), ref input); break;
+                case JointLimitsClip value: Write(Frame(value, tick, lane), ref input); break;
+                case JointResetClip value: Write(Frame(value, tick, lane), ref input); break;
+            }
+        }
+
         public void Apply(int tick, int lane, ref PhysicsInput input)
         {
             switch (Clip)
             {
-                case MovementClip move: Write(Frame(move), ref input); break;
-                case JumpClip jump: Write(Frame(jump), ref input); break;
-                case PlatformMoveClip shift: Write(Frame(shift), ref input); break;
-                case PlatformRotateClip turn: Write(Frame(turn), ref input); break;
-                case ForceClip force: Write(Frame(force), ref input); break;
-                case TorqueClip torque: Write(Frame(torque), ref input); break;
-                case ImpulseClip push: Write(Frame(push), ref input); break;
-                case AngularImpulseClip spin: Write(Frame(spin), ref input); break;
-                case VelocityChangeClip delta: Write(Frame(delta), ref input); break;
-                case ColliderClip collider: Write(Frame(collider), ref input); break;
-                case ShapeClip shape: Write(Frame(shape), ref input); break;
-                case SurfaceClip surface: Write(Frame(surface), ref input); break;
-                case LayersClip layers: Write(Frame(layers), ref input); break;
-                case CollisionClip collision: Write(Frame(collision), ref input); break;
-                case GravityClip gravity: Write(Frame(gravity), ref input); break;
-                case DampingClip damping: Write(Frame(damping), ref input); break;
+                case MovementClip move: Write(Frame(move, tick, lane), ref input); break;
+                case JumpClip jump: Write(Frame(jump, tick, lane), ref input); break;
+                case PlatformMoveClip shift: Write(Frame(shift, tick, lane), ref input); break;
+                case PlatformRotateClip turn: Write(Frame(turn, tick, lane), ref input); break;
+                case ForceClip force: Write(Frame(force, tick, lane), ref input); break;
+                case TorqueClip torque: Write(Frame(torque, tick, lane), ref input); break;
+                case ImpulseClip push: Write(Frame(push, tick, lane), ref input); break;
+                case AngularImpulseClip spin: Write(Frame(spin, tick, lane), ref input); break;
+                case VelocityChangeClip delta: Write(Frame(delta, tick, lane), ref input); break;
+                case ColliderClip collider: Write(Frame(collider, tick, lane), ref input); break;
+                case ShapeClip shape: Write(Frame(shape, tick, lane), ref input); break;
+                case SurfaceClip surface: Write(Frame(surface, tick, lane), ref input); break;
+                case LayersClip layers: Write(Frame(layers, tick, lane), ref input); break;
+                case CollisionClip collision: Write(Frame(collision, tick, lane), ref input); break;
+                case GravityClip gravity: Write(Frame(gravity, tick, lane), ref input); break;
+                case DampingClip damping: Write(Frame(damping, tick, lane), ref input); break;
             }
+        }
 
-            TlFrame<T> Frame<T>(T clip) where T : unmanaged
-            {
-                var flags = tick == Start ? FrameFlags.ClipStart : FrameFlags.None;
-                if (tick + 1 == End) flags |= FrameFlags.ClipEnd;
-                return new TlFrame<T>(new Frame<TlNoSettings<T>, T>(default, clip, (ushort)tick,
-                    (ushort)(End - Start), (ushort)(tick - Start), (ushort)lane, flags));
-            }
+        TlFrame<T> Frame<T>(T clip, int tick, int lane) where T : unmanaged
+        {
+            var flags = tick == Start ? FrameFlags.ClipStart : FrameFlags.None;
+            if (tick + 1 == End) flags |= FrameFlags.ClipEnd;
+            return new TlFrame<T>(new Frame<TlNoSettings<T>, T>(default, clip, (ushort)tick,
+                (ushort)(End - Start), (ushort)(tick - Start), (ushort)lane, flags));
         }
     }
 }

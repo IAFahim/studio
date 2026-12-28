@@ -820,7 +820,7 @@ using (var run = new Py.Timeline.CharacterTimeline(world, director, 60))
 
 Here `world` is the **Scene World** and `director` is the **Playable Director** holding the track bindings. Keep the session open while displaying the poses. Tick zero includes the first step. Seeking to the same tick holds the pose. Moving backwards restores the starting state and replays every input, including jumps and empty ticks. Each seek leaves the director's time and play state alone. Disposing restores the starting poses.
 
-Bind each track to a GameObject with an enabled **Scene Body** under the same **Scene World**. The existing `CharacterTimeline` reader accepts these **Physics** clips:
+Bind each body track to a GameObject with an enabled **Scene Body** under the same **Scene World**. The existing `CharacterTimeline` reader accepts these **Physics** clips:
 
 | Scene Body role | Clips |
 |---|---|
@@ -833,7 +833,16 @@ Impulse, Angular impulse, Velocity change and Jump fire once at the first tick o
 
 For example, bind a Force track and an Impulse track to one Dynamic box. Give the force a duration of one second and start the impulse halfway through. The reader submits both inputs on that tick and takes one physics step for the whole world. A Kinematic platform can move and rotate at the same time on two tracks.
 
-Keep one track per input per body, with literal values and separate windows. Static bodies can provide floors and walls. Clips that need joints, a vehicle or a platformer controller need a different host. The reader rejects unsupported clips, wrong roles, duplicate inputs and missing targets before it takes ownership. The next seek releases the world and returns false if you change a binding, mute its track or change the body's role. Reopen the session after editing the asset or targets.
+Keep one track per input per body, with literal values and separate windows. Static bodies can provide floors and walls. Vehicle and platformer controller clips need another host. The reader rejects unsupported clips, wrong roles, duplicate inputs and missing targets before it takes ownership. The next seek releases the world and returns false if you change a binding, mute its track or change the body's role. Reopen the session after editing the asset or targets.
+
+#### Drive a hinge or a slider
+
+1. Under **Scene World**, make a static **Scene Body** for the pin and a dynamic **Scene Body** for the weight. Place the weight two metres below the pin.
+2. Add **Py > Timeline > Scene Joint** on a separate child at the pin. Drag the pin into **Body A** and the weight into **Body B**. Point the red X axis along the hinge. Turn on **Slider** to slide along X instead.
+3. Add a **Physics/Joint/Motor** track and bind it to the joint’s GameObject. Add the binding offered by the track Inspector. Set **Speed** to 90 and **Max Effort** to 120. Play or scrub with **Tl Director**.
+4. To steer to an angle, put a **Servo** clip after the motor and set **Target**, **Stiffness**, **Damping** and **Max Effort**. Hinge values use degrees and slider values use metres. Speed uses those units per second. Use **Limits** to restrict travel or **Enabled** to disconnect the bodies.
+
+**Hold** keeps a channel active after its clip ends. **Reset** clears held channels at its first tick. Stop before changing the pivot or endpoints. Each joint needs two distinct box bodies in one world, including at least one dynamic body. Give each joint its own track targets.
 
 #### Fit a character under a low ceiling
 
@@ -857,7 +866,7 @@ The [playback check](Packages/com.iafahim.py.timeline/ServerTests~/PlaybackProof
 
 #### Send this Scene World to a .NET program
 
-1. Stop playback. Put a **Playable Director** under the **Scene World** and bind its physics tracks to the Scene Bodies. Give each body a unique path under the world. Two directors can share an asset and bind it to different objects.
+1. Stop playback. Put a **Playable Director** under the **Scene World** and bind its physics tracks to the Scene Bodies. Give each body and joint a unique path under the world. Bind joint tracks to their Scene Joints. Two directors can share an asset and bind it to different objects.
 2. Select the **Scene World** if it has one director. If it has several, select the director you want on its own child GameObject.
 3. Choose **Studio > py > Export Scene World JSON...** or **Py Scene World** in Studio’s JSON window. Save to a fresh folder outside Assets. The exporter uses the Tl project tick rate.
 4. In the Studio folder, run the .NET 10 example below. Replace the path with the file you just saved. The program replays every tick twice and compares the results.
@@ -866,12 +875,12 @@ The [playback check](Packages/com.iafahim.py.timeline/ServerTests~/PlaybackProof
 dotnet run --project Packages/com.iafahim.py.timeline/ServerTests~ -c Release -- --scene-json "/path/to/py.scene.json"
 ```
 
-This works on ordinary GameObjects without a SubScene or Entities. The exporter records which body each track drives. Export again after you change targets or presets.
+This works on ordinary GameObjects without a SubScene or Entities. The exporter records which body or joint each track drives. Export again after you change targets or presets.
 
 <details>
 <summary><b>What the JSON contains and how to check every tick against Unity</b></summary>
 
-The export action is `com.iafahim.py.timeline.scene`. Version 1 of `py.scene.json` records the tick rate, duration in ticks, ordered bodies and tracks, world poses, roles, dimensions, masses and each body’s preset rows and filter masks. A dot (`.`) means the world root. Give siblings distinct names without slashes.
+The export action is `com.iafahim.py.timeline.scene`. Version 1 of `py.scene.json` records the tick rate, duration in ticks, ordered bodies and tracks, world poses, roles, dimensions, masses and each body’s preset rows and filter masks. A dot (`.`) means the world root. Give siblings distinct names without slashes. A world with Scene Joints writes version 2. Each joint stores its path, both body paths, the pivot’s world pose and the **Slider** setting. The reader accepts both versions.
 
 Clips include the first tick and exclude the end tick. The file stores 16 samples per curve. One-shot events last one tick. Keep the original order when two tracks affect the same collider channel.
 

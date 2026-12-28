@@ -15,7 +15,18 @@ namespace Py.Timeline
             public uint Rate;
             public int Duration;
             public Actor[] Actors = Array.Empty<Actor>();
+            [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+            public Link[] Joints = Array.Empty<Link>();
             public Binding[] Tracks = Array.Empty<Binding>();
+        }
+
+        internal sealed class Link
+        {
+            public string Key = string.Empty;
+            public string BodyA = string.Empty;
+            public string BodyB = string.Empty;
+            public Pose Pivot;
+            public bool Slider;
         }
 
         internal sealed class Actor
@@ -88,10 +99,16 @@ namespace Py.Timeline
             nameof(CollisionClip) => typeof(CollisionClip),
             nameof(GravityClip) => typeof(GravityClip),
             nameof(DampingClip) => typeof(DampingClip),
+            nameof(JointEnabledClip) => typeof(JointEnabledClip),
+            nameof(JointMotorClip) => typeof(JointMotorClip),
+            nameof(JointServoClip) => typeof(JointServoClip),
+            nameof(JointLimitsClip) => typeof(JointLimitsClip),
+            nameof(JointResetClip) => typeof(JointResetClip),
             _ => throw new InvalidDataException("Unknown Py scene track: " + kind)
         };
 
         readonly PhysicsActor[] actors;
+        readonly PhysicsJoint[] joints;
         readonly int[] targets;
         readonly PhysicsWindow[][] windows;
 
@@ -101,10 +118,10 @@ namespace Py.Timeline
 
         PhysicsRecording(FileData file, JsonSerializerOptions settings)
         {
-            if (file.Version != 1 || file.Rate == 0 || file.Duration < 1 || file.Duration > ushort.MaxValue ||
+            if (file.Joints == null || file.Version != (file.Joints.Length == 0 ? 1 : 2) || file.Rate == 0 || file.Duration < 1 || file.Duration > ushort.MaxValue ||
                 file.Actors == null || file.Actors.Length == 0 || file.Tracks == null || file.Tracks.Length == 0 ||
                 file.Tracks.Length > ushort.MaxValue)
-                throw new InvalidDataException("Expected a version 1 Py scene with actors, tracks, a tick rate and up to 65535 ticks.");
+                throw new InvalidDataException("Expected a version 1 scene or a version 2 scene with joints, with actors, tracks, a tick rate and up to 65535 ticks.");
             Duration = file.Duration;
             Rate = file.Rate;
             var names = new string[file.Actors.Length];
@@ -124,18 +141,32 @@ namespace Py.Timeline
                 names[i] = row.Key;
                 actors[i] = row.Body;
             }
+            var links = new Dictionary<string, int>(StringComparer.Ordinal);
+            joints = new PhysicsJoint[file.Joints.Length];
+            for (int i = 0; i < joints.Length; i++)
+            {
+                var row = file.Joints[i];
+                if (row == null || string.IsNullOrWhiteSpace(row.Key) || !links.TryAdd(row.Key, i) ||
+                    row.BodyA == null || row.BodyB == null || !lookup.TryGetValue(row.BodyA, out int a) ||
+                    !lookup.TryGetValue(row.BodyB, out int b))
+                    throw new InvalidDataException("Give each joint a unique path and two Scene Body paths.");
+                joints[i] = new PhysicsJoint { BodyA = a, BodyB = b, Pivot = row.Pivot, Slider = row.Slider };
+                joints[i].Build(actors);
+            }
             targets = new int[file.Tracks.Length];
             windows = new PhysicsWindow[targets.Length][];
             var seen = new HashSet<(int, Type)>();
             for (int i = 0; i < targets.Length; i++)
             {
                 var track = file.Tracks[i];
-                if (track == null || track.Target == null || !lookup.TryGetValue(track.Target, out int target))
-                    throw new InvalidDataException("Every track needs a matching Scene Body.");
+                if (track == null || track.Target == null) throw new InvalidDataException("Missing Scene World target.");
                 var type = TypeOf(track.Kind);
+                bool joint = PhysicsWindow.IsJoint(type);
+                if (!(joint ? links : lookup).TryGetValue(track.Target, out int target))
+                    throw new InvalidDataException($"Check the target of {track.Kind} on {track.Target}.");
                 if (!seen.Add((target, type)) || track.Clips == null || track.Clips.Length == 0)
                     throw new InvalidDataException($"Use one nonempty {track.Kind} track on {track.Target}.");
-                targets[i] = target;
+                targets[i] = joint ? ~target : target;
                 var lane = windows[i] = new PhysicsWindow[track.Clips.Length];
                 int prior = 0;
                 for (int j = 0; j < lane.Length; j++)
@@ -145,7 +176,7 @@ namespace Py.Timeline
                         clip.Value.ValueKind != JsonValueKind.Object)
                         throw new InvalidDataException($"Check clip order and bounds for {track.Kind} on {track.Target}.");
                     var value = clip.Value.Deserialize(type, settings) ?? throw new InvalidDataException("Missing Py clip data.");
-                    var window = new PhysicsWindow(clip.Start, clip.End, value, actors[target], track.Kind);
+                    var window = new PhysicsWindow(clip.Start, clip.End, value, joint ? default : actors[target], track.Kind);
                     if (window.End != clip.End) throw new InvalidDataException("Use exactly one tick for a pulse.");
                     lane[j] = window;
                     prior = window.End;
@@ -160,7 +191,7 @@ namespace Py.Timeline
             return new PhysicsRecording(file, settings);
         }
 
-        internal PhysicsPlayback Open() => new PhysicsPlayback(actors, Rate);
+        internal PhysicsPlayback Open() => new PhysicsPlayback(actors, Rate, joints);
 
         public void Replay(Action<int, PhysicsPlayback> afterStep)
         {
@@ -175,7 +206,9 @@ namespace Py.Timeline
                     if (cursor == windows[i].Length) continue;
                     var window = windows[i][cursor];
                     if (tick < window.Start) continue;
-                    window.Apply(tick, i, ref playback.Input(targets[i]));
+                    int target = targets[i];
+                    if (target < 0) window.Apply(tick, i, ref playback.JointInput(~target));
+                    else window.Apply(tick, i, ref playback.Input(target));
                     if (tick + 1 == window.End) cursors[i]++;
                 }
                 playback.Step();

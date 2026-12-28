@@ -28,6 +28,30 @@ namespace Py.Timeline
         public PhysicsPreset[] Presets;
     }
 
+    public struct PhysicsJoint
+    {
+        public int BodyA;
+        public int BodyB;
+        public Pose Pivot;
+        public bool Slider;
+
+        internal Joint Build(ReadOnlySpan<PhysicsActor> bodies)
+        {
+            if ((uint)BodyA >= (uint)bodies.Length || (uint)BodyB >= (uint)bodies.Length || BodyA == BodyB ||
+                bodies[BodyA].Role == PhysicsRole.Character || bodies[BodyB].Role == PhysicsRole.Character ||
+                (bodies[BodyA].Role != PhysicsRole.Dynamic && bodies[BodyB].Role != PhysicsRole.Dynamic))
+                throw new ArgumentException("Py: connect two distinct boxes in the same Scene World with at least one dynamic body.");
+            var p = Pivot.pos;
+            var q = Pivot.rot;
+            if (!float.IsFinite(p.x) || !float.IsFinite(p.y) || !float.IsFinite(p.z) ||
+                !(MathF.Abs(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w - 1) < 0.001f))
+                throw new ArgumentException("Py: give the joint a finite pivot and a unit rotation.");
+            var a = bodies[BodyA].Start.Inverse() * Pivot;
+            var b = bodies[BodyB].Start.Inverse() * Pivot;
+            return Slider ? Joint.Prismatic(BodyA, a, BodyB, b) : Joint.Hinge(BodyA, a, BodyB, b);
+        }
+    }
+
     public struct PhysicsInput
     {
         public DrivingCommand Driving;
@@ -67,6 +91,13 @@ namespace Py.Timeline
         readonly int bodyTables;
         readonly Actor[] actors;
         readonly PhysicsInput[] inputs;
+        struct Constraint
+        {
+            public JointTimelineState State;
+            public JointCommand Input;
+        }
+
+        readonly Constraint[] constraints;
         World world;
         CharacterSystem characters;
         CharacterContext context;
@@ -74,9 +105,12 @@ namespace Py.Timeline
         Buf<BasicInput> controls;
         Buf<byte> snapshot;
 
-        public PhysicsPlayback(ReadOnlySpan<PhysicsActor> definitions, uint rate)
+        public PhysicsPlayback(ReadOnlySpan<PhysicsActor> definitions, uint rate) : this(definitions, rate, default) { }
+
+        public PhysicsPlayback(ReadOnlySpan<PhysicsActor> definitions, uint rate, ReadOnlySpan<PhysicsJoint> joints)
         {
             if (rate == 0) throw new ArgumentOutOfRangeException(nameof(rate));
+            constraints = joints.IsEmpty ? Array.Empty<Constraint>() : new Constraint[joints.Length];
             actors = new Actor[definitions.Length];
             inputs = new PhysicsInput[definitions.Length];
             try
@@ -101,6 +135,7 @@ namespace Py.Timeline
                     controls.Resize(count);
                 }
                 for (int i = 0; i < actors.Length; i++) Add(i, definitions[i]);
+                foreach (ref readonly var joint in joints) world.AddJoint(joint.Build(definitions));
                 if (tables > 0)
                 {
                     receivers = new Receiver[tables];
@@ -236,6 +271,15 @@ namespace Py.Timeline
 
         public ref PhysicsInput Input(int index) => ref inputs[index];
 
+        internal ref JointCommand JointInput(int index) => ref constraints[index].Input;
+
+        internal Joint JointAt(int index)
+        {
+            EnsureLive();
+            if ((uint)index >= (uint)constraints.Length) throw new ArgumentOutOfRangeException(nameof(index));
+            return world.Joints[index];
+        }
+
         public void Step()
         {
             EnsureLive();
@@ -302,6 +346,18 @@ namespace Py.Timeline
                 rules.Base.GravityVector = world.Gravity;
                 characters.Tick(ref world, ref rules, ref context, world.FixedDelta);
             }
+            for (int i = 0; i < constraints.Length; i++)
+            {
+                ref var receiver = ref constraints[i];
+                if (receiver.Input.Channels == 0 && !receiver.Input.Reset && receiver.State.Active.Channels == 0 &&
+                    receiver.State.Captured == 0) continue;
+                JointTimelineKind.Apply(receiver.Input, ref receiver.State);
+                receiver.Input = default;
+                ref var joint = ref world.Joints[i];
+                if (!receiver.State.Apply(ref joint)) continue;
+                world.Wake(joint.BodyA);
+                world.Wake(joint.BodyB);
+            }
             world.Step();
         }
 
@@ -309,6 +365,7 @@ namespace Py.Timeline
         {
             EnsureLive();
             world.Restore(snapshot.Ptr);
+            Array.Clear(constraints, 0, constraints.Length);
             if (characters.Count != 0) characters.Restore(initial);
             for (int row = 0; row < receivers.Length; row++)
             {

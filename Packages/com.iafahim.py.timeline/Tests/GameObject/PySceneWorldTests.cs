@@ -122,7 +122,7 @@ namespace Py.Timeline.Tests
         }
 #endif
 
-        TlTrack Author(PlayableDirector director, PySceneBody target, TlClipData data, double start, double duration)
+        TlTrack Author(PlayableDirector director, Component target, TlClipData data, double start, double duration)
         {
             var asset = (TimelineAsset)director.playableAsset;
             var track = asset.CreateTrack<TlTrack>(null, data.MenuName);
@@ -133,6 +133,123 @@ namespace Py.Timeline.Tests
             clip.duration = duration;
             director.SetGenericBinding(track, target.gameObject);
             return track;
+        }
+
+        [Test]
+        public void JointEndpointsMustBeDistinctAndRewiringRetiresOnlyTheActiveSession()
+        {
+            var first = Body(PhysicsRole.Static, Vector3.up * 4, Vector3.one);
+            var second = Body(PhysicsRole.Dynamic, Vector3.up * 2, Vector3.one);
+            var link = root.AddComponent<PySceneJoint>();
+            link.BodyA = first;
+            Assert.Throws<ArgumentException>(() => host.StartManual(60));
+            Assert.IsFalse(host.Running);
+            link.BodyB = first;
+            Assert.Throws<ArgumentException>(() => host.StartManual(60));
+            link.BodyB = second;
+            using var old = host.StartManual(60);
+            Assert.IsTrue(old.Step());
+            link.BodyB = null;
+            Assert.IsFalse(old.Step());
+            Assert.IsFalse(host.Running);
+            link.BodyB = second;
+            using var next = host.StartManual(60);
+            Assert.IsTrue(next.Step());
+            Assert.IsFalse(old.Step());
+            Assert.IsTrue(next.Active);
+            Object.DestroyImmediate(second);
+            Assert.IsFalse(next.Active);
+        }
+
+        [Test]
+        public void JointDirectorDrivesTwoIndependentTargetsAndReplaysHeldChannelsBeforeRebinding()
+        {
+            var pin = Body(PhysicsRole.Static, Vector3.up * 4, Vector3.one);
+            var first = Body(PhysicsRole.Dynamic, Vector3.up * 2, Vector3.one);
+            var second = Body(PhysicsRole.Dynamic, Vector3.up * 2 + Vector3.right * 5, Vector3.one);
+            var hinge = Link(first);
+            var other = Link(second);
+            var player = root.AddComponent<PlayableDirector>();
+            player.playOnAwake = false;
+            var timeline = ScriptableObject.CreateInstance<TimelineAsset>();
+            try
+            {
+                timeline.durationMode = TimelineAsset.DurationMode.FixedLength;
+                timeline.fixedDuration = 2;
+                player.playableAsset = timeline;
+                Author(player, hinge, new Py_Timeline_JointMotorClip_TlData { Speed = 100, MaxEffort = 120 }, 0, 0.5);
+                Author(player, hinge, new Py_Timeline_JointLimitsClip_TlData { Minimum = -60, Maximum = 60, Disable = false, Hold = true }, 0, 0.25);
+                Author(player, hinge, new Py_Timeline_JointServoClip_TlData { Target = -35, Stiffness = 200, Damping = 18, MaxEffort = 110 }, 0.5, 0.5);
+                Author(player, hinge, new Py_Timeline_JointEnabledClip_TlData { Enabled = false, Hold = true }, 1, 0.1);
+                Author(player, hinge, new Py_Timeline_JointResetClip_TlData(), 1.25, 0.25);
+                Author(player, other, new Py_Timeline_JointMotorClip_TlData { Speed = -100, MaxEffort = 120 }, 0, 0.5);
+                var digest = new ulong[108];
+                using (var pass = new CharacterTimeline(host, player, 60))
+                {
+                    for (int tick = 0; tick < digest.Length; tick++)
+                    {
+                        Assert.IsTrue(pass.Seek(tick));
+                        digest[tick] = host.Digest;
+                    }
+                }
+                var clock = root.AddComponent<TlDirector>();
+                clock.Seek(0.4);
+                Assert.IsNull(clock.BindingError);
+                Assert.AreEqual(digest[clock.Tick], host.Digest);
+                Assert.AreEqual(1, host.JointAt(0).EnableMotor);
+                Assert.AreEqual(1, host.JointAt(0).EnableLimit);
+                Assert.AreEqual(0, host.JointAt(1).EnableLimit);
+                Assert.Greater(Mathf.Abs(first.transform.position.z), 0.05f);
+                Assert.Less(first.transform.position.z * second.transform.position.z, 0f);
+                clock.Seek(0.8);
+                Assert.AreEqual(1, host.JointAt(0).EnableDrive);
+                Assert.AreEqual(0, host.JointAt(0).EnableMotor);
+                Assert.AreEqual(digest[clock.Tick], host.Digest);
+                clock.Seek(1.2);
+                Assert.AreEqual(0, host.JointAt(0).Enabled);
+                Assert.AreEqual(1, host.JointAt(1).Enabled);
+                clock.Seek(1.6);
+                Assert.AreEqual(1, host.JointAt(0).Enabled);
+                Assert.AreEqual(0, host.JointAt(0).EnableLimit);
+                Assert.AreEqual(digest[clock.Tick], host.Digest);
+                clock.Seek(0.4);
+                Assert.AreEqual(digest[clock.Tick], host.Digest);
+                hinge.enabled = false;
+                Assert.IsFalse(host.Running);
+                Assert.AreEqual(Vector3.up * 2, first.transform.position);
+                clock.Stop();
+                hinge.enabled = true;
+                other.BodyB = first;
+                hinge.BodyB = second;
+                clock.Seek(0.4);
+                Assert.IsNull(clock.BindingError);
+                Assert.AreEqual(second.Index, host.JointAt(hinge.Index).BodyB);
+                Assert.AreEqual(first.Index, host.JointAt(other.Index).BodyB);
+                Object.DestroyImmediate(other);
+                Assert.IsFalse(host.Running);
+                clock.Stop();
+            }
+            finally
+            {
+                player.playableAsset = null;
+                Object.DestroyImmediate(timeline);
+            }
+
+            PySceneJoint Link(PySceneBody body)
+            {
+                var target = new GameObject("Pivot");
+                target.transform.SetParent(root.transform, false);
+                target.transform.position = body.transform.position + Vector3.up * 2;
+                var joint = target.AddComponent<PySceneJoint>();
+                joint.BodyA = pin;
+                joint.BodyB = body;
+                target.AddComponent<PyJointEnabledBinding>();
+                target.AddComponent<PyJointMotorBinding>();
+                target.AddComponent<PyJointServoBinding>();
+                target.AddComponent<PyJointLimitsBinding>();
+                target.AddComponent<PyJointResetBinding>();
+                return joint;
+            }
         }
 
         [Test]

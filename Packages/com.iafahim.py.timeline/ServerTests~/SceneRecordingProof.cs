@@ -65,6 +65,59 @@ static class SceneRecordingProof
             Actors = [new Actor { Key = "Crate", Body = box }, new Actor { Key = "Floor", Body = ground }],
             Tracks = [Track(wind, 0, 40), Track(body, 5, 65), Track(kick, 10, 11)]
         };
+        var motor = new JointMotorClip { Speed = -90, MaxEffort = 120 };
+        var pivot = new Pose(Q.Identity, new V3(0, 5, 0));
+        var link = new Link { Key = "Pivot", BodyA = "Floor", BodyB = "Crate", Pivot = pivot };
+        var hinge = Track(motor, 0, 40);
+        hinge.Target = link.Key;
+        var rig = new FileData
+        {
+            Version = 2, Rate = data.Rate, Duration = data.Duration,
+            Actors = data.Actors, Joints = [link], Tracks = [hinge]
+        };
+        var driven = PhysicsRecording.Read(JsonSerializer.Serialize(rig, settings));
+        using (var reference = new PhysicsPlayback([box, ground], rig.Rate,
+            [new PhysicsJoint { BodyA = 1, BodyB = 0, Pivot = pivot }]))
+        {
+            var expected = new ulong[rig.Duration];
+            driven.Replay((tick, playback) =>
+            {
+                if (tick < 40)
+                {
+                    var frame = new Frame<TlNoSettings<JointMotorClip>, JointMotorClip>(default, motor, (ushort)tick, 40, (ushort)tick, 0, default);
+                    reference.JointInput(0) = JointMotorTrack.Evaluate(new TlFrame<JointMotorClip>(frame));
+                }
+                reference.Step();
+                expected[tick] = reference.Digest;
+                if (expected[tick] != playback.Digest) throw new InvalidDataException($"Joint replay changed at tick {tick}.");
+                if (tick == 16 && MathF.Abs(playback.PoseAt(0).pos.z) < 0.05f)
+                    throw new InvalidDataException("The authored hinge did not move the box.");
+            });
+            Compare(driven, expected);
+            reference.Reset();
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            for (int tick = 0; tick < rig.Duration; tick++)
+            {
+                if (tick < 40)
+                {
+                    var frame = new Frame<TlNoSettings<JointMotorClip>, JointMotorClip>(default, motor, (ushort)tick, 40, (ushort)tick, 0, default);
+                    reference.JointInput(0) = JointMotorTrack.Evaluate(new TlFrame<JointMotorClip>(frame));
+                }
+                reference.Step();
+                if (reference.Digest != expected[tick]) throw new InvalidDataException($"Joint rewind changed at tick {tick}.");
+            }
+            if (GC.GetAllocatedBytesForCurrentThread() != before)
+                throw new InvalidDataException("Joint replay allocated after warmup.");
+        }
+        link.BodyA = string.Empty;
+        try
+        {
+            PhysicsRecording.Read(JsonSerializer.Serialize(rig, settings));
+            throw new InvalidOperationException("Missing joint body was accepted.");
+        }
+        catch (InvalidDataException)
+        {
+        }
         var json = JsonSerializer.Serialize(data, settings);
         var recording = PhysicsRecording.Read(json);
         data.Tracks[0].Target = "Missing";

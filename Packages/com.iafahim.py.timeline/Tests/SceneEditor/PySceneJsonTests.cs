@@ -97,6 +97,99 @@ namespace Py.Timeline.Tests
         }
 
         [Test]
+        public void JointReferencesAndClipTargetsSurviveAStoredPrefab()
+        {
+            string folder = "Assets/" + Guid.NewGuid().ToString("N");
+            AssetDatabase.CreateFolder("Assets", Path.GetFileName(folder));
+            try
+            {
+                var asset = ScriptableObject.CreateInstance<TimelineAsset>();
+                AssetDatabase.CreateAsset(asset, folder + "/Drive.playable");
+                var owner = new GameObject("Saved rig");
+                GameObject loaded = null;
+                try
+                {
+                    owner.AddComponent<PySceneWorld>();
+                    var player = owner.AddComponent<PlayableDirector>();
+                    player.playOnAwake = false;
+                    player.playableAsset = asset;
+                    var anchor = Child("Base").AddComponent<PySceneBody>();
+                    anchor.Role = PhysicsRole.Static;
+                    var weight = Child("Weight").AddComponent<PySceneBody>();
+                    weight.Role = PhysicsRole.Dynamic;
+                    weight.transform.position = Vector3.down * 2;
+                    var link = Child("Pin").AddComponent<PySceneJoint>();
+                    link.BodyA = anchor;
+                    link.BodyB = weight;
+                    link.gameObject.AddComponent<PyJointMotorBinding>();
+                    var track = asset.CreateTrack<TlTrack>(null, "Motor");
+                    var motor = new Py_Timeline_JointMotorClip_TlData { Speed = 100, MaxEffort = 120 };
+                    track.Template = motor.CreateDefault();
+                    var item = track.CreateClip<TlClip>();
+                    ((TlClip)item.asset).Data = motor;
+                    item.duration = 1;
+                    player.SetGenericBinding(track, link.gameObject);
+                    EditorUtility.SetDirty(track);
+                    EditorUtility.SetDirty(item.asset);
+                    AssetDatabase.SaveAssetIfDirty(asset);
+                    string path = folder + "/Rig.prefab";
+                    Assert.IsNotNull(PrefabUtility.SaveAsPrefabAsset(owner, path));
+                    Object.DestroyImmediate(owner);
+                    loaded = PrefabUtility.LoadPrefabContents(path);
+                    var saved = loaded.GetComponent<PlayableDirector>();
+                    var receiver = loaded.GetComponentInChildren<PySceneJoint>();
+                    Assert.AreSame(receiver.gameObject, TlTrack.TargetOf(saved, track));
+                    Assert.AreSame(loaded.transform.Find("Base").gameObject, receiver.BodyA.gameObject);
+                    Assert.AreSame(loaded.transform.Find("Weight").gameObject, receiver.BodyB.gameObject);
+                    using var pass = new CharacterTimeline(loaded.GetComponent<PySceneWorld>(), saved, 60);
+                    Assert.IsTrue(pass.Seek(18));
+                    Assert.Greater(Mathf.Abs(receiver.BodyB.transform.position.z), 0.05f);
+                }
+                finally
+                {
+                    if (loaded != null) PrefabUtility.UnloadPrefabContents(loaded);
+                    if (owner != null) Object.DestroyImmediate(owner);
+                }
+
+                GameObject Child(string label)
+                {
+                    var child = new GameObject(label);
+                    child.transform.SetParent(owner.transform, false);
+                    return child;
+                }
+            }
+            finally
+            {
+                AssetDatabase.DeleteAsset(folder);
+            }
+        }
+
+        [Test]
+        public void JointPathsAndPivotsReplayTheAuthoredMotor()
+        {
+            var pivot = new GameObject("Pin");
+            pivot.transform.SetParent(root.transform, false);
+            pivot.transform.position = box.transform.position + Vector3.up * 2;
+            var joint = pivot.AddComponent<PySceneJoint>();
+            joint.BodyA = root.transform.Find("Floor").GetComponent<PySceneBody>();
+            joint.BodyB = box;
+            var track = Author(new Py_Timeline_JointMotorClip_TlData { Speed = 100, MaxEffort = 120 });
+            director.SetGenericBinding(track, pivot);
+            var recording = PhysicsRecording.Read(Export());
+            var expected = new ulong[recording.Duration];
+            using (var session = new CharacterTimeline(scene, director, recording.Rate))
+            {
+                for (int tick = 0; tick < expected.Length; tick++)
+                {
+                    Assert.IsTrue(session.Seek(tick));
+                    expected[tick] = scene.Digest;
+                    if (tick == 12) Assert.Greater(Mathf.Abs(box.transform.position.z), 0.05f);
+                }
+            }
+            recording.Replay((tick, world) => Assert.AreEqual(expected[tick], world.Digest, "Joint tick " + tick));
+        }
+
+        [Test]
         public void InspectorOffersTheReceiverOnOnlyTheNamedActorAndUndoRemovesJustThatAddition()
         {
             var impulse = Author(new Py_Timeline_ImpulseClip_TlData { NewtonSeconds = new Float3(1, 0, 0) });

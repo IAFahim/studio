@@ -68,18 +68,20 @@ namespace Py.Timeline
                 throw new ArgumentException("Py: select a binding director in this Scene World.");
             var lanes = CharacterTimeline.Read(world, director, rate, out int duration);
             var bodies = world.Describe(out var roster);
-            var keys = new Dictionary<PySceneBody, string>();
+            var definitions = world.DescribeJoints(roster, out var links);
+            var keys = new Dictionary<Component, string>();
             var file = new FileData
             {
-                Version = 1,
+                Version = links.Length == 0 ? 1 : 2,
+                Joints = new Link[links.Length],
                 Rate = rate,
                 Duration = duration,
                 Actors = new Actor[roster.Length],
                 Tracks = new Binding[lanes.Count]
             };
-            for (int i = 0; i < bodies.Length; i++)
+            string Key(Component item)
             {
-                var target = roster[i].transform;
+                var target = item.transform;
                 var path = new Stack<string>();
                 for (var node = target; node != world.transform; node = node.parent)
                 {
@@ -88,8 +90,24 @@ namespace Py.Timeline
                     path.Push(node.name);
                 }
                 string key = path.Count == 0 ? "." : string.Join("/", path);
-                keys.Add(roster[i], key);
-                file.Actors[i] = new Actor { Key = key, Body = bodies[i] };
+                keys.Add(item, key);
+                return key;
+            }
+
+            for (int i = 0; i < bodies.Length; i++)
+                file.Actors[i] = new Actor { Key = Key(roster[i]), Body = bodies[i] };
+            for (int i = 0; i < links.Length; i++)
+            {
+                var joint = definitions[i];
+                joint.Build(bodies);
+                file.Joints[i] = new Link
+                {
+                    Key = Key(links[i]),
+                    BodyA = keys[roster[joint.BodyA]],
+                    BodyB = keys[roster[joint.BodyB]],
+                    Pivot = joint.Pivot,
+                    Slider = joint.Slider
+                };
             }
             var settings = Settings();
             for (int i = 0; i < lanes.Count; i++)
@@ -98,7 +116,7 @@ namespace Py.Timeline
                 var type = lane.Windows[0].Clip.GetType();
                 var binding = file.Tracks[i] = new Binding
                 {
-                    Target = keys[lane.Body],
+                    Target = keys[lane.Target],
                     Kind = type.Name,
                     Clips = new Clip[lane.Windows.Count]
                 };

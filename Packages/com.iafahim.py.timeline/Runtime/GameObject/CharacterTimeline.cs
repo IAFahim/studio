@@ -14,6 +14,8 @@ namespace Py.Timeline
         {
             public TlTrack Track;
             public PySceneBody Body;
+            public PySceneJoint Joint;
+            public Behaviour Target => Joint != null ? (Behaviour)Joint : Body;
             public int Cursor;
             public readonly List<PhysicsWindow> Windows = new List<PhysicsWindow>();
         }
@@ -56,15 +58,21 @@ namespace Py.Timeline
                 if (!track.hasClips) continue;
                 var target = TlTrack.TargetOf(bindings, track);
                 if (target == null)
-                    throw new ArgumentException($"Py: select an explicit Scene Body target on {track.name}.");
-                if (!target.TryGetComponent<PySceneBody>(out var body) ||
-                    !body.isActiveAndEnabled || body.GetComponentInParent<PySceneWorld>() != world)
-                    throw new ArgumentException($"Py: bind {track.name} to an enabled Scene Body in {world.name}.");
+                    throw new ArgumentException($"Py: select an explicit Scene Body or Scene Joint target on {track.name}.");
+                var lane = new Lane { Track = track };
+                bool jointInput = PhysicsWindow.IsJoint(track.Template?.ClipType);
+                if (jointInput) lane.Joint = target.GetComponent<PySceneJoint>();
+                else lane.Body = target.GetComponent<PySceneBody>();
+                if (lane.Target == null || !lane.Target.isActiveAndEnabled ||
+                    target.GetComponentInParent<PySceneWorld>() != world)
+                {
+                    string receiver = jointInput ? "Scene Joint" : "Scene Body";
+                    throw new ArgumentException($"Py: bind {track.name} to an enabled {receiver} in {world.name}.");
+                }
                 foreach (var other in lanes)
-                    if (other.Body == body && other.Track.Template?.ClipType == track.Template?.ClipType)
-                        throw new ArgumentException($"Py: keep {track.Template?.MenuName} for {body.name} on one track.");
-                var lane = new Lane { Track = track, Body = body };
-                var actor = body.Describe();
+                    if (other.Target == lane.Target && other.Track.Template?.ClipType == track.Template?.ClipType)
+                        throw new ArgumentException($"Py: keep {track.Template?.MenuName} for {target.name} on one track.");
+                var actor = jointInput ? default : lane.Body.Describe();
                 foreach (var item in track.GetClips())
                 {
                     var data = (item.asset as TlClip)?.Data;
@@ -92,9 +100,14 @@ namespace Py.Timeline
                         Py_Timeline_CollisionClip_TlData clip => clip.ToClip(),
                         Py_Timeline_GravityClip_TlData clip => clip.ToClip(),
                         Py_Timeline_DampingClip_TlData clip => clip.ToClip(),
+                        Py_Timeline_JointEnabledClip_TlData clip => clip.ToClip(),
+                        Py_Timeline_JointMotorClip_TlData clip => clip.ToClip(),
+                        Py_Timeline_JointServoClip_TlData clip => clip.ToClip(),
+                        Py_Timeline_JointLimitsClip_TlData clip => clip.ToClip(),
+                        Py_Timeline_JointResetClip_TlData clip => clip.ToClip(),
                         _ => throw new ArgumentException($"Py: {data.MenuName} needs another physics host.")
                     };
-                    var window = new PhysicsWindow(start, Ticks(item.end), literal, actor, $"{data.MenuName} on {body.name}");
+                    var window = new PhysicsWindow(start, Ticks(item.end), literal, actor, $"{data.MenuName} on {target.name}");
                     if (start >= duration && timeline.durationMode == TimelineAsset.DurationMode.FixedLength) continue;
                     if (window.End > ushort.MaxValue) throw new ArgumentException($"Py: shorten {track.name} to 65535 ticks.");
                     lane.Windows.Add(window);
@@ -126,8 +139,10 @@ namespace Py.Timeline
             if ((uint)tick >= (uint)Duration) throw new ArgumentOutOfRangeException(nameof(tick));
             if (source == null || source.playableAsset != asset || asset == null) return Release();
             foreach (var lane in lanes)
-                if (lane.Track == null || lane.Body == null || lane.Body.Role != lane.Body.BoundRole || lane.Track.mutedInHierarchy ||
-                    TlTrack.TargetOf(source, lane.Track) != lane.Body.gameObject)
+                if (lane.Track == null || lane.Target == null || lane.Track.mutedInHierarchy ||
+                    (lane.Body != null && lane.Body.Role != lane.Body.BoundRole) ||
+                    (lane.Joint != null && !lane.Joint.Valid) ||
+                    TlTrack.TargetOf(source, lane.Track) != lane.Target.gameObject)
                     return Release();
             if (tick < Tick)
             {
@@ -144,7 +159,8 @@ namespace Py.Timeline
                     if (lane.Cursor >= lane.Windows.Count) continue;
                     var clip = lane.Windows[lane.Cursor];
                     if (next < clip.Start) continue;
-                    clip.Apply(next, i, ref lane.Body.Scene.Commands(lane.Body.Index));
+                    if (lane.Joint != null) clip.Apply(next, i, ref lane.Joint.Scene.JointInput(lane.Joint.Index));
+                    else clip.Apply(next, i, ref lane.Body.Scene.Commands(lane.Body.Index));
                     if (next + 1 == clip.End) lane.Cursor++;
                 }
                 if (!session.Step()) return false;

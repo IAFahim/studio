@@ -12,6 +12,7 @@ namespace Py.Timeline
     public sealed class PySceneWorld : MonoBehaviour, ITlTickEnd
     {
         PySceneBody[] bodies;
+        PySceneJoint[] joints;
         PhysicsPlayback simulation;
 
         ManualSession owner;
@@ -121,10 +122,36 @@ namespace Py.Timeline
             return actors;
         }
 
+        internal PhysicsJoint[] DescribeJoints(PySceneBody[] roster, out PySceneJoint[] links)
+        {
+            links = GetComponentsInChildren<PySceneJoint>();
+            if (links.Length == 0) return Array.Empty<PhysicsJoint>();
+            var definitions = new PhysicsJoint[links.Length];
+            for (int i = 0; i < links.Length; i++)
+            {
+                var joint = links[i];
+                if (!joint.isActiveAndEnabled || joint.GetComponentInParent<PySceneWorld>() != this || joint.Scene != null)
+                    throw new InvalidOperationException($"Py: enable {joint.name} under one Scene World.");
+                definitions[i] = joint.Describe(roster);
+            }
+            return definitions;
+        }
+
         internal void Load(uint rate)
         {
             var actors = Describe(out var roster);
-            simulation = new PhysicsPlayback(actors, rate);
+            var definitions = DescribeJoints(roster, out var links);
+            simulation = new PhysicsPlayback(actors, rate, definitions);
+            joints = links;
+            for (int i = 0; i < links.Length; i++)
+            {
+                var joint = links[i];
+                joint.Index = i;
+                joint.BoundA = joint.BodyA;
+                joint.BoundB = joint.BodyB;
+                joint.BoundSlider = joint.Slider;
+                joint.Scene = this;
+            }
             bodies = roster;
             for (int i = 0; i < bodies.Length; i++)
             {
@@ -136,6 +163,9 @@ namespace Py.Timeline
             }
         }
 
+        internal ref JointCommand JointInput(int index) => ref simulation.JointInput(index);
+        internal Joint JointAt(int index) => simulation.JointAt(index);
+
         internal ref PhysicsInput Commands(int index) => ref simulation.Input(index);
         internal bool Grounded(int index) => simulation.Grounded(index);
 
@@ -143,6 +173,12 @@ namespace Py.Timeline
         {
             if (simulation == null) return;
             if (tick != simulation.Tick) throw new InvalidOperationException("Py: evaluate continuous ticks or reset the physics world before a seek.");
+            for (int i = 0; i < joints.Length; i++)
+                if (joints[i] == null || !joints[i].Valid)
+                {
+                    Unload();
+                    return;
+                }
             simulation.Step();
             for (int i = 0; i < bodies.Length; i++)
             {
@@ -185,6 +221,13 @@ namespace Py.Timeline
             foreach (var body in bodies)
                 if (body != null && body.Scene == this)
                     body.Scene = null;
+            foreach (var joint in joints)
+                if (joint != null && joint.Scene == this)
+                {
+                    joint.Scene = null;
+                    joint.BoundA = joint.BoundB = null;
+                }
+            joints = null;
             bodies = null;
         }
 
