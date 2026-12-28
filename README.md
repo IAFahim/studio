@@ -1086,11 +1086,13 @@ This part is for programmers who want to change Studio or one of the libraries.
 
 ### Try the packages in an empty project
 
-With Git on the Editor's path and Python 3.10 or newer, close Unity first. Set `UNITY` to the full path of your Unity 7 Editor. Choose the lock directory used by your other Editor commands. The parent directory must exist. Run this from the Studio checkout whose library revisions you want to test.
+With Git on the Editor's path and Python 3.10 or newer, close Unity first. Set `UNITY` to the full path of your Unity 7 Editor. Run this from the Studio checkout whose library revisions you want to test.
 
 ```sh
-python3 eng/upm.py tl-pure --editor "$UNITY" --lock /home/os/GitHub/_work/unity.lock
+python3 eng/upm.py tl-pure --editor "$UNITY"
 ```
+
+The check takes the same directory lock as `./s`. By default it creates `Logs/s/unity.lock` in this checkout and releases it when the check ends. To share a machine across checkouts, set `STUDIO_UNITY_LOCK` to the same absolute directory path for all of them. You can override it for one run with `--lock PATH`. Relative paths start at the Studio checkout. Choose an unused directory name. If that path already exists, check for other Editor sessions and Studio commands before clearing a stale lock.
 
 The check creates a new Universal 3D project. It installs Git packages by commit, checks the lock file after import and every test run, and prints a folder with the Editor logs and NUnit results. A missing required test, skip or failure stops the run. To test a specific library revision, add `--pin tl=FULL_COMMIT_ID`. Git must be able to read every selected revision.
 

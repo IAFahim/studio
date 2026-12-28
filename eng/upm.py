@@ -1,10 +1,12 @@
 import argparse
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
 import tempfile
 import xml.etree.ElementTree as ET
+from contextlib import contextmanager
 
 ROOT = Path(__file__).resolve().parents[1]
 PROBES = ROOT / "eng/upm"
@@ -656,11 +658,31 @@ def run(editor, root, case, revisions, visible=False, animator_bridge=False):
         verify(assemblies[0], platform, assemblies, filters, expected)
 
 
+@contextmanager
+def unity_lock(directory):
+    lock = ROOT / (directory or os.environ.get("STUDIO_UNITY_LOCK") or "Logs/s/unity.lock")
+    try:
+        lock.parent.mkdir(parents=True, exist_ok=True)
+        lock.mkdir()
+    except FileExistsError:
+        raise SystemExit(f"Unity lock already in use at {lock}. Check for active Studio commands and Unity processes.") from None
+    owner = Path(tempfile.mkdtemp(prefix="upm-", dir=lock))
+    try:
+        yield
+    finally:
+        try:
+            owner.rmdir()
+            lock.rmdir()
+        except OSError as error:
+            raise SystemExit(f"Could not release the Unity lock at {lock}: {error}") from None
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("case", choices=[*CASES, "matrix"])
     parser.add_argument("--editor", required=True, type=Path)
-    parser.add_argument("--lock", required=True, type=Path)
+    parser.add_argument("--lock", type=Path,
+                        help="Unity lock directory (default: STUDIO_UNITY_LOCK or Logs/s/unity.lock, relative to Studio)")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--pin", action="append", default=[], metavar="REPO=SHA")
     parser.add_argument("--visible", action="store_true", help="Require Object/Visible even for a legacy Tl pin")
@@ -679,21 +701,18 @@ def main():
             parser.error(f"Expected repository name and full commit ID: {pin}")
         overrides[repo] = revision
     revisions = consumer_pins(recorded, overrides, args.negative_sa)
-    root = Path(tempfile.mkdtemp(prefix="consumer-", dir=args.output)).resolve()
-    print(root, flush=True)
-    print(f"Studio checkout {recorded['studio']}", flush=True)
-    for repo, revision in revisions.items():
-        if revision != recorded.get(repo):
-            print(f"{repo} recorded {recorded.get(repo, 'unrecorded')}, installing {revision}", flush=True)
-    if args.negative_sa:
-        print(f"SA negative control at {revisions['sa']}", flush=True)
-    args.lock.mkdir()
-    try:
+    with unity_lock(args.lock):
+        root = Path(tempfile.mkdtemp(prefix="consumer-", dir=args.output)).resolve()
+        print(root, flush=True)
+        print(f"Studio checkout {recorded['studio']}", flush=True)
+        for repo, revision in revisions.items():
+            if revision != recorded.get(repo):
+                print(f"{repo} recorded {recorded.get(repo, 'unrecorded')}, installing {revision}", flush=True)
+        if args.negative_sa:
+            print(f"SA negative control at {revisions['sa']}", flush=True)
         for case in consumer_cases(args.case, revisions):
             run(args.editor.resolve(), root, case, revisions, args.visible, args.sa_tl_animator)
             print(f"PASS {case}", flush=True)
-    finally:
-        args.lock.rmdir()
 
 
 if __name__ == "__main__":

@@ -30,6 +30,71 @@ class ConsumerTests(unittest.TestCase):
         self.root = Path(scratch.name)
         self.pins = upm.pins()
 
+    def locked_run(self, action, options=(), environment=None):
+        argv = ["upm.py", "tl-pure", "--editor", "editor", "--output", str(self.root), *options]
+        with (
+            patch.object(upm, "ROOT", self.root),
+            patch.object(upm, "pins", return_value=self.pins),
+            patch.object(upm, "run", side_effect=action) as launch,
+            patch.object(sys, "argv", argv),
+            patch.dict("os.environ", environment or {}, clear=True),
+            redirect_stdout(StringIO()),
+        ):
+            upm.main()
+            launch.assert_called_once()
+
+    def test_consumer_releases_the_lock_after_a_successful_run(self):
+        lock = self.root / "Logs/s/unity.lock"
+        for _ in range(2):
+            self.locked_run(lambda *args: self.assertTrue(lock.is_dir()))
+            self.assertFalse(lock.exists())
+
+    def test_consumer_uses_the_studio_lock_and_releases_it_after_errors(self):
+        for options, environment, relative in [
+                ([], {}, "Logs/s/unity.lock"),
+                ([], {"STUDIO_UNITY_LOCK": ""}, "Logs/s/unity.lock"),
+                ([], {"STUDIO_UNITY_LOCK": "shared/lock"}, "shared/lock"),
+                (["--lock", "other/lock"], {"STUDIO_UNITY_LOCK": "shared/lock"}, "other/lock")]:
+            with self.subTest(relative=relative):
+                lock = self.root / relative
+
+                def check(*args):
+                    self.assertTrue(lock.is_dir())
+                    raise ValueError("import failed")
+
+                with self.assertRaisesRegex(ValueError, "import failed"):
+                    self.locked_run(check, options, environment)
+                self.assertFalse(lock.exists())
+
+    def test_consumer_refuses_a_directory_or_file_lock_without_taking_it(self):
+        for directory in [False, True]:
+            lock = self.root / ("directory" if directory else "file")
+            if directory:
+                lock.mkdir()
+            else:
+                lock.write_text("occupied", encoding="utf-8")
+            with self.assertRaisesRegex(SystemExit, "Unity lock") as message:
+                self.locked_run(lambda *args: self.fail("occupied"), ["--lock", str(lock)])
+            self.assertIn(str(lock), str(message.exception))
+            if directory:
+                self.assertTrue(lock.is_dir())
+                self.assertEqual([], list(lock.iterdir()))
+            else:
+                self.assertEqual("occupied", lock.read_text(encoding="utf-8"))
+
+    def test_consumer_only_releases_the_directory_it_created(self):
+        lock = self.root / "other" / "unity.lock"
+
+        def replace(*args):
+            self.assertTrue(lock.is_dir())
+            lock.rename(lock.with_name("previous"))
+            lock.mkdir()
+
+        with self.assertRaisesRegex(SystemExit, "Unity lock"):
+            self.locked_run(replace, environment={"STUDIO_UNITY_LOCK": str(lock)})
+        self.assertTrue(lock.is_dir())
+        self.assertEqual([], list(lock.iterdir()))
+
     def test_no_temporary_directory_delete_keyword_in_eng(self):
         offenders = []
         for path in sorted((upm.ROOT / "eng").rglob("*.py")):
