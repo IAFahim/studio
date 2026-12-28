@@ -622,20 +622,25 @@ def run(editor, root, case, revisions, visible=False, animator_bridge=False):
     if "Editor settled after " not in import_log or "Consumer imports verified" not in import_log:
         raise ValueError(f"No settled package import receipt for {case}")
     check_lock(read(project / "Packages/packages-lock.json")["dependencies"], urls, required_unity, forbidden_unity)
-    for platform, assemblies, filters, expected in suites:
-        stage = assemblies[0]
+    def verify(stage, platform, assemblies, filters, expected, *options):
         xml = root / f"{case}-{stage}.xml"
         selectors = ["-testFilter", ";".join(filters)] if filters else []
+        unity(stage, "-projectPath", project, "-runTests", "-testPlatform", platform,
+              "-assemblyNames", ";".join(assemblies), "-testResults", xml, *selectors, *options)
+        check_lock(read(project / "Packages/packages-lock.json")["dependencies"], urls, required_unity, forbidden_unity)
+        results(xml, expected)
+
+    for platform, assemblies, filters, expected in suites:
         if case == "kinds" and RATE_SCRATCH in expected["fullnames"]:
             settings = project / "ProjectSettings/TlSettings.asset"
             assets = project / "Assets"
             if settings.exists() or any(path.suffix.lower() == ".playable" for path in assets.rglob("*")):
                 raise ValueError(f"Refusing -tlRateScratch in a project with existing Tl settings or timelines: {project}")
-            selectors.append("-tlRateScratch")
-        unity(stage, "-projectPath", project, "-runTests", "-testPlatform", platform,
-              "-assemblyNames", ";".join(assemblies), "-testResults", xml, *selectors)
-        check_lock(read(project / "Packages/packages-lock.json")["dependencies"], urls, required_unity, forbidden_unity)
-        results(xml, expected)
+            selector = f"^{re.escape(RATE_SCRATCH)}$"
+            verify("ProjectRateScratch", platform, assemblies, [selector], exact([RATE_SCRATCH]), "-tlRateScratch")
+            filters = [*filters, "!" + selector]
+            expected = required(name for name in expected["fullnames"] if name != RATE_SCRATCH)
+        verify(assemblies[0], platform, assemblies, filters, expected)
 
 
 def main():

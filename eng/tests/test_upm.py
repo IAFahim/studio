@@ -460,7 +460,7 @@ class ConsumerTests(unittest.TestCase):
             upm.results(path, expected)
 
     def launch(self, case, receipt="Editor settled after 2 code loads\nConsumer imports verified",
-               import_code=0, test_log_extra="", existing=None):
+               import_code=0, test_log_extra="", existing=None, scratch_result="Passed"):
         root = Path(tempfile.mkdtemp(dir=self.root))
         project = root / case
         templates = root / "Editor/Data/Resources/PackageManager/ProjectTemplates"
@@ -497,6 +497,12 @@ class ConsumerTests(unittest.TestCase):
             result = "Passed" if generated.exists() else "Failed"
             if case == "kinds":
                 names = upm.kinds_expected(urls)["fullnames"]
+                filters = options[options.index("-testFilter") + 1].split(";")
+                if "-tlRateScratch" in options:
+                    names = [upm.RATE_SCRATCH]
+                    result = scratch_result
+                elif "!^" + re.escape(upm.RATE_SCRATCH) + "$" in filters:
+                    names.remove(upm.RATE_SCRATCH)
             else:
                 names = ["EveryInstalledTimelineOperationHasAnAuthoringCase",
                          *(row[0] for row in upm.read(project / "menus.json"))]
@@ -513,7 +519,7 @@ class ConsumerTests(unittest.TestCase):
 
     def test_kinds_checks_the_real_clock_and_only_opts_in_on_a_clean_scratch_project(self):
         self.pins.update(tl="a" * 40)
-        expected = self.project("kinds")[2][0][3]
+        _, _, expected_filters, expected = self.project("kinds")[2][0]
         self.assertEqual(128, len(set(expected["fullnames"])))
         self.assertIn(upm.RATE_SCRATCH, expected["fullnames"])
         self.assertEqual(5, sum(name.startswith(upm.TL_CLIP_FIXTURE + ".") for name in expected["fullnames"]))
@@ -522,8 +528,17 @@ class ConsumerTests(unittest.TestCase):
         self.assertNotIn("Tl.Unity.Tracks.Tests.TlTimelineTests.UnityAuthoringStaysAtSixtyTicksPerSecond", expected["fullnames"])
         launches, error = self.launch("kinds")
         self.assertIsNone(error)
-        self.assertEqual([False, False, True], ["-tlRateScratch" in args for args in launches])
-        self.assertIn("-runTests", launches[-1])
+        self.assertEqual([False, False, True, False], ["-tlRateScratch" in args for args in launches])
+        scratch, ordinary = launches[2:]
+        selector = "^" + re.escape(upm.RATE_SCRATCH) + "$"
+        self.assertEqual(selector, scratch[scratch.index("-testFilter") + 1])
+        self.assertEqual([*expected_filters, "!" + selector],
+                         ordinary[ordinary.index("-testFilter") + 1].split(";"))
+        self.assertNotEqual(scratch[scratch.index("-testResults") + 1], ordinary[ordinary.index("-testResults") + 1])
+        for result in ("Skipped", "Failed", "Inconclusive"):
+            launches, error = self.launch("kinds", scratch_result=result)
+            self.assertEqual(3, len(launches))
+            self.assertRegex(str(error), "Unsuccessful suite")
         for existing in ("ProjectSettings/TlSettings.asset", "Assets/Keep.Playable"):
             launches, error = self.launch("kinds", existing=existing)
             self.assertRegex(str(error), "Refusing -tlRateScratch")
