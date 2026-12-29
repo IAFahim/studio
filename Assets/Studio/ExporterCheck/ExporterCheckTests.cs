@@ -17,6 +17,26 @@ public class OwnFileBaker : Baker<OwnFileAuthoring>
     public override void Bake(OwnFileAuthoring authoring) => AddComponent(GetEntity(TransformUsageFlags.None), new CheckValue { Code = authoring.Code });
 }
 
+namespace ExporterCheckSpace
+{
+    public class LooseAuthoring : MonoBehaviour { public int Code; }
+
+    public class LooseBaker : Baker<LooseAuthoring>
+    {
+        public override void Bake(LooseAuthoring authoring) => AddComponent(GetEntity(TransformUsageFlags.None), new CheckValue { Code = authoring.Code });
+    }
+
+    public class Holder
+    {
+        public class NestedAuthoring : MonoBehaviour { public int Code; }
+
+        public class NestedBaker : Baker<NestedAuthoring>
+        {
+            public override void Bake(NestedAuthoring authoring) => AddComponent(GetEntity(TransformUsageFlags.None), new CheckValue { Code = authoring.Code });
+        }
+    }
+}
+
 public class ExporterCheckTests
 {
     public class NestedAuthoring : MonoBehaviour { public int Code; }
@@ -32,7 +52,16 @@ public class ExporterCheckTests
     [Test]
     public void ComponentNestedInATestClass() => Look<NestedAuthoring>("nested", c => c.Code = 456);
 
-    static void Look<T>(string name, Action<T> fill) where T : MonoBehaviour
+    [Test]
+    public void ComponentNestedInATestClassInANamespace() => Look<ExporterCheckSpace.Holder.NestedAuthoring>("nested-namespace", c => c.Code = 456);
+
+    [Test]
+    public void ComponentInANamespaceBesideTheTests() => Look<ExporterCheckSpace.LooseAuthoring>("loose-namespace", c => c.Code = 456);
+
+    [Test]
+    public void ComponentNestedInATestClassImportedAgain() => Look<NestedAuthoring>("nested-import", c => c.Code = 456, true);
+
+    static void Look<T>(string name, Action<T> fill, bool import = false) where T : MonoBehaviour
     {
         const string folder = "Assets/_ExporterCheckTemp";
         string path = folder + "/Child.unity";
@@ -46,9 +75,10 @@ public class ExporterCheckTests
             SceneManager.MoveGameObjectToScene(go, child);
             EditorSceneManager.SaveScene(child, path);
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            foreach (string line in File.ReadAllLines(path).Where(l => l.Contains("m_Script") || l.Contains("ClassIdentifier") || l.Contains("Code:")))
+            foreach (string line in File.ReadAllLines(path).Where(l => l.Contains("m_Script") || l.Contains("ClassIdentifier") || l.Contains("Code:") || l.Contains("m_ClassName") || l.Contains("m_Namespace") || l.Contains("m_AssemblyName")))
                 Debug.Log($"EXPORTER {name} saved: {line.Trim()}");
 
+            if (import) AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate | ImportAssetOptions.ForceSynchronousImport);
             preview = EditorSceneManager.OpenPreviewScene(path);
             foreach (GameObject root in preview.GetRootGameObjects())
                 Debug.Log($"EXPORTER {name} reopened: {root.name} holds {string.Join(", ", root.GetComponents<Component>().Select(c => c == null ? "MISSING" : c.GetType().Name))}");
