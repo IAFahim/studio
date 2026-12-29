@@ -17,6 +17,7 @@ Most games need the same things, like health, animation, physics, menus and crow
 This page is all of Studio's documentation. Start at the top if you're new, or jump to what you need.
 
 - [Start here, without code](#designers-start-here-no-code)
+- [Use the packages in your own Unity project](#use-the-packages-in-your-own-unity-project)
 - [The libraries](#the-libraries)
 - [The demos](#the-demos)
   - [Studio Showcase](#studio-showcase) and [five physics scenes](#five-physics-scenes)
@@ -58,6 +59,70 @@ It may stop to ask for something:
 - **Unity wants you to sign in.** Sign in with Unity Hub, turn on your licence and read Unity's terms. Only you can do that part.
 
 If you'd rather use Unity Hub, run `./s i` first. Then choose **Add project from disk** in the Hub, pick the `studio` folder, and in Unity choose **Studio > Set Up All Demos**. Studio uses Unity **7000.0.0a22**.
+
+## Use the packages in your own Unity project
+
+Install Git, then start Unity Hub and create a **Universal 3D** project with Unity **7000.0.0a22**. Open **Window > Package Management > Package Manager**, choose **+ > Install package from git URL**, and paste one address at a time. Include everything after `.git`. The part after `#` selects the same package revision as Studio `14598152`. Private repositories require Git access from the machine running the Editor.
+
+### Lift a cube with Timeline
+
+```text
+https://github.com/IAFahim/tl.git?path=/unity/com.tl.unity#d38a7bf170469fc9664d1b6f19fac93226e1b02c
+```
+
+In **Tl Unity Playback > Samples**, import **Lift Cube**. Choose **Tl > Samples > Lift Cube**, open **Window > Sequencing > Timeline** with the new cube selected, and scrub to 1 second. The cube rises by two metres. Scrub to 2.5 seconds to see it back on the ground, or press Play to loop the sequence. This sample runs without Entities or Entities Graphics.
+
+<details>
+<summary><b>Walk and jump with Py</b></summary>
+
+Install Tl above, then add these packages in order.
+
+```text
+https://github.com/IAFahim/py.git?path=/unity/com.iafahim.py#8266ac0e57ce213727627cc0f27335219315fa5f
+https://github.com/IAFahim/studio.git?path=/Packages/com.iafahim.py.timeline#14598152d5c1b3e7b46cc3870f5389b17d64df1a
+```
+
+Choose **Studio > py > Create Manual Character Sample**. You'll see two characters, a floor and a wall. Follow [the four-second Timeline setup](#play-two-characters-from-timeline), then scrub or press Play to see Runner jump and stop at the wall while Partner moves independently. This Scene World runs on ordinary GameObjects without Entities or Entities Graphics. Install both Entities packages for the [baked Py Timeline examples](#build-a-physics-scene) or Py Playground.
+
+</details>
+
+<details>
+<summary><b>Animate an ordinary GameObject</b></summary>
+
+```text
+https://github.com/IAFahim/sa.git?path=/packages/com.sa.unity.animator#f91e7eccdf7a1baab00c16817937b5c1f5d15b9a
+```
+
+Put a character with an Animator in the scene. Select it and choose **Tools > SA > Set Up Animator Timeline**. Drop a compatible AnimationClip onto the bound Animation Track and scrub to see the pose change. Enable **Play On Awake** on the Playable Director for automatic playback. [Humanoid Clips](https://github.com/IAFahim/humanoid-clips/blob/41219be4d1b884079d9f5737a8196a40f44d18d8/com.humanoid.clips/README.md) supplies models and clips if you need them.
+
+This setup uses Unity's Animation Track without Entities. [SA's baked rig](#character-animation) uses Entities and Entities Graphics.
+
+</details>
+
+<details>
+<summary><b>Gate a button press with a Timeline clip</b></summary>
+
+Install Tl above and both inp packages.
+
+```text
+https://github.com/IAFahim/inp.git?path=/Packages/com.iafahim.inp#6ace6c07eb5470a729affad62ff9f550ac23c55c
+https://github.com/IAFahim/inp.git?path=/Packages/com.iafahim.inp.tl#6ace6c07eb5470a729affad62ff9f550ac23c55c
+```
+
+Enable the Input System in Player Settings. **GameObject > inp > Input session** creates editable controls and a local seat for projects that consume input signals. For a visible check without a game script, use the [Input Window Actor walkthrough](https://github.com/IAFahim/inp/blob/6ace6c07eb5470a729affad62ff9f550ac23c55c/docs/timeline.md#play-on-a-gameobject). Wire **On Match** to activate a hidden cube and enable **Play On Awake** on the director. A button press inside the authored window reveals the cube. inp installs Entities even for this GameObject route, which uses no baking or ECS simulation.
+
+</details>
+
+<details>
+<summary><b>Watch the Bond arena</b></summary>
+
+```text
+https://github.com/IAFahim/bond.git?path=/packages/com.bond.unity#b4a9dd62b17033c4fa28d0a27d6330ff81863bdd
+```
+
+Choose **Bond > Build Playground Scene** and press Play. The arena runs and shows units acting on commands. Bond installs Entities. The [other playgrounds](#bond-game-rules) list extra packages for their scenes.
+
+</details>
 
 ## The libraries
 
@@ -1571,18 +1636,46 @@ The check creates a new Universal 3D project. It installs Git packages by commit
 |---|---|
 | `tl-pure` | Tl runs with no Entities or Studio exporter. Create a Lift clip, scrub the Director, then check rewind, scene unload, bindings and plain playback. |
 | `py-tl-pure` | Install Py, Py Timeline and Tl on GameObjects without Entities or Entities Graphics. Open, edit and reopen all 32 physics entries. Test two characters walking, jumping and hitting a wall. Check dynamic bodies and moving platforms against a manual Py session at 37, 50, 60 and 120 Hz. Studio revision `2140dccd` runs the original character checks only. |
-| `py-tl` | Use the same three packages with Entities and Entities Graphics to check the baking and playback path. |
+| `py-tl` | Use the same three packages with Entities and Entities Graphics to check the authoring path. The two Py Driving PlayMode tests step the real fixed-step car and runner controllers and check live capsule targets and reuse. |
 | `tl-authoring` | Add Studio JSON Export without Entities. Write a hierarchy and a linked Timeline out to JSON. The two tests need the Tl adapter tests introduced in `f9a94afd`. |
 | `tl` | Tl UI comes from `tl.unity.ui`, Motion from the root of `tl.motion`, Inventory from `tl/demos/shared/Inventory` and Stats from `tl/demos/shared/Stats`. Check each Timeline entry, export and replay a Move, reopen a pickup marker and play Motion on GameObjects. |
 | `kinds` | Test Timeline operations, snapshots and the recorder with Entities, Entities Graphics and Performance Testing. The check uses `-tlRateScratch` only in a new project without existing Tl settings or playable assets. Tl `54d7ee78` requires 121 cases. Tl `ef648f03` adds five clip source cases. Tl `8c09a5df` also checks track selection during playback and preview. |
-| `together` | Install all packages, check every Timeline menu and run the adapters and gameplay checks with Entities. The menu check includes **Influence > Aura** and **Influence > Mark** from Bond when Grid Influence is installed. |
+| `inp-tl` | Open and edit an **Input/Window** clip. Require three GameObject PlayMode tests for director gate timing, rewind, rebind and warm allocations. |
+| `bond-tl` | Check the installed Timeline menus and require seven command actor PlayMode tests covering director playback, isolation, rebind, rewind and warm allocations. |
+| `together` | Install the packages in this matrix in one project. Check every installed Timeline menu, including Bond's **Influence > Aura** and **Influence > Mark** when Grid Influence is installed. Require the same Py Driving, inp Window and Bond Command PlayMode tests as in the corresponding separate profiles. |
 | `matrix` | Run each supported case in its own project. Earlier checkouts without the character reader omit `py-tl-pure`. To test a newer bridge, use `--pin studio=FULL_COMMIT_ID` with a Tl revision that supports track targets. The recognized older Tl revisions through `535ebcd` predate the Studio adapter and retain their original set of checks. |
+
+The actor tests remain required when you change package pins. Recognized legacy pins that predate those tests use their historical checks. For Py Driving, the checker reads the fixture from the selected Studio commit, so a shallow Studio checkout works. If you override the Studio pin, make that exact commit and its fixture available in the local checkout.
+
+The previous clean-project qualification recorded **634 passing cases and zero skips over 19 profiles** using the then-pinned sources on Linux and Windows. Those reports include the headless menu, import and playback checks for those revisions. To qualify a pin update, run the affected profiles again and try the visible result from the [designer instructions](#use-the-packages-in-your-own-unity-project).
+
+<details>
+<summary><b>Check that a missing SA menu fails the release check</b></summary>
+
+Use the same Editor and scratch output parent for both commands. The first command keeps the older Tl revision fixed and installs an SA revision that supplies the menu. The second uses the known revision from before that menu existed.
+
+```sh
+receipt=$(mktemp -d)
+python3 eng/upm.py sa-tl --editor "$UNITY" --output "$receipt" \
+  --pin tl=763cce90ae6bf22c23434b4229874d529a715434 \
+  --pin sa=2a2e689680d7bba7b4ad8e12379436e37a5f2354
+python3 eng/upm.py sa-tl --editor "$UNITY" --output "$receipt" \
+  --pin tl=763cce90ae6bf22c23434b4229874d529a715434 --negative-sa
+```
+
+Look for a successful import in both output folders and a passing `sa-tl-Menus.xml` for the first run. The second should exit with a failing `sa-tl-Menus.xml`. In the recorded control, eight SA operation tests and the menu inventory failed, and two other entries passed.
+
+</details>
 
 ### Where each library lives
 
 Run `./s i` from Studio’s root to fetch the pinned versions. Studio includes the export window. To export without it, use the [library’s own command](#export-a-demos-settings-as-json).
 
-In your own Unity project, follow the [library’s installation steps](#the-libraries) for its dependencies. In Package Manager choose **Install package from disk** and select `package.json` inside the library’s Unity package. To add **Studio > Export JSON...**, install [`Packages/com.iafahim.studio.editor/package.json`](Packages/com.iafahim.studio.editor/package.json) the same way.
+See [Git installs for your own project](#use-the-packages-in-your-own-unity-project) for copyable package URLs. For a local checkout, choose **Install package from disk** and select the library's `package.json`. To add **Studio > Export JSON...**, install [`Packages/com.iafahim.studio.editor/package.json`](Packages/com.iafahim.studio.editor/package.json) or use the Git URL below.
+
+```text
+https://github.com/IAFahim/studio.git?path=/Packages/com.iafahim.studio.editor#14598152d5c1b3e7b46cc3870f5389b17d64df1a
+```
 
 Begin in `libs/<repository>/`. The next two paths start there. The final two start inside the named Unity package. For the optional adapter, look in `Editor/Studio/` inside the package.
 
