@@ -64,10 +64,9 @@ def check_optional_needle(project, dependencies):
     release = tuple(map(int, match[1].split("."))) if match else ()
     if release < (0, 2, 1) or (release == (0, 2, 1) and match[2]):
         raise ValueError(f"{name}: Bond requires 0.2.1 or later, found {version}")
-    runtime = path / "Runtime"
     required = {"Needle.Inference", "Needle.Unity"}
     found = set()
-    for file in package_files(runtime):
+    for file in package_files(path):
         if file.suffix.lower() != ".asmdef":
             continue
         data = read_json(file)
@@ -77,7 +76,7 @@ def check_optional_needle(project, dependencies):
                 raise ValueError(f"{name}: {assembly} must be available to the player at {file}")
             found.add(assembly)
     for assembly in sorted(required - found):
-        raise ValueError(f"{name}: missing {assembly} source assembly under {runtime}")
+        raise ValueError(f"{name}: missing {assembly} source assembly under {path}")
     return Path(os.path.abspath(path))
 
 
@@ -269,7 +268,7 @@ def valid_adapter(assembly, packages, references):
                        for peer in peers if peer != assembly)
     isolated = (packages[assembly.package].path / "Editor/Studio" in assembly.path.parents
                 or (assembly.path.parent == packages[assembly.package].path / data["name"]
-                    and data["name"].endswith(".Studio.Editor")))
+                    and data["name"].endswith((".Studio.Editor", ".Editor.Studio"))))
     return (local_editor and len(peers) == 2 and isolated
             and data.get("includePlatforms") == ["Editor"] and data.get("autoReferenced") is False
             and guards == [expected] and "STUDIO_AUTHORING" in data.get("defineConstraints", []))
@@ -304,7 +303,7 @@ def audit_edges(project, packages, assemblies, references, conditions):
                     issues.append(f"{name}: the Studio toolkit must stay independent of {reference}")
             elif target_name == AUTHORING:
                 if not valid_adapter(assembly, packages, references):
-                    issues.append(f"{assembly.path.relative_to(project)}: {AUTHORING} requires an isolated *.Studio.Editor (or legacy Editor/Studio) "
+                    issues.append(f"{assembly.path.relative_to(project)}: {AUTHORING} requires an isolated *.Studio.Editor / *.Editor.Studio (or legacy Editor/Studio) "
                                   f"adapter, local Editor reference, autoReferenced false and STUDIO_AUTHORING "
                                   f"constrained by {TOOLKIT} 0.1.0")
             elif target_name.startswith("Studio.") or (target and target.package == TOOLKIT):
