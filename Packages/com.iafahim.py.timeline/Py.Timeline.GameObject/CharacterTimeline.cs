@@ -151,7 +151,7 @@ namespace Py.Timeline
             if (source == null || source.playableAsset != asset || asset == null) return Release();
             foreach (var lane in lanes)
                 if (lane.Track == null || lane.Target == null || lane.Track.mutedInHierarchy ||
-                    (lane.Body != null && (lane.Body.Role != lane.Body.BoundRole || !lane.Body.ProfileValid)) ||
+                    (lane.Body != null && !lane.Body.ProfileValid) ||
                     (lane.Joint != null && !lane.Joint.Valid) ||
                     TlTrack.TargetOf(source, lane.Track) != lane.Target.gameObject)
                     return Release();
