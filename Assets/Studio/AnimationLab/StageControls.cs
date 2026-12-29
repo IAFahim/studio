@@ -325,6 +325,9 @@ namespace Studio.AnimationLab
         {
             if (disposed) return;
             disposed = true;
+            int pointer = drag;
+            drag = -1;
+            if (pointer != -1) root.ReleasePointer(pointer);
             if (panel != null) panel.scale = original;
             foreach (var click in clicks) click.Button.clicked -= click.Handler;
             clicks.Clear();
