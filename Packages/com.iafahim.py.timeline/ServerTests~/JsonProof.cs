@@ -87,10 +87,91 @@ static class JsonProof
             Reject(directory, json.Replace("\"tickRate\": 60", "\"tickRate\": 30"), "tick");
             Reject(directory, json.Replace("\"mass\": 2", "\"mass\": -1"), "Ball");
             CharacterShapes(directory);
+            IndependentJointStartup(directory);
         }
         finally
         {
             Directory.Delete(directory, true);
+        }
+    }
+
+    static void IndependentJointStartup(string directory)
+    {
+        string path = Directory.CreateDirectory(Path.Combine(directory, "joint-only")).FullName;
+        var timeline = new TypedTimeline { Name = "JointOnly", Duration = 12 };
+        Fixture.Add<JointEnabledTrack, JointEnabledClip>(timeline, 0, 3, new() { Enabled = false });
+        File.WriteAllText(Path.Combine(path, "JointOnly.json"), TimelineJson.Export(timeline));
+        File.WriteAllText(Path.Combine(path, "tl.project.json"), TlJson.ExportProject(["JointOnly.json"], [], 60));
+        var library = Library(path);
+        long memory = PyMemory.Live;
+        for (int version = 5; version <= 7; version++)
+        {
+            var document = JsonNode.Parse(Example)!.AsObject();
+            document["version"] = version;
+            document["gravity"] = JsonNode.Parse("[0,0,0]");
+            var actors = document["actors"]!.AsArray();
+            var ball = actors[0]!.AsObject();
+            ball["director"] = false;
+            ball["starts"] = new JsonArray();
+            ball["slots"] = new JsonArray();
+            var anchor = ball.DeepClone();
+            anchor["key"] = "Anchor";
+            anchor["mode"] = 0;
+            anchor["authored"]!["position"]![0] = -3;
+            anchor["initial"]!["position"]![0] = -3;
+            actors.Add(anchor);
+            var neighbor = anchor.DeepClone();
+            neighbor["key"] = "Neighbor";
+            neighbor["authored"]!["position"]![0] = 12;
+            neighbor["initial"]!["position"]![0] = 12;
+            actors.Add(neighbor);
+            var joint = JsonNode.Parse("""
+                {"key":"Joint","owner":null,"starts":[{"timeline":"JointOnly","at":0}],
+                 "bodyA":"Anchor","bodyB":"Ball","type":2,"enabled":true,
+                 "enableLimit":false,"enableMotor":false,"enableDrive":false,
+                 "frameA":{"position":[3,0,0],"rotation":[0,0,0,1]},
+                 "frameB":{"position":[0,0,0],"rotation":[0,0,0,1]},
+                 "minDistance":0,"maxDistance":0,"lowerAngle":0,"upperAngle":0,
+                 "motorSpeed":0,"maxMotorTorque":0,"breakImpulse":0,
+                 "targetPosition":0,"stiffness":0,"damping":0,"maxForce":0}
+                """)!;
+            document["joints"]!.AsArray().Add(joint);
+            byte[] bytes = PyRigJson.Build(library, document.ToJsonString());
+            string exported = PyRigJson.Export(library, bytes, ["Ball", "Anchor", "Neighbor"], ["Joint"]);
+            if (!bytes.AsSpan().SequenceEqual(PyRigJson.Build(library, exported)))
+                throw new Exception("Joint-only JSON round trip failed.");
+            using (var rig = new PhysicsRig(library, bytes))
+            {
+                if (rig.GetJoint(0).Enabled != 1) throw new Exception("Expected authored enabled hinge.");
+                using var checkpoint = rig.Capture();
+                var states = new ulong[12];
+                var enabled = new byte[12];
+                for (int i = 0; i < states.Length; i++)
+                {
+                    rig.Step();
+                    enabled[i] = rig.GetJoint(0).Enabled;
+                    states[i] = rig.StateDigest();
+                    if (rig.Body(2).Pose.pos.x != 12f) throw new Exception("Unrelated actor was moved.");
+                }
+                if (!enabled.Contains((byte)0) || enabled[^1] != 1)
+                    throw new Exception("Joint-only timeline did not disable and restore its hinge.");
+                rig.Restore(checkpoint);
+                for (int i = 0; i < states.Length; i++)
+                {
+                    rig.Step();
+                    if (rig.StateDigest() != states[i] || rig.GetJoint(0).Enabled != enabled[i])
+                        throw new Exception("Joint-only checkpoint replay diverged.");
+                }
+                Console.WriteLine($"Joint-only V{version}: enabled {string.Join("", enabled)}, replay {states[^1]:X16}.");
+            }
+            joint["starts"] = new JsonArray();
+            try
+            {
+                using var rejected = new PhysicsRig(library, PyRigJson.Build(library, document.ToJsonString()));
+                throw new Exception("A rig without any startup timeline was accepted.");
+            }
+            catch (InvalidDataException error) when (error.Message.Contains("Play On Awake")) { }
+            if (PyMemory.Live != memory) throw new Exception("Joint-only loading leaked native Py memory.");
         }
     }
 
