@@ -165,6 +165,45 @@ class ConsumerTests(unittest.TestCase):
         legacy_together = upm.case_packages("together", dict(self.pins, sa=upm.SA_WITH_MENU))
         self.assertNotIn(upm.SA_ANIMATOR, legacy_together)
 
+    def test_pinned_actor_cases_run_required_play_mode_methods(self):
+        bond = "Bond.Unity.Timeline.GameObject.Tests"
+        inp = "Inp.Timeline.Director.Tests"
+        py = "Py.Timeline.Tests"
+        selections = {
+            bond: (upm.BOND, upm.BOND_ACTOR_TESTS, 7),
+            inp: (upm.INPUT + ".tl", upm.INPUT_ACTOR_TESTS, 3),
+            py: (upm.BODY + ".timeline", upm.PY_DRIVING_TESTS, 2),
+        }
+        self.pins.update(bond=upm.BOND_ACTOR_PIN, inp=upm.INPUT_ACTOR_PIN, py=upm.PY_DRIVING_PIN)
+        for case, expected in (("together", {bond, inp, py}), ("inp-tl", {inp}),
+                               ("py-tl", {py}), ("bond-tl", set()), ("py-tl-pure", set())):
+            with self.subTest(case=case):
+                _, data, suites = self.project(case, tl=upm.ACTOR_TL_PIN)
+                actor_suites = {assemblies[0]: (platform, filters, required)
+                                for platform, assemblies, filters, required in suites
+                                if len(assemblies) == 1 and assemblies[0] in selections}
+                self.assertEqual(expected, set(actor_suites))
+                for assembly, (package, names, count) in selections.items():
+                    if assembly not in expected:
+                        continue
+                    self.assertIn(package, data["testables"])
+                    platform, filters, required = actor_suites[assembly]
+                    self.assertEqual("PlayMode", platform)
+                    self.assertEqual(count, len(names))
+                    self.assertEqual(upm.exact(names), required)
+                    self.assertEqual(len(names), len(filters))
+                    for selector, name in zip(filters, names):
+                        self.assertRegex(name, selector)
+                        self.assertNotRegex(name + ".Other", selector)
+
+        old_tl = "52f4c7ee8820c4b4d62399695e9f2ef667f95ec6"
+        for case in ("together", "inp-tl", "py-tl"):
+            with self.subTest(legacy=case):
+                _, data, suites = self.project(case, tl=old_tl)
+                self.assertIn(["Menus"], [assemblies for _, assemblies, _, _ in suites])
+                self.assertFalse(set(selections).intersection(assembly for _, group, _, _ in suites for assembly in group))
+                self.assertFalse({package for package, _, _ in selections.values()}.intersection(data["testables"]))
+
     def test_fresh_gitlinks_require_the_full_catalog_without_switches(self):
         recorded = self.pins
         for tl, sa in (("e144c68f", "3071d90a"), ("ff12abcd", "ad3489ef")):

@@ -124,6 +124,35 @@ PROBES_PLAY = {"Py": "Py", "Inp": "Inp", "Gi": "Gi", "Bond.Unity": "Fireball",
 RIG = "SA.Tests.SharedFamilyJobTests.AClipAddedToARunningRigPlaysOnTheNextUpdate"
 HEALTH = "Sv.Unity.Tests.DefaultWorldTests.The_default_play_mode_world_steps_sv_and_frees_destroyed_slots_like_a_hand_stepped_twin"
 RECORDER = "Tl.Unity.Record.Tests.TlFrameRecorderTests.RecordsTicksAndPositionsDeterministicallyAndWarnsWithoutGraphics"
+ACTOR_TL_PIN = "d38a7bf170469fc9664d1b6f19fac93226e1b02c"
+BOND_ACTOR_PIN = "b4a9dd62b17033c4fa28d0a27d6330ff81863bdd"
+INPUT_ACTOR_PIN = "6ace6c07eb5470a729affad62ff9f550ac23c55c"
+PY_DRIVING_PIN = "8266ac0e57ce213727627cc0f27335219315fa5f"
+PY_DRIVING_TESTS_COMMIT = "8620f3c24bb8c3434cbdd434130fa7c777b682b9"
+BOND_ACTOR_TESTS = [
+    "Bond.Unity.Timeline.Tests.PlayMode.BondCommandActorTests." + name for name in (
+        "StartsApplyOncePerActorAndReplayFromInitialHealth",
+        "RebindDisableAndDestroyReleaseOnlyTheBoundActor",
+        "SameActorRestartUsesTheAssignedHealthAndVerbSettings",
+        "ShieldAbsorbsDamageAndExpiresDuringGaps",
+        "LibraryPresetStrikesTheLocalTeamAndPackCommandsReportTheirHost",
+        "BackwardSeekReloadsEditedAndReplacedSettings",
+        "WarmCommandCrossingAllocatesNothing",
+    )
+]
+INPUT_ACTOR_TESTS = [
+    "Inp.Timeline.Tests.InputWindowActorTests." + name for name in (
+        "PressChangesTheSceneOnlyOnEligibleTicksAndRewindReconstructsBothGates",
+        "DisableDestroyAndRebindLeaveAnotherTargetIndependent",
+        "WarmDirectorAndInputChecksAllocateNoManagedMemory",
+    )
+]
+PY_DRIVING_TESTS = [
+    "Py.Timeline.PyDrivingTests." + name for name in (
+        "CharacterShapeUsesOnlyLiveReceiversAndReusesCookedCapsules",
+        "GroundedCarAndRunnerUseTheRealFixedStepControllers",
+    )
+]
 PURE_MENU_TESTS = [
     "EntitiesIsNotLoaded",
     "EveryInstalledTimelineOperationHasAnAuthoringCase",
@@ -322,6 +351,10 @@ def required(fullnames):
 
 def required_methods(counts):
     return {"mode": "required_methods", "counts": dict(counts)}
+
+
+def targeted_play_mode(assembly_name, tests):
+    return "PlayMode", [assembly_name], [f"^{re.escape(name)}$" for name in tests], exact(tests)
 
 
 def read(path):
@@ -618,6 +651,19 @@ def prepare(project, case, urls, references, visible=False):
     if SA_TL_ANIMATOR in urls:
         data["testables"].append(SA_TL_ANIMATOR)
         suites.append(("EditMode", ["SA.Tl.Animator.Tests"], [], required_methods(SA_TL_ANIMATOR_METHODS)))
+    if urls.get(TL, "").rpartition("#")[2] == ACTOR_TL_PIN:
+        if case == "together" and urls[BOND].rpartition("#")[2] == BOND_ACTOR_PIN:
+            data["testables"].append(BOND)
+            suites.append(targeted_play_mode("Bond.Unity.Timeline.GameObject.Tests", BOND_ACTOR_TESTS))
+        if case in {"inp-tl", "together"} and urls[INPUT + ".tl"].rpartition("#")[2] == INPUT_ACTOR_PIN:
+            data["testables"].append(INPUT + ".tl")
+            suites.append(targeted_play_mode("Inp.Timeline.Director.Tests", INPUT_ACTOR_TESTS))
+        if case in {"py-tl", "together"} and urls[BODY].rpartition("#")[2] == PY_DRIVING_PIN:
+            studio_revision = urls[BODY + ".timeline"].rpartition("#")[2]
+            if subprocess.run(["git", "merge-base", "--is-ancestor", PY_DRIVING_TESTS_COMMIT, studio_revision],
+                              cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0:
+                data["testables"].append(BODY + ".timeline")
+                suites.append(targeted_play_mode("Py.Timeline.Tests", PY_DRIVING_TESTS))
     if SA in urls:
         suites.append(("EditMode", ["SA.Tests"], [RIG], exact([RIG])))
     probes = sorted(PROBES_PLAY.keys() & set(references))
