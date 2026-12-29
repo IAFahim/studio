@@ -32,6 +32,7 @@ static class PlaybackProof
         SceneRecordingProof.Check();
         CheckSlots();
         foreach (uint rate in new uint[] { 37, 50, 60, 120 }) Check(rate);
+        MaterialCapacityProof.Run();
     }
 
     static void CheckSlots()
