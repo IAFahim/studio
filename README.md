@@ -1714,7 +1714,7 @@ Use a unique lowercase package ID for `Id`, a readable `DisplayName` and a quick
 
 Close the demo with **Unload demo** to return to your original scenes. To stay where you are, choose **Keep scenes...**.
 
-Let *S* list scene paths, GUIDs, loaded and active flags in order. [Opening A](Packages/com.iafahim.studio.editor/Editor/DemoScenes.cs) records *S*. Each switch checks the clean demo setup and retains *S*, changing only the expected demo list. By induction **Unload(Open B(Open A(S))) = S** when operations succeed, scene identities persist and you keep the same Editor session. **Unload demo** checks equality after restoration. Saved edits, imports, selection and Undo history lie outside *S*.
+Let *S* list scene paths, GUIDs, loaded and active flags in order. [Opening A](Packages/com.iafahim.studio.editor/Studio.Authoring.Editor/DemoScenes.cs) records *S*. Each switch checks the clean demo setup and retains *S*, changing only the expected demo list. By induction **Unload(Open B(Open A(S))) = S** when operations succeed, scene identities persist and you keep the same Editor session. **Unload demo** checks equality after restoration. Saved edits, imports, selection and Undo history lie outside *S*.
 
 If you change any of this, run **StudioExportTests**, **JsonExportCatalogTests** and **DemoSceneTests** in Edit Mode.
 
