@@ -182,12 +182,20 @@ static class RollbackProof
         timely.Advance();
         Require(queued.Apply(first, inputs) == RigCorrection.Stale, "Tick one survived eviction.");
         var retry = queued.Apply(next);
+        var delayedPrediction = delayed.State;
         var late = delayed.Apply(next);
         Console.WriteLine($"Queued retry {retry}, first late delivery {late}, expired {queued.ExpiredCorrections}, divergent {queued.State != server.State}.");
         Require(queued.State != server.State && queued.ExpiredCorrections == 1, "Missing predecessor went unnoticed on advance.");
         Require(retry == RigCorrection.NeedsCheckpoint && late == RigCorrection.NeedsCheckpoint, "Expected checkpoint request.");
         Require(queued.Apply(old, default) == RigCorrection.Stale && queued.Apply(second with { State = 0 }, default) == RigCorrection.Conflict,
             "Lost revision ordering at the history boundary.");
+        var lateOlder = delayed.Apply(old, default);
+        var lateConflict = delayed.Apply(second with { State = second.State ^ 1 }, default);
+        var lateRetry = delayed.Apply(next);
+        Require(lateOlder == RigCorrection.Stale && lateConflict == RigCorrection.Conflict && lateRetry == RigCorrection.NeedsCheckpoint,
+            $"Lost first-late revision ordering at oldest tick: older {lateOlder}, conflict {lateConflict}, retry {lateRetry}.");
+        Require(delayed.State == delayedPrediction && delayed.Simulation.StateDigest() == delayedPrediction && delayed.ReplayedTicks == 0,
+            "Checkpoint requests changed the live prediction.");
         Require(timely.Apply(next) == RigCorrection.Duplicate && timely.Apply(old, default) == RigCorrection.Stale &&
             timely.State == server.State && timely.ExpiredCorrections == 0, "Confirmed history requested recovery.");
         queued.Advance();
