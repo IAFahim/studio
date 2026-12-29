@@ -265,12 +265,16 @@ def valid_adapter(assembly, packages, references):
     guards = [rule for rule in data.get("versionDefines", []) if rule["define"] == "STUDIO_AUTHORING"]
     expected = {"name": TOOLKIT, "expression": "0.1.0", "define": "STUDIO_AUTHORING"}
     peers = [lookup(references, ref) for ref in data["references"]]
-    local_editor = any(peer and peer.package == assembly.package and peer.data.get("includePlatforms") == ["Editor"]
-                       for peer in peers if peer != assembly)
+    local_editor = next((peer for peer in peers if peer and peer != assembly and peer.package == assembly.package
+                         and peer.data.get("includePlatforms") == ["Editor"]), None)
+    if local_editor is None:
+        return False
+    editor_name = local_editor.data["name"]
+    name = data["name"]
+    flat_name = name.endswith(".Studio.Editor") or (editor_name.endswith(".Editor") and name == editor_name + ".Studio")
     isolated = (packages[assembly.package].path / "Editor/Studio" in assembly.path.parents
-                or (assembly.path.parent == packages[assembly.package].path / data["name"]
-                    and data["name"].endswith(".Studio.Editor")))
-    return (local_editor and len(peers) == 2 and isolated
+                or (assembly.path.parent == packages[assembly.package].path / name and flat_name))
+    return (len(peers) == 2 and isolated
             and data.get("includePlatforms") == ["Editor"] and data.get("autoReferenced") is False
             and guards == [expected] and "STUDIO_AUTHORING" in data.get("defineConstraints", []))
 
@@ -304,8 +308,9 @@ def audit_edges(project, packages, assemblies, references, conditions):
                     issues.append(f"{name}: the Studio toolkit must stay independent of {reference}")
             elif target_name == AUTHORING:
                 if not valid_adapter(assembly, packages, references):
-                    issues.append(f"{assembly.path.relative_to(project)}: {AUTHORING} requires an isolated *.Studio.Editor (or legacy Editor/Studio) "
-                                  f"adapter, local Editor reference, autoReferenced false and STUDIO_AUTHORING "
+                    issues.append(f"{assembly.path.relative_to(project)}: {AUTHORING} requires an isolated *.Studio.Editor, "
+                                  f"matching local *.Editor.Studio or legacy Editor/Studio adapter, "
+                                  f"local Editor reference, autoReferenced false and STUDIO_AUTHORING "
                                   f"constrained by {TOOLKIT} 0.1.0")
             elif target_name.startswith("Studio.") or (target and target.package == TOOLKIT):
                 issues.append(f"{name}: unexpected Studio host reference to {target_name}")
