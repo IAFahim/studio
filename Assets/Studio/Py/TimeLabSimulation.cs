@@ -213,7 +213,7 @@ namespace Studio.PyDemo
                     if (refreeze) BeginFreeze(i, World.Tick + 1);
                 }
                 if (i != Following) continue;
-                if (state.Cursor > Oldest) state.Cursor--;
+                state.Cursor = Math.Max(Oldest, state.Cursor - 1);
                 if (history.TryGetPose(state.Cursor, i, out var pose))
                 {
                     Span(i, Modes.NoGravity);
