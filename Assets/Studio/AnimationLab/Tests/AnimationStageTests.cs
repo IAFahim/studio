@@ -403,6 +403,114 @@ namespace Studio.AnimationLab.Tests
         }
 
         [UnityTest]
+        public IEnumerator DisposingStageControlsReleasesOnlyItsActivePointerCapture()
+        {
+            stage.Choose("targets");
+            yield return null;
+            var field = typeof(AnimationStage).GetField("panel",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            var original = (StageControls)field.GetValue(stage);
+            var root = stage.Controls.rootVisualElement.Q("stage");
+            var deck = root.Q("deck");
+            var bounds = root.worldBound;
+            Assert.Greater(bounds.width, 1);
+            Assert.Greater(bounds.height, 1);
+            var points = new[]
+            {
+                new Vector2(bounds.xMin + 1, bounds.yMin + 1),
+                new Vector2(bounds.xMax - 1, bounds.yMin + 1),
+                new Vector2(bounds.xMin + 1, bounds.yMax - 1),
+                new Vector2(bounds.xMax - 1, bounds.yMax - 1)
+            };
+            Assert.IsTrue(points.Any(point => !deck.worldBound.Contains(point)));
+            var position = points.First(point => !deck.worldBound.Contains(point));
+            int mouse = PointerId.mousePointerId, other = PointerId.touchPointerIdBase;
+            var neighbor = new VisualElement();
+            root.parent.Add(neighbor);
+            var pointerPanel = root.panel;
+            int moves = 0;
+            neighbor.RegisterCallback<PointerMoveEvent>(e => { if (e.pointerId == mouse) moves++; });
+            try
+            {
+                Assert.IsNull(pointerPanel.GetCapturingElement(mouse));
+                Assert.IsNull(pointerPanel.GetCapturingElement(other));
+                SendDown();
+                Assert.IsTrue(root.HasPointerCapture(mouse), "Target drag must establish live capture");
+                neighbor.CapturePointer(other);
+                Assert.IsTrue(neighbor.HasPointerCapture(other));
+                original.Dispose();
+                Assert.IsNull(pointerPanel.GetCapturingElement(mouse), "Disposed target drag retains capture");
+                Assert.IsTrue(neighbor.HasPointerCapture(other), "Another pointer's owner must survive");
+                neighbor.CapturePointer(mouse);
+                using (var move = PointerMoveEvent.GetPooled(new Event
+                {
+                    type = EventType.MouseMove, mousePosition = position
+                }))
+                {
+                    neighbor.SendEvent(move);
+                }
+                Assert.AreEqual(1, moves, "The live capture routes subsequent motion to its owner");
+                Assert.IsTrue(neighbor.HasPointerCapture(mouse));
+                original.Dispose();
+                Assert.IsTrue(neighbor.HasPointerCapture(mouse), "Repeated disposal must leave live capture alone");
+                neighbor.ReleasePointer(mouse);
+                SendUp();
+
+                var replacement = new StageControls(stage);
+                field.SetValue(stage, replacement);
+                stage.Choose("targets");
+                replacement.Measure(out _);
+                SendDown();
+                Assert.IsTrue(root.HasPointerCapture(mouse), "Replacement can start another target drag");
+                original.Dispose();
+                Assert.IsTrue(root.HasPointerCapture(mouse), "Old disposal must never release replacement capture");
+                SendUp();
+                Assert.IsFalse(root.HasPointerCapture(mouse), "Live drag still releases on pointer-up");
+
+                SendDown();
+                Assert.IsTrue(root.HasPointerCapture(mouse));
+                neighbor.CapturePointer(mouse);
+                replacement.Dispose();
+                Assert.IsTrue(neighbor.HasPointerCapture(mouse), "Transferred capture must not be released by disposal");
+                Assert.IsTrue(neighbor.HasPointerCapture(other));
+                neighbor.ReleasePointer(mouse);
+                SendUp();
+                var live = new StageControls(stage);
+                field.SetValue(stage, live);
+                stage.Choose("targets");
+            }
+            finally
+            {
+                root.ReleasePointer(mouse);
+                neighbor.ReleasePointer(mouse);
+                neighbor.ReleasePointer(other);
+                SendUp();
+                neighbor.RemoveFromHierarchy();
+            }
+            yield return null;
+
+            void SendDown()
+            {
+                using var e = PointerDownEvent.GetPooled(new Event
+                {
+                    type = EventType.MouseDown, button = 0, mousePosition = position
+                });
+                e.target = root;
+                root.SendEvent(e);
+            }
+
+            void SendUp()
+            {
+                using var e = PointerUpEvent.GetPooled(new Event
+                {
+                    type = EventType.MouseUp, button = 0, mousePosition = position
+                });
+                e.target = root;
+                root.SendEvent(e);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator TourVisitsAllPagesAndYieldsToManualControls()
         {
             var root = stage.Controls.rootVisualElement;
