@@ -87,10 +87,91 @@ static class JsonProof
             Reject(directory, json.Replace("\"tickRate\": 60", "\"tickRate\": 30"), "tick");
             Reject(directory, json.Replace("\"mass\": 2", "\"mass\": -1"), "Ball");
             CharacterShapes(directory);
+            IndependentJointStartup(directory);
         }
         finally
         {
             Directory.Delete(directory, true);
+        }
+    }
+
+    static void IndependentJointStartup(string directory)
+    {
+        string path = Directory.CreateDirectory(Path.Combine(directory, "joint-only")).FullName;
+        var timeline = new TypedTimeline { Name = "JointOnly", Duration = 12 };
+        Fixture.Add<JointEnabledTrack, JointEnabledClip>(timeline, 0, 3, new() { Enabled = false });
+        File.WriteAllText(Path.Combine(path, "JointOnly.json"), TimelineJson.Export(timeline));
+        File.WriteAllText(Path.Combine(path, "tl.project.json"), TlJson.ExportProject(["JointOnly.json"], [], 60));
+        var library = Library(path);
+        long memory = PyMemory.Live;
+        for (int version = 5; version <= 7; version++)
+        {
+            var document = JsonNode.Parse(Example)!.AsObject();
+            document["version"] = version;
+            document["gravity"] = JsonNode.Parse("[0,0,0]");
+            var actors = document["actors"]!.AsArray();
+            var ball = actors[0]!.AsObject();
+            ball["director"] = false;
+            ball["starts"] = new JsonArray();
+            ball["slots"] = new JsonArray();
+            var anchor = ball.DeepClone();
+            anchor["key"] = "Anchor";
+            anchor["mode"] = 0;
+            anchor["authored"]!["position"]![0] = -3;
+            anchor["initial"]!["position"]![0] = -3;
+            actors.Add(anchor);
+            var neighbor = anchor.DeepClone();
+            neighbor["key"] = "Neighbor";
+            neighbor["authored"]!["position"]![0] = 12;
+            neighbor["initial"]!["position"]![0] = 12;
+            actors.Add(neighbor);
+            var joint = JsonNode.Parse("""
+                {"key":"Joint","owner":null,"starts":[{"timeline":"JointOnly","at":0}],
+                 "bodyA":"Anchor","bodyB":"Ball","type":2,"enabled":true,
+                 "enableLimit":false,"enableMotor":false,"enableDrive":false,
+                 "frameA":{"position":[3,0,0],"rotation":[0,0,0,1]},
+                 "frameB":{"position":[0,0,0],"rotation":[0,0,0,1]},
+                 "minDistance":0,"maxDistance":0,"lowerAngle":0,"upperAngle":0,
+                 "motorSpeed":0,"maxMotorTorque":0,"breakImpulse":0,
+                 "targetPosition":0,"stiffness":0,"damping":0,"maxForce":0}
+                """)!;
+            document["joints"]!.AsArray().Add(joint);
+            byte[] bytes = PyRigJson.Build(library, document.ToJsonString());
+            string exported = PyRigJson.Export(library, bytes, ["Ball", "Anchor", "Neighbor"], ["Joint"]);
+            if (!bytes.AsSpan().SequenceEqual(PyRigJson.Build(library, exported)))
+                throw new Exception("Joint-only JSON round trip failed.");
+            using (var rig = new PhysicsRig(library, bytes))
+            {
+                if (rig.GetJoint(0).Enabled != 1) throw new Exception("Expected authored enabled hinge.");
+                using var checkpoint = rig.Capture();
+                var states = new ulong[12];
+                var enabled = new byte[12];
+                for (int i = 0; i < states.Length; i++)
+                {
+                    rig.Step();
+                    enabled[i] = rig.GetJoint(0).Enabled;
+                    states[i] = rig.StateDigest();
+                    if (rig.Body(2).Pose.pos.x != 12f) throw new Exception("Unrelated actor was moved.");
+                }
+                if (!enabled.Contains((byte)0) || enabled[^1] != 1)
+                    throw new Exception("Joint-only timeline did not disable and restore its hinge.");
+                rig.Restore(checkpoint);
+                for (int i = 0; i < states.Length; i++)
+                {
+                    rig.Step();
+                    if (rig.StateDigest() != states[i] || rig.GetJoint(0).Enabled != enabled[i])
+                        throw new Exception("Joint-only checkpoint replay diverged.");
+                }
+                Console.WriteLine($"Joint-only V{version}: enabled {string.Join("", enabled)}, replay {states[^1]:X16}.");
+            }
+            joint["starts"] = new JsonArray();
+            try
+            {
+                using var rejected = new PhysicsRig(library, PyRigJson.Build(library, document.ToJsonString()));
+                throw new Exception("A rig without any startup timeline was accepted.");
+            }
+            catch (InvalidDataException error) when (error.Message.Contains("Play On Awake")) { }
+            if (PyMemory.Live != memory) throw new Exception("Joint-only loading leaked native Py memory.");
         }
     }
 
@@ -382,6 +463,8 @@ static class JsonProof
                 throw new Exception("The character must stand on the high floor.");
         }
 
+        FirstStaticSupport(directory, elevated);
+
         using var ride = new PhysicsRig(library, PyRigJson.Build(library, document.ToJsonString()));
         int tall = ride.Body(1).Shape;
         for (int i = 0; i < 4; i++) ride.Step();
@@ -397,6 +480,116 @@ static class JsonProof
         ride.Step();
         if (ride.StateDigest() != grown) throw new Exception("Rising exit replay diverged.");
         Console.WriteLine($"Two character capsule lists, restore and replay {after:X16}.");
+    }
+
+    static void FirstStaticSupport(string directory, JsonNode scene)
+    {
+        string assets = Path.Combine(directory, "first-static-support");
+        Directory.CreateDirectory(assets);
+        var walk = new TypedTimeline { Name = "GroundedWalk", Duration = 16 };
+        Fixture.Add<MovementTrack, MovementClip>(walk, 0, 15, new() { Forward = 0.25f });
+        File.WriteAllText(Path.Combine(assets, "GroundedWalk.json"), TimelineJson.Export(walk));
+        File.WriteAllText(Path.Combine(assets, "tl.project.json"), TlJson.ExportProject(["GroundedWalk.json"], [], 60));
+        var library = Library(assets);
+        int failures = 0;
+        foreach (int version in new[] { 5, 6, 7 })
+        foreach (float height in new[] { 0f, 128f })
+        {
+            var fixture = scene.DeepClone();
+            fixture["version"] = version;
+            var actors = fixture["actors"]!.AsArray();
+            var floor = actors[0]!.DeepClone();
+            var runner = actors[1]!.DeepClone();
+            floor["mode"] = 0;
+            floor["director"] = false;
+            floor["starts"] = new JsonArray();
+            floor["slots"] = new JsonArray();
+            floor["initial"]!["position"]![0] = 0;
+            floor["initial"]!["position"]![1] = height - 0.5f;
+            floor["authored"] = floor["initial"]!.DeepClone();
+            floor["collider"]!["size"] = JsonNode.Parse("[4,0.5,4]");
+            var secondFloor = floor.DeepClone();
+            secondFloor["key"] = "SecondFloor";
+            secondFloor["initial"]!["position"]![0] = 20;
+            secondFloor["authored"] = secondFloor["initial"]!.DeepClone();
+
+            runner["initial"]!["position"]![0] = 0;
+            runner["initial"]!["position"]![1] = height;
+            runner["authored"] = runner["initial"]!.DeepClone();
+            runner["starts"]![0]!["timeline"] = "GroundedWalk";
+            runner["slots"]![0]!["timeline"] = "GroundedWalk";
+            var control = runner["character"]!.AsObject();
+            control["gravity"]![1] = -9.81f;
+            control["groundMaxSpeed"] = 6;
+            control["groundedMovementSharpness"] = 10;
+            control["airAcceleration"] = 6;
+            control["airMaxSpeed"] = 6;
+            if (version == 7) control["capsules"] = new JsonArray();
+            else control.Remove("capsules");
+            var neighbor = runner.DeepClone();
+            neighbor["key"] = "Neighbor";
+            neighbor["initial"]!["position"]![0] = 20;
+            var unsupported = runner.DeepClone();
+            unsupported["key"] = "Unsupported";
+            unsupported["initial"]!["position"]![0] = 40;
+            actors.Clear();
+            actors.Add(floor);
+            actors.Add(secondFloor);
+            actors.Add(runner);
+            actors.Add(neighbor);
+            actors.Add(unsupported);
+            var bytes = PyRigJson.Build(library, fixture.ToJsonString());
+            var exported = PyRigJson.Export(library, bytes, actors.Select(x => x!["key"]!.GetValue<string>()).ToArray(), []);
+            if (!bytes.AsSpan().SequenceEqual(PyRigJson.Build(library, exported)))
+                throw new InvalidDataException("First support fixture did not round trip.");
+
+            using var rig = new PhysicsRig(library, bytes);
+            rig.Step();
+            bool supported = true;
+            for (int id = 2; id < 4; id++)
+            {
+                var state = rig.GetCharacter(id);
+                float y = rig.Body(id).Pose.pos.y - height;
+                bool good = state.IsGrounded && state.GroundHit.Body == id - 2 && y is >= 0 and < 0.03f &&
+                    MathF.Abs(state.RelativeVelocity.y) < 0.00001f;
+                supported &= good;
+                Console.WriteLine($"First static floor V{version} height {height} body {id}: grounded={state.IsGrounded}, support={state.GroundHit.Body}, dy={y:R}, vy={state.RelativeVelocity.y:R}, tick={rig.Tick}");
+            }
+            var free = rig.GetCharacter(4);
+            float freeY = rig.Body(4).Pose.pos.y - height;
+            bool falls = !free.IsGrounded && freeY < 0 && free.RelativeVelocity.y < 0 && rig.Tick == 1;
+            Console.WriteLine($"No-floor control V{version} height {height}: grounded={free.IsGrounded}, dy={freeY:R}, vy={free.RelativeVelocity.y:R}, tick={rig.Tick}");
+            if (!supported || !falls) { failures++; continue; }
+
+            using var replay = new PhysicsRig(library, bytes);
+            using var before = replay.Capture();
+            var states = new ulong[12];
+            for (int tick = 0; tick < states.Length; tick++)
+            {
+                replay.Step();
+                states[tick] = replay.StateDigest();
+                if (tick == 0 && states[tick] != rig.StateDigest())
+                    throw new InvalidDataException("Initial checkpoint changed the first tick.");
+            }
+            replay.Restore(before);
+            for (int tick = 0; tick < states.Length; tick++)
+            {
+                replay.Step();
+                if (replay.StateDigest() != states[tick] || replay.Tick != tick + 1)
+                    throw new InvalidDataException($"First static support replay diverged at {tick + 1}.");
+            }
+            for (int tick = 0; tick < 60; tick++) replay.Step();
+            void Warm()
+            {
+                for (int tick = 0; tick < 60; tick++) replay.Step();
+            }
+            Warm();
+            var memory = Benchmark.Allocations(Warm);
+            if (memory.Managed != 0 || memory.Native != 0)
+                throw new InvalidDataException($"First static support warm playback allocated {memory}.");
+        }
+        if (failures != 0)
+            throw new InvalidDataException($"First character query missed ready static support in {failures} of 6 scenes.");
     }
 
     static void BoundMovement(string directory, JsonNode scene)

@@ -331,10 +331,17 @@ namespace Studio.Editor
                 var outputs = BuilderOutputs(menu);
                 if (outputs.Length == 0)
                     result.Add("To build " + title + ", use ‘" + menu + "’ in Unity.");
-                else if (outputs.Any(File.Exists))
-                    result.Add("Kept the existing " + title + ".");
                 else
-                    RunBuilder(menuItems, menu, title, result);
+                {
+                    var missing = outputs.Where(path => !File.Exists(path)).ToArray();
+                    if (missing.Length == 0)
+                        result.Add("Kept the existing " + title + ".");
+                    else if (missing.Length == outputs.Length)
+                        RunBuilder(menuItems, menu, title, result);
+                    else
+                        result.Add("Could not build " + title + ". Missing: " + string.Join(", ", missing) +
+                            ". Kept the existing files. Open that playground to check its saved assets.", true);
+                }
             }
 
             if (StudioMotionMatchingBuilder.IsBuilt)
@@ -580,7 +587,12 @@ namespace Studio.Editor
                 case "Bond/Build Playground Scene":
                     return new[] { "Assets/BondPlayground/BondPlayground.unity", "Assets/BondPlayground/BondShowcaseTimeline.playable" };
                 case StudioShowcaseBuilder.SvBuildMenu:
-                    return new[] { "Assets/BondSvPlayground/BondSvPlayground.unity", "Assets/BondSvPlaygroundWords/BondSvPlaygroundWords.unity" };
+                    const string scene = "Assets/BondSvPlayground/BondSvPlayground.unity";
+                    const string words = "Assets/BondSvPlaygroundWords/BondSvPlaygroundWords.unity";
+                    var needleComponent = Type.GetType("Bond.Unity.SvLego.BondSvLegoNeedle, Bond.Unity.SvLego.Needle");
+                    var needleSettings = Type.GetType("Bond.Unity.SvLego.BondSvNeedleSettings, Bond.Unity.SvLego.Needle");
+                    return needleComponent != null && needleSettings != null
+                        ? new[] { scene, words } : new[] { scene };
                 case StudioSettings.ElementsBuilder:
                     return new[] { "Assets/BondElements/ElementsPlayground.unity" };
                 case StudioSettings.TimelineUnitBuilder:

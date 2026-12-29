@@ -211,6 +211,12 @@
       "source": "local",
       "dependencies": {}
     },
+    "com.tl.target": {
+      "version": "file:../libs/tl.target",
+      "depth": 0,
+      "source": "local",
+      "dependencies": {}
+    },
     "com.tl.ui": {
       "version": "file:../libs/tl.unity.ui/com.tl.ui",
       "depth": 0,

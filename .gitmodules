@@ -31,3 +31,6 @@
 [submodule "libs/tl.unity.ui"]
 	path = libs/tl.unity.ui
 	url = https://github.com/IAFahim/tl.unity.ui.git
+[submodule "libs/tl.target"]
+	path = libs/tl.target
+	url = https://github.com/IAFahim/tl.target.git

@@ -212,11 +212,11 @@ public sealed partial class RigRollback : IDisposable
             slot.Pending = default;
             return RigCorrection.Applied;
         }
-        if (frame.Previous != slot.Frame.Previous && frame.Tick == OldestTick) return RigCorrection.NeedsCheckpoint;
         slot.Pending = frame;
         inputs.CopyTo(slot.Incoming);
         slot.IncomingCount = inputs.Length;
-        if (frame.Previous != slot.Frame.Previous) return RigCorrection.Queued;
+        if (frame.Previous != slot.Frame.Previous)
+            return frame.Tick == OldestTick ? RigCorrection.NeedsCheckpoint : RigCorrection.Queued;
         return Replay(frame.Tick) ? RigCorrection.Applied : RigCorrection.Diverged;
     }
 

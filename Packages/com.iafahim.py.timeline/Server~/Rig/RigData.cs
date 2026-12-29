@@ -207,7 +207,6 @@ internal sealed class RigData
             }
             Actors[id] = actor;
         }
-        if (starts == 0) throw new InvalidDataException("The physics rig has no Play On Awake timeline.");
         OptionOrder = new int[ReadInt(0, count)];
         var seen = new bool[count];
         for (int i = 0; i < OptionOrder.Length; i++)
@@ -227,6 +226,7 @@ internal sealed class RigData
             if (owner >= 0 && seen[owner]) throw new InvalidDataException("A rig actor can own only one joint.");
             if (owner >= 0) seen[owner] = true;
             link.Starts = owner < 0 ? Starts() : [];
+            starts += link.Starts.Length;
             link.Player = owner < 0 && link.Starts.Length > 0 ? players++ : owner;
             link.BodyA = ReadInt(0, count - 1);
             link.BodyB = ReadInt(0, count - 1);
@@ -242,6 +242,7 @@ internal sealed class RigData
                 Drive = new JointDrive { TargetPosition = Number(), Stiffness = Number(), Damping = Number(), MaxForce = Number() }
             };
         }
+        if (starts == 0) throw new InvalidDataException("The physics rig has no Play On Awake timeline.");
         ProfileOrder = version >= 0x33475950u ? new int[ReadInt(profiles, profiles)] : [];
         if (ProfileOrder.Length > 0) Array.Clear(seen);
         for (int i = 0; i < ProfileOrder.Length; i++)

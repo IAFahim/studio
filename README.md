@@ -1,6 +1,6 @@
 # Studio
 
-Studio is a Unity project full of small demos you can play and change. There are more than 40, and they show what eleven game libraries can do.
+Studio is a Unity project full of small demos you can play and change. There are more than 40, built on twelve game libraries.
 
 ![Finn the courier lands on the far pier and a green tick pops up. The scene is Puff Post, one of the demos in Studio.](https://github.com/IAFahim/studio/releases/download/media/py-post-delivery-v1.png)
 
@@ -134,6 +134,7 @@ The tl and SA libraries each include several packages. Click a name to see its i
 | [**tl.unity**](https://github.com/IAFahim/tl/tree/main/unity) | Puts tl in Unity's Timeline window. | [9 demos](#tlunity-timelines) |
 | [**tl.unity.ui**](https://github.com/IAFahim/tl.unity.ui) | Animates menus, health bars and other screens. | [5 demos](#tlunityui-menus-and-screens) |
 | [**tl.motion**](https://github.com/IAFahim/tl.motion) | Moves, turns, resizes and colours things on a timeline. | [Motion Demo](#tlunity-timelines) |
+| [**tl.target**](https://github.com/IAFahim/tl.target) | Lets a clip or a prefab say who it means (Self, Owner or Target) and finds that object while the game runs. | No demo in Studio yet |
 | [**sv**](https://github.com/IAFahim/sv) | Keeps track of health, shields and stats. | [2 demos](#sv-health-and-damage) |
 | [**grid-influence**](https://github.com/IAFahim/grid-influence) | Lays an invisible heat map over your level, for crowds to follow and guards to hear with. Its menu is called **Gi**. | [4 demos](#grid-influence-crowds-and-guards) |
 | [**bond**](https://github.com/IAFahim/bond) | Lets you write game rules as sentences, and connects the other libraries. | [5 demos](#bond-game-rules) |
@@ -969,7 +970,7 @@ The export action is `com.iafahim.py.timeline.scene`. Version 1 of `py.scene.jso
 
 Clips include the first tick and exclude the end tick. The file stores 16 samples per curve. One-shot events last one tick. Keep the original order when two tracks affect the same collider channel.
 
-Choose trusted local exports. The [reader](Packages/com.iafahim.py.timeline/Editor/Scene/PhysicsRecording.cs) uses the same clip evaluator and `PhysicsPlayback` as the Unity session. Call `PhysicsRecording.Read(json).Replay((tick, world) => ...)` to inspect each step. Copy any pose you need before the callback returns.
+Choose trusted local exports. The [reader](Packages/com.iafahim.py.timeline/Py.Timeline.Scene.Editor/PhysicsRecording.cs) uses the same clip evaluator and `PhysicsPlayback` as the Unity session. Call `PhysicsRecording.Read(json).Replay((tick, world) => ...)` to inspect each step. Copy any pose you need before the callback returns.
 
 For a comparison with the Unity run, give the Edit Mode test `PySceneJsonTests.BoundSlotsLayersAndPulsesReplayEveryPoseIncludingTheEmptyTail` the argument `-pySceneProof` followed by an empty folder. Run the command above with that folder’s JSON file and append the path to its `py.scene.digests` file. The check reports the first different tick. The digests are optional test data. Give `PySceneJsonTests.JointPathsAndPivotsReplayTheAuthoredMotor` the same argument to write `joint/py.scene.json` and `joint/py.scene.digests` under that folder. Pass both joint paths to the same replay command. Run `PySceneJsonTests.PlatformerInspectorAndRecordingReplayAllSevenClipsOnOneBoundCharacter` to write `platformer/py.scene.json` and `platformer/py.scene.digests` for 74 ticks at 37 Hz. Run `PySceneJsonTests.VehicleInspectorAndRecordingReplayFourVehicleControlsOnTheBoundChassis` to export `vehicle/py.scene.json` and `vehicle/py.scene.digests` for 74 ticks at 37 Hz. Each run needs fresh output files.
 
@@ -1253,7 +1254,7 @@ A push of 6 moves a 2 kg ball at 3 metres a second, and a 3 kg ball at 2.
 - Actor modes 0–4 represent static, dynamic, kinematic, character and vehicle. Poses use XYZ positions and XYZW quaternions. Body definitions include colliders, damping, mass, velocities and presets. Character profiles, vehicle settings, wheels and joints carry the baked values. A vehicle table stores torque samples, forward ratios and reverse ratios in that order with their counts. Numeric policies, flags and masks use the package's Py enums and filters.
 - Keep array order for simulation rows, joints, presets, rules, slots and processing order. Actor references use paths. A joint's key identifies its authoring object. A shared owner uses the actor's starts. Timeline references use exact Tl names. Starts give the initial tick in `at`, slots expose available bindings, and contact rules specify the receiver and trigger conditions. A signal has a null Timeline. Null actor references denote unused bindings.
 
-The [shared reader](Packages/com.iafahim.py.timeline/Editor/PyRigJson.cs) looks up each timeline by its exact name and rebuilds the rig in memory. Both export modes check the same physics tracks, markers and parameter bindings. Pictures, live input, what a signal does and the loop that keeps the game going are up to your program. [`JsonProof.cs`](Packages/com.iafahim.py.timeline/ServerTests~/JsonProof.cs) shows how to read them, with a scene of one ball as its smallest example. Only open exports you trust.
+The [shared reader](Packages/com.iafahim.py.timeline/Py.Timeline.Editor/PyRigJson.cs) looks up each timeline by its exact name and rebuilds the rig in memory. Both export modes check the same physics tracks, markers and parameter bindings. Pictures, live input, what a signal does and the loop that keeps the game going are up to your program. [`JsonProof.cs`](Packages/com.iafahim.py.timeline/ServerTests~/JsonProof.cs) shows how to read them, with a scene of one ball as its smallest example. Only open exports you trust.
 
 For `.tlib` and `.pyrig` files, which are ready for a server, see [Run a physics scene on a server](#run-a-physics-scene-on-a-server).
 
@@ -1266,9 +1267,9 @@ For writer *i*, take a valid selection *x* with supported features, unique keys 
 
 For a matching schema version, reader *Dᵢ* and writer *Eᵢ*, check **Dᵢ(Eᵢ(v)) ≡ v** for supported *v = Pᵢ(x)*. If each scalar survives to the specified precision, arrays retain their order and keys resolve uniquely under the same bindings, records agree field by field. Renaming an actor can break a path. These checks cover selected readers and behaviors. Byte equality and scene reconstruction require separate evidence.
 
-In the [catalog](Packages/com.iafahim.studio.editor/Editor/JsonExportCatalog.cs), each ID has nonempty dot-separated segments of lowercase ASCII letters, digits or hyphens. The first valid claim reserves that ordinal key. A duplicate removes its entry and the reservation blocks all later claims. Hence each ID selects at most one writer. For *n* candidates with bounded names and IDs, cold lookup pays Unity type discovery, reflection and constructors plus expected O(n log n) work for validation and two sorts. The cache retains O(n) entries. Warm lookup hashes the key and averages O(1) probes. Refresh visits each writer and pays its selection cost, including any scene scans.
+In the [catalog](Packages/com.iafahim.studio.editor/Studio.Authoring.Editor/JsonExportCatalog.cs), each ID has nonempty dot-separated segments of lowercase ASCII letters, digits or hyphens. The first valid claim reserves that ordinal key. A duplicate removes its entry and the reservation blocks all later claims. Hence each ID selects at most one writer. For *n* candidates with bounded names and IDs, cold lookup pays Unity type discovery, reflection and constructors plus expected O(n log n) work for validation and two sorts. The cache retains O(n) entries. Warm lookup hashes the key and averages O(1) probes. Refresh visits each writer and pays its selection cost, including any scene scans.
 
-The [publisher](Packages/com.iafahim.studio.editor/Editor/JsonPublisher.cs) checks eligibility, stages in a sibling directory and rejects links. It requires at least one JSON file and validates every JSON file as UTF-8 and JSON before moving the directory once. Cancellation skips writing. Writer or validation failure triggers cleanup. An existing destination blocks publication. Cleanup can fail on I/O errors. This assumes trusted writers on a local filesystem, with no crash or concurrent tampering. With bounded path lengths, validating *f* entries and *b* JSON bytes takes O(f + b) work. It buffers one file at a time, plus traversal state.
+The [publisher](Packages/com.iafahim.studio.editor/Studio.Authoring.Editor/JsonPublisher.cs) checks eligibility, stages in a sibling directory and rejects links. It requires at least one JSON file and validates every JSON file as UTF-8 and JSON before moving the directory once. Cancellation skips writing. Writer or validation failure triggers cleanup. An existing destination blocks publication. Cleanup can fail on I/O errors. This assumes trusted writers on a local filesystem, with no crash or concurrent tampering. With bounded path lengths, validating *f* entries and *b* JSON bytes takes O(f + b) work. It buffers one file at a time, plus traversal state.
 
 </details>
 
@@ -1638,14 +1639,14 @@ The check creates a new Universal 3D project. It installs Git packages by commit
 | `py-tl-pure` | Install Py, Py Timeline and Tl on GameObjects without Entities or Entities Graphics. Open, edit and reopen all 32 physics entries. Test two characters walking, jumping and hitting a wall. Check dynamic bodies and moving platforms against a manual Py session at 37, 50, 60 and 120 Hz. Studio revision `2140dccd` runs the original character checks only. |
 | `py-tl` | Use the same three packages with Entities and Entities Graphics to check the authoring path. The two Py Driving PlayMode tests step the real fixed-step car and runner controllers and check live capsule targets and reuse. |
 | `tl-authoring` | Add Studio JSON Export without Entities. Write a hierarchy and a linked Timeline out to JSON. The two tests need the Tl adapter tests introduced in `f9a94afd`. |
-| `tl` | Tl UI comes from `tl.unity.ui`, Motion from the root of `tl.motion`, Inventory from `tl/demos/shared/Inventory` and Stats from `tl/demos/shared/Stats`. Check each Timeline entry, export and replay a Move, reopen a pickup marker and play Motion on GameObjects. |
+| `tl` | Tl UI comes from `tl.unity.ui`, Motion from the root of `tl.motion`, Inventory from `tl/demos/shared/Inventory`, Stats from `tl/demos/shared/Stats` and Target from the root of `tl.target`. Check each Timeline entry, export and replay a Move, reopen a pickup marker and play Motion on GameObjects. |
 | `kinds` | Test Timeline operations, snapshots and the recorder with Entities, Entities Graphics and Performance Testing. The check uses `-tlRateScratch` only in a new project without existing Tl settings or playable assets. Tl `54d7ee78` requires 121 cases. Tl `ef648f03` adds five clip source cases. Tl `8c09a5df` also checks track selection during playback and preview. |
 | `inp-tl` | Open and edit an **Input/Window** clip. Require three GameObject PlayMode tests for director gate timing, rewind, rebind and warm allocations. |
 | `bond-tl` | Check the installed Timeline menus and require seven command actor PlayMode tests covering director playback, isolation, rebind, rewind and warm allocations. |
 | `together` | Install the packages in this matrix in one project. Check every installed Timeline menu, including Bond's **Influence > Aura** and **Influence > Mark** when Grid Influence is installed. Require the same Py Driving, inp Window and Bond Command PlayMode tests as in the corresponding separate profiles. |
-| `matrix` | Run each supported case in its own project. Earlier checkouts without the character reader omit `py-tl-pure`. To test a newer bridge, use `--pin studio=FULL_COMMIT_ID` with a Tl revision that supports track targets. The recognized older Tl revisions through `535ebcd` predate the Studio adapter and retain their original set of checks. |
+| `matrix` | Run each supported case in its own project. For a locally available Studio commit, the matrix includes `py-tl-pure` when the selected tree contains the character reader. An explicit remote pin without a local tree still runs native validation. To test a newer bridge, use `--pin studio=FULL_COMMIT_ID` with a Tl revision that supports track targets. The recognized older Tl revisions through `535ebcd` predate the Studio adapter and retain their original set of checks. |
 
-The actor tests remain required when you change package pins. Recognized legacy pins that predate those tests use their historical checks. For Py Driving, the checker reads the fixture from the selected Studio commit, so a shallow Studio checkout works. If you override the Studio pin, make that exact commit and its fixture available in the local checkout.
+The actor tests remain required when you change package pins. Recognized legacy pins that predate those tests use their historical checks. For Py Driving, the checker reads the fixture from the selected Studio commit, so a shallow Studio checkout works. If you override the Studio pin, make that exact commit and its fixture available in the local checkout. It must contain one tracked, regular driving fixture in either supported folder.
 
 The previous clean-project qualification recorded **634 passing cases and zero skips over 19 profiles** using the then-pinned sources on Linux and Windows. Those reports include the headless menu, import and playback checks for those revisions. To qualify a pin update, run the affected profiles again and try the visible result from the [designer instructions](#use-the-packages-in-your-own-unity-project).
 
@@ -1683,6 +1684,7 @@ Begin in `libs/<repository>/`. The next two paths start there. The final two sta
 |---|---|---|---|---|
 | `tl` | `src/Tl.Core` | `unity/com.tl.unity` | `Core` and `Runtime` | `Editor/Timeline` |
 | `tl.motion` | Move, Step, Scale, Spin and Tint | Repository root | Motion tracks | Use Timeline export |
+| `tl.target` | Unity only | Repository root | Target roles, and the Move To and Set Target clips | None |
 | `tl.unity.ui` | UI clips | `com.tl.ui` and `com.tl.unity.ui` | Screen playback in `com.tl.unity.ui` | Use Timeline export |
 | `sv` | `src/Sv.Core` and `src/Sv.Columns` | `packages/com.sv.unity.v4` and `packages/com.sv.columns.entities` | `Runtime` in each | `Editor` in each |
 | `grid-influence` | `src/Gi` and `samples/profile` | `unity/com.gi.entities` | `Runtime` and `Authoring` | `Editor/Profile` and `Editor/Samples` |
@@ -1697,15 +1699,15 @@ Optional connections have their own packages or assemblies. Input’s TL package
 
 Studio's [Py Timeline](#build-a-physics-scene) package connects Py and TL. Its [standalone reader](Packages/com.iafahim.py.timeline/ServerTests~/JsonProof.cs) lives beside the Unity code.
 
-The [shared export window](Packages/com.iafahim.studio.editor/Editor/JsonExportWindow.cs) and its adapters compile for the Editor only. [StudioExportTests](Assets/Studio/Editor/Tests/StudioPreviewTests.cs) checks that player code neither includes nor references these tools. Clicking **Export...** writes the files. Your program chooses what to load and when to step each library. Studio adds no per-frame export or shared simulation to player builds. [Try a crowd and a physics scene](#export-a-demos-settings-as-json) with .NET 10.
+The [shared export window](Packages/com.iafahim.studio.editor/Studio.Authoring.Editor/JsonExportWindow.cs) and its adapters compile for the Editor only. [StudioExportTests](Assets/Studio/Editor/Tests/StudioPreviewTests.cs) checks that player code neither includes nor references these tools. Clicking **Export...** writes the files. Your program chooses what to load and when to step each library. Studio adds no per-frame export or shared simulation to player builds. [Try a crowd and a physics scene](#export-a-demos-settings-as-json) with .NET 10.
 
 ### Add a library to the Editor tools
 
-**Studio > Demos** uses the installed packages' `samples` entries in `package.json`. Add a scene to a sample and describe it in the package's `studio-demos.json` for its preview and instructions. The [manifest reader](Assets/Studio/Editor/StudioManifest.cs) matches the sample and scene. Another Editor window can use [DemoScenes](Packages/com.iafahim.studio.editor/Editor/DemoScenes.cs) directly.
+**Studio > Demos** uses the installed packages' `samples` entries in `package.json`. Add a scene to a sample and describe it in the package's `studio-demos.json` for its preview and instructions. The [manifest reader](Assets/Studio/Editor/StudioManifest.cs) matches the sample and scene. Another Editor window can use [DemoScenes](Packages/com.iafahim.studio.editor/Studio.Authoring.Editor/DemoScenes.cs) directly.
 
 [Export a demo's settings as JSON](#export-a-demos-settings-as-json) lists what to select for each writer, the files it makes and two examples.
 
-To opt in, put a public, sealed, stateless [`Studio.Authoring.IJsonExport`](Packages/com.iafahim.studio.editor/Editor/IJsonExport.cs) adapter with a public parameterless constructor in `Editor/Studio/`. Give its assembly definition **Editor** as its only platform, disable **Auto Referenced** and reference `Studio.Authoring.Editor` and your library's Editor assembly. Define `STUDIO_AUTHORING` for `com.iafahim.studio.editor` version `0.1.0` or later and require that symbol in **Define Constraints**.
+To opt in, put a public, sealed, stateless [`Studio.Authoring.IJsonExport`](Packages/com.iafahim.studio.editor/Studio.Authoring.Editor/IJsonExport.cs) adapter with a public parameterless constructor in `<Library>.Studio.Editor/` (flat at the package root). Give its assembly definition **Editor** as its only platform, disable **Auto Referenced** and reference `Studio.Authoring.Editor` and your library's Editor assembly. Define `STUDIO_AUTHORING` for `com.iafahim.studio.editor` version `0.1.0` or later and require that symbol in **Define Constraints**.
 
 Use a unique lowercase package ID for `Id`, a readable `DisplayName` and a quick read-only `CanExport`. In `Write(directory)`, recheck the input and call the standalone writer to produce at least one UTF-8 `.json` file in the supplied empty folder. Use stable keys for external objects. Report missing bindings with an exception. Keep dialogs, asset changes and saving out of the writer.
 
@@ -1714,7 +1716,7 @@ Use a unique lowercase package ID for `Id`, a readable `DisplayName` and a quick
 
 Close the demo with **Unload demo** to return to your original scenes. To stay where you are, choose **Keep scenes...**.
 
-Let *S* list scene paths, GUIDs, loaded and active flags in order. [Opening A](Packages/com.iafahim.studio.editor/Editor/DemoScenes.cs) records *S*. Each switch checks the clean demo setup and retains *S*, changing only the expected demo list. By induction **Unload(Open B(Open A(S))) = S** when operations succeed, scene identities persist and you keep the same Editor session. **Unload demo** checks equality after restoration. Saved edits, imports, selection and Undo history lie outside *S*.
+Let *S* list scene paths, GUIDs, loaded and active flags in order. [Opening A](Packages/com.iafahim.studio.editor/Studio.Authoring.Editor/DemoScenes.cs) records *S*. Each switch checks the clean demo setup and retains *S*, changing only the expected demo list. By induction **Unload(Open B(Open A(S))) = S** when operations succeed, scene identities persist and you keep the same Editor session. **Unload demo** checks equality after restoration. Saved edits, imports, selection and Undo history lie outside *S*.
 
 If you change any of this, run **StudioExportTests**, **JsonExportCatalogTests** and **DemoSceneTests** in Edit Mode.
 
@@ -1722,7 +1724,7 @@ If you change any of this, run **StudioExportTests**, **JsonExportCatalogTests**
 
 ### Update an older checkout
 
-Studio gets the Timeline player from `libs/tl`, UI from `libs/tl.unity.ui` and Motion from `libs/tl.motion`. The SA animation packages and Inbetween share one checkout too. After you pull Studio, Git can leave the old folders in `libs/`. Unity reads the new paths from the package list. The old folders can still contain local work.
+Studio gets the Timeline player from `libs/tl`, UI from `libs/tl.unity.ui`, Motion from `libs/tl.motion` and Target from `libs/tl.target`. The SA animation packages and Inbetween share one checkout too. After you pull Studio, Git can leave the old folders in `libs/`. Unity reads the new paths from the package list. The old folders can still contain local work.
 
 1. Close Unity. Back up your entire old Studio folder, including hidden `.git` files and folders. Run `git status` in Studio and in each library you edited. If you committed changes while the library was detached, run `git branch before-upgrade HEAD` in that library to give your work a name.
 2. From the folder containing your old Studio folder, make a fresh checkout beside it.
@@ -1758,7 +1760,7 @@ The folders directly under `libs/` are real git repositories, and Unity uses the
 
 | Folder | What's inside |
 |---|---|
-| `libs/` | Studio pins one version of each of the eleven library repositories. |
+| `libs/` | Studio pins one version of each of the twelve library repositories. |
 | `Assets/Studio/Showcase` | The Studio Showcase and its panel. |
 | `Assets/Studio/AnimationLab` | Animation Studio. |
 | `Assets/Studio/InputLab` | Input Lab. |
