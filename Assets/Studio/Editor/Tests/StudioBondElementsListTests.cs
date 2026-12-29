@@ -9,6 +9,18 @@ namespace Studio.Editor.Tests
         const string ScenePath = "Assets/BondElements/ElementsPlayground.unity";
 
         [Test]
+        public void SvLegoBuilderOutputsMatchTheAvailableNeedleIntegration()
+        {
+            const string scene = "Assets/BondSvPlayground/BondSvPlayground.unity";
+            const string words = "Assets/BondSvPlaygroundWords/BondSvPlaygroundWords.unity";
+            var needleComponent = System.Type.GetType("Bond.Unity.SvLego.BondSvLegoNeedle, Bond.Unity.SvLego.Needle");
+            var needleSettings = System.Type.GetType("Bond.Unity.SvLego.BondSvNeedleSettings, Bond.Unity.SvLego.Needle");
+            string[] expected = needleComponent != null && needleSettings != null
+                ? new[] { scene, words } : new[] { scene };
+            Assert.That(StudioDemos.BuilderOutputs(StudioShowcaseBuilder.SvBuildMenu), Is.EqualTo(expected));
+        }
+
+        [Test]
         [Explicit("Runs only in a disposable, fully prepared Studio copy with the Return clip removed.")]
         public void APartialTimelineUnitPlaygroundReportsTheMissingAssetAndPreservesTheRest()
         {
@@ -39,8 +51,9 @@ namespace Studio.Editor.Tests
                 Assert.That(File.ReadAllBytes(retained[i]), Is.EqualTo(bytes[i]), retained[i]);
                 Assert.That(File.ReadAllBytes(retained[i] + ".meta"), Is.EqualTo(metas[i]), retained[i] + ".meta");
             }
-            Assert.That(failures.Any(message => message.Contains("Timeline Unit Playground") && message.Contains(missing)), Is.True,
-                "Set Up All Demos must report the missing required Return clip rather than keep a partial playground.");
+            Assert.That(failures, Has.Count.EqualTo(1), string.Join("\n", failures));
+            Assert.That(failures[0], Does.Contain("Timeline Unit Playground").And.Contain(missing),
+                "Set Up All Demos must report only the missing required Return clip rather than keep a partial playground.");
         }
 
         [Test]

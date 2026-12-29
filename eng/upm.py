@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PROBES = ROOT / "eng/upm"
 URP = "com.unity.render-pipelines.universal"
 TL = "com.tl.unity"
+TARGET = "com.tl.target"
 SA = "com.sa.unity"
 SA_ANIMATOR = "com.sa.unity.animator"
 SA_TL_ANIMATOR = SA + ".tl.animator"
@@ -87,7 +88,7 @@ CASES = {
     "sv": (["com.sv.engine", SV, "com.sv.columns", "com.sv.columns.entities"], []),
     "export": ([EXPORTER], []),
     "clips": (["com.humanoid.clips"], []),
-    "tl": ([TL, UI, UNITY_UI, "com.tl.pack.inventory", TL_MOTION, "com.tl.pack.stats"], []),
+    "tl": ([TL, UI, UNITY_UI, "com.tl.pack.inventory", TL_MOTION, "com.tl.pack.stats", TARGET], []),
     "tl-pure": ([TL], []),
     "tl-authoring": ([TL, EXPORTER], []),
     "sa": ([MOTION, SA, SA + ".ik", SA + ".layers", SA + ".reactions",
@@ -461,6 +462,8 @@ def case_packages(case, revisions, animator_bridge=False):
         raise ValueError(f"SA {revisions['sa']} predates {SA_TL_ANIMATOR}")
     if not animator_bridge and revisions["sa"] in SA_BEFORE_BRIDGE and SA_TL_ANIMATOR in names:
         names.remove(SA_TL_ANIMATOR)
+    if TARGET in names and revisions["tl"] in TL_BEFORE_ACTOR_SUITES:
+        names.remove(TARGET)
     return names
 
 

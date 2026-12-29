@@ -1,6 +1,6 @@
 # Studio
 
-Studio is a Unity project full of small demos you can play and change. There are more than 40, and they show what eleven game libraries can do.
+Studio is a Unity project full of small demos you can play and change. There are more than 40, built on twelve game libraries.
 
 ![Finn the courier lands on the far pier and a green tick pops up. The scene is Puff Post, one of the demos in Studio.](https://github.com/IAFahim/studio/releases/download/media/py-post-delivery-v1.png)
 
@@ -134,6 +134,7 @@ The tl and SA libraries each include several packages. Click a name to see its i
 | [**tl.unity**](https://github.com/IAFahim/tl/tree/main/unity) | Puts tl in Unity's Timeline window. | [9 demos](#tlunity-timelines) |
 | [**tl.unity.ui**](https://github.com/IAFahim/tl.unity.ui) | Animates menus, health bars and other screens. | [5 demos](#tlunityui-menus-and-screens) |
 | [**tl.motion**](https://github.com/IAFahim/tl.motion) | Moves, turns, resizes and colours things on a timeline. | [Motion Demo](#tlunity-timelines) |
+| [**tl.target**](https://github.com/IAFahim/tl.target) | Lets a clip or a prefab say who it means (Self, Owner or Target) and finds that object while the game runs. | No demo in Studio yet |
 | [**sv**](https://github.com/IAFahim/sv) | Keeps track of health, shields and stats. | [2 demos](#sv-health-and-damage) |
 | [**grid-influence**](https://github.com/IAFahim/grid-influence) | Lays an invisible heat map over your level, for crowds to follow and guards to hear with. Its menu is called **Gi**. | [4 demos](#grid-influence-crowds-and-guards) |
 | [**bond**](https://github.com/IAFahim/bond) | Lets you write game rules as sentences, and connects the other libraries. | [5 demos](#bond-game-rules) |
@@ -1638,7 +1639,7 @@ The check creates a new Universal 3D project. It installs Git packages by commit
 | `py-tl-pure` | Install Py, Py Timeline and Tl on GameObjects without Entities or Entities Graphics. Open, edit and reopen all 32 physics entries. Test two characters walking, jumping and hitting a wall. Check dynamic bodies and moving platforms against a manual Py session at 37, 50, 60 and 120 Hz. Studio revision `2140dccd` runs the original character checks only. |
 | `py-tl` | Use the same three packages with Entities and Entities Graphics to check the authoring path. The two Py Driving PlayMode tests step the real fixed-step car and runner controllers and check live capsule targets and reuse. |
 | `tl-authoring` | Add Studio JSON Export without Entities. Write a hierarchy and a linked Timeline out to JSON. The two tests need the Tl adapter tests introduced in `f9a94afd`. |
-| `tl` | Tl UI comes from `tl.unity.ui`, Motion from the root of `tl.motion`, Inventory from `tl/demos/shared/Inventory` and Stats from `tl/demos/shared/Stats`. Check each Timeline entry, export and replay a Move, reopen a pickup marker and play Motion on GameObjects. |
+| `tl` | Tl UI comes from `tl.unity.ui`, Motion from the root of `tl.motion`, Inventory from `tl/demos/shared/Inventory`, Stats from `tl/demos/shared/Stats` and Target from the root of `tl.target`. Check each Timeline entry, export and replay a Move, reopen a pickup marker and play Motion on GameObjects. |
 | `kinds` | Test Timeline operations, snapshots and the recorder with Entities, Entities Graphics and Performance Testing. The check uses `-tlRateScratch` only in a new project without existing Tl settings or playable assets. Tl `54d7ee78` requires 121 cases. Tl `ef648f03` adds five clip source cases. Tl `8c09a5df` also checks track selection during playback and preview. |
 | `inp-tl` | Open and edit an **Input/Window** clip. Require three GameObject PlayMode tests for director gate timing, rewind, rebind and warm allocations. |
 | `bond-tl` | Check the installed Timeline menus and require seven command actor PlayMode tests covering director playback, isolation, rebind, rewind and warm allocations. |
@@ -1683,6 +1684,7 @@ Begin in `libs/<repository>/`. The next two paths start there. The final two sta
 |---|---|---|---|---|
 | `tl` | `src/Tl.Core` | `unity/com.tl.unity` | `Core` and `Runtime` | `Editor/Timeline` |
 | `tl.motion` | Move, Step, Scale, Spin and Tint | Repository root | Motion tracks | Use Timeline export |
+| `tl.target` | Unity only | Repository root | Target roles, and the Move To and Set Target clips | None |
 | `tl.unity.ui` | UI clips | `com.tl.ui` and `com.tl.unity.ui` | Screen playback in `com.tl.unity.ui` | Use Timeline export |
 | `sv` | `src/Sv.Core` and `src/Sv.Columns` | `packages/com.sv.unity.v4` and `packages/com.sv.columns.entities` | `Runtime` in each | `Editor` in each |
 | `grid-influence` | `src/Gi` and `samples/profile` | `unity/com.gi.entities` | `Runtime` and `Authoring` | `Editor/Profile` and `Editor/Samples` |
@@ -1722,7 +1724,7 @@ If you change any of this, run **StudioExportTests**, **JsonExportCatalogTests**
 
 ### Update an older checkout
 
-Studio gets the Timeline player from `libs/tl`, UI from `libs/tl.unity.ui` and Motion from `libs/tl.motion`. The SA animation packages and Inbetween share one checkout too. After you pull Studio, Git can leave the old folders in `libs/`. Unity reads the new paths from the package list. The old folders can still contain local work.
+Studio gets the Timeline player from `libs/tl`, UI from `libs/tl.unity.ui`, Motion from `libs/tl.motion` and Target from `libs/tl.target`. The SA animation packages and Inbetween share one checkout too. After you pull Studio, Git can leave the old folders in `libs/`. Unity reads the new paths from the package list. The old folders can still contain local work.
 
 1. Close Unity. Back up your entire old Studio folder, including hidden `.git` files and folders. Run `git status` in Studio and in each library you edited. If you committed changes while the library was detached, run `git branch before-upgrade HEAD` in that library to give your work a name.
 2. From the folder containing your old Studio folder, make a fresh checkout beside it.
@@ -1758,7 +1760,7 @@ The folders directly under `libs/` are real git repositories, and Unity uses the
 
 | Folder | What's inside |
 |---|---|
-| `libs/` | Studio pins one version of each of the eleven library repositories. |
+| `libs/` | Studio pins one version of each of the twelve library repositories. |
 | `Assets/Studio/Showcase` | The Studio Showcase and its panel. |
 | `Assets/Studio/AnimationLab` | Animation Studio. |
 | `Assets/Studio/InputLab` | Input Lab. |

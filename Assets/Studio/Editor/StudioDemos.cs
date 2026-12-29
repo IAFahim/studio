@@ -587,7 +587,12 @@ namespace Studio.Editor
                 case "Bond/Build Playground Scene":
                     return new[] { "Assets/BondPlayground/BondPlayground.unity", "Assets/BondPlayground/BondShowcaseTimeline.playable" };
                 case StudioShowcaseBuilder.SvBuildMenu:
-                    return new[] { "Assets/BondSvPlayground/BondSvPlayground.unity", "Assets/BondSvPlaygroundWords/BondSvPlaygroundWords.unity" };
+                    const string scene = "Assets/BondSvPlayground/BondSvPlayground.unity";
+                    const string words = "Assets/BondSvPlaygroundWords/BondSvPlaygroundWords.unity";
+                    var needleComponent = Type.GetType("Bond.Unity.SvLego.BondSvLegoNeedle, Bond.Unity.SvLego.Needle");
+                    var needleSettings = Type.GetType("Bond.Unity.SvLego.BondSvNeedleSettings, Bond.Unity.SvLego.Needle");
+                    return needleComponent != null && needleSettings != null
+                        ? new[] { scene, words } : new[] { scene };
                 case StudioSettings.ElementsBuilder:
                     return new[] { "Assets/BondElements/ElementsPlayground.unity" };
                 case StudioSettings.TimelineUnitBuilder:

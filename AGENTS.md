@@ -38,6 +38,7 @@ Who uses it:
 |---|---|---|---|
 | tl | `libs/tl` | `com.tl.pack.inventory`, `.stats` | time: timelines and kinds; the two demo packs in `demos/shared` |
 | tl.motion | `libs/tl.motion` | `com.tl.pack.motion` | the Move, Step, Scale, Spin and Tint clips for tl timelines |
+| tl.target | `libs/tl.target` | `com.tl.target` | who an action is about: roles such as Self, Owner and Target, found while the game runs, and the Move To and Set Target clips |
 | tl.unity | `libs/tl/unity` | `com.tl.unity` | the Unity host for tl |
 | tl.unity.ui | `libs/tl.unity.ui` | `com.tl.ui`, `com.tl.unity.ui` | UI Toolkit screens driven by tl timelines |
 | sv | `libs/sv` | `com.sv.engine`, `com.sv.unity.v4`, `com.sv.columns`, `com.sv.columns.entities` | state: stats, events, rules |
@@ -54,7 +55,7 @@ Who uses it:
 
 The Input Lab in `Assets/Studio/InputLab` uses the package's starter assets and a Burst system to deliver moves to two fighters or a squad. **Studio > Build Input Lab** creates `Assets/Input Lab` on demand. Keep the generated assets out of Git. Verify the virtual gamepad, check timing, filter controls and fanout in `InputLabTests` after building the scene. Run `dotnet run --project libs/inp/samples/Studio -c Release` for the rollback integration.
 
-Studio pins eleven repositories. Run `./s check` to validate the package paths and shared sources offline. Both `TL_ROOT` and `TL_UNITY_ROOT` point to `libs/tl`.
+Studio pins twelve repositories. Run `./s check` to validate the package paths and shared sources offline. Both `TL_ROOT` and `TL_UNITY_ROOT` point to `libs/tl`.
 
 ## How work flows
 
@@ -140,7 +141,7 @@ Every core is plain .NET 10 and netstandard2.1 with no Unity; the Unity packages
 
 - One small patch per idea, on a stated commit, with tests that fail before it. No prebuilt binaries: name the repo script that rebuilds them.
 - Burst rejects `typeof`, so `MemoryMarshal.AsBytes`, `Cast` and `Read` and `BinaryPrimitives` cannot appear in Burst paths. Create ECS lookups in `OnCreate`, not `OnUpdate`.
-- sv ships a copy of tl's `unity/com.tl.unity/Tests/Plain/Generator/Tl.Gen.Plain.dll`: a tl API change needs an sv sync. Generator output and public signatures are API.
+- sv ships a copy of tl's `unity/com.tl.unity/Tl.Unity.Generate.Plain/Tl.Gen.Plain.dll`: a tl API change needs an sv sync. Generator output and public signatures are API.
 - No `DateTime`, no unseeded `Random`, no locks and no reordered float maths on warm paths. `Vector128` and `Vector256` need a scalar fallback with identical bits.
 - Respect each repo's size budget (tl: `benchmarks/source_budget.py`).
 
