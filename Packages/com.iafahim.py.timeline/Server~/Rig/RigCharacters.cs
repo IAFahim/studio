@@ -135,7 +135,7 @@ internal sealed unsafe class RigCharacters : IDisposable
         {
             for (int id = 0; id < first; id++)
                 if (data.Actors[id].Mode == RigMode.Kinematic) characters.AddPlatform(id, world.Bodies[id].Pose);
-            if (characters.Platforms.Length != 0) world.UpdateBroadphase();
+            world.UpdateBroadphase();
         }
         characters.UpdatePlatforms(world);
         bool active = false;
