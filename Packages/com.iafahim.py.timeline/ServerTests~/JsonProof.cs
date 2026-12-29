@@ -382,6 +382,8 @@ static class JsonProof
                 throw new Exception("The character must stand on the high floor.");
         }
 
+        FirstStaticSupport(directory, elevated);
+
         using var ride = new PhysicsRig(library, PyRigJson.Build(library, document.ToJsonString()));
         int tall = ride.Body(1).Shape;
         for (int i = 0; i < 4; i++) ride.Step();
@@ -397,6 +399,116 @@ static class JsonProof
         ride.Step();
         if (ride.StateDigest() != grown) throw new Exception("Rising exit replay diverged.");
         Console.WriteLine($"Two character capsule lists, restore and replay {after:X16}.");
+    }
+
+    static void FirstStaticSupport(string directory, JsonNode scene)
+    {
+        string assets = Path.Combine(directory, "first-static-support");
+        Directory.CreateDirectory(assets);
+        var walk = new TypedTimeline { Name = "GroundedWalk", Duration = 16 };
+        Fixture.Add<MovementTrack, MovementClip>(walk, 0, 15, new() { Forward = 0.25f });
+        File.WriteAllText(Path.Combine(assets, "GroundedWalk.json"), TimelineJson.Export(walk));
+        File.WriteAllText(Path.Combine(assets, "tl.project.json"), TlJson.ExportProject(["GroundedWalk.json"], [], 60));
+        var library = Library(assets);
+        int failures = 0;
+        foreach (int version in new[] { 5, 6, 7 })
+        foreach (float height in new[] { 0f, 128f })
+        {
+            var fixture = scene.DeepClone();
+            fixture["version"] = version;
+            var actors = fixture["actors"]!.AsArray();
+            var floor = actors[0]!.DeepClone();
+            var runner = actors[1]!.DeepClone();
+            floor["mode"] = 0;
+            floor["director"] = false;
+            floor["starts"] = new JsonArray();
+            floor["slots"] = new JsonArray();
+            floor["initial"]!["position"]![0] = 0;
+            floor["initial"]!["position"]![1] = height - 0.5f;
+            floor["authored"] = floor["initial"]!.DeepClone();
+            floor["collider"]!["size"] = JsonNode.Parse("[4,0.5,4]");
+            var secondFloor = floor.DeepClone();
+            secondFloor["key"] = "SecondFloor";
+            secondFloor["initial"]!["position"]![0] = 20;
+            secondFloor["authored"] = secondFloor["initial"]!.DeepClone();
+
+            runner["initial"]!["position"]![0] = 0;
+            runner["initial"]!["position"]![1] = height;
+            runner["authored"] = runner["initial"]!.DeepClone();
+            runner["starts"]![0]!["timeline"] = "GroundedWalk";
+            runner["slots"]![0]!["timeline"] = "GroundedWalk";
+            var control = runner["character"]!.AsObject();
+            control["gravity"]![1] = -9.81f;
+            control["groundMaxSpeed"] = 6;
+            control["groundedMovementSharpness"] = 10;
+            control["airAcceleration"] = 6;
+            control["airMaxSpeed"] = 6;
+            if (version == 7) control["capsules"] = new JsonArray();
+            else control.Remove("capsules");
+            var neighbor = runner.DeepClone();
+            neighbor["key"] = "Neighbor";
+            neighbor["initial"]!["position"]![0] = 20;
+            var unsupported = runner.DeepClone();
+            unsupported["key"] = "Unsupported";
+            unsupported["initial"]!["position"]![0] = 40;
+            actors.Clear();
+            actors.Add(floor);
+            actors.Add(secondFloor);
+            actors.Add(runner);
+            actors.Add(neighbor);
+            actors.Add(unsupported);
+            var bytes = PyRigJson.Build(library, fixture.ToJsonString());
+            var exported = PyRigJson.Export(library, bytes, actors.Select(x => x!["key"]!.GetValue<string>()).ToArray(), []);
+            if (!bytes.AsSpan().SequenceEqual(PyRigJson.Build(library, exported)))
+                throw new InvalidDataException("First support fixture did not round trip.");
+
+            using var rig = new PhysicsRig(library, bytes);
+            rig.Step();
+            bool supported = true;
+            for (int id = 2; id < 4; id++)
+            {
+                var state = rig.GetCharacter(id);
+                float y = rig.Body(id).Pose.pos.y - height;
+                bool good = state.IsGrounded && state.GroundHit.Body == id - 2 && y is >= 0 and < 0.03f &&
+                    MathF.Abs(state.RelativeVelocity.y) < 0.00001f;
+                supported &= good;
+                Console.WriteLine($"First static floor V{version} height {height} body {id}: grounded={state.IsGrounded}, support={state.GroundHit.Body}, dy={y:R}, vy={state.RelativeVelocity.y:R}, tick={rig.Tick}");
+            }
+            var free = rig.GetCharacter(4);
+            float freeY = rig.Body(4).Pose.pos.y - height;
+            bool falls = !free.IsGrounded && freeY < 0 && free.RelativeVelocity.y < 0 && rig.Tick == 1;
+            Console.WriteLine($"No-floor control V{version} height {height}: grounded={free.IsGrounded}, dy={freeY:R}, vy={free.RelativeVelocity.y:R}, tick={rig.Tick}");
+            if (!supported || !falls) { failures++; continue; }
+
+            using var replay = new PhysicsRig(library, bytes);
+            using var before = replay.Capture();
+            var states = new ulong[12];
+            for (int tick = 0; tick < states.Length; tick++)
+            {
+                replay.Step();
+                states[tick] = replay.StateDigest();
+                if (tick == 0 && states[tick] != rig.StateDigest())
+                    throw new InvalidDataException("Initial checkpoint changed the first tick.");
+            }
+            replay.Restore(before);
+            for (int tick = 0; tick < states.Length; tick++)
+            {
+                replay.Step();
+                if (replay.StateDigest() != states[tick] || replay.Tick != tick + 1)
+                    throw new InvalidDataException($"First static support replay diverged at {tick + 1}.");
+            }
+            for (int tick = 0; tick < 60; tick++) replay.Step();
+            void Warm()
+            {
+                for (int tick = 0; tick < 60; tick++) replay.Step();
+            }
+            Warm();
+            var memory = Benchmark.Allocations(Warm);
+            if (memory.Managed != 0 || memory.Native != 0)
+                throw new InvalidDataException($"First static support warm playback allocated {memory}.");
+        }
+        if (failures != 0)
+            throw new InvalidDataException($"First character query missed ready static support in {failures} of 6 scenes.");
     }
 
     static void BoundMovement(string directory, JsonNode scene)
