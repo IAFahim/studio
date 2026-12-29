@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using NUnit.Framework;
 using Studio.PyDemo;
 #if UNITY_EDITOR
@@ -110,6 +111,43 @@ namespace Studio.Showcase.Tests
             Assert.That(lab.PoseOf(id).pos.x, Is.EqualTo(start.pos.x).Within(0.001f));
             Assert.That(lab.PoseOf(lab.Player).pos.x, Is.GreaterThan(neighbour.pos.x + 1));
             Assert.That(lab.World.Tick, Is.EqualTo(90));
+        }
+
+        [TestCase(2)]
+        [TestCase(8)]
+        [TestCase(12)]
+        public void HoldingOneBodyRewindKeepsAReachablePoseAsHistoryWraps(int capacity)
+        {
+            using var lab = new TimeLabSimulation(new TimeLabRules { HistoryTicks = capacity });
+            int id = lab.Rock;
+            var poses = new Dictionary<long, Py.Pose>();
+            for (int tick = 0; tick < capacity; tick++)
+            {
+                poses.Add(lab.World.Tick, lab.PoseOf(id));
+                lab.Step();
+            }
+            long cursor = lab.World.Tick;
+            var neighbor = lab.PoseOf(lab.Player);
+            int saturations = 0;
+            for (int tick = 0; tick < capacity + 4; tick++)
+            {
+                long before = lab.World.Tick;
+                long oldest = System.Math.Max(lab.Oldest, before - capacity + 1);
+                cursor = System.Math.Max(oldest, cursor - 1);
+                poses.Add(before, lab.PoseOf(id));
+                if (cursor == oldest) saturations++;
+                lab.Step(id, 1);
+                Assert.That(lab.World.Tick, Is.EqualTo(before + 1));
+                Assert.That(lab.Oldest, Is.EqualTo(oldest));
+                Assert.That(lab.Following, Is.EqualTo(id));
+                Assert.That(lab.Past(id, 0, out var target), Is.True,
+                    $"Lost selected pose at tick {before + 1}, oldest {oldest}, capacity {capacity}");
+                Assert.That(target, Is.EqualTo(poses[cursor]));
+                Assert.That(Py.M.Distance(lab.PoseOf(id).pos, target.pos), Is.LessThan(0.001f),
+                    $"Selected airborne body lost its rewind target at tick {before + 1}");
+            }
+            Assert.That(saturations, Is.GreaterThan(1));
+            Assert.That(lab.PoseOf(lab.Player).pos.x, Is.GreaterThan(neighbor.pos.x + 0.2f));
         }
 
         [Test]

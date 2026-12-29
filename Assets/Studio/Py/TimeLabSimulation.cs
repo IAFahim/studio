@@ -199,7 +199,7 @@ namespace Studio.PyDemo
                     charges[i] = default;
                 }
                 if (i != Following) continue;
-                if (state.Cursor > Oldest) state.Cursor--;
+                state.Cursor = Math.Max(Oldest, state.Cursor - 1);
                 if (history.TryGetPose(state.Cursor, i, out var pose))
                 {
                     Span(i, Modes.NoGravity);
