@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using NUnit.Framework;
 using Studio.PyDemo;
 #if UNITY_EDITOR
@@ -46,6 +47,84 @@ namespace Studio.Showcase.Tests
             Assert.That(lab.Broken, Is.True);
             Assert.That(lab.PoseOf(lab.Gate).pos.x, Is.GreaterThan(6));
             Assert.That(lab.PoseOf(id).pos.x, Is.GreaterThan(3));
+        }
+
+        [TestCase(1, 0)]
+        [TestCase(4, 1)]
+        [TestCase(5, 2)]
+        public void RefreezingAtExpiryReleasesTheOldChargeBeforeStartingAnIndependentWindow(int earlierHits, int laterHits)
+        {
+            var rules = new TimeLabRules { FreezeTicks = 4, HitImpulse = 100 };
+            using var lab = new TimeLabSimulation(rules);
+            using var control = new TimeLabSimulation(rules);
+            int id = lab.Rock;
+            int other = control.Rock;
+            Advance(lab, 9);
+            Advance(control, 9);
+            lab.Freeze(id);
+            control.Freeze(other);
+            for (int i = 0; i < earlierHits; i++)
+            {
+                lab.Hit(id);
+                control.Hit(other);
+            }
+            Advance(lab, rules.FreezeTicks);
+            Advance(control, rules.FreezeTicks);
+            Assert.That(lab.Remaining(id), Is.Zero);
+            Assert.That(lab.Hits(id), Is.EqualTo(earlierHits));
+
+            // Same caller order as StudioTimeLab.Update: F before the next simulation step.
+            lab.Freeze(id);
+            lab.Freeze(id);
+            lab.Hit(id);
+            Assert.That(lab.Remaining(id), Is.Zero, "The expired window must not restart before its impulse is released.");
+            Assert.That(lab.Hits(id), Is.EqualTo(earlierHits), "A hit outside either active window must not join the old charge.");
+            lab.Step();
+            control.Step();
+            Assert.That(lab.Hits(id), Is.Zero);
+            Assert.That(lab.Remaining(id), Is.EqualTo(rules.FreezeTicks), "The queued F press must start a full new window.");
+            Assert.That(lab.PoseOf(id), Is.EqualTo(control.PoseOf(other)));
+            Assert.That(lab.World.Motions[id].Linear, Is.EqualTo(control.World.Motions[other].Linear));
+            Assert.That(lab.World.Motions[id].Linear.x, Is.EqualTo(earlierHits).Within(0.02f));
+
+            // Independently issue F after the release in the control, then compare both real physics runs.
+            control.Freeze(other);
+            for (int i = 0; i < laterHits; i++)
+            {
+                lab.Hit(id);
+                control.Hit(other);
+            }
+            for (int i = 0; i < rules.FreezeTicks; i++)
+            {
+                Assert.That(lab.Hits(id), Is.EqualTo(laterHits));
+                Assert.That(lab.Remaining(id), Is.EqualTo(control.Remaining(other)));
+                lab.Step();
+                control.Step();
+                Assert.That(lab.PoseOf(id), Is.EqualTo(control.PoseOf(other)));
+                Assert.That(lab.World.Motions[id].Linear, Is.EqualTo(control.World.Motions[other].Linear));
+            }
+            Assert.That(lab.Remaining(id), Is.Zero);
+            lab.Step();
+            control.Step();
+            Assert.That(lab.Hits(id), Is.Zero);
+            Assert.That(lab.PoseOf(id), Is.EqualTo(control.PoseOf(other)));
+            Assert.That(lab.World.Motions[id].Linear, Is.EqualTo(control.World.Motions[other].Linear));
+        }
+
+        [Test]
+        public void RefreezingAtAnEmptyExpiryStillStartsImmediately()
+        {
+            var rules = new TimeLabRules { FreezeTicks = 4 };
+            using var lab = new TimeLabSimulation(rules);
+            int id = lab.Rock;
+            lab.Freeze(id);
+            Advance(lab, rules.FreezeTicks);
+            Assert.That(lab.Remaining(id), Is.Zero);
+            Assert.That(lab.Hits(id), Is.Zero);
+            lab.Freeze(id);
+            Assert.That(lab.Remaining(id), Is.EqualTo(rules.FreezeTicks));
+            lab.Hit(id);
+            Assert.That(lab.Hits(id), Is.EqualTo(1));
         }
 
         [TestCase(4, false)]
@@ -110,6 +189,43 @@ namespace Studio.Showcase.Tests
             Assert.That(lab.PoseOf(id).pos.x, Is.EqualTo(start.pos.x).Within(0.001f));
             Assert.That(lab.PoseOf(lab.Player).pos.x, Is.GreaterThan(neighbour.pos.x + 1));
             Assert.That(lab.World.Tick, Is.EqualTo(90));
+        }
+
+        [TestCase(2)]
+        [TestCase(8)]
+        [TestCase(12)]
+        public void HoldingOneBodyRewindKeepsAReachablePoseAsHistoryWraps(int capacity)
+        {
+            using var lab = new TimeLabSimulation(new TimeLabRules { HistoryTicks = capacity });
+            int id = lab.Rock;
+            var poses = new Dictionary<long, Py.Pose>();
+            for (int tick = 0; tick < capacity; tick++)
+            {
+                poses.Add(lab.World.Tick, lab.PoseOf(id));
+                lab.Step();
+            }
+            long cursor = lab.World.Tick;
+            var neighbor = lab.PoseOf(lab.Player);
+            int saturations = 0;
+            for (int tick = 0; tick < capacity + 4; tick++)
+            {
+                long before = lab.World.Tick;
+                long oldest = System.Math.Max(lab.Oldest, before - capacity + 1);
+                cursor = System.Math.Max(oldest, cursor - 1);
+                poses.Add(before, lab.PoseOf(id));
+                if (cursor == oldest) saturations++;
+                lab.Step(id, 1);
+                Assert.That(lab.World.Tick, Is.EqualTo(before + 1));
+                Assert.That(lab.Oldest, Is.EqualTo(oldest));
+                Assert.That(lab.Following, Is.EqualTo(id));
+                Assert.That(lab.Past(id, 0, out var target), Is.True,
+                    $"Lost selected pose at tick {before + 1}, oldest {oldest}, capacity {capacity}");
+                Assert.That(target, Is.EqualTo(poses[cursor]));
+                Assert.That(Py.M.Distance(lab.PoseOf(id).pos, target.pos), Is.LessThan(0.001f),
+                    $"Selected airborne body lost its rewind target at tick {before + 1}");
+            }
+            Assert.That(saturations, Is.GreaterThan(1));
+            Assert.That(lab.PoseOf(lab.Player).pos.x, Is.GreaterThan(neighbor.pos.x + 0.2f));
         }
 
         [Test]
