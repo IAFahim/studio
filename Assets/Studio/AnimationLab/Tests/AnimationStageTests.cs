@@ -245,8 +245,10 @@ namespace Studio.AnimationLab.Tests
             {
                 panel.clearColor = true;
                 panel.colorClearValue = Color.clear;
+                int pass = 0;
                 foreach (int width in new[] { 720, 1570, 720 })
                 {
+                    pass++;
                     int height = width == 720 ? 1570 : 720;
                     var target = RenderTexture.GetTemporary(width, height, 24, RenderTextureFormat.ARGB32);
                     try
@@ -264,19 +266,52 @@ namespace Studio.AnimationLab.Tests
                         panel.targetTexture = target;
                         root.MarkDirtyRepaint();
                         var title = root.Q("shape-page").Q<Label>(className: "headline");
-                        float deadline = Time.realtimeSinceStartup + 3;
+                        float started = Time.realtimeSinceStartup;
+                        float deadline = started + 3;
                         int lit = 0;
+                        int peakLit = 0;
+                        int polls = 0;
+                        int readbacks = 0;
+                        float firstReadback = -1f;
+                        float lastScale = panel.scale;
+                        Vector2 lastArea = root.Q("stage").worldBound.size * lastScale;
+                        Rect lastBounds = title.worldBound;
+                        float readbackScale = 0f;
+                        Vector2 readbackArea = Vector2.zero;
+                        Rect readbackBounds = Rect.zero;
                         do
                         {
                             yield return new WaitForSecondsRealtime(.05f);
-                            var area = root.Q("stage").worldBound.size * panel.scale;
-                            if (Mathf.Abs(area.x - width) <= 2 && Mathf.Abs(area.y - height) <= 2)
-                                lit = TitlePixels(target, title.worldBound, panel.scale);
+                            polls++;
+                            lastScale = panel.scale;
+                            lastArea = root.Q("stage").worldBound.size * lastScale;
+                            lastBounds = title.worldBound;
+                            if (Mathf.Abs(lastArea.x - width) <= 2 && Mathf.Abs(lastArea.y - height) <= 2)
+                            {
+                                readbacks++;
+                                if (firstReadback < 0f) firstReadback = Time.realtimeSinceStartup - started;
+                                readbackScale = lastScale;
+                                readbackArea = lastArea;
+                                readbackBounds = lastBounds;
+                                lit = TitlePixels(target, lastBounds, lastScale);
+                                if (lit > peakLit) peakLit = lit;
+                            }
                         }
                         while (lit <= 150 && Time.realtimeSinceStartup < deadline);
-                        Assert.Greater(lit, 150, $"Shape title missing at {width} × {height}");
+                        float elapsed = Time.realtimeSinceStartup - started;
+                        string context = $"pass {pass}/3 ({width}x{height}), elapsed={elapsed:F3}s, polls={polls}, readbacks={readbacks}, " +
+                            $"peakLit={peakLit}, lastLit={lit}, lastStage={lastArea.x:F3}x{lastArea.y:F3}px, lastPanelScale={lastScale:F5}, lastTitle={Describe(lastBounds)}";
+                        context += readbacks == 0
+                            ? "; no readback: stage bounds did not match within 2px"
+                            : $"; firstReadback={firstReadback:F3}s, readbackStage={readbackArea.x:F3}x{readbackArea.y:F3}px, readbackPanelScale={readbackScale:F5}, readbackTitle={Describe(readbackBounds)}";
+                        Assert.Greater(lit, 150, $"Shape title missing at {width} × {height}. {context}");
                         yield return null;
-                        Assert.Greater(TitlePixels(target, title.worldBound, panel.scale), 150, $"Shape title disappeared at {width} × {height}");
+                        float nextScale = panel.scale;
+                        Vector2 nextArea = root.Q("stage").worldBound.size * nextScale;
+                        Rect nextBounds = title.worldBound;
+                        int nextLit = TitlePixels(target, nextBounds, nextScale);
+                        string nextFrame = $"nextFrame stage={nextArea.x:F3}x{nextArea.y:F3}px, panelScale={nextScale:F5}, title={Describe(nextBounds)}, lit={nextLit}, totalReadbacks={readbacks + 1}";
+                        Assert.Greater(nextLit, 150, $"Shape title disappeared at {width} × {height}. {context}; {nextFrame}");
                         var deck = root.Q("deck").worldBound;
                         var display = root.Q("stage").worldBound;
                         Assert.That(display.width * panel.scale, Is.EqualTo(width).Within(2));
@@ -289,6 +324,7 @@ namespace Studio.AnimationLab.Tests
                         Assert.Greater(file.width, 60);
                         Assert.LessOrEqual(file.xMax, deck.xMax);
                         Assert.LessOrEqual(root.Q("reset").worldBound.yMax, deck.yMax);
+                        TestContext.WriteLine($"{context}; {nextFrame}");
                     }
                     finally
                     {
@@ -304,6 +340,8 @@ namespace Studio.AnimationLab.Tests
                 panel.scale = scale;
             }
         }
+
+        static string Describe(Rect rect) => $"({rect.x:F1},{rect.y:F1} {rect.width:F1}x{rect.height:F1})";
 
         static int TitlePixels(RenderTexture target, Rect title, float scale)
         {
