@@ -69,14 +69,14 @@ class UnityPackageAuditTests(unittest.TestCase):
                        dict(references=["Studio.Authoring.Editor"])):
             with self.subTest(change=change):
                 self.assembly(folder, "Adapter", **(settings | change))
-                self.assertIn("isolated Editor/Studio", self.audit().stdout)
+                self.assertIn("isolated *.Studio.Editor", self.audit().stdout)
         (folder / "Adapter.asmdef").unlink()
         adapter = self.assembly(folder / "Elements", "Adapter", **settings)
         result = self.audit("--check-reviewed", review)
         self.assertEqual(result.returncode, 0, result.stdout)
         adapter.unlink()
         self.assembly(library / "Runtime", "Mixin", **settings)
-        self.assertIn("isolated Editor/Studio", self.audit().stdout)
+        self.assertIn("isolated *.Studio.Editor", self.audit().stdout)
 
     def test_studio_cannot_become_a_required_package_or_reverse_a_library_edge(self):
         library = self.package("engine", "engine", **{TOOLKIT: "0.1.0"})
@@ -112,7 +112,7 @@ class UnityPackageAuditTests(unittest.TestCase):
         library = self.package("engine", "engine")
         self.assembly(library / "Editor", "Engine.Editor", references=["GUID:" + guid],
                       includePlatforms=["Editor"], defineConstraints=["STUDIO_AUTHORING"])
-        self.assertIn("isolated Editor/Studio", self.audit().stdout)
+        self.assertIn("isolated *.Studio.Editor", self.audit().stdout)
 
     def test_embedded_bridge_and_unused_direct_dependencies_need_review(self):
         self.assembly(self.package("physics", "physics"), "Physics")

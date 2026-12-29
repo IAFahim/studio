@@ -130,7 +130,8 @@ TL_BEFORE_ACTOR_SUITES = TL_LEGACY_PINS | TL_WITHOUT_CLIP_SOURCE | {
     "52f4c7ee8820c4b4d62399695e9f2ef667f95ec6",
 }
 INPUT_BEFORE_ACTOR_TESTS = {INP_BEFORE_CURRENT, INP_CURRENT}
-PY_DRIVING_FIXTURE = f"Packages/{BODY}.timeline/Tests/PlayMode/PyDrivingTests.cs"
+PY_DRIVING_FIXTURE = f"Packages/{BODY}.timeline/Py.Timeline.Tests/PyDrivingTests.cs"
+PY_DRIVING_FIXTURE_LEGACY = f"Packages/{BODY}.timeline/Tests/PlayMode/PyDrivingTests.cs"
 BOND_ACTOR_TESTS = [
     "Bond.Unity.Timeline.Tests.PlayMode.BondCommandActorTests." + name for name in (
         "StartsApplyOncePerActorAndReplayFromInitialHealth",
@@ -361,11 +362,18 @@ def targeted_play_mode(assembly_name, tests):
 
 
 def verify_py_driving_fixture(revision):
-    fixture = subprocess.run(["git", "--no-replace-objects", "cat-file", "blob", f"{revision}:{PY_DRIVING_FIXTURE}"],
-                             cwd=ROOT, capture_output=True, encoding="utf-8", env={**os.environ, "GIT_NO_LAZY_FETCH": "1"})
+    paths = (PY_DRIVING_FIXTURE, PY_DRIVING_FIXTURE_LEGACY)
+    fixture = None
+    checked = PY_DRIVING_FIXTURE
+    for path in paths:
+        checked = path
+        fixture = subprocess.run(["git", "--no-replace-objects", "cat-file", "blob", f"{revision}:{path}"],
+                                 cwd=ROOT, capture_output=True, encoding="utf-8", env={**os.environ, "GIT_NO_LAZY_FETCH": "1"})
+        if fixture.returncode == 0:
+            break
     if fixture.returncode:
         raise ValueError(f"Could not verify Py Driving tests at Studio {revision}. "
-                         f"Read {PY_DRIVING_FIXTURE} from the selected Studio commit. {fixture.stderr.strip()}")
+                         f"Read {checked} from the selected Studio commit. {fixture.stderr.strip()}")
     methods = [test.rpartition(".")[2] for test in PY_DRIVING_TESTS]
     missing = [method for method in methods if not re.search(rf"\bpublic\s+(?:\w+\s+)*{method}\s*\(", fixture.stdout)]
     if missing:
@@ -406,8 +414,10 @@ def consumer_cases(case, revisions):
     supported = list(CASES)
     if revisions["tl"] in TL_LEGACY_PINS:
         supported.remove("tl-authoring")
-    reader = ROOT / "Packages" / (BODY + ".timeline") / "Runtime/GameObject/CharacterTimeline.cs"
-    if revisions["tl"] in TL_LEGACY_PINS or (not reader.is_file() and revisions["studio"] == pins()["studio"]):
+    package_root = ROOT / "Packages" / (BODY + ".timeline")
+    reader = package_root / "Py.Timeline.GameObject/CharacterTimeline.cs"
+    legacy_reader = package_root / "Runtime/GameObject/CharacterTimeline.cs"
+    if revisions["tl"] in TL_LEGACY_PINS or (not reader.is_file() and not legacy_reader.is_file() and revisions["studio"] == pins()["studio"]):
         supported.remove("py-tl-pure")
     return supported
 
