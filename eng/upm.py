@@ -47,7 +47,7 @@ TL_VISIBLE_PLAYBACK = "8f65acb4082bc086df47fc341328442293218ae5"
 TL_VISIBLE = "535ebcdb4db1dd6122f995f249c7851b8ffe3ef0"
 UI_CURRENT = "46c72a43558309ccb96a0a2e415e3ef846d85f2e"
 BOND_CURRENT = "71da4a81693a3576330e322c471b46494de009bc"
-BOND_BEFORE_INFLUENCE = {
+BOND_LEGACY_PINS = {
     BOND_CURRENT,
     "2e80fcf16472bd1a15de9d5b6709c25638b7c014",
     "2bc468e783f63d624932d7b5f5e18f724ec52d95",
@@ -124,6 +124,37 @@ PROBES_PLAY = {"Py": "Py", "Inp": "Inp", "Gi": "Gi", "Bond.Unity": "Fireball",
 RIG = "SA.Tests.SharedFamilyJobTests.AClipAddedToARunningRigPlaysOnTheNextUpdate"
 HEALTH = "Sv.Unity.Tests.DefaultWorldTests.The_default_play_mode_world_steps_sv_and_frees_destroyed_slots_like_a_hand_stepped_twin"
 RECORDER = "Tl.Unity.Record.Tests.TlFrameRecorderTests.RecordsTicksAndPositionsDeterministicallyAndWarnsWithoutGraphics"
+TL_BEFORE_ACTOR_SUITES = TL_LEGACY_PINS | TL_WITHOUT_CLIP_SOURCE | {
+    TL_CLIP_SOURCE,
+    "d6a4d566b9f5b69867023db02df2a73f59c04c84",
+    "52f4c7ee8820c4b4d62399695e9f2ef667f95ec6",
+}
+INPUT_BEFORE_ACTOR_TESTS = {INP_BEFORE_CURRENT, INP_CURRENT}
+PY_DRIVING_FIXTURE = f"Packages/{BODY}.timeline/Tests/PlayMode/PyDrivingTests.cs"
+BOND_ACTOR_TESTS = [
+    "Bond.Unity.Timeline.Tests.PlayMode.BondCommandActorTests." + name for name in (
+        "StartsApplyOncePerActorAndReplayFromInitialHealth",
+        "RebindDisableAndDestroyReleaseOnlyTheBoundActor",
+        "SameActorRestartUsesTheAssignedHealthAndVerbSettings",
+        "ShieldAbsorbsDamageAndExpiresDuringGaps",
+        "LibraryPresetStrikesTheLocalTeamAndPackCommandsReportTheirHost",
+        "BackwardSeekReloadsEditedAndReplacedSettings",
+        "WarmCommandCrossingAllocatesNothing",
+    )
+]
+INPUT_ACTOR_TESTS = [
+    "Inp.Timeline.Tests.InputWindowActorTests." + name for name in (
+        "PressChangesTheSceneOnlyOnEligibleTicksAndRewindReconstructsBothGates",
+        "DisableDestroyAndRebindLeaveAnotherTargetIndependent",
+        "WarmDirectorAndInputChecksAllocateNoManagedMemory",
+    )
+]
+PY_DRIVING_TESTS = [
+    "Py.Timeline.PyDrivingTests." + name for name in (
+        "CharacterShapeUsesOnlyLiveReceiversAndReusesCookedCapsules",
+        "GroundedCarAndRunnerUseTheRealFixedStepControllers",
+    )
+]
 PURE_MENU_TESTS = [
     "EntitiesIsNotLoaded",
     "EveryInstalledTimelineOperationHasAnAuthoringCase",
@@ -140,6 +171,7 @@ PY_BEFORE_PRESETS = PY_CHARACTER_ONLY | {
     "d500c255a135c48cb17d6e3af8a79649b3229187",
     "9bbc36bd11df29b371d0b061d4c2bf35f6580e01",
 }
+PY_STUDIO_BEFORE_SHAPE_TEST = PY_BEFORE_PRESETS | {"6cb57b3528533de0427dec4e3741e95cf58190fb"}
 PY_CHARACTER_TESTS = [
     "ACharacterLandsAndASecondActorDoesNotReceiveTheJump",
     "AFailedBindAndDisplacedOwnerCannotDriveAReplacement",
@@ -324,6 +356,22 @@ def required_methods(counts):
     return {"mode": "required_methods", "counts": dict(counts)}
 
 
+def targeted_play_mode(assembly_name, tests):
+    return "PlayMode", [assembly_name], [f"^{re.escape(name)}$" for name in tests], exact(tests)
+
+
+def verify_py_driving_fixture(revision):
+    fixture = subprocess.run(["git", "--no-replace-objects", "cat-file", "blob", f"{revision}:{PY_DRIVING_FIXTURE}"],
+                             cwd=ROOT, capture_output=True, encoding="utf-8", env={**os.environ, "GIT_NO_LAZY_FETCH": "1"})
+    if fixture.returncode:
+        raise ValueError(f"Could not verify Py Driving tests at Studio {revision}. "
+                         f"Read {PY_DRIVING_FIXTURE} from the selected Studio commit. {fixture.stderr.strip()}")
+    methods = [test.rpartition(".")[2] for test in PY_DRIVING_TESTS]
+    missing = [method for method in methods if not re.search(rf"\bpublic\s+(?:\w+\s+)*{method}\s*\(", fixture.stdout)]
+    if missing:
+        raise ValueError(f"Could not verify Py Driving tests at Studio {revision}. Missing methods: {', '.join(missing)}")
+
+
 def read(path):
     return json.loads(path.read_text(encoding="utf-8-sig"))
 
@@ -428,7 +476,7 @@ def menu_entries(urls, visible=False):
         if operation == "SA.Tl.TimelineFootIKClip" and not has_foot_ik(urls):
             continue
         if operation.startswith("Tl.Pack.Influence."):
-            if BOND not in urls or urls[BOND].rpartition("#")[2] in BOND_BEFORE_INFLUENCE:
+            if BOND not in urls or urls[BOND].rpartition("#")[2] in BOND_LEGACY_PINS:
                 continue
             package = BOND
         elif operation.startswith("Tl.Pack."):
@@ -618,6 +666,19 @@ def prepare(project, case, urls, references, visible=False):
     if SA_TL_ANIMATOR in urls:
         data["testables"].append(SA_TL_ANIMATOR)
         suites.append(("EditMode", ["SA.Tl.Animator.Tests"], [], required_methods(SA_TL_ANIMATOR_METHODS)))
+    if TL in urls and urls[TL].rpartition("#")[2] not in TL_BEFORE_ACTOR_SUITES:
+        if case in {"bond-tl", "together"} and urls[BOND].rpartition("#")[2] not in BOND_LEGACY_PINS:
+            data["testables"].append(BOND)
+            suites.append(targeted_play_mode("Bond.Unity.Timeline.GameObject.Tests", BOND_ACTOR_TESTS))
+        if case in {"inp-tl", "together"} and urls[INPUT + ".tl"].rpartition("#")[2] not in INPUT_BEFORE_ACTOR_TESTS:
+            data["testables"].append(INPUT + ".tl")
+            suites.append(targeted_play_mode("Inp.Timeline.Director.Tests", INPUT_ACTOR_TESTS))
+        if case in {"py-tl", "together"} and urls[BODY].rpartition("#")[2] != PY_CURRENT:
+            studio_revision = urls[BODY + ".timeline"].rpartition("#")[2]
+            if studio_revision not in PY_STUDIO_BEFORE_SHAPE_TEST:
+                verify_py_driving_fixture(studio_revision)
+                data["testables"].append(BODY + ".timeline")
+                suites.append(targeted_play_mode("Py.Timeline.Tests", PY_DRIVING_TESTS))
     if SA in urls:
         suites.append(("EditMode", ["SA.Tests"], [RIG], exact([RIG])))
     probes = sorted(PROBES_PLAY.keys() & set(references))
