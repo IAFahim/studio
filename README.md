@@ -1,6 +1,6 @@
 # Studio
 
-Studio is a Unity project full of small demos you can play and change. There are more than 40, and they show what eleven game libraries can do.
+Studio is a Unity project full of small demos you can play and change. There are more than 40, built on twelve game libraries.
 
 ![Finn the courier lands on the far pier and a green tick pops up. The scene is Puff Post, one of the demos in Studio.](https://github.com/IAFahim/studio/releases/download/media/py-post-delivery-v1.png)
 
@@ -134,6 +134,7 @@ The tl and SA libraries each include several packages. Click a name to see its i
 | [**tl.unity**](https://github.com/IAFahim/tl/tree/main/unity) | Puts tl in Unity's Timeline window. | [9 demos](#tlunity-timelines) |
 | [**tl.unity.ui**](https://github.com/IAFahim/tl.unity.ui) | Animates menus, health bars and other screens. | [5 demos](#tlunityui-menus-and-screens) |
 | [**tl.motion**](https://github.com/IAFahim/tl.motion) | Moves, turns, resizes and colours things on a timeline. | [Motion Demo](#tlunity-timelines) |
+| [**tl.target**](https://github.com/IAFahim/tl.target) | Lets a clip or a prefab say who it means (Self, Owner or Target) and finds that object while the game runs. | No demo in Studio yet |
 | [**sv**](https://github.com/IAFahim/sv) | Keeps track of health, shields and stats. | [2 demos](#sv-health-and-damage) |
 | [**grid-influence**](https://github.com/IAFahim/grid-influence) | Lays an invisible heat map over your level, for crowds to follow and guards to hear with. Its menu is called **Gi**. | [4 demos](#grid-influence-crowds-and-guards) |
 | [**bond**](https://github.com/IAFahim/bond) | Lets you write game rules as sentences, and connects the other libraries. | [5 demos](#bond-game-rules) |
@@ -1683,6 +1684,7 @@ Begin in `libs/<repository>/`. The next two paths start there. The final two sta
 |---|---|---|---|---|
 | `tl` | `src/Tl.Core` | `unity/com.tl.unity` | `Core` and `Runtime` | `Editor/Timeline` |
 | `tl.motion` | Move, Step, Scale, Spin and Tint | Repository root | Motion tracks | Use Timeline export |
+| `tl.target` | Unity only | Repository root | Target roles, and the Move To and Set Target clips | None |
 | `tl.unity.ui` | UI clips | `com.tl.ui` and `com.tl.unity.ui` | Screen playback in `com.tl.unity.ui` | Use Timeline export |
 | `sv` | `src/Sv.Core` and `src/Sv.Columns` | `packages/com.sv.unity.v4` and `packages/com.sv.columns.entities` | `Runtime` in each | `Editor` in each |
 | `grid-influence` | `src/Gi` and `samples/profile` | `unity/com.gi.entities` | `Runtime` and `Authoring` | `Editor/Profile` and `Editor/Samples` |
@@ -1722,7 +1724,7 @@ If you change any of this, run **StudioExportTests**, **JsonExportCatalogTests**
 
 ### Update an older checkout
 
-Studio gets the Timeline player from `libs/tl`, UI from `libs/tl.unity.ui` and Motion from `libs/tl.motion`. The SA animation packages and Inbetween share one checkout too. After you pull Studio, Git can leave the old folders in `libs/`. Unity reads the new paths from the package list. The old folders can still contain local work.
+Studio gets the Timeline player from `libs/tl`, UI from `libs/tl.unity.ui`, Motion from `libs/tl.motion` and Target from `libs/tl.target`. The SA animation packages and Inbetween share one checkout too. After you pull Studio, Git can leave the old folders in `libs/`. Unity reads the new paths from the package list. The old folders can still contain local work.
 
 1. Close Unity. Back up your entire old Studio folder, including hidden `.git` files and folders. Run `git status` in Studio and in each library you edited. If you committed changes while the library was detached, run `git branch before-upgrade HEAD` in that library to give your work a name.
 2. From the folder containing your old Studio folder, make a fresh checkout beside it.
@@ -1758,7 +1760,7 @@ The folders directly under `libs/` are real git repositories, and Unity uses the
 
 | Folder | What's inside |
 |---|---|
-| `libs/` | Studio pins one version of each of the eleven library repositories. |
+| `libs/` | Studio pins one version of each of the twelve library repositories. |
 | `Assets/Studio/Showcase` | The Studio Showcase and its panel. |
 | `Assets/Studio/AnimationLab` | Animation Studio. |
 | `Assets/Studio/InputLab` | Input Lab. |
