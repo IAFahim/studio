@@ -331,10 +331,17 @@ namespace Studio.Editor
                 var outputs = BuilderOutputs(menu);
                 if (outputs.Length == 0)
                     result.Add("To build " + title + ", use ‘" + menu + "’ in Unity.");
-                else if (outputs.Any(File.Exists))
-                    result.Add("Kept the existing " + title + ".");
                 else
-                    RunBuilder(menuItems, menu, title, result);
+                {
+                    var missing = outputs.Where(path => !File.Exists(path)).ToArray();
+                    if (missing.Length == 0)
+                        result.Add("Kept the existing " + title + ".");
+                    else if (missing.Length == outputs.Length)
+                        RunBuilder(menuItems, menu, title, result);
+                    else
+                        result.Add("Could not build " + title + ". Missing: " + string.Join(", ", missing) +
+                            ". Kept the existing files. Open that playground to check its saved assets.", true);
+                }
             }
 
             if (StudioMotionMatchingBuilder.IsBuilt)
