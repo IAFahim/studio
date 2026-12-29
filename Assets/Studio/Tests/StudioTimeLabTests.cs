@@ -49,6 +49,84 @@ namespace Studio.Showcase.Tests
             Assert.That(lab.PoseOf(id).pos.x, Is.GreaterThan(3));
         }
 
+        [TestCase(1, 0)]
+        [TestCase(4, 1)]
+        [TestCase(5, 2)]
+        public void RefreezingAtExpiryReleasesTheOldChargeBeforeStartingAnIndependentWindow(int earlierHits, int laterHits)
+        {
+            var rules = new TimeLabRules { FreezeTicks = 4, HitImpulse = 100 };
+            using var lab = new TimeLabSimulation(rules);
+            using var control = new TimeLabSimulation(rules);
+            int id = lab.Rock;
+            int other = control.Rock;
+            Advance(lab, 9);
+            Advance(control, 9);
+            lab.Freeze(id);
+            control.Freeze(other);
+            for (int i = 0; i < earlierHits; i++)
+            {
+                lab.Hit(id);
+                control.Hit(other);
+            }
+            Advance(lab, rules.FreezeTicks);
+            Advance(control, rules.FreezeTicks);
+            Assert.That(lab.Remaining(id), Is.Zero);
+            Assert.That(lab.Hits(id), Is.EqualTo(earlierHits));
+
+            // Same caller order as StudioTimeLab.Update: F before the next simulation step.
+            lab.Freeze(id);
+            lab.Freeze(id);
+            lab.Hit(id);
+            Assert.That(lab.Remaining(id), Is.Zero, "The expired window must not restart before its impulse is released.");
+            Assert.That(lab.Hits(id), Is.EqualTo(earlierHits), "A hit outside either active window must not join the old charge.");
+            lab.Step();
+            control.Step();
+            Assert.That(lab.Hits(id), Is.Zero);
+            Assert.That(lab.Remaining(id), Is.EqualTo(rules.FreezeTicks), "The queued F press must start a full new window.");
+            Assert.That(lab.PoseOf(id), Is.EqualTo(control.PoseOf(other)));
+            Assert.That(lab.World.Motions[id].Linear, Is.EqualTo(control.World.Motions[other].Linear));
+            Assert.That(lab.World.Motions[id].Linear.x, Is.EqualTo(earlierHits).Within(0.02f));
+
+            // Independently issue F after the release in the control, then compare both real physics runs.
+            control.Freeze(other);
+            for (int i = 0; i < laterHits; i++)
+            {
+                lab.Hit(id);
+                control.Hit(other);
+            }
+            for (int i = 0; i < rules.FreezeTicks; i++)
+            {
+                Assert.That(lab.Hits(id), Is.EqualTo(laterHits));
+                Assert.That(lab.Remaining(id), Is.EqualTo(control.Remaining(other)));
+                lab.Step();
+                control.Step();
+                Assert.That(lab.PoseOf(id), Is.EqualTo(control.PoseOf(other)));
+                Assert.That(lab.World.Motions[id].Linear, Is.EqualTo(control.World.Motions[other].Linear));
+            }
+            Assert.That(lab.Remaining(id), Is.Zero);
+            lab.Step();
+            control.Step();
+            Assert.That(lab.Hits(id), Is.Zero);
+            Assert.That(lab.PoseOf(id), Is.EqualTo(control.PoseOf(other)));
+            Assert.That(lab.World.Motions[id].Linear, Is.EqualTo(control.World.Motions[other].Linear));
+        }
+
+        [Test]
+        public void RefreezingAtAnEmptyExpiryStillStartsImmediately()
+        {
+            var rules = new TimeLabRules { FreezeTicks = 4 };
+            using var lab = new TimeLabSimulation(rules);
+            int id = lab.Rock;
+            lab.Freeze(id);
+            Advance(lab, rules.FreezeTicks);
+            Assert.That(lab.Remaining(id), Is.Zero);
+            Assert.That(lab.Hits(id), Is.Zero);
+            lab.Freeze(id);
+            Assert.That(lab.Remaining(id), Is.EqualTo(rules.FreezeTicks));
+            lab.Hit(id);
+            Assert.That(lab.Hits(id), Is.EqualTo(1));
+        }
+
         [TestCase(4, false)]
         [TestCase(5, true)]
         public void AChargeAtTheClosedDoorStillNeedsFiveHits(int hits, bool opens)

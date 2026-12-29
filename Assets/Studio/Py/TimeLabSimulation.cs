@@ -44,6 +44,7 @@ namespace Studio.PyDemo
         {
             public long Until;
             public int Count;
+            public bool Refreeze;
         }
 
         struct Clock
@@ -120,8 +121,19 @@ namespace Studio.PyDemo
         public void Freeze(int id)
         {
             if (!Selectable(id) || Remaining(id) > 0) return;
-            charges[id].Until = World.Tick + rules.FreezeTicks;
-            World.AddSpan(new ModeSpan { Body = id, StartTick = World.Tick, EndTick = charges[id].Until, SetMode = Modes.Frozen });
+            if (charges[id].Count > 0)
+            {
+                // The previous window has expired, but its stored impulse has not been stepped yet.
+                charges[id].Refreeze = true;
+                return;
+            }
+            BeginFreeze(id, World.Tick);
+        }
+
+        void BeginFreeze(int id, long start)
+        {
+            charges[id].Until = start + rules.FreezeTicks;
+            World.AddSpan(new ModeSpan { Body = id, StartTick = start, EndTick = charges[id].Until, SetMode = Modes.Frozen });
         }
 
         public bool Selectable(int id) => id >= Rock && id <= Last && (id != Gate || Broken);
@@ -196,7 +208,9 @@ namespace Studio.PyDemo
                 if (charges[i].Count > 0)
                 {
                     World.AddPush(new Push { Body = i, Impulse = V3.Right * (charges[i].Count * rules.HitImpulse) });
+                    bool refreeze = charges[i].Refreeze;
                     charges[i] = default;
+                    if (refreeze) BeginFreeze(i, World.Tick + 1);
                 }
                 if (i != Following) continue;
                 state.Cursor = Math.Max(Oldest, state.Cursor - 1);
