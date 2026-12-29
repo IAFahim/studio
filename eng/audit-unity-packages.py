@@ -64,10 +64,9 @@ def check_optional_needle(project, dependencies):
     release = tuple(map(int, match[1].split("."))) if match else ()
     if release < (0, 2, 1) or (release == (0, 2, 1) and match[2]):
         raise ValueError(f"{name}: Bond requires 0.2.1 or later, found {version}")
-    runtime = path / "Runtime"
     required = {"Needle.Inference", "Needle.Unity"}
     found = set()
-    for file in package_files(runtime):
+    for file in package_files(path):
         if file.suffix.lower() != ".asmdef":
             continue
         data = read_json(file)
@@ -77,7 +76,7 @@ def check_optional_needle(project, dependencies):
                 raise ValueError(f"{name}: {assembly} must be available to the player at {file}")
             found.add(assembly)
     for assembly in sorted(required - found):
-        raise ValueError(f"{name}: missing {assembly} source assembly under {runtime}")
+        raise ValueError(f"{name}: missing {assembly} source assembly under {path}")
     return Path(os.path.abspath(path))
 
 

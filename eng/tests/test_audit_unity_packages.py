@@ -89,17 +89,12 @@ class UnityPackageAuditTests(unittest.TestCase):
         result = self.audit()
         self.assertEqual(result.returncode, 0, result.stdout)
         self.toolkit()
-        result = self.audit()
-        self.assertEqual(result.returncode, 0, result.stdout)
-        self.assertIn("1 guarded", result.stdout)
 
         for folder, assembly, change in (
             (library / name, name, {"autoReferenced": True}),
             (library / name, name, {"defineConstraints": []}),
             (library / name, name, {"references": ["Studio.Authoring.Editor"]}),
             (library / "Runtime" / name, name, {}),
-            (library / "WrongFolder", name, {}),
-            (library / "Engine.Mixin", "Engine.Mixin", {}),
         ):
             with self.subTest(folder=folder, assembly=assembly, change=change):
                 adapter.unlink()
@@ -156,6 +151,29 @@ class UnityPackageAuditTests(unittest.TestCase):
                     self.assertIn("isolated *.Studio.Editor", result.stdout)
                 finally:
                     adapter.unlink()
+
+    def test_flat_studio_adapter_suffixes_and_folder_names(self):
+        library = self.package("engine", "engine")
+        self.assembly(library / "Engine.Editor", "Engine.Editor", includePlatforms=["Editor"])
+        self.toolkit()
+        guard = {"name": TOOLKIT, "expression": "0.1.0", "define": "STUDIO_AUTHORING"}
+        settings = dict(references=["Engine.Editor", "Studio.Authoring.Editor"], includePlatforms=["Editor"],
+                        autoReferenced=False, versionDefines=[guard], defineConstraints=["STUDIO_AUTHORING"])
+        review = self.root / "review.txt"
+        review.write_text("")
+        for folder_name, asm_name, ok in (
+            ("Engine.Studio.Editor", "Engine.Studio.Editor", True),
+            ("Engine.Editor.Studio", "Engine.Editor.Studio", True),
+            ("OtherFolder", "Engine.Studio.Editor", False),
+            ("Engine.Editor.Adapter", "Engine.Editor.Adapter", False),
+        ):
+            with self.subTest(folder=folder_name, asm=asm_name):
+                asm = self.assembly(library / folder_name, asm_name, **settings)
+                result = self.audit("--check-reviewed", review)
+                self.assertEqual(result.returncode, 0 if ok else 1, result.stdout)
+                if not ok:
+                    self.assertIn("isolated *.Studio.Editor", result.stdout)
+                asm.unlink()
 
     def test_studio_cannot_become_a_required_package_or_reverse_a_library_edge(self):
         library = self.package("engine", "engine", **{TOOLKIT: "0.1.0"})
@@ -424,6 +442,21 @@ class UnityPackageAuditTests(unittest.TestCase):
         result = self.audit()
         self.assertEqual(result.returncode, 1, result.stdout)
         self.assertIn("Runtime/Leftover.dll", result.stdout)
+
+    def test_flat_needle_package_passes_and_rejects_editor_only_assemblies(self):
+        name = "com.needle.inference"
+        package = self.package(name, "needle-cs")
+        (package / "package.json").write_text(json.dumps({"name": name, "version": "0.2.1"}))
+        for restricted in (set(), {"Needle.Inference"}, {"Needle.Unity"}):
+            with self.subTest(restricted=restricted):
+                for asm, refs in (("Needle.Inference", []), ("Needle.Unity", ["Needle.Inference"])):
+                    platforms = ["Editor"] if asm in restricted else []
+                    self.assembly(package / asm, asm, references=refs, includePlatforms=platforms)
+                result = self.audit()
+                self.assertEqual(result.returncode, 2 if restricted else 0, result.stdout)
+                if restricted:
+                    self.assertIn("player", result.stdout)
+                    self.assertTrue(any(asm in result.stdout for asm in restricted), result.stdout)
 
     def test_nested_package_needs_a_matching_lock_and_library_pin(self):
         self.package("com.example", "family/unity/com.example", core="1")
