@@ -124,8 +124,16 @@ PROBES_PLAY = {"Py": "Py", "Inp": "Inp", "Gi": "Gi", "Bond.Unity": "Fireball",
 RIG = "SA.Tests.SharedFamilyJobTests.AClipAddedToARunningRigPlaysOnTheNextUpdate"
 HEALTH = "Sv.Unity.Tests.DefaultWorldTests.The_default_play_mode_world_steps_sv_and_frees_destroyed_slots_like_a_hand_stepped_twin"
 RECORDER = "Tl.Unity.Record.Tests.TlFrameRecorderTests.RecordsTicksAndPositionsDeterministicallyAndWarnsWithoutGraphics"
-ACTOR_TL_PIN = "d38a7bf170469fc9664d1b6f19fac93226e1b02c"
-BOND_ACTOR_PIN = "b4a9dd62b17033c4fa28d0a27d6330ff81863bdd"
+TL_BEFORE_ACTOR_SUITES = TL_LEGACY_PINS | TL_WITHOUT_CLIP_SOURCE | {
+    TL_CLIP_SOURCE,
+    "d6a4d566b9f5b69867023db02df2a73f59c04c84",
+    "52f4c7ee8820c4b4d62399695e9f2ef667f95ec6",
+}
+BOND_ACTOR_PINS = {
+    "89ae84946e07f2c2829bf99e71f04dcc4ec5bfef",
+    "a0f283d8777de758fe27ffe0c2dac8871f29d233",
+    "b4a9dd62b17033c4fa28d0a27d6330ff81863bdd",
+}
 INPUT_ACTOR_PIN = "6ace6c07eb5470a729affad62ff9f550ac23c55c"
 PY_DRIVING_PIN = "8266ac0e57ce213727627cc0f27335219315fa5f"
 PY_DRIVING_TESTS_COMMIT = "8620f3c24bb8c3434cbdd434130fa7c777b682b9"
@@ -651,8 +659,8 @@ def prepare(project, case, urls, references, visible=False):
     if SA_TL_ANIMATOR in urls:
         data["testables"].append(SA_TL_ANIMATOR)
         suites.append(("EditMode", ["SA.Tl.Animator.Tests"], [], required_methods(SA_TL_ANIMATOR_METHODS)))
-    if urls.get(TL, "").rpartition("#")[2] == ACTOR_TL_PIN:
-        if case == "together" and urls[BOND].rpartition("#")[2] == BOND_ACTOR_PIN:
+    if TL in urls and urls[TL].rpartition("#")[2] not in TL_BEFORE_ACTOR_SUITES:
+        if case in {"bond-tl", "together"} and urls[BOND].rpartition("#")[2] in BOND_ACTOR_PINS:
             data["testables"].append(BOND)
             suites.append(targeted_play_mode("Bond.Unity.Timeline.GameObject.Tests", BOND_ACTOR_TESTS))
         if case in {"inp-tl", "together"} and urls[INPUT + ".tl"].rpartition("#")[2] == INPUT_ACTOR_PIN:
@@ -660,8 +668,11 @@ def prepare(project, case, urls, references, visible=False):
             suites.append(targeted_play_mode("Inp.Timeline.Director.Tests", INPUT_ACTOR_TESTS))
         if case in {"py-tl", "together"} and urls[BODY].rpartition("#")[2] == PY_DRIVING_PIN:
             studio_revision = urls[BODY + ".timeline"].rpartition("#")[2]
-            if subprocess.run(["git", "merge-base", "--is-ancestor", PY_DRIVING_TESTS_COMMIT, studio_revision],
-                              cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0:
+            ancestry = subprocess.run(["git", "merge-base", "--is-ancestor", PY_DRIVING_TESTS_COMMIT, studio_revision],
+                                      cwd=ROOT, capture_output=True, text=True)
+            if ancestry.returncode not in {0, 1}:
+                raise ValueError(f"Could not verify Py Driving tests at Studio {studio_revision}. {ancestry.stderr.strip()}")
+            if ancestry.returncode == 0:
                 data["testables"].append(BODY + ".timeline")
                 suites.append(targeted_play_mode("Py.Timeline.Tests", PY_DRIVING_TESTS))
     if SA in urls:

@@ -174,35 +174,52 @@ class ConsumerTests(unittest.TestCase):
             inp: (upm.INPUT + ".tl", upm.INPUT_ACTOR_TESTS, 3),
             py: (upm.BODY + ".timeline", upm.PY_DRIVING_TESTS, 2),
         }
-        self.pins.update(bond=upm.BOND_ACTOR_PIN, inp=upm.INPUT_ACTOR_PIN, py=upm.PY_DRIVING_PIN)
-        for case, expected in (("together", {bond, inp, py}), ("inp-tl", {inp}),
-                               ("py-tl", {py}), ("bond-tl", set()), ("py-tl-pure", set())):
-            with self.subTest(case=case):
-                _, data, suites = self.project(case, tl=upm.ACTOR_TL_PIN)
-                actor_suites = {assemblies[0]: (platform, filters, required)
-                                for platform, assemblies, filters, required in suites
-                                if len(assemblies) == 1 and assemblies[0] in selections}
-                self.assertEqual(expected, set(actor_suites))
-                for assembly, (package, names, count) in selections.items():
-                    if assembly not in expected:
-                        continue
-                    self.assertIn(package, data["testables"])
-                    platform, filters, required = actor_suites[assembly]
-                    self.assertEqual("PlayMode", platform)
-                    self.assertEqual(count, len(names))
-                    self.assertEqual(upm.exact(names), required)
-                    self.assertEqual(len(names), len(filters))
-                    for selector, name in zip(filters, names):
-                        self.assertRegex(name, selector)
-                        self.assertNotRegex(name + ".Other", selector)
+        self.pins.update(inp=upm.INPUT_ACTOR_PIN, py=upm.PY_DRIVING_PIN)
+        current_bond = "b4a9dd62b17033c4fa28d0a27d6330ff81863bdd"
+        for tl, bond_revision in (
+            ("d38a7bf170469fc9664d1b6f19fac93226e1b02c", current_bond),
+            ("76927e9a29c455a557d89943f6f627fb148220cc", current_bond),
+            ("ff26e6f89f879415d17ca84bdc33b991b2818621", "89ae84946e07f2c2829bf99e71f04dcc4ec5bfef"),
+        ):
+            self.pins["bond"] = bond_revision
+            for case, expected in (("together", {bond, inp, py}), ("inp-tl", {inp}),
+                                   ("py-tl", {py}), ("bond-tl", {bond}), ("py-tl-pure", set())):
+                with self.subTest(case=case, tl=tl):
+                    _, data, suites = self.project(case, tl=tl)
+                    actor_suites = {assemblies[0]: (platform, filters, required)
+                                    for platform, assemblies, filters, required in suites
+                                    if len(assemblies) == 1 and assemblies[0] in selections}
+                    self.assertEqual(expected, set(actor_suites))
+                    for assembly, (package, names, count) in selections.items():
+                        if assembly not in expected:
+                            continue
+                        self.assertIn(package, data["testables"])
+                        platform, filters, required = actor_suites[assembly]
+                        self.assertEqual("PlayMode", platform)
+                        self.assertEqual(count, len(names))
+                        self.assertEqual(upm.exact(names), required)
+                        self.assertEqual(len(names), len(filters))
+                        for selector, name in zip(filters, names):
+                            self.assertRegex(name, selector)
+                            self.assertNotRegex(name + ".Other", selector)
 
         old_tl = "52f4c7ee8820c4b4d62399695e9f2ef667f95ec6"
-        for case in ("together", "inp-tl", "py-tl"):
+        for case in ("together", "bond-tl", "inp-tl", "py-tl"):
             with self.subTest(legacy=case):
                 _, data, suites = self.project(case, tl=old_tl)
                 self.assertIn(["Menus"], [assemblies for _, assemblies, _, _ in suites])
                 self.assertFalse(set(selections).intersection(assembly for _, group, _, _ in suites for assembly in group))
                 self.assertFalse({package for package, _, _ in selections.values()}.intersection(data["testables"]))
+
+    def test_py_driving_requires_verifiable_studio_bridge_history(self):
+        self.pins.update(py=upm.PY_DRIVING_PIN, studio="2140dccd3d4c678d3d32c4e6605cdc78789118ae")
+        _, _, suites = self.project("py-tl")
+        self.assertNotIn(["Py.Timeline.Tests"], [assemblies for _, assemblies, _, _ in suites])
+
+        self.pins["studio"] = "0" * 40
+        with patch.object(self, "root", self.root / "missing"):
+            with self.assertRaisesRegex(ValueError, "Could not verify Py Driving tests at Studio"):
+                self.project("py-tl")
 
     def test_fresh_gitlinks_require_the_full_catalog_without_switches(self):
         recorded = self.pins
@@ -749,6 +766,8 @@ class ConsumerTests(unittest.TestCase):
                     result = scratch_result
                 elif "!^" + re.escape(upm.RATE_SCRATCH) + "$" in filters:
                     names.remove(upm.RATE_SCRATCH)
+            elif options[options.index("-assemblyNames") + 1] == "Bond.Unity.Timeline.GameObject.Tests":
+                names = upm.BOND_ACTOR_TESTS
             else:
                 names = ["EveryInstalledTimelineOperationHasAnAuthoringCase",
                          *(row[0] for row in upm.read(project / "menus.json"))]
@@ -795,14 +814,18 @@ class ConsumerTests(unittest.TestCase):
             self.assertIsNone(error)
             self.assertFalse(any("-tlRateScratch" in args for args in launches))
 
-    def test_import_lets_the_editor_update_before_the_only_menu_run(self):
+    def test_import_lets_the_editor_update_before_the_menu_and_bond_actor_runs(self):
         launches, error = self.launch("bond-tl")
         self.assertIsNone(error)
-        create, imported, menus = launches
+        create, imported, menus, actors = launches
         self.assertIn("-createProject", create)
         self.assertIn("ImportCheck.Run", imported)
         self.assertNotIn("-quit", imported)
         self.assertIn("-runTests", menus)
+        self.assertEqual("Menus", menus[menus.index("-assemblyNames") + 1])
+        self.assertIn("-runTests", actors)
+        self.assertEqual("PlayMode", actors[actors.index("-testPlatform") + 1])
+        self.assertEqual("Bond.Unity.Timeline.GameObject.Tests", actors[actors.index("-assemblyNames") + 1])
 
     def test_unsettled_import_never_reaches_a_test(self):
         for changes in [
