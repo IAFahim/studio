@@ -1643,9 +1643,9 @@ The check creates a new Universal 3D project. It installs Git packages by commit
 | `inp-tl` | Open and edit an **Input/Window** clip. Require three GameObject PlayMode tests for director gate timing, rewind, rebind and warm allocations. |
 | `bond-tl` | Check the installed Timeline menus and require seven command actor PlayMode tests covering director playback, isolation, rebind, rewind and warm allocations. |
 | `together` | Install the packages in this matrix in one project. Check every installed Timeline menu, including Bond's **Influence > Aura** and **Influence > Mark** when Grid Influence is installed. Require the same Py Driving, inp Window and Bond Command PlayMode tests as in the corresponding separate profiles. |
-| `matrix` | Run each supported case in its own project. Earlier checkouts without the character reader omit `py-tl-pure`. To test a newer bridge, use `--pin studio=FULL_COMMIT_ID` with a Tl revision that supports track targets. The recognized older Tl revisions through `535ebcd` predate the Studio adapter and retain their original set of checks. |
+| `matrix` | Run each supported case in its own project. For a locally available Studio commit, the matrix includes `py-tl-pure` when the selected tree contains the character reader. An explicit remote pin without a local tree still runs native validation. To test a newer bridge, use `--pin studio=FULL_COMMIT_ID` with a Tl revision that supports track targets. The recognized older Tl revisions through `535ebcd` predate the Studio adapter and retain their original set of checks. |
 
-The actor tests remain required when you change package pins. Recognized legacy pins that predate those tests use their historical checks. For Py Driving, the checker reads the fixture from the selected Studio commit, so a shallow Studio checkout works. If you override the Studio pin, make that exact commit and its fixture available in the local checkout.
+The actor tests remain required when you change package pins. Recognized legacy pins that predate those tests use their historical checks. For Py Driving, the checker reads the fixture from the selected Studio commit, so a shallow Studio checkout works. If you override the Studio pin, make that exact commit and its fixture available in the local checkout. It must contain one tracked, regular driving fixture in either supported folder.
 
 The previous clean-project qualification recorded **634 passing cases and zero skips over 19 profiles** using the then-pinned sources on Linux and Windows. Those reports include the headless menu, import and playback checks for those revisions. To qualify a pin update, run the affected profiles again and try the visible result from the [designer instructions](#use-the-packages-in-your-own-unity-project).
 
@@ -1714,7 +1714,7 @@ Use a unique lowercase package ID for `Id`, a readable `DisplayName` and a quick
 
 Close the demo with **Unload demo** to return to your original scenes. To stay where you are, choose **Keep scenes...**.
 
-Let *S* list scene paths, GUIDs, loaded and active flags in order. [Opening A](Packages/com.iafahim.studio.editor/Editor/DemoScenes.cs) records *S*. Each switch checks the clean demo setup and retains *S*, changing only the expected demo list. By induction **Unload(Open B(Open A(S))) = S** when operations succeed, scene identities persist and you keep the same Editor session. **Unload demo** checks equality after restoration. Saved edits, imports, selection and Undo history lie outside *S*.
+Let *S* list scene paths, GUIDs, loaded and active flags in order. [Opening A](Packages/com.iafahim.studio.editor/Studio.Authoring.Editor/DemoScenes.cs) records *S*. Each switch checks the clean demo setup and retains *S*, changing only the expected demo list. By induction **Unload(Open B(Open A(S))) = S** when operations succeed, scene identities persist and you keep the same Editor session. **Unload demo** checks equality after restoration. Saved edits, imports, selection and Undo history lie outside *S*.
 
 If you change any of this, run **StudioExportTests**, **JsonExportCatalogTests** and **DemoSceneTests** in Edit Mode.
 

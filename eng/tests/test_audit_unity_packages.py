@@ -78,6 +78,80 @@ class UnityPackageAuditTests(unittest.TestCase):
         self.assembly(library / "Runtime", "Mixin", **settings)
         self.assertIn("isolated *.Studio.Editor", self.audit().stdout)
 
+    def test_flat_studio_adapter_keeps_the_same_isolation_contract(self):
+        library = self.package("engine", "engine")
+        self.assembly(library / "Engine.Editor", "Engine.Editor", includePlatforms=["Editor"])
+        guard = {"name": TOOLKIT, "expression": "0.1.0", "define": "STUDIO_AUTHORING"}
+        settings = dict(references=["Engine.Editor", "Studio.Authoring.Editor"], includePlatforms=["Editor"],
+                        autoReferenced=False, versionDefines=[guard], defineConstraints=["STUDIO_AUTHORING"])
+        name = "Engine.Studio.Editor"
+        adapter = self.assembly(library / name, name, **settings)
+        result = self.audit()
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.toolkit()
+
+        for folder, assembly, change in (
+            (library / name, name, {"autoReferenced": True}),
+            (library / name, name, {"defineConstraints": []}),
+            (library / name, name, {"references": ["Studio.Authoring.Editor"]}),
+            (library / "Runtime" / name, name, {}),
+        ):
+            with self.subTest(folder=folder, assembly=assembly, change=change):
+                adapter.unlink()
+                adapter = self.assembly(folder, assembly, **(settings | change))
+                result = self.audit()
+                self.assertEqual(result.returncode, 1, result.stdout)
+                self.assertIn("isolated *.Studio.Editor", result.stdout)
+
+    def test_flat_sv_studio_adapters_work_with_or_without_toolkit(self):
+        guard = {"name": TOOLKIT, "expression": "0.1.0", "define": "STUDIO_AUTHORING"}
+        for package, editor in (("com.sv.columns.entities", "Sv.Columns.Entities.Editor"),
+                                ("com.sv.unity.v4", "Sv.Unity.V4.Editor")):
+            library = self.package(package, package)
+            self.assembly(library / editor, editor, includePlatforms=["Editor"])
+            name = editor + ".Studio"
+            self.assembly(library / name, name, references=["Studio.Authoring.Editor", editor],
+                          includePlatforms=["Editor"], autoReferenced=False,
+                          versionDefines=[guard], defineConstraints=["STUDIO_AUTHORING"])
+
+        for installed in (False, True):
+            with self.subTest(toolkit_installed=installed):
+                if installed:
+                    self.toolkit()
+                result = self.audit()
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                if installed:
+                    self.assertIn("2 guarded", result.stdout)
+
+    def test_flat_editor_studio_adapter_requires_its_own_editor_and_root_folder(self):
+        library = self.package("engine", "engine")
+        editor = "Engine.Editor"
+        runtime = "Engine.Runtime.Editor"
+        self.assembly(library / editor, editor, includePlatforms=["Editor"])
+        self.assembly(library / runtime, runtime)
+        self.toolkit()
+        guard = {"name": TOOLKIT, "expression": "0.1.0", "define": "STUDIO_AUTHORING"}
+        settings = dict(references=["Studio.Authoring.Editor", editor], includePlatforms=["Editor"],
+                        autoReferenced=False, versionDefines=[guard], defineConstraints=["STUDIO_AUTHORING"])
+        name = editor + ".Studio"
+        unrelated = "Engine.Other.Editor.Studio"
+        for folder, assembly, change in (
+            (library / unrelated, unrelated, {}),
+            (library / runtime / name, name, {}),
+            (library / "Editor", name, {}),
+            (library / (runtime + ".Studio"), runtime + ".Studio", {"references": ["Studio.Authoring.Editor", runtime]}),
+            (library / name, name, {"includePlatforms": []}),
+            (library / name, name, {"defineConstraints": []}),
+        ):
+            with self.subTest(folder=folder, assembly=assembly, change=change):
+                adapter = self.assembly(folder, assembly, **(settings | change))
+                try:
+                    result = self.audit()
+                    self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                    self.assertIn("isolated *.Studio.Editor", result.stdout)
+                finally:
+                    adapter.unlink()
+
     def test_flat_studio_adapter_suffixes_and_folder_names(self):
         library = self.package("engine", "engine")
         self.assembly(library / "Engine.Editor", "Engine.Editor", includePlatforms=["Editor"])
