@@ -562,6 +562,13 @@ ci_batch() {
   mkdir -p "$ROOT/Assets/Studio/FrentSamples" && cp -R "$package/Samples~/." "$ROOT/Assets/Studio/FrentSamples/" || return 1
   compile_batch "$exe" || { burst_errors "$OUT/compile.log"; grep -qE 'error CS|have compiler errors' "$OUT/compile.log" && return 1; failed=1; }
   if [ -n "${S_TEST_FILTER:-}${S_TEST_PLATFORM:-}" ]; then run_tests "$exe" "$OUT"; return; fi
+  if [ "$(cat "$ROOT/eng/frent/mode" 2>/dev/null)" = exporter ]; then
+    S_TEST_PLATFORM=EditMode S_TEST_FILTER="Exporter" run_tests "$exe" "$OUT" || failed=1
+    grep -aE 'EXPORTER|[Mm]issing|referenced script' "$OUT/EditMode.log" | sort -u | cut -c1-400 | head -60
+    python3 -c 'import sys,xml.etree.ElementTree as E
+for c in E.parse(sys.argv[1]).iter("test-case"): print("EXPORTER", c.get("result"), c.get("name"), (c.findtext("failure/message") or "").strip(), (c.findtext("failure/stack-trace") or "").strip())' "$OUT/EditMode.xml"
+    return "$failed"
+  fi
   if [ "$(cat "$ROOT/eng/frent/mode" 2>/dev/null)" = loops ]; then
     [ -f "$ROOT/eng/frent/editor" ] && batch "$exe" -quit -executeMethod Studio.Editor.StudioDemos.MeasureLoops -logFile "$OUT/loops-editor.log"
     grep -E 'FRENT_PROBE|Exception|error' "$OUT/loops-editor.log" | head -80
