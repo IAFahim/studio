@@ -1,9 +1,0 @@
-{
-    "name": "Studio.ExporterCheck",
-    "references": ["Studio.ExporterCheck.Runtime", "Frent.Native.Unity.Entities.Editor", "Unity.Collections", "Unity.Entities", "Unity.Entities.Hybrid", "Unity.Scenes", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
-    "includePlatforms": ["Editor"],
-    "overrideReferences": true,
-    "precompiledReferences": ["nunit.framework.dll"],
-    "autoReferenced": false,
-    "defineConstraints": ["UNITY_INCLUDE_TESTS"]
-}
