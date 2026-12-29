@@ -27,6 +27,7 @@ namespace Studio.AnimationLab
         readonly Slider arm;
         readonly Dictionary<string, Button> buttons = new Dictionary<string, Button>();
         readonly Dictionary<int, Button> sizes = new Dictionary<int, Button>();
+        readonly List<(Button Button, Action Handler)> clicks = new List<(Button, Action)>();
         readonly string[] tabs = { "crowd", "motion", "targets", "shape" };
         readonly string[] gaits = { "idle", "walk", "run", "sprint" };
         readonly string[] names = { "Idle", "Walk", "Jog", "Sprint" };
@@ -36,6 +37,7 @@ namespace Studio.AnimationLab
         Rect safe;
         float scale;
         int drag = -1;
+        bool disposed;
 
         public bool Resized { get; private set; }
 
@@ -64,29 +66,42 @@ namespace Studio.AnimationLab
             deck.Query<Button>().ForEach(button =>
             {
                 buttons.Add(button.name, button);
-                button.clicked += () => stage.Choose(button.name);
+                BindClick(button, () => stage.Choose(button.name));
             });
             var choices = deck.Q("sizes");
             foreach (int count in stage.Settings.Sizes)
             {
-                var button = new Button(() => stage.SetCount(count))
+                var button = new Button
                 {
                     name = "size-" + count, text = count % 1000 == 0 ? $"{count / 1000}k" : $"{count}"
                 };
+                BindClick(button, () => stage.SetCount(count));
                 choices.Add(button);
                 sizes.Add(count, button);
             }
-            step.RegisterValueChangedCallback(change => stage.SetStep(change.newValue));
-            gait.RegisterValueChangedCallback(change => stage.SetGait(change.newValue));
-            legs.RegisterValueChangedCallback(change => stage.SetProportions(change.newValue, arm.value, leftLeg.value));
-            leftLeg.RegisterValueChangedCallback(change => stage.SetProportions(legs.value, arm.value, change.newValue));
-            arm.RegisterValueChangedCallback(change => stage.SetProportions(legs.value, change.newValue, leftLeg.value));
+            step.RegisterValueChangedCallback(StepChanged);
+            gait.RegisterValueChangedCallback(GaitChanged);
+            legs.RegisterValueChangedCallback(LegsChanged);
+            leftLeg.RegisterValueChangedCallback(LeftLegChanged);
+            arm.RegisterValueChangedCallback(ArmChanged);
             root.RegisterCallback<PointerDownEvent>(InterruptGuide, TrickleDown.TrickleDown);
             root.RegisterCallback<PointerDownEvent>(StartDrag);
             root.RegisterCallback<PointerMoveEvent>(Drag);
             root.RegisterCallback<PointerUpEvent>(EndDrag);
             root.RegisterCallback<PointerCaptureOutEvent>(Release);
         }
+
+        void BindClick(Button button, Action handler)
+        {
+            button.clicked += handler;
+            clicks.Add((button, handler));
+        }
+
+        void StepChanged(ChangeEvent<float> change) => stage.SetStep(change.newValue);
+        void GaitChanged(ChangeEvent<float> change) => stage.SetGait(change.newValue);
+        void LegsChanged(ChangeEvent<float> change) => stage.SetProportions(change.newValue, arm.value, leftLeg.value);
+        void LeftLegChanged(ChangeEvent<float> change) => stage.SetProportions(legs.value, arm.value, change.newValue);
+        void ArmChanged(ChangeEvent<float> change) => stage.SetProportions(legs.value, change.newValue, leftLeg.value);
 
         public void Guide(bool active)
         {
@@ -308,7 +323,21 @@ namespace Studio.AnimationLab
 
         public void Dispose()
         {
+            if (disposed) return;
+            disposed = true;
+            int pointer = drag;
+            drag = -1;
+            if (pointer != -1) root.ReleasePointer(pointer);
             if (panel != null) panel.scale = original;
+            foreach (var click in clicks) click.Button.clicked -= click.Handler;
+            clicks.Clear();
+            foreach (var pair in sizes) pair.Value.RemoveFromHierarchy();
+            sizes.Clear();
+            step.UnregisterValueChangedCallback(StepChanged);
+            gait.UnregisterValueChangedCallback(GaitChanged);
+            legs.UnregisterValueChangedCallback(LegsChanged);
+            leftLeg.UnregisterValueChangedCallback(LeftLegChanged);
+            arm.UnregisterValueChangedCallback(ArmChanged);
             root.UnregisterCallback<PointerDownEvent>(InterruptGuide, TrickleDown.TrickleDown);
             root.UnregisterCallback<PointerDownEvent>(StartDrag);
             root.UnregisterCallback<PointerMoveEvent>(Drag);

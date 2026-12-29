@@ -13,7 +13,7 @@
     <TlRoot Condition="'$(TlRoot)' == ''">$(MSBuildThisFileDirectory)../../../libs/tl</TlRoot>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../Runtime/Blocks/*.cs" />
+    <Compile Include="../Py.Timeline/*.cs" />
     <Compile Include="Rig/*.cs" />
     <ProjectReference Include="$(PyRoot)/src/Py/Py.csproj" />
     <ProjectReference Include="$(PyRoot)/src/Py.Character/Py.Character.csproj" />

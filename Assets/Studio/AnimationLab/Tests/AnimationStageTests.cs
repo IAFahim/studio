@@ -245,8 +245,10 @@ namespace Studio.AnimationLab.Tests
             {
                 panel.clearColor = true;
                 panel.colorClearValue = Color.clear;
+                int pass = 0;
                 foreach (int width in new[] { 720, 1570, 720 })
                 {
+                    pass++;
                     int height = width == 720 ? 1570 : 720;
                     var target = RenderTexture.GetTemporary(width, height, 24, RenderTextureFormat.ARGB32);
                     try
@@ -264,19 +266,52 @@ namespace Studio.AnimationLab.Tests
                         panel.targetTexture = target;
                         root.MarkDirtyRepaint();
                         var title = root.Q("shape-page").Q<Label>(className: "headline");
-                        float deadline = Time.realtimeSinceStartup + 3;
+                        float started = Time.realtimeSinceStartup;
+                        float deadline = started + 3;
                         int lit = 0;
+                        int peakLit = 0;
+                        int polls = 0;
+                        int readbacks = 0;
+                        float firstReadback = -1f;
+                        float lastScale = panel.scale;
+                        Vector2 lastArea = root.Q("stage").worldBound.size * lastScale;
+                        Rect lastBounds = title.worldBound;
+                        float readbackScale = 0f;
+                        Vector2 readbackArea = Vector2.zero;
+                        Rect readbackBounds = Rect.zero;
                         do
                         {
                             yield return new WaitForSecondsRealtime(.05f);
-                            var area = root.Q("stage").worldBound.size * panel.scale;
-                            if (Mathf.Abs(area.x - width) <= 2 && Mathf.Abs(area.y - height) <= 2)
-                                lit = TitlePixels(target, title.worldBound, panel.scale);
+                            polls++;
+                            lastScale = panel.scale;
+                            lastArea = root.Q("stage").worldBound.size * lastScale;
+                            lastBounds = title.worldBound;
+                            if (Mathf.Abs(lastArea.x - width) <= 2 && Mathf.Abs(lastArea.y - height) <= 2)
+                            {
+                                readbacks++;
+                                if (firstReadback < 0f) firstReadback = Time.realtimeSinceStartup - started;
+                                readbackScale = lastScale;
+                                readbackArea = lastArea;
+                                readbackBounds = lastBounds;
+                                lit = TitlePixels(target, lastBounds, lastScale);
+                                if (lit > peakLit) peakLit = lit;
+                            }
                         }
                         while (lit <= 150 && Time.realtimeSinceStartup < deadline);
-                        Assert.Greater(lit, 150, $"Shape title missing at {width} × {height}");
+                        float elapsed = Time.realtimeSinceStartup - started;
+                        string context = $"pass {pass}/3 ({width}x{height}), elapsed={elapsed:F3}s, polls={polls}, readbacks={readbacks}, " +
+                            $"peakLit={peakLit}, lastLit={lit}, lastStage={lastArea.x:F3}x{lastArea.y:F3}px, lastPanelScale={lastScale:F5}, lastTitle={Describe(lastBounds)}";
+                        context += readbacks == 0
+                            ? "; no readback: stage bounds did not match within 2px"
+                            : $"; firstReadback={firstReadback:F3}s, readbackStage={readbackArea.x:F3}x{readbackArea.y:F3}px, readbackPanelScale={readbackScale:F5}, readbackTitle={Describe(readbackBounds)}";
+                        Assert.Greater(lit, 150, $"Shape title missing at {width} × {height}. {context}");
                         yield return null;
-                        Assert.Greater(TitlePixels(target, title.worldBound, panel.scale), 150, $"Shape title disappeared at {width} × {height}");
+                        float nextScale = panel.scale;
+                        Vector2 nextArea = root.Q("stage").worldBound.size * nextScale;
+                        Rect nextBounds = title.worldBound;
+                        int nextLit = TitlePixels(target, nextBounds, nextScale);
+                        string nextFrame = $"nextFrame stage={nextArea.x:F3}x{nextArea.y:F3}px, panelScale={nextScale:F5}, title={Describe(nextBounds)}, lit={nextLit}, totalReadbacks={readbacks + 1}";
+                        Assert.Greater(nextLit, 150, $"Shape title disappeared at {width} × {height}. {context}; {nextFrame}");
                         var deck = root.Q("deck").worldBound;
                         var display = root.Q("stage").worldBound;
                         Assert.That(display.width * panel.scale, Is.EqualTo(width).Within(2));
@@ -289,6 +324,7 @@ namespace Studio.AnimationLab.Tests
                         Assert.Greater(file.width, 60);
                         Assert.LessOrEqual(file.xMax, deck.xMax);
                         Assert.LessOrEqual(root.Q("reset").worldBound.yMax, deck.yMax);
+                        TestContext.WriteLine($"{context}; {nextFrame}");
                     }
                     finally
                     {
@@ -304,6 +340,8 @@ namespace Studio.AnimationLab.Tests
                 panel.scale = scale;
             }
         }
+
+        static string Describe(Rect rect) => $"({rect.x:F1},{rect.y:F1} {rect.width:F1}x{rect.height:F1})";
 
         static int TitlePixels(RenderTexture target, Rect title, float scale)
         {
@@ -324,6 +362,189 @@ namespace Studio.AnimationLab.Tests
             {
                 RenderTexture.active = active;
                 Object.Destroy(image);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator DisposingStageControlsLeavesOnlyTheLivePanelsOwnCallbacks()
+        {
+            var field = typeof(AnimationStage).GetField("panel",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            var original = (StageControls)field.GetValue(stage);
+            var root = stage.Controls.rootVisualElement;
+            var gait = root.Q<Slider>("gait");
+            var pause = root.Q<Button>("pause");
+            var sizes = root.Q("sizes");
+            var generated = sizes.Q<Button>("size-" + stage.Settings.Sizes[0]);
+            int outsideClicks = 0, outsideChanges = 0;
+            System.Action clickObserver = () => outsideClicks++;
+            EventCallback<ChangeEvent<float>> valueObserver = _ => outsideChanges++;
+            pause.clicked += clickObserver;
+            gait.RegisterValueChangedCallback(valueObserver);
+            try
+            {
+                stage.Choose("motion");
+                Assert.AreEqual(stage.Settings.Sizes.Length, sizes.childCount);
+                Assert.IsNotNull(generated);
+                bool paused = stage.Paused;
+                Submit(pause);
+                Assert.AreEqual(!paused, stage.Paused);
+                float activeGait = gait.value < 1f ? 2f : .25f;
+                gait.value = activeGait;
+                Assert.AreEqual(activeGait, stage.Motion.Gait);
+
+                int clicks = outsideClicks, changes = outsideChanges;
+                original.Dispose();
+                paused = stage.Paused;
+                Submit(pause);
+                gait.value = 1.5f;
+                Assert.AreEqual(paused, stage.Paused, "Disposed button still controls the stage");
+                Assert.AreEqual(activeGait, stage.Motion.Gait, "Disposed slider still controls the stage");
+                Assert.AreEqual(clicks + 1, outsideClicks);
+                Assert.AreEqual(changes + 1, outsideChanges);
+                Assert.AreEqual(0, sizes.childCount);
+                Assert.IsNull(generated.parent);
+
+                var replacement = new StageControls(stage);
+                field.SetValue(stage, replacement);
+                stage.Choose("motion");
+                Assert.AreEqual(stage.Settings.Sizes.Length, sizes.childCount);
+                Assert.AreNotSame(generated, sizes.Q<Button>("size-" + stage.Settings.Sizes[0]));
+                replacement.Measure(out _);
+                float inheritedScale = stage.Controls.panelSettings.scale;
+                original.Dispose();
+                Assert.AreEqual(inheritedScale, stage.Controls.panelSettings.scale);
+                clicks = outsideClicks;
+                changes = outsideChanges;
+                paused = stage.Paused;
+                Submit(pause);
+                gait.value = .75f;
+                Assert.AreEqual(!paused, stage.Paused, "Replacement must own exactly one button callback");
+                Assert.AreEqual(.75f, stage.Motion.Gait);
+                Assert.AreEqual(clicks + 1, outsideClicks);
+                Assert.AreEqual(changes + 1, outsideChanges);
+                Assert.AreEqual(stage.Settings.Sizes.Length, sizes.childCount);
+            }
+            finally
+            {
+                pause.clicked -= clickObserver;
+                gait.UnregisterValueChangedCallback(valueObserver);
+            }
+            yield return null;
+
+            static void Submit(Button button)
+            {
+                using var submit = NavigationSubmitEvent.GetPooled();
+                submit.target = button;
+                button.SendEvent(submit);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator DisposingStageControlsReleasesOnlyItsActivePointerCapture()
+        {
+            stage.Choose("targets");
+            yield return null;
+            var field = typeof(AnimationStage).GetField("panel",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            var original = (StageControls)field.GetValue(stage);
+            var root = stage.Controls.rootVisualElement.Q("stage");
+            var deck = root.Q("deck");
+            var bounds = root.worldBound;
+            Assert.Greater(bounds.width, 1);
+            Assert.Greater(bounds.height, 1);
+            var points = new[]
+            {
+                new Vector2(bounds.xMin + 1, bounds.yMin + 1),
+                new Vector2(bounds.xMax - 1, bounds.yMin + 1),
+                new Vector2(bounds.xMin + 1, bounds.yMax - 1),
+                new Vector2(bounds.xMax - 1, bounds.yMax - 1)
+            };
+            Assert.IsTrue(points.Any(point => !deck.worldBound.Contains(point)));
+            var position = points.First(point => !deck.worldBound.Contains(point));
+            int mouse = PointerId.mousePointerId, other = PointerId.touchPointerIdBase;
+            var neighbor = new VisualElement();
+            root.parent.Add(neighbor);
+            var pointerPanel = root.panel;
+            int moves = 0;
+            neighbor.RegisterCallback<PointerMoveEvent>(e => { if (e.pointerId == mouse) moves++; });
+            try
+            {
+                Assert.IsNull(pointerPanel.GetCapturingElement(mouse));
+                Assert.IsNull(pointerPanel.GetCapturingElement(other));
+                SendDown();
+                Assert.IsTrue(root.HasPointerCapture(mouse), "Target drag must establish live capture");
+                neighbor.CapturePointer(other);
+                Assert.IsTrue(neighbor.HasPointerCapture(other));
+                original.Dispose();
+                Assert.IsNull(pointerPanel.GetCapturingElement(mouse), "Disposed target drag retains capture");
+                Assert.IsTrue(neighbor.HasPointerCapture(other), "Another pointer's owner must survive");
+                neighbor.CapturePointer(mouse);
+                using (var move = PointerMoveEvent.GetPooled(new Event
+                {
+                    type = EventType.MouseMove, mousePosition = position
+                }))
+                {
+                    neighbor.SendEvent(move);
+                }
+                Assert.AreEqual(1, moves, "The live capture routes subsequent motion to its owner");
+                Assert.IsTrue(neighbor.HasPointerCapture(mouse));
+                original.Dispose();
+                Assert.IsTrue(neighbor.HasPointerCapture(mouse), "Repeated disposal must leave live capture alone");
+                neighbor.ReleasePointer(mouse);
+                SendUp();
+
+                var replacement = new StageControls(stage);
+                field.SetValue(stage, replacement);
+                stage.Choose("targets");
+                replacement.Measure(out _);
+                SendDown();
+                Assert.IsTrue(root.HasPointerCapture(mouse), "Replacement can start another target drag");
+                original.Dispose();
+                Assert.IsTrue(root.HasPointerCapture(mouse), "Old disposal must never release replacement capture");
+                SendUp();
+                Assert.IsFalse(root.HasPointerCapture(mouse), "Live drag still releases on pointer-up");
+
+                SendDown();
+                Assert.IsTrue(root.HasPointerCapture(mouse));
+                neighbor.CapturePointer(mouse);
+                replacement.Dispose();
+                Assert.IsTrue(neighbor.HasPointerCapture(mouse), "Transferred capture must not be released by disposal");
+                Assert.IsTrue(neighbor.HasPointerCapture(other));
+                neighbor.ReleasePointer(mouse);
+                SendUp();
+                var live = new StageControls(stage);
+                field.SetValue(stage, live);
+                stage.Choose("targets");
+            }
+            finally
+            {
+                root.ReleasePointer(mouse);
+                neighbor.ReleasePointer(mouse);
+                neighbor.ReleasePointer(other);
+                SendUp();
+                neighbor.RemoveFromHierarchy();
+            }
+            yield return null;
+
+            void SendDown()
+            {
+                using var e = PointerDownEvent.GetPooled(new Event
+                {
+                    type = EventType.MouseDown, button = 0, mousePosition = position
+                });
+                e.target = root;
+                root.SendEvent(e);
+            }
+
+            void SendUp()
+            {
+                using var e = PointerUpEvent.GetPooled(new Event
+                {
+                    type = EventType.MouseUp, button = 0, mousePosition = position
+                });
+                e.target = root;
+                root.SendEvent(e);
             }
         }
 

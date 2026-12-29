@@ -16,6 +16,8 @@ import upm
 
 SA_BEFORE_FOOT = "3071d90ad46192193c96a6271b61a2d7b473acf5"
 SA_WITH_FOOT = "1a3d8bcdeae920ea0afc1bf3bff73ffc18dcfd5a"
+INPUT_WITH_ACTOR = "6ace6c07eb5470a729affad62ff9f550ac23c55c"
+PY_WITH_DRIVING = "8266ac0e57ce213727627cc0f27335219315fa5f"
 INFLUENCE = [
     ["Tl.Pack.Influence.AuraClip", "Influence/Aura", "Gain"],
     ["Tl.Pack.Influence.MarkClip", "Influence/Mark", "Ticks"],
@@ -164,6 +166,226 @@ class ConsumerTests(unittest.TestCase):
         self.assertEqual(combined, set(upm.CASES["together"][0]))
         legacy_together = upm.case_packages("together", dict(self.pins, sa=upm.SA_WITH_MENU))
         self.assertNotIn(upm.SA_ANIMATOR, legacy_together)
+
+    def test_pinned_actor_cases_run_required_play_mode_methods(self):
+        bond = "Bond.Unity.Timeline.GameObject.Tests"
+        inp = "Inp.Timeline.Director.Tests"
+        py = "Py.Timeline.Tests"
+        selections = {
+            bond: (upm.BOND, upm.BOND_ACTOR_TESTS, 7),
+            inp: (upm.INPUT + ".tl", upm.INPUT_ACTOR_TESTS, 3),
+            py: (upm.BODY + ".timeline", upm.PY_DRIVING_TESTS, 2),
+        }
+        self.pins.update(inp=INPUT_WITH_ACTOR, py=PY_WITH_DRIVING)
+        current_bond = "b4a9dd62b17033c4fa28d0a27d6330ff81863bdd"
+        for tl, bond_revision in (
+            ("d38a7bf170469fc9664d1b6f19fac93226e1b02c", current_bond),
+            ("76927e9a29c455a557d89943f6f627fb148220cc", current_bond),
+            ("ff26e6f89f879415d17ca84bdc33b991b2818621", "89ae84946e07f2c2829bf99e71f04dcc4ec5bfef"),
+        ):
+            self.pins["bond"] = bond_revision
+            for case, expected in (("together", {bond, inp, py}), ("inp-tl", {inp}),
+                                   ("py-tl", {py}), ("bond-tl", {bond}), ("py-tl-pure", set())):
+                with self.subTest(case=case, tl=tl):
+                    _, data, suites = self.project(case, tl=tl)
+                    actor_suites = {assemblies[0]: (platform, filters, required)
+                                    for platform, assemblies, filters, required in suites
+                                    if len(assemblies) == 1 and assemblies[0] in selections}
+                    self.assertEqual(expected, set(actor_suites))
+                    for assembly, (package, names, count) in selections.items():
+                        if assembly not in expected:
+                            continue
+                        self.assertIn(package, data["testables"])
+                        platform, filters, required = actor_suites[assembly]
+                        self.assertEqual("PlayMode", platform)
+                        self.assertEqual(count, len(names))
+                        self.assertEqual(upm.exact(names), required)
+                        self.assertEqual(len(names), len(filters))
+                        for selector, name in zip(filters, names):
+                            self.assertRegex(name, selector)
+                            self.assertNotRegex(name + ".Other", selector)
+
+        old_tl = "52f4c7ee8820c4b4d62399695e9f2ef667f95ec6"
+        for case in ("together", "bond-tl", "inp-tl", "py-tl"):
+            with self.subTest(legacy=case):
+                _, data, suites = self.project(case, tl=old_tl)
+                self.assertIn(["Menus"], [assemblies for _, assemblies, _, _ in suites])
+                self.assertFalse(set(selections).intersection(assembly for _, group, _, _ in suites for assembly in group))
+                self.assertFalse({package for package, _, _ in selections.values()}.intersection(data["testables"]))
+
+    def test_py_driving_requires_verifiable_studio_bridge(self):
+        self.pins.update(py=PY_WITH_DRIVING, studio="2140dccd3d4c678d3d32c4e6605cdc78789118ae")
+        _, _, suites = self.project("py-tl")
+        self.assertNotIn(["Py.Timeline.Tests"], [assemblies for _, assemblies, _, _ in suites])
+
+        self.pins["studio"] = "0" * 40
+        with patch.object(self, "root", self.root / "missing"):
+            with self.assertRaisesRegex(ValueError, "Could not verify Py Driving tests at Studio"):
+                self.project("py-tl")
+
+    def test_actor_suites_stay_required_when_library_pins_advance(self):
+        self.pins.update(bond="c8cd4515b2561117a6e5d73bc0729b16fb981687", inp="a" * 40, py="b" * 40)
+        contracts = {
+            "bond-tl": ("Bond.Unity.Timeline.GameObject.Tests", upm.BOND, upm.BOND_ACTOR_TESTS),
+            "inp-tl": ("Inp.Timeline.Director.Tests", upm.INPUT + ".tl", upm.INPUT_ACTOR_TESTS),
+            "py-tl": ("Py.Timeline.Tests", upm.BODY + ".timeline", upm.PY_DRIVING_TESTS),
+        }
+        for case in (*contracts, "together"):
+            with self.subTest(case=case):
+                _, data, suites = self.project(case)
+                for assembly, package, methods in (contracts.values() if case == "together" else (contracts[case],)):
+                    self.assertIn(package, data["testables"])
+                    suite = next(item for item in suites if item[1] == [assembly])
+                    self.assertEqual(upm.targeted_play_mode(assembly, methods), suite)
+                    xml = self.root / "missing-actor.xml"
+                    cases = "".join(
+                        f"<test-case name={quoteattr(name)} fullname={quoteattr(name)} result='Passed'/>"
+                        for name in methods[1:]
+                    )
+                    xml.write_text(f"<test-run result='Passed'>{cases}</test-run>", encoding="utf-8")
+                    with self.assertRaises(ValueError):
+                        upm.results(xml, suite[3])
+
+    def test_known_legacy_libraries_keep_their_non_actor_checks(self):
+        self.pins.update(bond=upm.BOND_CURRENT, inp=upm.INP_CURRENT, py=upm.PY_CURRENT)
+        for case, package in (("bond-tl", upm.BOND), ("inp-tl", upm.INPUT + ".tl"),
+                              ("py-tl", upm.BODY + ".timeline")):
+            with self.subTest(case=case):
+                _, data, suites = self.project(case)
+                self.assertTrue(any(assemblies == ["Menus"] for _, assemblies, _, _ in suites))
+                self.assertNotIn(package, data["testables"])
+
+    def py_bridge_repo(self):
+        repo = self.root / "studio"
+        manifest = repo / "Packages/manifest.json"
+        manifest.parent.mkdir(parents=True)
+        manifest.write_bytes((upm.ROOT / "Packages/manifest.json").read_bytes())
+        subprocess.check_call(["git", "init", "-q", str(repo)])
+        fixture = repo / "Packages/com.iafahim.py.timeline/Tests/PlayMode/PyDrivingTests.cs"
+        fixture.parent.mkdir(parents=True)
+        return repo, fixture
+
+    def commit_py_bridge(self, repo, fixture, methods):
+        body = "\n".join(f"[Test] public void {method.rpartition('.')[2]}() {{ }}" for method in methods)
+        fixture.write_text("namespace Py.Timeline { public sealed class PyDrivingTests {\n" + body + "\n}}\n",
+                           encoding="utf-8")
+        subprocess.check_call(["git", "add", "."], cwd=repo)
+        subprocess.check_call(["git", "-c", "user.name=Studio Tests", "-c", "user.email=tests@example.invalid",
+                               "commit", "-qm", "Py bridge fixture"], cwd=repo)
+        return subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip()
+
+    def test_py_driving_reads_the_selected_tree_across_a_shallow_boundary(self):
+        repo, fixture = self.py_bridge_repo()
+        prior = self.commit_py_bridge(repo, fixture, upm.PY_DRIVING_TESTS[:1])
+        selected = self.commit_py_bridge(repo, fixture, upm.PY_DRIVING_TESTS)
+        shallow_file = self.root / "shallow"
+        shallow_file.write_text(selected + "\n", encoding="utf-8")
+        fixture.unlink()
+        self.pins.update(py=PY_WITH_DRIVING, studio=selected)
+        with (patch.object(upm, "ROOT", repo),
+              patch.dict("os.environ", {"GIT_SHALLOW_FILE": str(shallow_file)})):
+            for revision in (prior, selected):
+                subprocess.check_call(["git", "cat-file", "-e", revision + "^{commit}"], cwd=repo)
+            ancestry = subprocess.run(["git", "merge-base", "--is-ancestor", prior, selected], cwd=repo)
+            self.assertEqual(1, ancestry.returncode)
+            _, data, suites = self.project("py-tl")
+            self.assertIn(upm.BODY + ".timeline", data["testables"])
+            self.assertIn(upm.targeted_play_mode("Py.Timeline.Tests", upm.PY_DRIVING_TESTS), suites)
+
+    def test_py_driving_rejects_a_selected_bridge_missing_a_method(self):
+        repo, fixture = self.py_bridge_repo()
+        selected = self.commit_py_bridge(repo, fixture, upm.PY_DRIVING_TESTS[1:])
+        self.pins.update(py=PY_WITH_DRIVING, studio=selected)
+        with (patch.object(upm, "ROOT", repo),
+              self.assertRaisesRegex(ValueError, "Could not verify Py Driving tests.*CharacterShapeUsesOnlyLiveReceivers")):
+            self.project("py-tl")
+
+    def test_py_driving_reads_both_layouts_from_the_selected_commit_and_rejects_duplicates(self):
+        repo, legacy = self.py_bridge_repo()
+        before = self.commit_py_bridge(repo, legacy, upm.PY_DRIVING_TESTS)
+        flat = repo / "Packages/com.iafahim.py.timeline/Py.Timeline.Tests/PyDrivingTests.cs"
+        flat.parent.mkdir()
+        legacy.unlink()
+        after = self.commit_py_bridge(repo, flat, upm.PY_DRIVING_TESTS)
+        duplicate = self.commit_py_bridge(repo, legacy, upm.PY_DRIVING_TESTS)
+        flat.unlink()
+        legacy.unlink()
+
+        self.pins.update(py=PY_WITH_DRIVING)
+        with patch.object(upm, "ROOT", repo):
+            for revision in (before, after):
+                with self.subTest(revision=revision), patch.object(self, "root", self.root / revision):
+                    self.pins["studio"] = revision
+                    _, data, suites = self.project("py-tl")
+                    self.assertIn(upm.BODY + ".timeline", data["testables"])
+                    self.assertIn(upm.targeted_play_mode("Py.Timeline.Tests", upm.PY_DRIVING_TESTS), suites)
+            self.pins["studio"] = duplicate
+            with (patch.object(self, "root", self.root / duplicate),
+                  self.assertRaisesRegex(ValueError, "Could not verify Py Driving tests.*exactly one")):
+                self.project("py-tl")
+
+    def test_gameobject_matrix_uses_the_reader_in_each_selected_layout(self):
+        repo, fixture = self.py_bridge_repo()
+        absent = self.commit_py_bridge(repo, fixture, upm.PY_DRIVING_TESTS)
+        legacy = repo / "Packages/com.iafahim.py.timeline/Runtime/GameObject/CharacterTimeline.cs"
+        legacy.parent.mkdir(parents=True)
+        legacy.write_text("class CharacterTimeline {}\n")
+        before = self.commit_py_bridge(repo, fixture, upm.PY_DRIVING_TESTS)
+        flat = repo / "Packages/com.iafahim.py.timeline/Py.Timeline.GameObject/CharacterTimeline.cs"
+        flat.parent.mkdir()
+        legacy.rename(flat)
+        after = self.commit_py_bridge(repo, fixture, upm.PY_DRIVING_TESTS)
+        flat.unlink()
+
+        revisions = dict(self.pins, tl="c" * 40)
+        with patch.object(upm, "ROOT", repo):
+            for revision in (before, after):
+                with self.subTest(revision=revision), patch.object(upm, "pins", return_value=dict(revisions, studio=revision)):
+                    self.assertIn("py-tl-pure", upm.consumer_cases("matrix", dict(revisions, studio=revision)))
+            flat.write_text("class CharacterTimeline {}\n")
+            with patch.object(upm, "pins", return_value=dict(revisions, studio=after)):
+                self.assertNotIn("py-tl-pure", upm.consumer_cases("matrix", dict(revisions, studio=absent)))
+
+    def test_gameobject_matrix_rejects_duplicate_reader_paths_even_with_identical_content(self):
+        repo, fixture = self.py_bridge_repo()
+        package = repo / "Packages/com.iafahim.py.timeline"
+        for folder in ("Runtime/GameObject", "Py.Timeline.GameObject"):
+            source = package / folder / "CharacterTimeline.cs"
+            source.parent.mkdir(parents=True)
+            source.write_text("class CharacterTimeline {}")
+        selected = self.commit_py_bridge(repo, fixture, upm.PY_DRIVING_TESTS)
+        with (patch.object(upm, "ROOT", repo),
+              self.assertRaisesRegex(ValueError, "Expected exactly one CharacterTimeline reader")):
+            upm.consumer_cases("matrix", dict(self.pins, tl="c" * 40, studio=selected))
+
+    def test_pinned_reader_and_fixture_paths_reject_git_symlink_entries(self):
+        repo, fixture = self.py_bridge_repo()
+        self.commit_py_bridge(repo, fixture, upm.PY_DRIVING_TESTS)
+        link = subprocess.check_output(["git", "hash-object", "-w", "--stdin"], cwd=repo,
+                                       input="arbitrary.cs", text=True).strip()
+        package = "Packages/com.iafahim.py.timeline"
+        for filename in (f"{package}/Py.Timeline.GameObject/CharacterTimeline.cs",
+                         f"{package}/Py.Timeline.Tests/PyDrivingTests.cs"):
+            subprocess.check_call(["git", "update-index", "--add", "--cacheinfo", f"120000,{link},{filename}"], cwd=repo)
+        subprocess.check_call(["git", "-c", "user.name=Studio Tests", "-c", "user.email=tests@example.invalid",
+                               "commit", "-qm", "Unsupported Unity aliases"], cwd=repo)
+        selected = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip()
+        revisions = dict(self.pins, tl="c" * 40, studio=selected)
+        with patch.object(upm, "ROOT", repo), patch.object(upm, "pins", return_value=revisions):
+            with self.subTest(file="CharacterTimeline"), self.assertRaisesRegex(ValueError, "no regular source file at .*CharacterTimeline"):
+                upm.consumer_cases("matrix", revisions)
+            with self.subTest(file="PyDrivingTests"), self.assertRaisesRegex(ValueError, "no regular source file at .*PyDrivingTests"):
+                upm.verify_py_driving_fixture(selected)
+
+    def test_remote_only_studio_pin_keeps_the_gameobject_gate_and_cannot_waive_driving(self):
+        repo, fixture = self.py_bridge_repo()
+        local = self.commit_py_bridge(repo, fixture, upm.PY_DRIVING_TESTS)
+        revisions = dict(self.pins, tl="c" * 40, studio="f" * 40)
+        with (patch.object(upm, "ROOT", repo),
+              patch.object(upm, "pins", return_value=dict(revisions, studio=local))):
+            self.assertIn("py-tl-pure", upm.consumer_cases("matrix", revisions))
+            with self.assertRaisesRegex(ValueError, "Could not verify Py Driving tests"):
+                upm.verify_py_driving_fixture(revisions["studio"])
 
     def test_fresh_gitlinks_require_the_full_catalog_without_switches(self):
         recorded = self.pins
@@ -710,6 +932,8 @@ class ConsumerTests(unittest.TestCase):
                     result = scratch_result
                 elif "!^" + re.escape(upm.RATE_SCRATCH) + "$" in filters:
                     names.remove(upm.RATE_SCRATCH)
+            elif options[options.index("-assemblyNames") + 1] == "Bond.Unity.Timeline.GameObject.Tests":
+                names = upm.BOND_ACTOR_TESTS
             else:
                 names = ["EveryInstalledTimelineOperationHasAnAuthoringCase",
                          *(row[0] for row in upm.read(project / "menus.json"))]
@@ -756,14 +980,18 @@ class ConsumerTests(unittest.TestCase):
             self.assertIsNone(error)
             self.assertFalse(any("-tlRateScratch" in args for args in launches))
 
-    def test_import_lets_the_editor_update_before_the_only_menu_run(self):
+    def test_import_lets_the_editor_update_before_the_menu_and_bond_actor_runs(self):
         launches, error = self.launch("bond-tl")
         self.assertIsNone(error)
-        create, imported, menus = launches
+        create, imported, menus, actors = launches
         self.assertIn("-createProject", create)
         self.assertIn("ImportCheck.Run", imported)
         self.assertNotIn("-quit", imported)
         self.assertIn("-runTests", menus)
+        self.assertEqual("Menus", menus[menus.index("-assemblyNames") + 1])
+        self.assertIn("-runTests", actors)
+        self.assertEqual("PlayMode", actors[actors.index("-testPlatform") + 1])
+        self.assertEqual("Bond.Unity.Timeline.GameObject.Tests", actors[actors.index("-assemblyNames") + 1])
 
     def test_unsettled_import_never_reaches_a_test(self):
         for changes in [
