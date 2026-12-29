@@ -16,6 +16,8 @@ import upm
 
 SA_BEFORE_FOOT = "3071d90ad46192193c96a6271b61a2d7b473acf5"
 SA_WITH_FOOT = "1a3d8bcdeae920ea0afc1bf3bff73ffc18dcfd5a"
+INPUT_WITH_ACTOR = "6ace6c07eb5470a729affad62ff9f550ac23c55c"
+PY_WITH_DRIVING = "8266ac0e57ce213727627cc0f27335219315fa5f"
 INFLUENCE = [
     ["Tl.Pack.Influence.AuraClip", "Influence/Aura", "Gain"],
     ["Tl.Pack.Influence.MarkClip", "Influence/Mark", "Ticks"],
@@ -174,7 +176,7 @@ class ConsumerTests(unittest.TestCase):
             inp: (upm.INPUT + ".tl", upm.INPUT_ACTOR_TESTS, 3),
             py: (upm.BODY + ".timeline", upm.PY_DRIVING_TESTS, 2),
         }
-        self.pins.update(inp=upm.INPUT_ACTOR_PIN, py=upm.PY_DRIVING_PIN)
+        self.pins.update(inp=INPUT_WITH_ACTOR, py=PY_WITH_DRIVING)
         current_bond = "b4a9dd62b17033c4fa28d0a27d6330ff81863bdd"
         for tl, bond_revision in (
             ("d38a7bf170469fc9664d1b6f19fac93226e1b02c", current_bond),
@@ -212,7 +214,7 @@ class ConsumerTests(unittest.TestCase):
                 self.assertFalse({package for package, _, _ in selections.values()}.intersection(data["testables"]))
 
     def test_py_driving_requires_verifiable_studio_bridge(self):
-        self.pins.update(py=upm.PY_DRIVING_PIN, studio="2140dccd3d4c678d3d32c4e6605cdc78789118ae")
+        self.pins.update(py=PY_WITH_DRIVING, studio="2140dccd3d4c678d3d32c4e6605cdc78789118ae")
         _, _, suites = self.project("py-tl")
         self.assertNotIn(["Py.Timeline.Tests"], [assemblies for _, assemblies, _, _ in suites])
 
@@ -279,9 +281,8 @@ class ConsumerTests(unittest.TestCase):
         shallow_file = self.root / "shallow"
         shallow_file.write_text(selected + "\n", encoding="utf-8")
         fixture.unlink()
-        self.pins.update(py=upm.PY_DRIVING_PIN, studio=selected)
+        self.pins.update(py=PY_WITH_DRIVING, studio=selected)
         with (patch.object(upm, "ROOT", repo),
-              patch.object(upm, "PY_DRIVING_TESTS_COMMIT", prior, create=True),
               patch.dict("os.environ", {"GIT_SHALLOW_FILE": str(shallow_file)})):
             for revision in (prior, selected):
                 subprocess.check_call(["git", "cat-file", "-e", revision + "^{commit}"], cwd=repo)
@@ -293,11 +294,9 @@ class ConsumerTests(unittest.TestCase):
 
     def test_py_driving_rejects_a_selected_bridge_missing_a_method(self):
         repo, fixture = self.py_bridge_repo()
-        prior = self.commit_py_bridge(repo, fixture, upm.PY_DRIVING_TESTS)
         selected = self.commit_py_bridge(repo, fixture, upm.PY_DRIVING_TESTS[1:])
-        self.pins.update(py=upm.PY_DRIVING_PIN, studio=selected)
+        self.pins.update(py=PY_WITH_DRIVING, studio=selected)
         with (patch.object(upm, "ROOT", repo),
-              patch.object(upm, "PY_DRIVING_TESTS_COMMIT", prior, create=True),
               self.assertRaisesRegex(ValueError, "Could not verify Py Driving tests.*CharacterShapeUsesOnlyLiveReceivers")):
             self.project("py-tl")
 
