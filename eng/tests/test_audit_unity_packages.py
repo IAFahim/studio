@@ -78,6 +78,36 @@ class UnityPackageAuditTests(unittest.TestCase):
         self.assembly(library / "Runtime", "Mixin", **settings)
         self.assertIn("isolated *.Studio.Editor", self.audit().stdout)
 
+    def test_flat_studio_adapter_keeps_the_same_isolation_contract(self):
+        library = self.package("engine", "engine")
+        self.assembly(library / "Engine.Editor", "Engine.Editor", includePlatforms=["Editor"])
+        guard = {"name": TOOLKIT, "expression": "0.1.0", "define": "STUDIO_AUTHORING"}
+        settings = dict(references=["Engine.Editor", "Studio.Authoring.Editor"], includePlatforms=["Editor"],
+                        autoReferenced=False, versionDefines=[guard], defineConstraints=["STUDIO_AUTHORING"])
+        name = "Engine.Studio.Editor"
+        adapter = self.assembly(library / name, name, **settings)
+        result = self.audit()
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.toolkit()
+        result = self.audit()
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("1 guarded", result.stdout)
+
+        for folder, assembly, change in (
+            (library / name, name, {"autoReferenced": True}),
+            (library / name, name, {"defineConstraints": []}),
+            (library / name, name, {"references": ["Studio.Authoring.Editor"]}),
+            (library / "Runtime" / name, name, {}),
+            (library / "WrongFolder", name, {}),
+            (library / "Engine.Mixin", "Engine.Mixin", {}),
+        ):
+            with self.subTest(folder=folder, assembly=assembly, change=change):
+                adapter.unlink()
+                adapter = self.assembly(folder, assembly, **(settings | change))
+                result = self.audit()
+                self.assertEqual(result.returncode, 1, result.stdout)
+                self.assertIn("isolated *.Studio.Editor", result.stdout)
+
     def test_studio_cannot_become_a_required_package_or_reverse_a_library_edge(self):
         library = self.package("engine", "engine", **{TOOLKIT: "0.1.0"})
         self.assembly(library, "Engine", references=["Studio.Showcase"])

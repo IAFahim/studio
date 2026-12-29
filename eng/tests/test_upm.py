@@ -300,6 +300,93 @@ class ConsumerTests(unittest.TestCase):
               self.assertRaisesRegex(ValueError, "Could not verify Py Driving tests.*CharacterShapeUsesOnlyLiveReceivers")):
             self.project("py-tl")
 
+    def test_py_driving_reads_both_layouts_from_the_selected_commit_and_rejects_duplicates(self):
+        repo, legacy = self.py_bridge_repo()
+        before = self.commit_py_bridge(repo, legacy, upm.PY_DRIVING_TESTS)
+        flat = repo / "Packages/com.iafahim.py.timeline/Py.Timeline.Tests/PyDrivingTests.cs"
+        flat.parent.mkdir()
+        legacy.unlink()
+        after = self.commit_py_bridge(repo, flat, upm.PY_DRIVING_TESTS)
+        duplicate = self.commit_py_bridge(repo, legacy, upm.PY_DRIVING_TESTS)
+        flat.unlink()
+        legacy.unlink()
+
+        self.pins.update(py=PY_WITH_DRIVING)
+        with patch.object(upm, "ROOT", repo):
+            for revision in (before, after):
+                with self.subTest(revision=revision), patch.object(self, "root", self.root / revision):
+                    self.pins["studio"] = revision
+                    _, data, suites = self.project("py-tl")
+                    self.assertIn(upm.BODY + ".timeline", data["testables"])
+                    self.assertIn(upm.targeted_play_mode("Py.Timeline.Tests", upm.PY_DRIVING_TESTS), suites)
+            self.pins["studio"] = duplicate
+            with (patch.object(self, "root", self.root / duplicate),
+                  self.assertRaisesRegex(ValueError, "Could not verify Py Driving tests.*exactly one")):
+                self.project("py-tl")
+
+    def test_gameobject_matrix_uses_the_reader_in_each_selected_layout(self):
+        repo, fixture = self.py_bridge_repo()
+        absent = self.commit_py_bridge(repo, fixture, upm.PY_DRIVING_TESTS)
+        legacy = repo / "Packages/com.iafahim.py.timeline/Runtime/GameObject/CharacterTimeline.cs"
+        legacy.parent.mkdir(parents=True)
+        legacy.write_text("class CharacterTimeline {}\n")
+        before = self.commit_py_bridge(repo, fixture, upm.PY_DRIVING_TESTS)
+        flat = repo / "Packages/com.iafahim.py.timeline/Py.Timeline.GameObject/CharacterTimeline.cs"
+        flat.parent.mkdir()
+        legacy.rename(flat)
+        after = self.commit_py_bridge(repo, fixture, upm.PY_DRIVING_TESTS)
+        flat.unlink()
+
+        revisions = dict(self.pins, tl="c" * 40)
+        with patch.object(upm, "ROOT", repo):
+            for revision in (before, after):
+                with self.subTest(revision=revision), patch.object(upm, "pins", return_value=dict(revisions, studio=revision)):
+                    self.assertIn("py-tl-pure", upm.consumer_cases("matrix", dict(revisions, studio=revision)))
+            flat.write_text("class CharacterTimeline {}\n")
+            with patch.object(upm, "pins", return_value=dict(revisions, studio=after)):
+                self.assertNotIn("py-tl-pure", upm.consumer_cases("matrix", dict(revisions, studio=absent)))
+
+    def test_gameobject_matrix_rejects_duplicate_reader_paths_even_with_identical_content(self):
+        repo, fixture = self.py_bridge_repo()
+        package = repo / "Packages/com.iafahim.py.timeline"
+        for folder in ("Runtime/GameObject", "Py.Timeline.GameObject"):
+            source = package / folder / "CharacterTimeline.cs"
+            source.parent.mkdir(parents=True)
+            source.write_text("class CharacterTimeline {}")
+        selected = self.commit_py_bridge(repo, fixture, upm.PY_DRIVING_TESTS)
+        with (patch.object(upm, "ROOT", repo),
+              self.assertRaisesRegex(ValueError, "Expected exactly one CharacterTimeline reader")):
+            upm.consumer_cases("matrix", dict(self.pins, tl="c" * 40, studio=selected))
+
+    def test_pinned_reader_and_fixture_paths_reject_git_symlink_entries(self):
+        repo, fixture = self.py_bridge_repo()
+        self.commit_py_bridge(repo, fixture, upm.PY_DRIVING_TESTS)
+        link = subprocess.check_output(["git", "hash-object", "-w", "--stdin"], cwd=repo,
+                                       input="arbitrary.cs", text=True).strip()
+        package = "Packages/com.iafahim.py.timeline"
+        for filename in (f"{package}/Py.Timeline.GameObject/CharacterTimeline.cs",
+                         f"{package}/Py.Timeline.Tests/PyDrivingTests.cs"):
+            subprocess.check_call(["git", "update-index", "--add", "--cacheinfo", f"120000,{link},{filename}"], cwd=repo)
+        subprocess.check_call(["git", "-c", "user.name=Studio Tests", "-c", "user.email=tests@example.invalid",
+                               "commit", "-qm", "Unsupported Unity aliases"], cwd=repo)
+        selected = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip()
+        revisions = dict(self.pins, tl="c" * 40, studio=selected)
+        with patch.object(upm, "ROOT", repo), patch.object(upm, "pins", return_value=revisions):
+            with self.subTest(file="CharacterTimeline"), self.assertRaisesRegex(ValueError, "no regular source file at .*CharacterTimeline"):
+                upm.consumer_cases("matrix", revisions)
+            with self.subTest(file="PyDrivingTests"), self.assertRaisesRegex(ValueError, "no regular source file at .*PyDrivingTests"):
+                upm.verify_py_driving_fixture(selected)
+
+    def test_remote_only_studio_pin_keeps_the_gameobject_gate_and_cannot_waive_driving(self):
+        repo, fixture = self.py_bridge_repo()
+        local = self.commit_py_bridge(repo, fixture, upm.PY_DRIVING_TESTS)
+        revisions = dict(self.pins, tl="c" * 40, studio="f" * 40)
+        with (patch.object(upm, "ROOT", repo),
+              patch.object(upm, "pins", return_value=dict(revisions, studio=local))):
+            self.assertIn("py-tl-pure", upm.consumer_cases("matrix", revisions))
+            with self.assertRaisesRegex(ValueError, "Could not verify Py Driving tests"):
+                upm.verify_py_driving_fixture(revisions["studio"])
+
     def test_fresh_gitlinks_require_the_full_catalog_without_switches(self):
         recorded = self.pins
         for tl, sa in (("e144c68f", "3071d90a"), ("ff12abcd", "ad3489ef")):
