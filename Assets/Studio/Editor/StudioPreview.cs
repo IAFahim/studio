@@ -197,10 +197,12 @@ namespace Studio.Editor
                 elapsed = (elapsed + now - last) % item.Duration;
             last = now;
             var frame = (int)(elapsed * Frames / item.Duration);
-            if (frame == shown) return;
-            shown = frame;
-            image.uv = FrameRect(frame);
-            image.MarkDirtyRepaint();
+            if (frame != shown)
+            {
+                shown = frame;
+                image.uv = FrameRect(frame);
+                image.MarkDirtyRepaint();
+            }
             var line = item.CaptionAt((float)elapsed);
             caption.text = line;
             caption.style.display = line.Length == 0 ? DisplayStyle.None : DisplayStyle.Flex;
