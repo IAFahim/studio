@@ -372,8 +372,8 @@ net
         self.assertEqual(result.returncode, 0, result.stdout)
 
     def test_compile_counts_embedded_package_warnings(self):
-        for source in ("Packages/com.iafahim.studio.editor/Editor/JsonExportWindow.cs",
-                       r"C:\.studio\Packages\com.iafahim.py.timeline\Runtime\Demo.cs"):
+        for source in ("Packages/com.iafahim.studio.editor/Studio.Authoring.Editor/JsonExportWindow.cs",
+                       r"C:\.studio\Packages\com.iafahim.py.timeline\Py.Timeline\Demo.cs"):
             with self.subTest(source=source):
                 result = self.studio("c", COMPILE_SCENARIO="warn", WARNING_SOURCE=source)
                 self.assertNotEqual(result.returncode, 0, result.stdout)
