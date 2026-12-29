@@ -98,13 +98,22 @@ namespace Studio.MotionMatching
             canWarp = manager.HasComponent<MotionWarpTarget>(actor) && board.ActiveClipIndex >= 0;
             if (!canWarp || !manager.IsComponentEnabled<MotionWarpTarget>(actor)) return;
             var warp = manager.GetComponentData<MotionWarpTarget>(actor);
-            if (warp.WatchClip.Index != board.ActiveClipIndex) SetDestination(destination);
+            if (warp.WatchClip.Index != board.ActiveClipIndex) SetDestination(manager, destination, board.ActiveClipIndex);
+        }
+
+        bool TryGetActor(out EntityManager manager)
+        {
+            manager = default;
+            if (!active || world == null || !world.IsCreated ||
+                feet.CalculateEntityCount() != 1 || feet.GetSingletonEntity() != actor)
+                return false;
+            manager = world.EntityManager;
+            return true;
         }
 
         public void AskFor(float metresPerSecond)
         {
-            if (!active) return;
-            var manager = world.EntityManager;
+            if (!TryGetActor(out var manager)) return;
             var clock = manager.GetComponentData<StudioWalkClock>(actor);
             clock.Manual = metresPerSecond >= 0;
             clock.Speed = StudioWalkStep.FiniteNonNegativeOrZero(metresPerSecond);
@@ -113,8 +122,7 @@ namespace Studio.MotionMatching
 
         public void ToggleLock()
         {
-            if (!active) return;
-            var manager = world.EntityManager;
+            if (!TryGetActor(out var manager)) return;
             var config = manager.GetComponentData<FootLockConfig>(actor);
             config.Enabled = (byte)(config.Enabled == 0 ? 1 : 0);
             manager.SetComponentData(actor, config);
@@ -122,9 +130,13 @@ namespace Studio.MotionMatching
 
         public void SetDestination(int side)
         {
-            if (!active || !canWarp) return;
-            var manager = world.EntityManager;
-            int index = manager.GetComponentData<MotionBlackboard>(actor).ActiveClipIndex;
+            if (!canWarp || !TryGetActor(out var manager) || !manager.HasComponent<MotionWarpTarget>(actor)) return;
+            SetDestination(manager, side, manager.GetComponentData<MotionBlackboard>(actor).ActiveClipIndex);
+        }
+
+        void SetDestination(EntityManager manager, int side, int index)
+        {
+            if (!manager.HasBuffer<ClipAsset>(actor)) return;
             var clips = manager.GetBuffer<ClipAsset>(actor, true).AsNativeArray().AsReadOnlySpan();
             if ((uint)index >= (uint)clips.Length) return;
             destination = math.clamp(side, -1, 1);
