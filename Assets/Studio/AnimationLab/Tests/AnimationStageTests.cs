@@ -366,6 +366,81 @@ namespace Studio.AnimationLab.Tests
         }
 
         [UnityTest]
+        public IEnumerator DisposingStageControlsLeavesOnlyTheLivePanelsOwnCallbacks()
+        {
+            var field = typeof(AnimationStage).GetField("panel",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            var original = (StageControls)field.GetValue(stage);
+            var root = stage.Controls.rootVisualElement;
+            var gait = root.Q<Slider>("gait");
+            var pause = root.Q<Button>("pause");
+            var sizes = root.Q("sizes");
+            var generated = sizes.Q<Button>("size-" + stage.Settings.Sizes[0]);
+            int outsideClicks = 0, outsideChanges = 0;
+            System.Action clickObserver = () => outsideClicks++;
+            EventCallback<ChangeEvent<float>> valueObserver = _ => outsideChanges++;
+            pause.clicked += clickObserver;
+            gait.RegisterValueChangedCallback(valueObserver);
+            try
+            {
+                stage.Choose("motion");
+                Assert.AreEqual(stage.Settings.Sizes.Length, sizes.childCount);
+                Assert.IsNotNull(generated);
+                bool paused = stage.Paused;
+                Submit(pause);
+                Assert.AreEqual(!paused, stage.Paused);
+                float activeGait = gait.value < 1f ? 2f : .25f;
+                gait.value = activeGait;
+                Assert.AreEqual(activeGait, stage.Motion.Gait);
+
+                int clicks = outsideClicks, changes = outsideChanges;
+                original.Dispose();
+                paused = stage.Paused;
+                Submit(pause);
+                gait.value = 1.5f;
+                Assert.AreEqual(paused, stage.Paused, "Disposed button still controls the stage");
+                Assert.AreEqual(activeGait, stage.Motion.Gait, "Disposed slider still controls the stage");
+                Assert.AreEqual(clicks + 1, outsideClicks);
+                Assert.AreEqual(changes + 1, outsideChanges);
+                Assert.AreEqual(0, sizes.childCount);
+                Assert.IsNull(generated.parent);
+
+                var replacement = new StageControls(stage);
+                field.SetValue(stage, replacement);
+                stage.Choose("motion");
+                Assert.AreEqual(stage.Settings.Sizes.Length, sizes.childCount);
+                Assert.AreNotSame(generated, sizes.Q<Button>("size-" + stage.Settings.Sizes[0]));
+                replacement.Measure(out _);
+                float inheritedScale = stage.Controls.panelSettings.scale;
+                original.Dispose();
+                Assert.AreEqual(inheritedScale, stage.Controls.panelSettings.scale);
+                clicks = outsideClicks;
+                changes = outsideChanges;
+                paused = stage.Paused;
+                Submit(pause);
+                gait.value = .75f;
+                Assert.AreEqual(!paused, stage.Paused, "Replacement must own exactly one button callback");
+                Assert.AreEqual(.75f, stage.Motion.Gait);
+                Assert.AreEqual(clicks + 1, outsideClicks);
+                Assert.AreEqual(changes + 1, outsideChanges);
+                Assert.AreEqual(stage.Settings.Sizes.Length, sizes.childCount);
+            }
+            finally
+            {
+                pause.clicked -= clickObserver;
+                gait.UnregisterValueChangedCallback(valueObserver);
+            }
+            yield return null;
+
+            static void Submit(Button button)
+            {
+                using var submit = NavigationSubmitEvent.GetPooled();
+                submit.target = button;
+                button.SendEvent(submit);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator TourVisitsAllPagesAndYieldsToManualControls()
         {
             var root = stage.Controls.rootVisualElement;
