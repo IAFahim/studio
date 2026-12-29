@@ -61,6 +61,46 @@ public class ExporterCheckTests
     [Test]
     public void ComponentNestedInATestClassImportedAgain() => Look<NestedAuthoring>("nested-import", c => c.Code = 456, true);
 
+    [Test]
+    public void Exporter_CountLostComponents()
+    {
+        Count<OwnFileAuthoring>("own-file", c => c.Code = 456);
+        Count<ExporterCheckSpace.LooseAuthoring>("loose-namespace", c => c.Code = 456);
+        Count<NestedAuthoring>("nested", c => c.Code = 456);
+        Count<ExporterCheckSpace.Holder.NestedAuthoring>("nested-namespace", c => c.Code = 456);
+        Count<OwnFileAuthoring>("own-file again", c => c.Code = 456);
+    }
+
+    static void Count<T>(string name, Action<T> fill) where T : MonoBehaviour
+    {
+        const string folder = "Assets/_ExporterCountTemp";
+        string path = folder + "/Child.unity";
+        int lost = 0, exported = 0;
+        const int rounds = 30;
+        for (int i = 0; i < rounds; i++)
+        {
+            if (!AssetDatabase.IsValidFolder(folder)) AssetDatabase.CreateFolder("Assets", "_ExporterCountTemp");
+            Scene child = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            var go = new GameObject("Hero");
+            fill(go.AddComponent<T>());
+            SceneManager.MoveGameObjectToScene(go, child);
+            EditorSceneManager.SaveScene(child, path);
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate | ImportAssetOptions.ForceSynchronousImport);
+            Scene parent = EditorSceneManager.NewPreviewScene();
+            var container = new GameObject("Sub");
+            container.AddComponent<SubScene>().SceneAsset = AssetDatabase.LoadAssetAtPath<SceneAsset>(path);
+            SceneManager.MoveGameObjectToScene(container, parent);
+            if (System.Text.Encoding.UTF8.GetString(FrentSceneExporter.ExportSceneToBytes(parent)).Contains("CheckValue")) exported++;
+            EditorSceneManager.ClosePreviewScene(parent);
+            Scene preview = EditorSceneManager.OpenPreviewScene(path);
+            if (preview.GetRootGameObjects().Any(r => r.GetComponents<Component>().Any(c => c == null))) lost++;
+            EditorSceneManager.ClosePreviewScene(preview);
+            AssetDatabase.DeleteAsset(folder);
+        }
+        Debug.Log($"EXPORTER count {name}: of {rounds} rounds, Unity lost the component in {lost}, the exporter wrote it in {exported}");
+    }
+
     static void Look<T>(string name, Action<T> fill, bool import = false) where T : MonoBehaviour
     {
         const string folder = "Assets/_ExporterCheckTemp";
