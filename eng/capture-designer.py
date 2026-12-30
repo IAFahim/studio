@@ -97,7 +97,7 @@ def copy_project(source, scratch, target):
 
 @contextmanager
 def unity_lock(source):
-    lock = Path(os.environ.get("STUDIO_UNITY_LOCK", source / "Logs/s/unity.lock")).resolve()
+    lock = (source / (os.environ.get("STUDIO_UNITY_LOCK") or "Logs/s/unity.lock")).resolve()
     lock.parent.mkdir(parents=True, exist_ok=True)
     try:
         lock.mkdir()

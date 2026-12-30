@@ -581,12 +581,16 @@ ci_batch() {
   OUT=$(mktemp -d "$OUT/ci.XXXXXX") || return 1
   printf 'Unity gate logs: %s\n' "$OUT"
   compile_batch "$1" || return 1
-  if [ -n "${S_TEST_FILTER:-}${S_TEST_PLATFORM:-}" ]; then
-    run_tests "$1" "$OUT"
-  else
+  local filtered=0
+  [ -z "${S_TEST_FILTER:-}${S_TEST_PLATFORM:-}" ] || filtered=1
+  if [ "$filtered" = 0 ] || [ "${STUDIO_CI_PREPARE_DEMOS:-0}" = 1 ]; then
     build_demos "$1" && check_sample_sources || return 1
     compile_scripts "$1" "$OUT/after-demos.log" "After demo generation" || return 1
     ok "generated demo scripts compiled"
+  fi
+  if [ "$filtered" = 1 ]; then
+    run_tests "$1" "$OUT"
+  else
     run_tests "$1" "$OUT" 1
   fi
 }
