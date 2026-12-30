@@ -501,6 +501,27 @@ namespace Studio.Editor.Tests
         public void RemoveFolder() => Directory.Delete(folder, true);
 
         [Test]
+        public void PreviewSelectionIgnoresBlankTokensWithoutExpandingRecordings()
+        {
+            var paths = StudioPreviewShots.Load().Shots.Select(shot => StudioPreview.Folder + "/" + shot.Preview + ".jpg").ToArray();
+            var input = paths.Single(path => path.EndsWith("/inp - Input Lab.jpg", StringComparison.Ordinal));
+            var time = paths.Single(path => path.EndsWith("/py - Time Lab.jpg", StringComparison.Ordinal));
+            Assert.Greater(paths.Length, 2);
+            string[] Selected(string only) => paths.Where(StudioPreviewRecorder.PreviewFilter(only)).ToArray();
+
+            Assert.That(Selected(null), Is.EqualTo(paths));
+            Assert.That(Selected(""), Is.EqualTo(paths));
+            foreach (var only in new[] { "Input Lab", " iNpUt LaB ", "Input Lab,", ", Input Lab,, " })
+                Assert.That(Selected(only), Is.EqualTo(new[] { input }), only);
+            foreach (var only in new[] { "Input Lab, Time Lab", ", Input Lab, , Time Lab, " })
+                Assert.That(Selected(only), Is.EquivalentTo(new[] { input, time }), only);
+            foreach (var only in new[] { " ", ",", " , , ", "preview-that-does-not-exist" })
+                Assert.That(Selected(only), Is.Empty, only);
+            Assert.That(new[] { "ONE", "someone", "two" }.Where(StudioPreviewRecorder.PreviewFilter("one")),
+                Is.EqualTo(new[] { "ONE", "someone" }));
+        }
+
+        [Test]
         public void FindAMechanicAcrossLibrariesAndRestoreTheCatalog()
         {
             var page = new ScrollView();
