@@ -29,7 +29,7 @@ namespace Studio.AnimationLab
         public void Stop()
         {
             if (tour == null) return;
-            stage.StopCoroutine(tour);
+            if (stage.gameObject.activeInHierarchy) stage.StopCoroutine(tour);
             tour = null;
             controls.Guide(false);
         }
