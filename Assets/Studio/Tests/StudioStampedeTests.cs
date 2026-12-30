@@ -3,8 +3,12 @@ using System.IO;
 using NUnit.Framework;
 using Py;
 using Studio.PyDemo;
+#if UNITY_5_3_OR_NEWER
 using UnityEngine;
 using UnityEngine.TestTools;
+#else
+using Mathf = System.MathF;
+#endif
 #if UNITY_EDITOR
 using UnityEditor.SceneManagement;
 using UnityEngine.InputSystem;
@@ -34,6 +38,33 @@ namespace Studio.Showcase.Tests
             Assert.Throws<System.ObjectDisposedException>(() => run.Interval(0));
             Assert.Throws<System.ObjectDisposedException>(() => _ = run.Bench);
             Assert.Throws<System.ObjectDisposedException>(() => run.Step(V3.Zero,false,false));
+        }
+
+        [Test]
+        public void CompletedOwnersReturnEveryBlockAndKeepTheirNeighbourLive()
+        {
+            long initial = PyMemory.Live;
+            using (var neighbour = new StampedeRun(new ParkRules { Workers = 1 }, 3))
+            {
+                foreach (int count in new[] { 1, 17 })
+                foreach (int workers in new[] { 1, 2, 8 })
+                {
+                    long baseline = PyMemory.Live;
+                    var run = new StampedeRun(new ParkRules { Workers = workers }, count);
+                    try
+                    {
+                        run.Step(V3.Zero, false, false);
+                        Assert.That(run.Tick, Is.EqualTo(1));
+                    }
+                    finally { run.Dispose(); }
+                    CheckDisposed(run);
+                    Assert.That(PyMemory.Live, Is.EqualTo(baseline));
+                    int tick = neighbour.Tick;
+                    neighbour.Step(V3.Zero, false, false);
+                    Assert.That(neighbour.Tick, Is.EqualTo(tick + 1));
+                }
+            }
+            Assert.That(PyMemory.Live, Is.EqualTo(initial));
         }
 
         [Test]
@@ -375,3 +406,174 @@ namespace Studio.Showcase.Tests
 #endif
     }
 }
+
+#if !UNITY_5_3_OR_NEWER
+namespace Studio.Showcase.Tests
+{
+    using System;
+    using System.Collections.Generic;
+    using System.Linq;
+    using System.Runtime.InteropServices;
+    using Py.Character;
+
+    [NonParallelizable]
+    public sealed unsafe class StampedeConstructionTests
+    {
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        delegate void* Allocate(nuint bytes, nuint alignment);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        delegate void Release(void* pointer);
+
+        sealed class Allocator : IDisposable
+        {
+            readonly Dictionary<nint, (nint Base, nint User)> blocks = new Dictionary<nint, (nint Base, nint User)>();
+            readonly Allocate alloc;
+            readonly Release free;
+            public int Calls;
+            public int FailAt;
+            public int InvalidReleases;
+            public int Retained => blocks.Count;
+
+            public Allocator()
+            {
+                Assert.That(PyMemory.Custom, Is.False);
+                alloc = OnAlloc;
+                free = OnFree;
+                Assert.That(PyMemory.SetAllocator(
+                    (delegate* unmanaged[Cdecl]<nuint, nuint, void*>)Marshal.GetFunctionPointerForDelegate(alloc).ToPointer(),
+                    (delegate* unmanaged[Cdecl]<void*, void>)Marshal.GetFunctionPointerForDelegate(free).ToPointer()), Is.True);
+            }
+
+            void* OnAlloc(nuint bytes, nuint alignment)
+            {
+                if (++Calls == FailAt) return null;
+                nint mem = 0;
+                try
+                {
+                    mem = Marshal.AllocHGlobal(checked((nint)(bytes + alignment)));
+                    nuint raw = ((nuint)mem + alignment - 1) & ~(alignment - 1);
+                    blocks.Add((nint)raw, (mem, (nint)(raw + alignment)));
+                    return (void*)raw;
+                }
+                catch
+                {
+                    if (mem != 0) Marshal.FreeHGlobal(mem);
+                    return null;
+                }
+            }
+
+            void OnFree(void* pointer)
+            {
+                if (blocks.Remove((nint)pointer, out var block)) Marshal.FreeHGlobal(block.Base);
+                else InvalidReleases++;
+            }
+
+            public void Dispose()
+            {
+                FailAt = 0;
+                foreach (var pointer in blocks.Values.Select(block => block.User).ToArray())
+                    PyMemory.Free((void*)pointer);
+                PyMemory.ResetAllocator();
+                GC.KeepAlive(alloc);
+                GC.KeepAlive(free);
+            }
+        }
+
+        static int[] Boundaries(int count, int workers)
+        {
+            var found = new List<int>();
+            long baseline = PyMemory.Live;
+            using (var allocator = new Allocator())
+            {
+                var world = World.Create(count + 32);
+                try
+                {
+                    found.Add(allocator.Calls + 1);
+                    var crowd = CharacterSystem.Create(count);
+                    try
+                    {
+                        found.Add(allocator.Calls + 1);
+                        var contexts = new Buf<CharacterContext>(workers);
+                        try
+                        {
+                            for (int i = 0; i < workers; i++)
+                            {
+                                found.Add(allocator.Calls + 1);
+                                contexts.Add(CharacterContext.Create(32, i));
+                            }
+                            found.Add(allocator.Calls + 1);
+                            var inputs = new Buf<BasicInput>(count);
+                            try { inputs.Resize(count); }
+                            finally { inputs.Dispose(); }
+                        }
+                        finally
+                        {
+                            for (int i = 0; i < contexts.Length; i++) contexts[i].Dispose();
+                            contexts.Dispose();
+                        }
+                    }
+                    finally { crowd.Dispose(); }
+                }
+                finally { world.Dispose(); }
+                Assert.That(allocator.Retained, Is.Zero);
+                Assert.That(allocator.InvalidReleases, Is.Zero);
+                Assert.That(PyMemory.Live, Is.EqualTo(baseline));
+            }
+            Assert.That(PyMemory.Custom, Is.False);
+            return found.ToArray();
+        }
+
+        [TestCase(1, 1)]
+        [TestCase(1, 2)]
+        [TestCase(1, 8)]
+        [TestCase(17, 1)]
+        [TestCase(17, 2)]
+        [TestCase(17, 8)]
+        public void FailedConstructionReleasesEveryCompletedOwner(int count, int workers)
+        {
+            var failures = new List<string>();
+            int[] boundaries = Boundaries(count, workers);
+            Assert.That(boundaries.Length, Is.EqualTo(workers + 3));
+            long initial = PyMemory.Live;
+            using (var neighbour = new StampedeRun(new ParkRules { Workers = 1 }, 3))
+            {
+                foreach (int at in boundaries)
+                {
+                    long baseline = PyMemory.Live;
+                    int retained;
+                    using (var allocator = new Allocator { FailAt = at })
+                    {
+                        Assert.Throws<OutOfMemoryException>(() =>
+                        {
+                            using var rejected = new StampedeRun(new ParkRules { Workers = workers }, count);
+                        });
+                        Assert.That(allocator.Calls, Is.EqualTo(at));
+                        retained = allocator.Retained;
+                        Assert.That(PyMemory.Live - baseline, Is.EqualTo(retained));
+                        Assert.That(allocator.InvalidReleases, Is.Zero);
+                        TestContext.WriteLine($"count={count} workers={workers} allocation={at} retained={retained}");
+                    }
+                    Assert.That(PyMemory.Custom, Is.False);
+                    Assert.That(PyMemory.Live, Is.EqualTo(baseline));
+                    if (retained != 0) failures.Add($"allocation {at} retained {retained}");
+                    int tick = neighbour.Tick;
+                    neighbour.Step(V3.Zero, false, false);
+                    Assert.That(neighbour.Tick, Is.EqualTo(tick + 1));
+                }
+                long goodBaseline = PyMemory.Live;
+                using (var good = new StampedeRun(new ParkRules { Workers = workers }, count))
+                {
+                    good.Step(V3.Zero, false, false);
+                    Assert.That(good.Tick, Is.EqualTo(1));
+                    good.Dispose();
+                    good.Dispose();
+                    Assert.That(good.Disposed, Is.True);
+                }
+                Assert.That(PyMemory.Live, Is.EqualTo(goodBaseline));
+            }
+            Assert.That(PyMemory.Live, Is.EqualTo(initial));
+            Assert.That(failures, Is.Empty);
+        }
+    }
+}
+#endif

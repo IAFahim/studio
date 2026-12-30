@@ -45,38 +45,46 @@ namespace Studio.PyDemo
             Count = count;
             Workers = Math.Max(1, Math.Min(park.Workers, 32));
             world = World.Create(count + 32);
-            world.FixedDelta = Delta;
-            crowd = CharacterSystem.Create(count);
-            contexts = new Buf<CharacterContext>(Workers);
-            for (int i = 0; i < Workers; i++) contexts.Add(CharacterContext.Create(32, i));
-            var inputs = new Buf<BasicInput>(count);
-            inputs.Resize(count);
-            rules = BasicRules.Create(inputs);
-            rules.Base.StepAndSlope.StepHandling = true;
-            rules.Base.StepAndSlope.MaxStepHeight = 0.38f;
-            rules.Control.GroundMaxSpeed = rules.Control.AirMaxSpeed = park.Speed;
-            rules.Control.JumpSpeed = park.JumpSpeed;
+            try
+            {
+                world.FixedDelta = Delta;
+                crowd = CharacterSystem.Create(count);
+                contexts = new Buf<CharacterContext>(Workers);
+                for (int i = 0; i < Workers; i++) contexts.Add(CharacterContext.Create(32, i));
+                var inputs = new Buf<BasicInput>(count);
+                inputs.Resize(count);
+                rules = BasicRules.Create(inputs);
+                rules.Base.StepAndSlope.StepHandling = true;
+                rules.Base.StepAndSlope.MaxStepHeight = 0.38f;
+                rules.Control.GroundMaxSpeed = rules.Control.AirMaxSpeed = park.Speed;
+                rules.Control.JumpSpeed = park.JumpSpeed;
 
-            Block(new V3(0, -1, -45), new V3(120, 1, 120));
-            for (int i = 0; i < Steps; i++)
-            {
-                float height = (i + 1) * park.Rise;
-                Block(new V3(0, height / 2, StairLine + i + 18), new V3(9, height / 2, 18));
+                Block(new V3(0, -1, -45), new V3(120, 1, 120));
+                for (int i = 0; i < Steps; i++)
+                {
+                    float height = (i + 1) * park.Rise;
+                    Block(new V3(0, height / 2, StairLine + i + 18), new V3(9, height / 2, 18));
+                }
+                Block(new V3(-7, 0.55f, LogLine), new V3(3, 0.55f, 0.52f));
+                Block(new V3(14, 1, 16), new V3(0.3f, 1, 7));
+                int seat = world.Shapes.AddBox(V3.Zero, new V3(1.8f, 0.55f, 0.55f), Q.Identity);
+                bench = world.AddDynamic(seat, new Pose(Q.Identity, new V3(2, 0.56f, 15)), park.BenchMass, Filter.Default);
+                int capsule = world.Shapes.AddCapsule(new V3(0, 0.4f, 0), new V3(0, 1.4f, 0), 0.4f);
+                int columns = (int)MathF.Ceiling(MathF.Sqrt(count * 1.6f));
+                for (int i = 0; i < count; i++)
+                {
+                    int row = i / columns;
+                    float x = i % columns - (columns - 1) * 0.5f + (row % 2) * 0.35f;
+                    var at = new V3(x * park.Spacing, 0.01f, Start - row * park.Spacing);
+                    crowd.Add(ref world, capsule, new Pose(Q.Identity, at), Filter.Default, CharacterProperties.Default);
+                }
+                world.UpdateBroadphase();
             }
-            Block(new V3(-7, 0.55f, LogLine), new V3(3, 0.55f, 0.52f));
-            Block(new V3(14, 1, 16), new V3(0.3f, 1, 7));
-            int seat = world.Shapes.AddBox(V3.Zero, new V3(1.8f, 0.55f, 0.55f), Q.Identity);
-            bench = world.AddDynamic(seat, new Pose(Q.Identity, new V3(2, 0.56f, 15)), park.BenchMass, Filter.Default);
-            int capsule = world.Shapes.AddCapsule(new V3(0, 0.4f, 0), new V3(0, 1.4f, 0), 0.4f);
-            int columns = (int)MathF.Ceiling(MathF.Sqrt(count * 1.6f));
-            for (int i = 0; i < count; i++)
+            catch
             {
-                int row = i / columns;
-                float x = i % columns - (columns - 1) * 0.5f + (row % 2) * 0.35f;
-                var at = new V3(x * park.Spacing, 0.01f, Start - row * park.Spacing);
-                crowd.Add(ref world, capsule, new Pose(Q.Identity, at), Filter.Default, CharacterProperties.Default);
+                Dispose();
+                throw;
             }
-            world.UpdateBroadphase();
         }
 
         void Block(V3 center, V3 half)
