@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.CompilerServices;
 using Py.Character;
 using Py.Vehicles;
 
@@ -136,14 +137,14 @@ namespace Py.Timeline
         readonly Receiver[] receivers = Array.Empty<Receiver>();
         readonly int bodyTables;
         readonly Actor[] actors;
-        readonly PhysicsInput[] inputs;
+        PhysicsInput[] inputs;
         struct Constraint
         {
             public JointTimelineState State;
             public JointCommand Input;
         }
 
-        readonly Constraint[] constraints;
+        Constraint[] constraints;
         World world;
         CharacterSystem characters;
         CharacterContext context;
@@ -383,16 +384,27 @@ namespace Py.Timeline
         public void SubmitAbility(int index, in AbilityCommand command) =>
             AbilityKind.Combine(ref Abilities(index), command);
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public ref PhysicsInput Input(int index)
         {
-            EnsureLive();
-            return ref inputs[index];
+            var staging = inputs;
+            if ((uint)index < (uint)staging.Length) return ref staging[index];
+            throw InvalidInputIndex();
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal ref JointCommand JointInput(int index)
         {
+            var staging = constraints;
+            if ((uint)index < (uint)staging.Length) return ref staging[index].Input;
+            throw InvalidInputIndex();
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        Exception InvalidInputIndex()
+        {
             EnsureLive();
-            return ref constraints[index].Input;
+            return new IndexOutOfRangeException();
         }
 
         internal Joint JointAt(int index)
@@ -512,6 +524,8 @@ namespace Py.Timeline
         {
             profiles?.Dispose();
             snapshot.Dispose();
+            inputs = Array.Empty<PhysicsInput>();
+            constraints = Array.Empty<Constraint>();
             controls.Dispose();
             initial.Dispose();
             context.Dispose();
