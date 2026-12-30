@@ -147,7 +147,7 @@ public sealed partial class PhysicsRig : IDisposable
         var surface = actor.Shape.Material;
         int index = 0;
         while (index < world.Materials.Length && !world.Materials[index].Equals(surface)) index++;
-        if (index >= ushort.MaxValue) throw new InvalidDataException("Too many Py materials.");
+        if (index > ushort.MaxValue) throw new InvalidDataException("Too many Py materials.");
         ushort material = index == world.Materials.Length ? world.AddMaterial(surface) : (ushort)index;
         int spawned = actor.Mode switch
         {

@@ -167,6 +167,62 @@ namespace Studio.Showcase.Tests
         }
 
         [UnityTest]
+        public IEnumerator RejectingAnEmptyCastDoesNotRetainASession()
+        {
+            Assert.That(File.Exists(ScenePath), Is.True, "Run Studio > Build Showcase first.");
+            yield return PlayTheShowcase(0f, CheckRejectedSession);
+        }
+
+        static IEnumerator CheckRejectedSession(TlUiPanel panel)
+        {
+            var neighbor = Object.FindAnyObjectByType<StudioShowcase>();
+            var live = neighbor.Session;
+            int liveCount = live.Units.Count;
+            var manager = World.DefaultGameObjectInjectionWorld.EntityManager;
+            using var query = manager.CreateEntityQuery(ComponentType.ReadOnly<BondFollower>());
+            int followerCount = query.CalculateEntityCount();
+            int bondWorlds = BondWorlds();
+            Assert.That(bondWorlds, Is.GreaterThan(0), "The integrated scene has the live Bond TL bridge");
+            var settings = ScriptableObject.CreateInstance<Bond.Unity.SvLego.BondSvLegoWorldSettings>();
+            settings.Cast.Clear();
+            settings.HistoryFrames = Bond.Unity.SvLego.BondSvLegoWorldSettings.MinHistoryFrames;
+            var invalidHost = new GameObject("Rejected Showcase");
+            invalidHost.SetActive(false);
+            var invalid = invalidHost.AddComponent<StudioShowcase>();
+            invalid.SvWorld = settings;
+            try
+            {
+                LogAssert.Expect(LogType.Error, "Studio Showcase: the sv Lego world has no unit, or no hit and heal verbs.");
+                invalidHost.SetActive(true);
+                yield return null;
+                yield return null;
+                Assert.That(invalid.enabled, Is.False);
+                Assert.That(neighbor.Session, Is.SameAs(live));
+                Assert.That(live.Units.Count, Is.EqualTo(liveCount));
+                Assert.That(manager.IsQueryValid(query), Is.True);
+                Assert.That(query.CalculateEntityCount(), Is.EqualTo(followerCount));
+                CollectionAssert.AreEqual(new[] { 0, 0 },
+                    new[] { invalid.Session == null ? 0 : 1, BondWorlds() - bondWorlds },
+                    "Failed Start retained its session and private Bond TL worlds");
+            }
+            finally
+            {
+                Object.Destroy(invalidHost);
+                Object.Destroy(settings);
+            }
+            yield return null;
+            Assert.That(BondWorlds(), Is.EqualTo(bondWorlds));
+
+            static int BondWorlds()
+            {
+                int count = 0;
+                foreach (var world in World.All)
+                    if (world.IsCreated && world.Name == "bond-tl-world") count++;
+                return count;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator ThePanelDrawsTheLiveNumbers()
         {
             yield return PlayTheShowcase(2f, PanelNumbers);

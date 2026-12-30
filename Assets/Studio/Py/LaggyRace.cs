@@ -272,7 +272,8 @@ namespace Studio.PyDemo
                 float reach = M.Length(VehiclePresets.CarSize) / 2 + server.Sim.World.CollisionTolerance;
                 innerStallRadius = course.InnerRailExtent() + reach;
                 outerStallRadius = course.Radius + course.RailOffset - RaceCourse.RailHalfWidth - reach;
-                client = VehicleNetClient.Create(course.Build(), settings, 0);
+                var clientSim = course.Build();
+                client = TakeClient(ref clientSim, settings);
                 int size = Math.Max(server.MaxSnapshotPacket, client.MaxInputPacket);
                 packet = new Buf<byte>(size);
                 packet.Resize(size);
@@ -294,6 +295,20 @@ namespace Studio.PyDemo
                 Dispose();
                 throw;
             }
+        }
+
+        internal static VehicleNetClient TakeClient(ref VehicleSim sim, in VehicleNetSettings settings)
+        {
+            try
+            {
+                return VehicleNetClient.Create(sim, settings, 0);
+            }
+            catch
+            {
+                sim.Dispose();
+                throw;
+            }
+            finally { sim = default; }
         }
 
         public static int DelayTicks(int ms) => (int)MathF.Round(Math.Clamp(ms, 0, 300) * 0.06f);

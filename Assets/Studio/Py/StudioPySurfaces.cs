@@ -79,61 +79,76 @@ namespace Studio.PyDemo
             var cars = Settings.Cars ? lanes : 0;
             var world = PyWorld.Create(lanes * (kinds + 1) + 16);
 
-            surfaceIds = new ushort[lanes];
-            for (var i = 0; i < lanes; i++) surfaceIds[i] = world.AddMaterial(MaterialOf(Settings.Surfaces[i].Friction, Settings.Surfaces[i].Restitution));
-            crateIds = new ushort[kinds];
-            for (var k = 0; k < kinds; k++) crateIds[k] = world.AddMaterial(MaterialOf(Settings.Crates[k].Friction, Settings.Crates[k].Restitution));
-            overridden = new bool[lanes * kinds];
-            foreach (var pair in Settings.Pairs)
+            var transferred = false;
+            try
             {
-                var lane = Settings.Surfaces.FindIndex(surface => surface.Name == pair.Surface);
-                var kind = Settings.Crates.FindIndex(crate => crate.Name == pair.Crate);
-                if (lane < 0 || kind < 0)
+                surfaceIds = new ushort[lanes];
+                for (var i = 0; i < lanes; i++) surfaceIds[i] = world.AddMaterial(MaterialOf(Settings.Surfaces[i].Friction, Settings.Surfaces[i].Restitution));
+                crateIds = new ushort[kinds];
+                for (var k = 0; k < kinds; k++) crateIds[k] = world.AddMaterial(MaterialOf(Settings.Crates[k].Friction, Settings.Crates[k].Restitution));
+                overridden = new bool[lanes * kinds];
+                foreach (var pair in Settings.Pairs)
                 {
-                    Debug.LogError("Py Surfaces pair " + pair.Surface + " and " + pair.Crate + " names no surface or no crate in " + Settings.name + ". Fix the names in Pairs.", Settings);
-                    continue;
+                    var lane = Settings.Surfaces.FindIndex(surface => surface.Name == pair.Surface);
+                    var kind = Settings.Crates.FindIndex(crate => crate.Name == pair.Crate);
+                    if (lane < 0 || kind < 0)
+                    {
+                        Debug.LogError("Py Surfaces pair " + pair.Surface + " and " + pair.Crate + " names no surface or no crate in " + Settings.name + ". Fix the names in Pairs.", Settings);
+                        continue;
+                    }
+                    world.SetMaterialPair(surfaceIds[lane], crateIds[kind], pair.Friction, pair.Restitution);
+                    overridden[lane * kinds + kind] = true;
                 }
-                world.SetMaterialPair(surfaceIds[lane], crateIds[kind], pair.Friction, pair.Restitution);
-                overridden[lane * kinds + kind] = true;
+
+                var width = lanes * Settings.LaneWidth;
+                var left = -width * 0.5f;
+                BuildField(ref world, lanes, left);
+                AddWall(ref world, new Vector3(0f, 0.5f, Settings.LaneLength + 0.5f), new Vector3(width + 2f, 1f, 1f));
+                AddWall(ref world, new Vector3(left - 0.5f, 0.5f, Settings.LaneLength * 0.5f), new Vector3(1f, 1f, Settings.LaneLength));
+                AddWall(ref world, new Vector3(-left + 0.5f, 0.5f, Settings.LaneLength * 0.5f), new Vector3(1f, 1f, Settings.LaneLength));
+                AddWall(ref world, new Vector3(0f, 0.5f, -0.5f), new Vector3(width + 2f, 1f, 1f));
+
+                var launch = new V3(0f, 0f, Settings.LaunchSpeed);
+                crateBodies = new int[lanes * kinds];
+                crateViews = new Transform[lanes * kinds];
+                for (var lane = 0; lane < lanes; lane++)
+                {
+                    var laneLeft = left + lane * Settings.LaneWidth;
+                    var spacing = Settings.LaneWidth * 0.5f / Mathf.Max(1, kinds);
+                    for (var k = 0; k < kinds; k++)
+                    {
+                        var crate = Settings.Crates[k];
+                        var start = new Vector3(laneLeft + (k + 0.5f) * spacing, crate.Size.y * 0.5f, Settings.StartDistance);
+                        var shape = world.Shapes.AddBox(V3.Zero, ToPy(crate.Size * 0.5f), Q.Identity);
+                        var body = world.AddDynamic(shape, new PyPose(Q.Identity, ToPy(start)), crate.Mass, new Filter(BodyLayer, ~0u), crateIds[k]);
+                        world.MotionRef(body).Linear = launch;
+                        crateBodies[lane * kinds + k] = body;
+                        crateViews[lane * kinds + k] = MakeBox(Settings.Surfaces[lane].Name + " " + crate.Name, start, crate.Size, crate.Colour);
+                    }
+                }
+
+                sim = VehicleSim.Create(world, Mathf.Max(1, cars), world.FixedDelta);
+                transferred = true;
+                sim.SurfaceGrip.Resize(sim.World.Materials.Length);
+                for (var i = 0; i < sim.SurfaceGrip.Length; i++) sim.SurfaceGrip.Ptr[i] = 1f;
+                for (var lane = 0; lane < lanes; lane++) sim.SurfaceGrip.Ptr[surfaceIds[lane]] = Settings.Surfaces[lane].TyreGrip;
+                AddCars(cars, left, launch);
+                sim.World.UpdateBroadphase();
+                clock = 0f;
+                running = true;
+                relaunch = Settings.Relaunch == null ? null : Settings.Relaunch.action?.Clone();
+                if (isActiveAndEnabled) relaunch?.Enable();
             }
-
-            var width = lanes * Settings.LaneWidth;
-            var left = -width * 0.5f;
-            BuildField(ref world, lanes, left);
-            AddWall(ref world, new Vector3(0f, 0.5f, Settings.LaneLength + 0.5f), new Vector3(width + 2f, 1f, 1f));
-            AddWall(ref world, new Vector3(left - 0.5f, 0.5f, Settings.LaneLength * 0.5f), new Vector3(1f, 1f, Settings.LaneLength));
-            AddWall(ref world, new Vector3(-left + 0.5f, 0.5f, Settings.LaneLength * 0.5f), new Vector3(1f, 1f, Settings.LaneLength));
-            AddWall(ref world, new Vector3(0f, 0.5f, -0.5f), new Vector3(width + 2f, 1f, 1f));
-
-            var launch = new V3(0f, 0f, Settings.LaunchSpeed);
-            crateBodies = new int[lanes * kinds];
-            crateViews = new Transform[lanes * kinds];
-            for (var lane = 0; lane < lanes; lane++)
+            catch
             {
-                var laneLeft = left + lane * Settings.LaneWidth;
-                var spacing = Settings.LaneWidth * 0.5f / Mathf.Max(1, kinds);
-                for (var k = 0; k < kinds; k++)
-                {
-                    var crate = Settings.Crates[k];
-                    var start = new Vector3(laneLeft + (k + 0.5f) * spacing, crate.Size.y * 0.5f, Settings.StartDistance);
-                    var shape = world.Shapes.AddBox(V3.Zero, ToPy(crate.Size * 0.5f), Q.Identity);
-                    var body = world.AddDynamic(shape, new PyPose(Q.Identity, ToPy(start)), crate.Mass, new Filter(BodyLayer, ~0u), crateIds[k]);
-                    world.MotionRef(body).Linear = launch;
-                    crateBodies[lane * kinds + k] = body;
-                    crateViews[lane * kinds + k] = MakeBox(Settings.Surfaces[lane].Name + " " + crate.Name, start, crate.Size, crate.Colour);
-                }
+                if (!transferred) world.Dispose();
+                else if (!running) sim.Dispose();
+                End();
+                surfaceIds = new ushort[0];
+                crateIds = new ushort[0];
+                overridden = new bool[0];
+                throw;
             }
-
-            sim = VehicleSim.Create(world, Mathf.Max(1, cars), world.FixedDelta);
-            sim.SurfaceGrip.Resize(sim.World.Materials.Length);
-            for (var i = 0; i < sim.SurfaceGrip.Length; i++) sim.SurfaceGrip.Ptr[i] = 1f;
-            for (var lane = 0; lane < lanes; lane++) sim.SurfaceGrip.Ptr[surfaceIds[lane]] = Settings.Surfaces[lane].TyreGrip;
-            AddCars(cars, left, launch);
-            sim.World.UpdateBroadphase();
-            clock = 0f;
-            running = true;
-            relaunch = Settings.Relaunch == null ? null : Settings.Relaunch.action?.Clone();
-            if (isActiveAndEnabled) relaunch?.Enable();
         }
 
         static PyMaterial MaterialOf(float friction, float restitution)

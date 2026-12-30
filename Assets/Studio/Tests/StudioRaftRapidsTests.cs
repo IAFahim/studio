@@ -90,6 +90,52 @@ namespace Studio.Showcase.Tests
             Assert.That(other.Digest, Is.EqualTo(neighbor));
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void RetiredRaftRejectsSailCommandsWithoutReallocating(bool raiseFirst)
+        {
+            long baseline = PyMemory.Live;
+            using (var neighbor = new RapidsSimulation(new RapidsPhysics { Current = 0 }))
+            using (var control = new RapidsSimulation(new RapidsPhysics { Current = 0 }))
+            {
+                neighbor.SetSail(true);
+                control.SetSail(true);
+                ulong digest = neighbor.Digest;
+                long live = PyMemory.Live;
+                var river = new RapidsSimulation(new RapidsPhysics());
+                try
+                {
+                    if (raiseFirst) river.SetSail(true);
+                    river.Dispose();
+                    Assert.That(PyMemory.Live, Is.EqualTo(live));
+                    System.Exception error = null;
+                    try { river.SetSail(false); }
+                    catch (System.Exception caught) { error = caught; }
+                    Assert.That(error, Is.TypeOf<System.ObjectDisposedException>(),
+                        $"Retired sail allocated {PyMemory.Live - live} native blocks");
+                    Assert.That(PyMemory.Live, Is.EqualTo(live));
+                    Assert.Throws<System.ObjectDisposedException>(() => river.SetSail(true));
+                    Assert.Throws<System.ObjectDisposedException>(() => river.Mend());
+                    Assert.Throws<System.ObjectDisposedException>(() => river.Pick(V3.Zero, V3.Up));
+                    Assert.Throws<System.ObjectDisposedException>(() => river.Tie(river.Crates[0]));
+                    Assert.Throws<System.ObjectDisposedException>(() => river.Position(river.Deck));
+                    Assert.Throws<System.ObjectDisposedException>(() => river.Step());
+                    Assert.Throws<System.ObjectDisposedException>(() => { _ = river.Digest; });
+                    Assert.That(PyMemory.Live, Is.EqualTo(live));
+                }
+                finally
+                {
+                    river.Dispose();
+                }
+                Assert.That(PyMemory.Live, Is.EqualTo(live));
+                Assert.That(neighbor.Digest, Is.EqualTo(digest));
+                neighbor.Step();
+                control.Step();
+                Assert.That(neighbor.Digest, Is.EqualTo(control.Digest));
+            }
+            Assert.That(PyMemory.Live, Is.EqualTo(baseline));
+        }
+
         [Test]
         public void AHitBreaksTheGlueAndMendingRestoresItsSpacing()
         {
