@@ -1,0 +1,209 @@
+name: SA90 SA92 SA94 licensed core correctness (validation only)
+
+on:
+  push:
+    branches: [dot/sa-native-90-92-94]
+
+permissions:
+  contents: read
+
+env:
+  GIT_TERMINAL_PROMPT: '0'
+  GIT_CONFIG_COUNT: '1'
+  GIT_CONFIG_KEY_0: core.autocrlf
+  GIT_CONFIG_VALUE_0: 'false'
+  SAQ_CONTROL: saq-control-${{ github.run_id }}-${{ github.run_attempt }}
+  SAQ_SRC: saq-src-${{ github.run_id }}-${{ github.run_attempt }}
+
+jobs:
+  validate:
+    if: >-
+      github.repository == 'IAFahim/studio' && github.repository_id == '1482216960' &&
+      github.repository_owner == 'IAFahim' &&
+      github.actor == 'IAFahim' && github.triggering_actor == 'IAFahim' &&
+      github.event_name == 'push' && github.ref == 'refs/heads/dot/sa-native-90-92-94' &&
+      github.event.created == true && github.event.deleted == false &&
+      github.event.forced == false &&
+      github.event.before == '0000000000000000000000000000000000000000' &&
+      github.event.after == github.sha && github.event.sender.login == 'IAFahim' &&
+      github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+          lfs: false
+          submodules: false
+      - name: Verify reviewed controller and first owner push
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha256sum --check --strict <<'SUMS'
+          00608cd39b3707c70aa973adeea408bc4b99689f6ce104a2c45e206b343fc01a  eng/sa-native-validation/validate.py
+          55ad68027e834262f403b3162cd84339be1edcad3c7306a23e6197bafec34064  eng/sa-native-validation/pins.json
+          afba656ad2425a130be91a58a3726b497b038ed22d277a673e56ac654c32b3ec  eng/sa-native-validation/SaNativeQualificationProbe.cs
+          SUMS
+          python3 -B eng/sa-native-validation/validate.py verify
+
+  linux:
+    needs: validate
+    if: >-
+      needs.validate.result == 'success' &&
+      github.repository == 'IAFahim/studio' && github.repository_id == '1482216960' &&
+      github.repository_owner == 'IAFahim' &&
+      github.actor == 'IAFahim' && github.triggering_actor == 'IAFahim' &&
+      github.event_name == 'push' && github.ref == 'refs/heads/dot/sa-native-90-92-94' &&
+      github.event.created == true && github.event.deleted == false &&
+      github.event.forced == false &&
+      github.event.before == '0000000000000000000000000000000000000000' &&
+      github.event.after == github.sha && github.event.sender.login == 'IAFahim' &&
+      github.run_attempt == 1
+    environment: studio-unity
+    runs-on: [self-hosted, Linux, X64, unity]
+    timeout-minutes: 360
+    concurrency:
+      group: sa-native-90-92-94-validation
+      cancel-in-progress: false
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Prepare unique native validation-only checkout paths
+        run: |
+          set -euo pipefail
+          [[ "$RUNNER_OS" = Linux && "$RUNNER_ARCH" = X64 && "$RUNNER_NAME" = studio-unity-llm &&
+             "$GITHUB_RUN_ID" =~ ^[0-9]+$ && "$GITHUB_RUN_ATTEMPT" = 1 &&
+             "$SAQ_CONTROL" = "saq-control-$GITHUB_RUN_ID-1" &&
+             "$SAQ_SRC" = "saq-src-$GITHUB_RUN_ID-1" ]]
+          workspace="$(cd "$GITHUB_WORKSPACE" && pwd -P)"
+          temp="$(cd "$RUNNER_TEMP" && pwd -P)"
+          for p in "$workspace/$SAQ_CONTROL" "$workspace/$SAQ_SRC" \
+                   "$temp/saq-report-$GITHUB_RUN_ID-1" "$temp/saq-scratch-$GITHUB_RUN_ID-1"; do
+              [[ ! -e "$p" && ! -L "$p" ]]
+          done
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          path: ${{ env.SAQ_CONTROL }}
+          fetch-depth: 2
+          persist-credentials: false
+          clean: false
+          lfs: false
+          submodules: false
+      - name: Reverify exact controller on the approved runner
+        working-directory: ${{ env.SAQ_CONTROL }}
+        run: |
+          set -euo pipefail
+          sha256sum --check --strict <<'SUMS'
+          00608cd39b3707c70aa973adeea408bc4b99689f6ce104a2c45e206b343fc01a  eng/sa-native-validation/validate.py
+          55ad68027e834262f403b3162cd84339be1edcad3c7306a23e6197bafec34064  eng/sa-native-validation/pins.json
+          afba656ad2425a130be91a58a3726b497b038ed22d277a673e56ac654c32b3ec  eng/sa-native-validation/SaNativeQualificationProbe.cs
+          SUMS
+          python3 -B eng/sa-native-validation/validate.py verify
+      - name: Checkout only exact SA base core package source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: IAFahim/sa
+          ref: 6e571bcd0068124f8fb3ec06856c189214c4587a
+          path: ${{ env.SAQ_SRC }}/base
+          fetch-depth: 1
+          persist-credentials: false
+          clean: false
+          lfs: false
+          submodules: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.gitattributes
+            /.gitignore
+            /packages/com.sa.motion.unity/
+            /packages/com.sa.unity/
+            /packages/com.sa.unity.ik/
+            /packages/com.sa.unity.reactions/
+            /packages/com.sa.unity.layers/
+            /packages/com.sa.unity.animator/
+      - name: Checkout only exact SA 90 core package source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: IAFahim/sa
+          ref: 051a57c56cf287a43053a400176fe2ec703a0668
+          path: ${{ env.SAQ_SRC }}/90
+          fetch-depth: 1
+          persist-credentials: false
+          clean: false
+          lfs: false
+          submodules: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.gitattributes
+            /.gitignore
+            /packages/com.sa.motion.unity/
+            /packages/com.sa.unity/
+            /packages/com.sa.unity.ik/
+            /packages/com.sa.unity.reactions/
+            /packages/com.sa.unity.layers/
+            /packages/com.sa.unity.animator/
+      - name: Checkout only exact SA 92 core package source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: IAFahim/sa
+          ref: 76551618f2ce10d2a832b38d418f4ca645903792
+          path: ${{ env.SAQ_SRC }}/92
+          fetch-depth: 1
+          persist-credentials: false
+          clean: false
+          lfs: false
+          submodules: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.gitattributes
+            /.gitignore
+            /packages/com.sa.motion.unity/
+            /packages/com.sa.unity/
+            /packages/com.sa.unity.ik/
+            /packages/com.sa.unity.reactions/
+            /packages/com.sa.unity.layers/
+            /packages/com.sa.unity.animator/
+      - name: Checkout only exact SA 94 core package source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: IAFahim/sa
+          ref: be7b34d9720ecbc577a5d109b07f93060e9a2382
+          path: ${{ env.SAQ_SRC }}/94
+          fetch-depth: 1
+          persist-credentials: false
+          clean: false
+          lfs: false
+          submodules: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.gitattributes
+            /.gitignore
+            /packages/com.sa.motion.unity/
+            /packages/com.sa.unity/
+            /packages/com.sa.unity.ik/
+            /packages/com.sa.unity.reactions/
+            /packages/com.sa.unity.layers/
+            /packages/com.sa.unity.animator/
+      - name: Serial fresh exact stock and candidate native Editor correctness
+        env:
+          SAQ_RUNNER_NAME: ${{ runner.name }}
+        working-directory: ${{ env.SAQ_CONTROL }}
+        run: |
+          set -euo pipefail
+          sha256sum --check --strict <<'SUMS'
+          00608cd39b3707c70aa973adeea408bc4b99689f6ce104a2c45e206b343fc01a  eng/sa-native-validation/validate.py
+          55ad68027e834262f403b3162cd84339be1edcad3c7306a23e6197bafec34064  eng/sa-native-validation/pins.json
+          afba656ad2425a130be91a58a3726b497b038ed22d277a673e56ac654c32b3ec  eng/sa-native-validation/SaNativeQualificationProbe.cs
+          SUMS
+          python3 -B eng/sa-native-validation/validate.py run
+      - name: Preserve raw actual native receipts including failure evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: sa-native-90-92-94-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/saq-report-${{ github.run_id }}-${{ github.run_attempt }}
+          if-no-files-found: warn
+          retention-days: 7

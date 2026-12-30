@@ -1,0 +1,139 @@
+{
+  "studio": {
+    "sha": "3b904167cfdf27772618b5004822056108d5586c",
+    "tree": "501ae0a9e02c6b172ac795eb4bf7978bcd9a79db",
+    "repo_id": "1482216960"
+  },
+  "sa": {
+    "90": {
+      "sha": "051a57c56cf287a43053a400176fe2ec703a0668",
+      "tree": "c1dfbf811821956f21c64d287778b086922abbef",
+      "package_trees": {
+        "com.sa.motion.unity": "ae463a7a98ebd92d383df680678757a5cf63e718",
+        "com.sa.unity": "b960afaa9edc746f61e4c934c21e03897558f230",
+        "com.sa.unity.ik": "5e986c595984533bb5ed1a16ce8dba8845e3a846",
+        "com.sa.unity.reactions": "5bf188a229c54a2805fd6c087c20598144fcd2f8",
+        "com.sa.unity.layers": "30e263a142558100c6d455ad868e89a552d4f34d",
+        "com.sa.unity.animator": "848b16b8ec63c3d21adebb3bfb80a834bc63dbeb"
+      },
+      "delta": {
+        "packages/com.sa.motion.unity/SA.Animation.Content/SharedClipEncoder.cs": "7332263597438274cf82a9dce867ece2132bf3bd",
+        "packages/com.sa.motion.unity/artifact.json": "05cbd348d200455cd18520a63777f15254598656",
+        "packages/com.sa.unity/SA.Tests/FamilyClipsTests.cs": "236ec2865fa643d9ee6f4ca3ed376242fa4a5507"
+      },
+      "overlay": [
+        "packages/com.sa.unity/SA.Tests/FamilyClipsTests.cs"
+      ],
+      "selector": "SA.Tests.SharedClipHalfTurnNativeTests",
+      "cases": {
+        "CanonicalHalfTurnCoversEncodeTheSame": 6,
+        "OrthogonalHalfTurnsAreIndependentOfBothQuaternionSigns": 4
+      }
+    },
+    "92": {
+      "sha": "76551618f2ce10d2a832b38d418f4ca645903792",
+      "tree": "6f5d15029ac330d5a7f95abf4a649db1234e5c63",
+      "package_trees": {
+        "com.sa.motion.unity": "f19a780da301256cf2d438c6588877cadee11869",
+        "com.sa.unity": "3a7862349956d2928d6cde45f6d5a242d748063e",
+        "com.sa.unity.ik": "5e986c595984533bb5ed1a16ce8dba8845e3a846",
+        "com.sa.unity.reactions": "5bf188a229c54a2805fd6c087c20598144fcd2f8",
+        "com.sa.unity.layers": "30e263a142558100c6d455ad868e89a552d4f34d",
+        "com.sa.unity.animator": "848b16b8ec63c3d21adebb3bfb80a834bc63dbeb"
+      },
+      "delta": {
+        "packages/com.sa.motion.unity/SA.Animation.Content/MappingAssignment.cs": "12c14c6ffbc4ba48b2eaefe2676ce283dd2096fc",
+        "packages/com.sa.motion.unity/SA.Motion.Unity.Tests/CalibrationFrameAlignmentTests.cs": "2c362c3987150d4f0726c6c73a3b8ad410df5e4c",
+        "packages/com.sa.motion.unity/SA.Motion.Unity.Tests/CalibrationFrameAlignmentTests.cs.meta": "8baeddd2f09152bb73c82056e47544e1ce0b3676",
+        "packages/com.sa.motion.unity/SA.Motion.Unity.Tests/SA.Motion.Unity.Tests.asmdef": "f752c6ecbce9c0ebb5c9e65c2133842093b17450",
+        "packages/com.sa.motion.unity/artifact.json": "63cbd34e0d3d3b543fc57efddf2d3c6879734183"
+      },
+      "overlay": [
+        "packages/com.sa.motion.unity/SA.Motion.Unity.Tests/CalibrationFrameAlignmentTests.cs",
+        "packages/com.sa.motion.unity/SA.Motion.Unity.Tests/CalibrationFrameAlignmentTests.cs.meta",
+        "packages/com.sa.motion.unity/SA.Motion.Unity.Tests/SA.Motion.Unity.Tests.asmdef"
+      ],
+      "selector": "SA.Motion.Unity.Tests.CalibrationFrameAlignmentTests",
+      "cases": {
+        "NearOppositeFinitePrimaryWithRequestedRoll": 8,
+        "NearOppositeObliquePrimaryWithIndependentRoll": 2,
+        "ExactOppositeWithRequestedRollRemainsAligned": 1,
+        "OrdinaryPrimaryAndProjectedSecondaryRemainAligned": 1
+      }
+    },
+    "94": {
+      "sha": "be7b34d9720ecbc577a5d109b07f93060e9a2382",
+      "tree": "5d9510dc12ab7fcbc173ef6bc20ede712bfb0827",
+      "package_trees": {
+        "com.sa.motion.unity": "53df417f5740d3c506559ff23de57a24664e057e",
+        "com.sa.unity": "8ba7c27a23408756429ceb31228a4f95d8c4c812",
+        "com.sa.unity.ik": "5e986c595984533bb5ed1a16ce8dba8845e3a846",
+        "com.sa.unity.reactions": "5bf188a229c54a2805fd6c087c20598144fcd2f8",
+        "com.sa.unity.layers": "30e263a142558100c6d455ad868e89a552d4f34d",
+        "com.sa.unity.animator": "848b16b8ec63c3d21adebb3bfb80a834bc63dbeb"
+      },
+      "delta": {
+        "packages/com.sa.motion.unity/SA.Shape/ShapeRig.cs": "319b0326d5017d8e2d7413f9271b245d8d9ba60b",
+        "packages/com.sa.motion.unity/artifact.json": "3ed4b10d57c42171d7c47047798d791b1aa5c703",
+        "packages/com.sa.unity/SA.Tests/ShapeJobTests.cs": "fe37e7e84e266fa6f72833fd6ef3855d803b5e80"
+      },
+      "overlay": [
+        "packages/com.sa.unity/SA.Tests/ShapeJobTests.cs"
+      ],
+      "selector": "SA.Tests.ShapeJobTests.AuthoredLengthBoundsCommitInTheBurstShapeJob",
+      "cases": {
+        "AuthoredLengthBoundsCommitInTheBurstShapeJob": 3
+      },
+      "red_lines": [
+        944,
+        945,
+        946,
+        950,
+        966,
+        968
+      ]
+    },
+    "base": {
+      "sha": "6e571bcd0068124f8fb3ec06856c189214c4587a",
+      "tree": "44633f53dba575b6bce3990156d0ae9c1bd77a8c",
+      "package_trees": {
+        "com.sa.motion.unity": "d82b9acd04464e75851ae0231384e732f3bd9e6e",
+        "com.sa.unity": "3a7862349956d2928d6cde45f6d5a242d748063e",
+        "com.sa.unity.ik": "5e986c595984533bb5ed1a16ce8dba8845e3a846",
+        "com.sa.unity.reactions": "5bf188a229c54a2805fd6c087c20598144fcd2f8",
+        "com.sa.unity.layers": "30e263a142558100c6d455ad868e89a552d4f34d",
+        "com.sa.unity.animator": "848b16b8ec63c3d21adebb3bfb80a834bc63dbeb"
+      },
+      "delta": {},
+      "overlay": []
+    }
+  },
+  "packages": [
+    "com.sa.motion.unity",
+    "com.sa.unity",
+    "com.sa.unity.ik",
+    "com.sa.unity.reactions",
+    "com.sa.unity.layers",
+    "com.sa.unity.animator"
+  ],
+  "assemblies": [
+    "SA.Tests",
+    "SA.Motion.Unity.Tests",
+    "SA.IK.Tests",
+    "SA.Reactions.Tests",
+    "SA.Layers.Tests",
+    "SA.AnimatorTimeline.Tests"
+  ],
+  "registry": {
+    "com.unity.entities": "7.0.0",
+    "com.unity.entities.graphics": "7.0.0",
+    "com.unity.physics": "7.0.0",
+    "com.unity.burst": "2.0.0",
+    "com.unity.collections": "7.0.0",
+    "com.unity.mathematics": "1.4.0",
+    "com.unity.test-framework": "1.9.0",
+    "com.unity.timeline": "7.0.0",
+    "com.unity.nuget.newtonsoft-json": "3.2.2",
+    "com.unity.render-pipelines.universal": "17.7.0"
+  }
+}
