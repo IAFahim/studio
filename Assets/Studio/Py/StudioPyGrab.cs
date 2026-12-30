@@ -112,6 +112,7 @@ namespace Studio.PyDemo
             putBack?.Disable();
             point?.Disable();
             press?.Disable();
+            EndGrab();
         }
 
         public void PlaceCamera()
