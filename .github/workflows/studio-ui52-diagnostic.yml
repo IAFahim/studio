@@ -1,0 +1,154 @@
+name: Reviewed UI52 Linux allocation diagnostic
+run-name: UI52 Linux diagnostic · ${{ github.sha }}
+
+on:
+  push:
+    branches:
+      - ui-native-validation/linux-ui52
+
+permissions:
+  contents: read
+
+env:
+  UI52_OWNER: ${{ github.repository_owner }}
+  UI52_EVENT_AFTER: ${{ github.event.after }}
+  UI52_EVENT_DELETED: ${{ github.event.deleted }}
+  UI52_WORKFLOW_REF: ${{ github.workflow_ref }}
+  UI52_CONTROL: ui52-control-${{ github.run_id }}-${{ github.run_attempt }}
+  UI52_PROJECT: ui52-studio-${{ github.run_id }}-${{ github.run_attempt }}
+  GIT_TERMINAL_PROMPT: '0'
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: >-
+      github.repository == 'IAFahim/studio' &&
+      github.actor == github.repository_owner &&
+      github.triggering_actor == github.repository_owner &&
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/ui-native-validation/linux-ui52' &&
+      github.event.after == github.sha &&
+      !github.event.deleted
+    steps:
+      - name: Check exact live owner push
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$UI52_WORKFLOW_REF" == "IAFahim/studio/.github/workflows/studio-ui52-diagnostic.yml@$GITHUB_REF" &&
+             "$UI52_EVENT_AFTER" == "$GITHUB_SHA" && "$UI52_EVENT_DELETED" == false &&
+             "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$(git ls-remote --exit-code --refs https://github.com/IAFahim/studio.git "$GITHUB_REF")" == "$GITHUB_SHA"$'\t'"$GITHUB_REF" ]]
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify immutable script, helper, reviewed parent and paths
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(sha256sum eng/unity/studio-ui52-diagnostic.sh | cut -d' ' -f1)" = "b74e21c6a10f6e7a5266ae03e6b6aa111c79ca9b57fcd14b46f74bc7328924d4"
+          test "$(sha256sum eng/unity/Ui52PoolProbe.cs | cut -d' ' -f1)" = "94843e6e8e02022787da04658fb056acd77dc65fa812029143e06e333432d4f3"
+          test "$(git rev-parse HEAD:eng/unity/studio-ui52-diagnostic.sh)" = 755ab334a1a30bcacac5a4a35daeec86811b0bdc
+          test "$(git rev-parse HEAD:eng/unity/Ui52PoolProbe.cs)" = d3b7200d0c059d82ae95a15b43d79771fd122002
+          bash eng/unity/studio-ui52-diagnostic.sh verify
+
+  linux:
+    needs: validate
+    if: >-
+      needs.validate.result == 'success' &&
+      github.repository == 'IAFahim/studio' &&
+      github.actor == github.repository_owner &&
+      github.triggering_actor == github.repository_owner &&
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/ui-native-validation/linux-ui52' &&
+      github.event.after == github.sha &&
+      !github.event.deleted
+    environment: studio-unity
+    runs-on: [self-hosted, Linux, X64, unity]
+    timeout-minutes: 240
+    concurrency:
+      group: studio-ui52-linux-diagnostic
+      queue: max
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Prepare unique native checkout paths and reports
+        run: |
+          set -euo pipefail
+          [[ "$RUNNER_OS" == Linux && "$RUNNER_ARCH" == X64 &&
+             "$GITHUB_RUN_ID" =~ ^[0-9]+$ && "$GITHUB_RUN_ATTEMPT" =~ ^[0-9]+$ &&
+             "$UI52_CONTROL" == "ui52-control-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" &&
+             "$UI52_PROJECT" == "ui52-studio-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" &&
+             "$UI52_WORKFLOW_REF" == "IAFahim/studio/.github/workflows/studio-ui52-diagnostic.yml@$GITHUB_REF" ]]
+          workspace="$(cd "$GITHUB_WORKSPACE" && pwd -P)"
+          reports="$(cd "$RUNNER_TEMP" && pwd -P)/studio-ui52-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          for path in "$workspace/$UI52_CONTROL" "$workspace/$UI52_PROJECT" "$reports"; do
+            [[ ! -e "$path" && ! -L "$path" ]]
+          done
+          mkdir -- "$reports"
+          printf 'UI52_REPORTS=%s\n' "$reports" >> "$GITHUB_ENV"
+          printf 'Historical UI52 diagnostic only; Studio 86e4c55616122c5e47f59d48e6ccf78d3c4a57c4; runner %s (%s)\n' "$RUNNER_NAME" "$RUNNER_OS" > "$reports/run.txt"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          path: ${{ env.UI52_CONTROL }}
+          fetch-depth: 2
+          persist-credentials: false
+          clean: false
+      - name: Reverify the immutable owner-reviewed validation source
+        working-directory: ${{ env.UI52_CONTROL }}
+        run: |
+          set -euo pipefail
+          test "$(sha256sum eng/unity/studio-ui52-diagnostic.sh | cut -d' ' -f1)" = "b74e21c6a10f6e7a5266ae03e6b6aa111c79ca9b57fcd14b46f74bc7328924d4"
+          test "$(sha256sum eng/unity/Ui52PoolProbe.cs | cut -d' ' -f1)" = "94843e6e8e02022787da04658fb056acd77dc65fa812029143e06e333432d4f3"
+          test "$(git rev-parse HEAD:eng/unity/studio-ui52-diagnostic.sh)" = 755ab334a1a30bcacac5a4a35daeec86811b0bdc
+          test "$(git rev-parse HEAD:eng/unity/Ui52PoolProbe.cs)" = d3b7200d0c059d82ae95a15b43d79771fd122002
+          bash eng/unity/studio-ui52-diagnostic.sh verify
+      - name: Check out only the exact historical Studio graph
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 86e4c55616122c5e47f59d48e6ccf78d3c4a57c4
+          path: ${{ env.UI52_PROJECT }}
+          submodules: true
+          persist-credentials: false
+          clean: false
+      - name: Historical strict selected PlayMode cases and independent public pool size probe
+        working-directory: ${{ env.UI52_CONTROL }}
+        run: |
+          set -euo pipefail
+          test "$(sha256sum eng/unity/studio-ui52-diagnostic.sh | cut -d' ' -f1)" = "b74e21c6a10f6e7a5266ae03e6b6aa111c79ca9b57fcd14b46f74bc7328924d4"
+          test "$(sha256sum eng/unity/Ui52PoolProbe.cs | cut -d' ' -f1)" = "94843e6e8e02022787da04658fb056acd77dc65fa812029143e06e333432d4f3"
+          bash eng/unity/studio-ui52-diagnostic.sh run | tee "$UI52_REPORTS/diagnostic.log"
+      - name: Upload actual selected original-test and pool-probe receipts
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: studio-ui52-linux-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/studio-ui52-${{ github.run_id }}-${{ github.run_attempt }}
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Remove only verified finished disposable checkouts
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          [[ -n "${UI52_REPORTS:-}" && -f "$UI52_REPORTS/cleanup-safe" &&
+             ! -L "$UI52_REPORTS/cleanup-safe" ]] || { echo 'No cleanup proof; preserving scratch.'; exit 0; }
+          token="$GITHUB_REPOSITORY/$GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT/$GITHUB_SHA"
+          [[ "$(cat "$UI52_REPORTS/cleanup-safe")" == "$token" ]]
+          workspace="$(cd "$GITHUB_WORKSPACE" && pwd -P)"
+          [[ "$UI52_CONTROL" == "ui52-control-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" &&
+             "$UI52_PROJECT" == "ui52-studio-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" &&
+             "$UI52_REPORTS" == "$(cd "$RUNNER_TEMP" && pwd -P)/studio-ui52-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" ]]
+          for path in "$workspace/$UI52_CONTROL" "$workspace/$UI52_PROJECT"; do
+            [[ -d "$path" && ! -L "$path" && "$(cd "$path" && pwd -P)" == "$path" ]]
+          done
+          if ! (cd "$workspace/$UI52_CONTROL" &&
+              test "$(sha256sum eng/unity/studio-ui52-diagnostic.sh | cut -d' ' -f1)" = "b74e21c6a10f6e7a5266ae03e6b6aa111c79ca9b57fcd14b46f74bc7328924d4" &&
+              bash eng/unity/studio-ui52-diagnostic.sh check-idle); then
+            echo 'Editor identity or validation tip uncertain; preserving scratch.'
+            exit 0
+          fi
+          rm -rf --one-file-system -- "$workspace/$UI52_CONTROL" "$workspace/$UI52_PROJECT"
