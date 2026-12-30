@@ -308,6 +308,51 @@ namespace Studio.Showcase.Tests
             Assert.That(neighbour.World.Tick, Is.EqualTo(1));
         }
 
+        [Test]
+        public void RoomReadbackMatchesPublicQueriesAcrossHistoryAndRetirement()
+        {
+            var rules = new TimeLabRules { HistoryTicks = 32 };
+            using var lab = new TimeLabSimulation(rules);
+            using var neighbor = new TimeLabSimulation(rules);
+            var bodyPoses = new Py.Pose[lab.Last - lab.Rock + 1];
+            var trail = new Py.Pose[TimeLabSimulation.RoomEchoCount];
+            int Check(bool back)
+            {
+                uint visible = lab.CopyRoomFrame(back, bodyPoses, trail);
+                for (int i = 0; i < bodyPoses.Length; i++)
+                    Assert.AreEqual(lab.PoseOf(lab.Rock + i), bodyPoses[i]);
+                int target = back ? lab.Rock : lab.Following;
+                int count = 0;
+                for (int i = 0; i < trail.Length; i++)
+                {
+                    var expected = default(Py.Pose);
+                    bool present = target >= 0 && lab.Past(target, 2 + 2 * i, out expected);
+                    Assert.AreEqual(present, (visible & (1u << i)) != 0);
+                    if (!present) continue;
+                    Assert.AreEqual(expected, trail[i]);
+                    count++;
+                }
+                return count;
+            }
+
+            Assert.AreEqual(0, Check(false));
+            Advance(lab, 7);
+            Assert.That(Check(true), Is.InRange(1, trail.Length - 1));
+            Advance(lab, 45);
+            Assert.AreEqual(trail.Length, Check(true));
+            lab.Step(lab.Player, 1f);
+            Assert.AreEqual(lab.Player, lab.Following);
+            Assert.AreEqual(trail.Length, Check(false));
+            Assert.IsTrue(lab.Back());
+            Assert.AreEqual(trail.Length, Check(true));
+            var otherDigest = neighbor.World.Digest();
+            lab.Dispose();
+            Assert.Throws<System.ObjectDisposedException>(() => lab.CopyRoomFrame(true, bodyPoses, trail));
+            Assert.Throws<System.ObjectDisposedException>(() => lab.PoseOf(lab.Rock));
+            Assert.Throws<System.ObjectDisposedException>(() => lab.Past(lab.Rock, 2, out _));
+            Assert.AreEqual(otherDigest, neighbor.World.Digest());
+        }
+
 #if UNITY_EDITOR
         [UnityTest]
         public IEnumerator PointerKeysDisableAndReloadDuringAFreeze()
