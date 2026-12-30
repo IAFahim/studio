@@ -6,6 +6,7 @@ import re
 import subprocess
 import tempfile
 import xml.etree.ElementTree as ET
+from collections import Counter
 from contextlib import contextmanager
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -779,16 +780,42 @@ def check_lock(packages, urls, required_unity=(), forbidden_unity=()):
             raise ValueError(f"Unexpected dependency {name}: {item}")
 
 
+def check_nunit_summary(suite, path):
+    outcomes = Counter(test.get("result") for test in suite.iter("test-case"))
+    result = suite.get("result")
+    if result != "Passed" and (outcomes or result not in ("Skipped", "Skipped:Ignored")):
+        raise ValueError(f"Failed NUnit test suites in {path}: {suite.attrib}")
+    for key in ("total", "passed", "failed", "skipped", "inconclusive"):
+        if suite.tag == "test-suite" and key not in suite.attrib:
+            continue
+        value = suite.get(key, "")
+        if not re.fullmatch("[0-9]+", value):
+            raise ValueError(f"Missing or invalid NUnit summary counts in {path}: {key}={value!r}")
+        count = outcomes.total() if key == "total" else outcomes[key.capitalize()]
+        if int(value) != count:
+            raise ValueError(f"NUnit summary and test cases disagree in {path}: {key}={value}, found {count}")
+
+
 def results(path, expected):
     report = ET.parse(path).getroot()
+    if report.tag != "test-run":
+        raise ValueError(f"Expected an NUnit test-run in {path}, found {report.tag}")
     if report.get("result") != "Passed":
         raise ValueError(f"Unsuccessful suite in {path}: {report.attrib} {report.findtext('.//failure/message')}")
+    for node in report.iter():
+        if node is report or node.tag == "test-suite":
+            check_nunit_summary(node, path)
+        elif node.tag == "failure":
+            raise ValueError(f"Unexpected NUnit failure in {path}: {node.findtext('message')}")
+        elif node.tag == "test-run" or any(child.tag in ("test-case", "test-suite") for child in node):
+            raise ValueError(f"Invalid NUnit test hierarchy at {node.tag} in {path}")
     tests = report.findall(".//test-case")
+    if any(not test.get("name", "").strip() or not test.get("fullname", "").strip() for test in tests):
+        raise ValueError(f"NUnit test case missing name or fullname in {path}")
     failed = [t.get("fullname") for t in tests if t.get("result") != "Passed"]
     names = sorted(t.get("name") for t in tests)
     actual = sorted(t.get("fullname") for t in tests)
-    if (not tests or failed or len(set(actual)) != len(tests) or any(
-            int(report.get(key, "0")) for key in ("skipped", "failed", "inconclusive"))):
+    if not tests or failed or len(set(actual)) != len(tests):
         raise ValueError(f"Expected {expected}, found {names}, failed or skipped {failed}: {path}")
     if not isinstance(expected, dict):
         raise ValueError(f"Expected structured test expectation, got {expected!r}")
@@ -804,9 +831,9 @@ def results(path, expected):
     elif mode == "required_methods":
         counts = {}
         for test in tests:
-            classname = test.get("classname")
-            methodname = test.get("methodname")
-            if not classname or not methodname:
+            classname = test.get("classname", "")
+            methodname = test.get("methodname", "")
+            if not classname.strip() or not methodname.strip():
                 raise ValueError(f"Test case missing classname or methodname in {path}: {test.attrib}")
             key = classname + "." + methodname
             counts[key] = counts.get(key, 0) + 1
