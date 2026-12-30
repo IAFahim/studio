@@ -75,8 +75,9 @@ namespace Studio.PyDemo
 
         public void Restart(bool watch)
         {
+            var next = new IslandRun(Settings.Course);
             Run?.Dispose();
-            Run = new IslandRun(Settings.Course);
+            Run = next;
             Touring = watch;
             elapsed = 0;
             jumpEdge = ropeEdge = false;
