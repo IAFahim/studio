@@ -96,6 +96,7 @@ namespace Studio.AnimationLab
         public bool HasLeftLegAdjustment { get; private set; }
         public bool Ready => Motion != null;
         public bool Guiding => guide != null && guide.Running;
+        public ulong GuideRun => guide?.RunId ?? 0;
         public bool GuideCompleted => guide != null && guide.Completed;
         public float Rate => Paused ? 0 : slow ? .25f : 1f;
 

@@ -2,6 +2,7 @@
 using System.Collections;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using NUnit.Framework;
 using SA;
 using SA.Inbetween.Clips;
@@ -89,6 +90,81 @@ namespace Studio.AnimationLab.Tests
             for (int i = 0; i < lengths.Length; i++)
                 lengths[i] = math.length(manager.GetComponentData<LocalTransform>(bones[i].Value).Position);
             return lengths;
+        }
+
+        [UnityTest]
+        public IEnumerator PhoneNavigationCancelsOwnedGuideAndRetiresOldTour()
+        {
+            var owner = new GameObject("Phone tour owner");
+            owner.SetActive(false);
+            var phone = owner.AddComponent<Phone.PhoneLauncher>();
+            phone.Animation = 1;
+            var flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            var type = typeof(Phone.PhoneLauncher);
+            type.GetField("scene", flags).SetValue(phone, phone.Animation);
+            var tour = type.GetMethod("Tour", flags);
+            var navigate = type.GetMethod("Navigate", flags);
+            IEnumerator StartTourAtLoadedStage()
+            {
+                var run = (IEnumerator)tour.Invoke(phone, new object[] { false });
+                Assert.IsTrue(run.MoveNext());
+                Assert.IsInstanceOf<IEnumerator>(run.Current);
+                Assert.IsTrue(run.MoveNext());
+                Assert.IsTrue(stage.Guiding);
+                return run;
+            }
+
+            void SelectCurrentScene() => navigate.Invoke(phone, new object[] { phone.Animation });
+
+            bool firstCancelled = false, oldRetired = false, newCancelled = false;
+            bool replacementPreserved = false, replacedTourRetired = false, replacementStillGuiding = false;
+            try
+            {
+                var old = StartTourAtLoadedStage();
+                SelectCurrentScene();
+                firstCancelled = !stage.Guiding;
+                stage.StopGuide();
+
+                var fresh = StartTourAtLoadedStage();
+                oldRetired = !old.MoveNext() && stage.Guiding;
+                SelectCurrentScene();
+                newCancelled = !stage.Guiding;
+                stage.StopGuide();
+                Assert.IsFalse(fresh.MoveNext());
+
+                var replaced = StartTourAtLoadedStage();
+                stage.StopGuide();
+                stage.PlayGuide(3.5f);
+                SelectCurrentScene();
+                replacementPreserved = stage.Guiding;
+                stage.StopGuide();
+                Assert.IsFalse(replaced.MoveNext());
+
+                var observing = StartTourAtLoadedStage();
+                stage.StopGuide();
+                stage.PlayGuide(3.5f);
+                replacedTourRetired = !observing.MoveNext() && stage.Guiding;
+                SelectCurrentScene();
+                replacementStillGuiding = stage.Guiding;
+                stage.StopGuide();
+
+                stage.PlayGuide(3.5f);
+                SelectCurrentScene();
+                Assert.IsTrue(stage.Guiding, "A local stage guide is not owned by the phone tour");
+                stage.StopGuide();
+
+                Assert.IsTrue(firstCancelled && oldRetired && newCancelled &&
+                    replacementPreserved && replacedTourRetired && replacementStillGuiding,
+                    $"First cancelled: {firstCancelled}; old retired: {oldRetired}; restarted cancelled: {newCancelled}; " +
+                    $"replacement preserved: {replacementPreserved}; replaced tour retired: {replacedTourRetired}; " +
+                    $"replacement still guiding: {replacementStillGuiding}.");
+            }
+            finally
+            {
+                stage.StopGuide();
+                Object.DestroyImmediate(owner);
+            }
+            yield return null;
         }
 
         [UnityTest]

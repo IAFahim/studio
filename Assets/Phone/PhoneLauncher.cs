@@ -27,7 +27,9 @@ namespace Phone
         [HideInInspector] public Light Fill;
         PhoneAnimationMenu navigation;
         bool loading;
-        bool touring;
+        object tourOwner;
+        AnimationStage tourGuide;
+        ulong tourGuideRun;
         [HideInInspector] public int[] SquareFields;
         [HideInInspector] public int[] FullHeight;
         Camera view;
@@ -104,38 +106,56 @@ namespace Phone
         void Navigate(int next)
         {
             if (loading) return;
-            touring = false;
+            CancelTour();
             if (next != scene) StartCoroutine(Open(next, false, false));
         }
 
         void PlayTour()
         {
-            if (!loading && !touring) StartCoroutine(Tour(false));
+            if (!loading && tourOwner == null) StartCoroutine(Tour(false));
+        }
+
+        void CancelTour()
+        {
+            tourOwner = null;
+            if (tourGuide != null && tourGuide.GuideRun == tourGuideRun) tourGuide.StopGuide();
+            tourGuide = null;
         }
 
         IEnumerator Tour(bool capture)
         {
-            touring = true;
+            var owner = new object();
+            tourOwner = owner;
             bool guided = false;
             foreach (var next in new[] { Animation, Clips, Matching, Reactions, Animation, Showcase })
             {
                 if (next <= 0) continue;
                 yield return Open(next, capture, false);
+                if (tourOwner != owner) yield break;
                 if (!capture && !guided && scene == Animation && FindAnyObjectByType<AnimationStage>() is { } stage)
                 {
                     guided = true;
                     stage.PlayGuide();
-                    while (touring && stage && stage.Guiding) yield return null;
-                    if (!stage || !stage.GuideCompleted) touring = false;
+                    var guideRun = stage.GuideRun;
+                    tourGuide = stage;
+                    tourGuideRun = guideRun;
+                    while (tourOwner == owner && stage && stage.GuideRun == guideRun && stage.Guiding) yield return null;
+                    if (tourOwner != owner) yield break;
+                    tourGuide = null;
+                    if (!stage || stage.GuideRun != guideRun || !stage.GuideCompleted)
+                    {
+                        tourOwner = null;
+                        yield break;
+                    }
                 }
                 else if (!capture)
                 {
                     var until = Time.realtimeSinceStartup + 7f;
-                    while (touring && Time.realtimeSinceStartup < until) yield return null;
+                    while (tourOwner == owner && Time.realtimeSinceStartup < until) yield return null;
                 }
-                if (!touring) yield break;
+                if (tourOwner != owner) yield break;
             }
-            touring = false;
+            tourOwner = null;
             Debug.Log("PHONE completed animation tour");
         }
 
