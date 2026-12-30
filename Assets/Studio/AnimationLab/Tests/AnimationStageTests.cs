@@ -735,6 +735,60 @@ namespace Studio.AnimationLab.Tests
         }
 
         [UnityTest]
+        public IEnumerator RetiredCrowdViewCannotClearLiveCast()
+        {
+            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null || !SystemInfo.supportsComputeShaders)
+                Assert.Ignore("GPU animation needs a compute-capable graphics device.");
+            Assert.NotNull(stage.Crowd);
+            Skin skin = default;
+            using (var query = manager.CreateEntityQuery(ComponentType.ReadOnly<Skin>()))
+            using (var skins = query.ToEntityArray(Allocator.Temp))
+            {
+                foreach (var entity in skins)
+                {
+                    var candidate = manager.GetComponentData<Skin>(entity);
+                    if (candidate.Rig == stage.Hero && candidate.Value.IsCreated)
+                        skin = candidate;
+                }
+            }
+            Assert.IsTrue(skin.Value.IsCreated);
+            var world = World.DefaultGameObjectInjectionWorld;
+            int neighborCount = stage.Crowd.LivePoses;
+            using var cast = new CrowdCast(world, stage.Hero, skin, stage.Settings);
+            using var live = new CrowdView(world, cast, stage.Settings, stage.Camera);
+            var retired = new CrowdView(world, cast, stage.Settings, stage.Camera);
+            bool disposed = false;
+            try
+            {
+                cast.Resize(1, false);
+                Assert.AreEqual(1, cast.Count);
+                live.Layout(0, CrowdPlayback.Shared, true);
+                Assert.AreEqual(0, cast.Count);
+                cast.Resize(1, false);
+                Assert.AreEqual(1, cast.Count);
+
+                disposed = true;
+                retired.Dispose();
+                System.Exception observed = null;
+                try { retired.Layout(0, CrowdPlayback.Shared, true); }
+                catch (System.ObjectDisposedException e) { observed = e; }
+                Assert.AreEqual(1, cast.Count, "A retired view must not clear the live cast");
+                Assert.IsInstanceOf<System.ObjectDisposedException>(observed);
+                Assert.IsTrue(manager.Exists(cast.Group));
+                retired.Dispose();
+
+                Assert.AreEqual(neighborCount, stage.Crowd.LivePoses);
+                live.Layout(0, CrowdPlayback.Shared, true);
+                Assert.AreEqual(0, cast.Count);
+            }
+            finally
+            {
+                if (!disposed) retired.Dispose();
+            }
+            yield break;
+        }
+
+        [UnityTest]
         public IEnumerator GpuPosesAnimateAndScaleToTheWholeFormation()
         {
             if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null || !SystemInfo.supportsComputeShaders)
