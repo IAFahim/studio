@@ -110,6 +110,11 @@ namespace Studio.Showcase.Tests
                 yield return null;
                 Assert.That(ball.Id, Is.EqualTo(slot));
                 var start = replacement.Digest;
+                var replacementBlocks = PyMemory.Live;
+                replacement.Begin();
+                Assert.DoesNotThrow(() => retiring.Begin());
+                Assert.That(PyMemory.Live, Is.EqualTo(replacementBlocks));
+                Assert.That(ball.Id, Is.EqualTo(slot));
                 retiring.PushBody(slot, Vector3.left * 12f);
                 retiring.Step();
                 retiring.Rewind();
