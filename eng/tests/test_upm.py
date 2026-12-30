@@ -1,6 +1,6 @@
 import ast
 import re
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 from pathlib import Path
 import subprocess
@@ -23,6 +23,53 @@ INFLUENCE = [
     ["Tl.Pack.Influence.MarkClip", "Influence/Mark", "Ticks"],
 ]
 FOOT = ["SA.Tl.TimelineFootIKClip", "SA/Foot IK Weight", "Weight"]
+
+
+class PinArgumentTests(unittest.TestCase):
+    def test_conflicting_pin_revisions_are_rejected_before_the_lock(self):
+        for repo, first, second in (
+                ("sa", upm.SA_BEFORE_MENU, upm.SA_WITH_MENU),
+                ("tl", upm.TL_BEFORE_LIFT, upm.TL_WITH_LIFT),
+                ("sa", upm.SA_WITH_MENU, upm.SA_BEFORE_MENU)):
+            with self.subTest(repo=repo, first=first, second=second):
+                argv = ["upm.py", "sa-tl", "--editor", "editor",
+                        "--pin", f"{repo}={first}", "--pin", f"{repo}={second}"]
+                with (patch.object(sys, "argv", argv),
+                      patch.object(upm, "unity_lock", side_effect=RuntimeError("Reached Unity lock")) as lock,
+                      redirect_stderr(StringIO()) as errors,
+                      self.assertRaises(SystemExit) as failure):
+                    upm.main()
+                self.assertEqual(2, failure.exception.code)
+                self.assertIn(f"Conflicting pin revisions for {repo}: {first} and {second}", errors.getvalue())
+                lock.assert_not_called()
+
+    def test_identical_pin_duplicates_and_negative_control_are_unchanged(self):
+        first = upm.SA_WITH_MENU
+        tl = upm.TL_WITH_LIFT
+        for options, expected_sa in (
+                (["--pin", f"sa={first}"], first),
+                (["--pin", f"sa={first}", "--pin", f"sa={first}"], first),
+                (["--pin", f"sa={first}", "--pin", f"tl={tl}"], first),
+                (["--pin", f"sa={first}", "--negative-sa"], upm.SA_BEFORE_MENU)):
+            with self.subTest(options=options):
+                argv = ["upm.py", "sa-tl", "--editor", "editor", *options]
+                real = upm.consumer_pins
+                selected = []
+
+                def record(*args):
+                    revisions = real(*args)
+                    selected.append(revisions)
+                    return revisions
+
+                with (patch.object(sys, "argv", argv),
+                      patch.object(upm, "consumer_pins", side_effect=record),
+                      patch.object(upm, "unity_lock", side_effect=RuntimeError("Reached Unity lock")),
+                      self.assertRaisesRegex(RuntimeError, "Reached Unity lock")):
+                    upm.main()
+                self.assertEqual(1, len(selected))
+                self.assertEqual(expected_sa, selected[0]["sa"])
+                if f"tl={tl}" in options:
+                    self.assertEqual(tl, selected[0]["tl"])
 
 
 class ConsumerTests(unittest.TestCase):
