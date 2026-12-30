@@ -115,6 +115,48 @@ namespace Studio.Showcase.Tests
             Assert.That(demo.Digest, Is.EqualTo(first), "py repeats the run bit for bit");
         }
 
+        [UnityTest]
+        public IEnumerator RejectedPairSetupReleasesItsWorldAndCanRetry()
+        {
+            var neighbor = MakeDemo();
+            var blocks = Py.PyMemory.Live;
+            var digest = neighbor.Digest;
+            var host = new GameObject("Rejected Py Surfaces");
+            var invalid = ScriptableObject.CreateInstance<StudioPySurfaceSettings>();
+            try
+            {
+                invalid.Cars = false;
+                invalid.Pairs.Add(null);
+                var demo = host.AddComponent<StudioPySurfaces>();
+                demo.enabled = false;
+                demo.Settings = invalid;
+                Assert.Throws<System.NullReferenceException>(() => demo.Begin());
+                Assert.That(Py.PyMemory.Live, Is.EqualTo(blocks));
+                Assert.That(demo.IsRunning, Is.False);
+                Assert.That(demo.LaneCount, Is.Zero);
+                Assert.That(demo.CrateKindCount, Is.Zero);
+                Assert.That(host.transform.childCount, Is.Zero);
+
+                invalid.Pairs.RemoveAt(invalid.Pairs.Count - 1);
+                demo.Begin();
+                Assert.That(demo.IsRunning, Is.True);
+                Assert.That(demo.LaneCount, Is.EqualTo(3));
+                Assert.That(demo.CrateKindCount, Is.EqualTo(2));
+                Assert.That(demo.UsesPairOverride(Ice, Rubber), Is.True);
+                Assert.That(demo.Tick, Is.Zero);
+                Assert.That(neighbor.Digest, Is.EqualTo(digest));
+                Object.Destroy(host);
+                yield return null;
+                Assert.That(Py.PyMemory.Live, Is.EqualTo(blocks));
+                Assert.That(neighbor.Digest, Is.EqualTo(digest));
+            }
+            finally
+            {
+                if (host != null) Object.DestroyImmediate(host);
+                Object.DestroyImmediate(invalid);
+            }
+        }
+
 #if UNITY_EDITOR
         const string ScenePath = "Assets/Py Surfaces/Py Surfaces.unity";
 

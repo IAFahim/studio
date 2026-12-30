@@ -2,6 +2,7 @@
 using System.Collections;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using NUnit.Framework;
 using SA;
 using SA.Inbetween.Clips;
@@ -89,6 +90,81 @@ namespace Studio.AnimationLab.Tests
             for (int i = 0; i < lengths.Length; i++)
                 lengths[i] = math.length(manager.GetComponentData<LocalTransform>(bones[i].Value).Position);
             return lengths;
+        }
+
+        [UnityTest]
+        public IEnumerator PhoneNavigationCancelsOwnedGuideAndRetiresOldTour()
+        {
+            var owner = new GameObject("Phone tour owner");
+            owner.SetActive(false);
+            var phone = owner.AddComponent<Phone.PhoneLauncher>();
+            phone.Animation = 1;
+            var flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            var type = typeof(Phone.PhoneLauncher);
+            type.GetField("scene", flags).SetValue(phone, phone.Animation);
+            var tour = type.GetMethod("Tour", flags);
+            var navigate = type.GetMethod("Navigate", flags);
+            IEnumerator StartTourAtLoadedStage()
+            {
+                var run = (IEnumerator)tour.Invoke(phone, new object[] { false });
+                Assert.IsTrue(run.MoveNext());
+                Assert.IsInstanceOf<IEnumerator>(run.Current);
+                Assert.IsTrue(run.MoveNext());
+                Assert.IsTrue(stage.Guiding);
+                return run;
+            }
+
+            void SelectCurrentScene() => navigate.Invoke(phone, new object[] { phone.Animation });
+
+            bool firstCancelled = false, oldRetired = false, newCancelled = false;
+            bool replacementPreserved = false, replacedTourRetired = false, replacementStillGuiding = false;
+            try
+            {
+                var old = StartTourAtLoadedStage();
+                SelectCurrentScene();
+                firstCancelled = !stage.Guiding;
+                stage.StopGuide();
+
+                var fresh = StartTourAtLoadedStage();
+                oldRetired = !old.MoveNext() && stage.Guiding;
+                SelectCurrentScene();
+                newCancelled = !stage.Guiding;
+                stage.StopGuide();
+                Assert.IsFalse(fresh.MoveNext());
+
+                var replaced = StartTourAtLoadedStage();
+                stage.StopGuide();
+                stage.PlayGuide(3.5f);
+                SelectCurrentScene();
+                replacementPreserved = stage.Guiding;
+                stage.StopGuide();
+                Assert.IsFalse(replaced.MoveNext());
+
+                var observing = StartTourAtLoadedStage();
+                stage.StopGuide();
+                stage.PlayGuide(3.5f);
+                replacedTourRetired = !observing.MoveNext() && stage.Guiding;
+                SelectCurrentScene();
+                replacementStillGuiding = stage.Guiding;
+                stage.StopGuide();
+
+                stage.PlayGuide(3.5f);
+                SelectCurrentScene();
+                Assert.IsTrue(stage.Guiding, "A local stage guide is not owned by the phone tour");
+                stage.StopGuide();
+
+                Assert.IsTrue(firstCancelled && oldRetired && newCancelled &&
+                    replacementPreserved && replacedTourRetired && replacementStillGuiding,
+                    $"First cancelled: {firstCancelled}; old retired: {oldRetired}; restarted cancelled: {newCancelled}; " +
+                    $"replacement preserved: {replacementPreserved}; replaced tour retired: {replacedTourRetired}; " +
+                    $"replacement still guiding: {replacementStillGuiding}.");
+            }
+            finally
+            {
+                stage.StopGuide();
+                Object.DestroyImmediate(owner);
+            }
+            yield return null;
         }
 
         [UnityTest]
@@ -659,6 +735,69 @@ namespace Studio.AnimationLab.Tests
         }
 
         [UnityTest]
+        public IEnumerator DisablingStageGameObjectStopsGuideAndAllowsRestart() => DisableGuideOwner(true);
+
+        [UnityTest]
+        public IEnumerator DisablingStageComponentStopsGuideAndAllowsRestart() => DisableGuideOwner(false);
+
+        IEnumerator DisableGuideOwner(bool wholeObject)
+        {
+            var root = stage.Controls.rootVisualElement;
+            var button = root.Q<Button>("guide");
+            Assert.IsNotNull(button);
+            var hero = stage.Hero;
+            var model = stage.Model;
+            bool guidingWhileDisabled = false;
+            string captionWhileDisabled = null;
+            bool restarted = false;
+            string captionAfterRestart = null;
+            bool deactivated = false;
+            try
+            {
+                stage.PlayGuide(30);
+                Assert.IsTrue(stage.Guiding);
+                Assert.AreEqual("Stop", button.text);
+                if (wholeObject)
+                {
+                    stage.gameObject.SetActive(false);
+                    deactivated = true;
+                }
+                else stage.enabled = false;
+                guidingWhileDisabled = stage.Guiding;
+                captionWhileDisabled = button.text;
+                if (wholeObject) stage.gameObject.SetActive(true);
+                else stage.enabled = true;
+                if (!guidingWhileDisabled)
+                {
+                    stage.Choose("guide");
+                    restarted = stage.Guiding;
+                    captionAfterRestart = button.text;
+                }
+            }
+            finally
+            {
+                if (stage)
+                {
+                    if (!stage.gameObject.activeSelf) stage.gameObject.SetActive(true);
+                    stage.enabled = true;
+                    if (!deactivated || !guidingWhileDisabled) stage.StopGuide();
+                }
+            }
+            Assert.IsFalse(guidingWhileDisabled);
+            Assert.AreEqual("Tour", captionWhileDisabled);
+            Assert.IsTrue(restarted);
+            Assert.AreEqual("Stop", captionAfterRestart);
+            Assert.IsFalse(stage.Guiding);
+            Assert.AreEqual("Tour", button.text);
+            Assert.AreSame(root, stage.Controls.rootVisualElement);
+            Assert.AreEqual(hero, stage.Hero);
+            Assert.AreEqual(model, stage.Model);
+            Assert.IsTrue(manager.Exists(hero));
+            Assert.IsTrue(manager.Exists(model));
+            yield return null;
+        }
+
+        [UnityTest]
         public IEnumerator TheArmFollowsTheTargetAndTheRightFootFindsTheStep()
         {
             stage.Choose("targets");
@@ -732,6 +871,60 @@ namespace Studio.AnimationLab.Tests
                 Assert.That(stage.Step.position.y + stage.Step.localScale.y * .5f, Is.EqualTo(height).Within(.001f));
                 Assert.That(manager.GetComponentData<LocalToWorld>(support).Position.y, Is.EqualTo(stage.Step.position.y).Within(.001f));
             }
+        }
+
+        [UnityTest]
+        public IEnumerator RetiredCrowdViewCannotClearLiveCast()
+        {
+            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null || !SystemInfo.supportsComputeShaders)
+                Assert.Ignore("GPU animation needs a compute-capable graphics device.");
+            Assert.NotNull(stage.Crowd);
+            Skin skin = default;
+            using (var query = manager.CreateEntityQuery(ComponentType.ReadOnly<Skin>()))
+            using (var skins = query.ToEntityArray(Allocator.Temp))
+            {
+                foreach (var entity in skins)
+                {
+                    var candidate = manager.GetComponentData<Skin>(entity);
+                    if (candidate.Rig == stage.Hero && candidate.Value.IsCreated)
+                        skin = candidate;
+                }
+            }
+            Assert.IsTrue(skin.Value.IsCreated);
+            var world = World.DefaultGameObjectInjectionWorld;
+            int neighborCount = stage.Crowd.LivePoses;
+            using var cast = new CrowdCast(world, stage.Hero, skin, stage.Settings);
+            using var live = new CrowdView(world, cast, stage.Settings, stage.Camera);
+            var retired = new CrowdView(world, cast, stage.Settings, stage.Camera);
+            bool disposed = false;
+            try
+            {
+                cast.Resize(1, false);
+                Assert.AreEqual(1, cast.Count);
+                live.Layout(0, CrowdPlayback.Shared, true);
+                Assert.AreEqual(0, cast.Count);
+                cast.Resize(1, false);
+                Assert.AreEqual(1, cast.Count);
+
+                disposed = true;
+                retired.Dispose();
+                System.Exception observed = null;
+                try { retired.Layout(0, CrowdPlayback.Shared, true); }
+                catch (System.ObjectDisposedException e) { observed = e; }
+                Assert.AreEqual(1, cast.Count, "A retired view must not clear the live cast");
+                Assert.IsInstanceOf<System.ObjectDisposedException>(observed);
+                Assert.IsTrue(manager.Exists(cast.Group));
+                retired.Dispose();
+
+                Assert.AreEqual(neighborCount, stage.Crowd.LivePoses);
+                live.Layout(0, CrowdPlayback.Shared, true);
+                Assert.AreEqual(0, cast.Count);
+            }
+            finally
+            {
+                if (!disposed) retired.Dispose();
+            }
+            yield break;
         }
 
         [UnityTest]

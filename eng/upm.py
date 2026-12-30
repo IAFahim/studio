@@ -916,6 +916,8 @@ def main():
         repo, _, revision = pin.partition("=")
         if (repo not in recorded and repo != UI_REPO) or not re.fullmatch("[0-9a-f]{40}", revision):
             parser.error(f"Expected repository name and full commit ID: {pin}")
+        if repo in overrides and overrides[repo] != revision:
+            parser.error(f"Conflicting pin revisions for {repo}: {overrides[repo]} and {revision}")
         overrides[repo] = revision
     revisions = consumer_pins(recorded, overrides, args.negative_sa)
     with unity_lock(args.lock):

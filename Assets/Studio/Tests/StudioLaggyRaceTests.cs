@@ -1,6 +1,7 @@
 using System.Collections;
 using NUnit.Framework;
 using Py;
+using Py.Vehicles;
 using Studio.PyDemo;
 #if UNITY_EDITOR
 using UnityEngine;
@@ -315,6 +316,70 @@ namespace Studio.Showcase.Tests
             Assert.Throws<System.ObjectDisposedException>(() => _ = race.ServerDigest);
             Assert.Throws<System.ObjectDisposedException>(() => _ = race.ClientDigest);
             Assert.Throws<System.ObjectDisposedException>(() => race.Step(0, 1, 0, 0));
+        }
+
+        [Test]
+        public void RejectedClientCreationReleasesTheRaceOwnedSimulation()
+        {
+            long initial = PyMemory.Live;
+            using (var neighbor = new LaggyRace(new RaceCourse()))
+            {
+                long baseline = PyMemory.Live;
+                ulong digest = neighbor.ServerDigest;
+                var source = new RaceCourse().Build();
+                bool retained = false;
+                long remaining = -1;
+                System.Exception observed = null;
+                try
+                {
+                    var settings = VehicleNetSettings.Production(32 * 1024 * 1024, LaggyRace.Delta, 50, 500);
+                    using var unexpected = LaggyRace.TakeClient(ref source, settings);
+                }
+                catch (System.ArgumentOutOfRangeException error) { observed = error; }
+                finally
+                {
+                    retained = source.BodyIds.IsCreated;
+                    remaining = PyMemory.Live - baseline;
+                    if (retained) source.Dispose();
+                }
+                Assert.That(PyMemory.Live, Is.EqualTo(baseline));
+                Assert.That(neighbor.HasStorage, Is.True);
+                Assert.That(neighbor.ServerDigest, Is.EqualTo(digest));
+                Assert.That(observed, Is.TypeOf<System.ArgumentOutOfRangeException>());
+                CollectionAssert.AreEqual(new long[] { 0, 0 }, new[] { retained ? 1L : 0L, remaining },
+                    "Rejected transfer must retire its source simulation");
+            }
+            Assert.That(PyMemory.Live, Is.EqualTo(initial));
+        }
+
+        [Test]
+        public void SuccessfulClientCreationTransfersOwnershipAndCleansItOnce()
+        {
+            long initial = PyMemory.Live;
+            var course = new RaceCourse();
+            using (var neighbor = new LaggyRace(course))
+            {
+                long baseline = PyMemory.Live;
+                ulong digest = neighbor.ServerDigest;
+                var source = course.Build();
+                var client = default(VehicleNetClient);
+                try
+                {
+                    var settings = VehicleNetSettings.Production(128 * 1024, LaggyRace.Delta, course.Radius * 4, 1200);
+                    client = LaggyRace.TakeClient(ref source, settings);
+                    Assert.That(source.BodyIds.IsCreated, Is.False);
+                    Assert.That(client.Sim.BodyIds.IsCreated, Is.True);
+                }
+                finally
+                {
+                    if (source.BodyIds.IsCreated) source.Dispose();
+                    client.Dispose();
+                }
+                Assert.That(PyMemory.Live, Is.EqualTo(baseline));
+                Assert.That(neighbor.HasStorage, Is.True);
+                Assert.That(neighbor.ServerDigest, Is.EqualTo(digest));
+            }
+            Assert.That(PyMemory.Live, Is.EqualTo(initial));
         }
 
         [Test]
