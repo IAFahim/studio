@@ -16,6 +16,12 @@ TARGET = "com.tl.target"
 SA = "com.sa.unity"
 SA_ANIMATOR = "com.sa.unity.animator"
 SA_TL_ANIMATOR = SA + ".tl.animator"
+SA_TL_REACTION = SA + ".tl.reactions.gameobject"
+SA_REACTION_CASE = "sa-reaction-gameobject"
+SA_REACTION_PINS = {"5c1507d21f0870c09a043c6c8f2928c517405522"}
+TL_REACTION_PINS = {"aea547f13dc5989aebd718aef365cdc2a9dd8dda",
+                    "fe0d4ab39226c10af20fc7c74e05b584195abafd",
+                    "92195bc3728a8f7664a9078c908bf83e711e3744"}
 UI = "com.tl.ui"
 UNITY_UI = "com.tl.unity.ui"
 UI_REPO = "tl.unity.ui"
@@ -58,7 +64,7 @@ BOND_LEGACY_PINS = {
 PY_CURRENT = "97c15d9f00ec8cd96f3e0c54b0a10f3b50af4634"
 SA_BEFORE_BRIDGE = SA_WITHOUT_ANIMATOR | {SA_FIRST_ANIMATOR, SA_CURRENT}
 SA_BEFORE_FOOT_IK = SA_BEFORE_BRIDGE | {SA_TL_BINDINGS, "3071d90ad46192193c96a6271b61a2d7b473acf5"}
-EXTRA_PATHS = {name: ("sa", "packages/" + name) for name in (SA_ANIMATOR, SA_TL_ANIMATOR)}
+EXTRA_PATHS = {name: ("sa", "packages/" + name) for name in (SA_ANIMATOR, SA_TL_ANIMATOR, SA_TL_REACTION)}
 LIFT = "Tl.Unity.Lift"
 VISIBLE = "Tl.Unity.Visible"
 TL_VISIBLE_PREVIEW = "aaef69f033d08df9bd6d3e45dca0ddb6c4f56a89"
@@ -111,12 +117,14 @@ UNITY_DEPS = {
     "bond-tl": ECS_ONLY,
     "kinds": KINDS_HOST,
     "together": ECS_HOST,
+    SA_REACTION_CASE: {"com.unity.mathematics": "1.4.0", "com.unity.modules.physics": "1.0.0"},
 }
 FORBIDDEN_UNITY = {
     "tl-pure": NO_ENTITIES,
     "py-tl-pure": NO_ENTITIES,
     "tl-authoring": NO_ENTITIES,
     "sa-animator": NO_ENTITIES,
+    SA_REACTION_CASE: (*NO_ENTITIES, "com.unity.physics"),
 }
 MENUS = {"Py": BODY + ".timeline", "SA": SA + ".tl", "Bond": BOND, "Inp": INPUT + ".tl"}
 PACKS = {"Inventory": "inventory", "Motion": "motion", "Stats": "stats"}
@@ -272,6 +280,16 @@ SA_TL_ANIMATOR_METHODS = {
     "SA.Tl.Tests.AnimatorTrackTests.ExplicitLocalTargetImportsWhenBindingsAlreadyRouteToAnotherActor": 1,
     "SA.Tl.Tests.AnimatorTrackTests.AnimatorDrawerHintsPreserveZeroWeightAndSkipBlendSeconds": 2,
 }
+SA_REACTION_TESTS = ["SA.Tl.Reactions.Tests.ReactionDriveTests." + name for name in (
+    "ARealReactionOnlyHitsOnLiveTicksAndRebindsToTheSelectedRig",
+    "TheLatestSampleIsConsumedOnceAndTheWarmReceiverDoesNotAllocate",
+    "AnotherActorsBodyIsRejectedBeforeChangingEitherRig",
+    "NestedReceiverTakesTheRigBeforeTheOuterReceiverTicks",
+    "NestedReceiverTakesTheRigAfterTheOuterReceiverTicks",
+    "RestoringBeforeAnUnrelatedMovePreservesTheAuthoredDriveBaseline",
+    "AnOverflowingTorqueDoesNotDeliverEvenTheFinitePartOfTheImpulse",
+    "SavedReactionTrackRetainsItsPhysicsTargetAndExportsTheExistingPayload",
+)]
 EXPORT_METHODS = {
     "Studio.Authoring.Tests.JsonExportCatalogTests.InvalidIdentitiesAreExcluded": 12,
     "Studio.Authoring.Tests.JsonExportCatalogTests.DuplicateIdsDisableEveryClaimantAndKeepIndependentChoicesSorted": 1,
@@ -425,10 +443,22 @@ def consumer_pins(recorded, overrides, negative_sa):
     return revisions
 
 
-def consumer_cases(case, revisions):
+def require_reaction(case, revisions, enabled):
+    if case == SA_REACTION_CASE and not enabled:
+        raise ValueError("Reaction GameObject requires --sa-reaction-gameobject")
+    if enabled and case not in {"matrix", "sa-tl", "together", SA_REACTION_CASE}:
+        raise ValueError("--sa-reaction-gameobject requires matrix, sa-tl, together or sa-reaction-gameobject")
+    if enabled and (revisions["sa"] not in SA_REACTION_PINS or revisions["tl"] not in TL_REACTION_PINS):
+        raise ValueError("Reaction GameObject requires a verified SA and Tl revision")
+
+
+def consumer_cases(case, revisions, reaction_gameobject=False):
+    require_reaction(case, revisions, reaction_gameobject)
     if case != "matrix":
         return [case]
     supported = list(CASES)
+    if reaction_gameobject:
+        supported.append(SA_REACTION_CASE)
     if revisions["tl"] in TL_LEGACY_PINS:
         supported.remove("tl-authoring")
         supported.remove("py-tl-pure")
@@ -442,8 +472,13 @@ def consumer_cases(case, revisions):
     return supported
 
 
-def case_packages(case, revisions, animator_bridge=False):
+def case_packages(case, revisions, animator_bridge=False, reaction_gameobject=False):
+    require_reaction(case, revisions, reaction_gameobject)
+    if case == SA_REACTION_CASE:
+        return [TL, SA + ".tl", SA_TL_REACTION]
     names = list(CASES[case][0])
+    if reaction_gameobject and case in {"sa-tl", "together"}:
+        names.append(SA_TL_REACTION)
     if case == "tl-pure" and revisions["tl"] == TL_BEFORE_LIFT:
         raise ValueError(
             f"Case tl-pure requires a Tl revision with optional Entities and GameObject playback; {TL_BEFORE_LIFT} requires Entities"
@@ -681,7 +716,7 @@ def prepare(project, case, urls, references, visible=False):
     if "com.humanoid.clips" in urls:
         assembly(project, "Models", ["HumanoidClips.Editor"], True, "Models")
         suites.append(("EditMode", ["Models"], [], exact(["ImportedMotion"])))
-    if TL in urls and case not in {"kinds", "tl-pure", "tl-authoring", "py-tl-pure"}:
+    if TL in urls and case not in {"kinds", "tl-pure", "tl-authoring", "py-tl-pure", SA_REACTION_CASE}:
         expected = ["EveryInstalledTimelineOperationHasAnAuthoringCase", *(row[0] for row in entries)]
         if "com.tl.pack.motion" in urls:
             expected.append("ExportAndReplayFollowTheReopenedMoveAfterRebinding")
@@ -692,6 +727,9 @@ def prepare(project, case, urls, references, visible=False):
         if SA + ".tl" in urls and "com.sa.inbetween.sa.timeline" in urls:
             assembly(project, "Animation", ["Menus", *TRACKS, *ANIMATION], True, "AnimationTimelineTests")
             suites.append(("EditMode", ["Animation"], [], exact(ANIMATION_TESTS)))
+    if SA_TL_REACTION in urls:
+        data["testables"].append(SA_TL_REACTION)
+        suites.append(("EditMode", ["SA.Tl.Reactions.GameObject.Tests"], [], required(SA_REACTION_TESTS)))
     if TL_MOTION in urls:
         data["testables"].append(TL_MOTION)
         suites.append(("PlayMode", ["Tl.Unity.Pack.Motion.GameObject.Tests"], [], required_methods(MOTION_PLAY_METHODS)))
@@ -804,9 +842,9 @@ def diagnostics(log, urls):
     return sorted(failures)
 
 
-def run(editor, root, case, revisions, visible=False, animator_bridge=False):
-    names = case_packages(case, revisions, animator_bridge)
-    references = CASES[case][1]
+def run(editor, root, case, revisions, visible=False, animator_bridge=False, reaction_gameobject=False):
+    names = case_packages(case, revisions, animator_bridge, reaction_gameobject)
+    references = [] if case == SA_REACTION_CASE else CASES[case][1]
     urls = addresses(names, revisions)
     required_unity = UNITY_DEPS.get(case, {})
     forbidden_unity = FORBIDDEN_UNITY.get(case, ())
@@ -879,7 +917,7 @@ def unity_lock(directory):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("case", choices=[*CASES, "matrix"])
+    parser.add_argument("case", choices=[*CASES, SA_REACTION_CASE, "matrix"])
     parser.add_argument("--editor", required=True, type=Path)
     parser.add_argument("--lock", type=Path,
                         help="Unity lock directory (default: STUDIO_UNITY_LOCK or Logs/s/unity.lock, relative to Studio)")
@@ -887,6 +925,7 @@ def main():
     parser.add_argument("--pin", action="append", default=[], metavar="REPO=SHA")
     parser.add_argument("--visible", action="store_true", help="Require Object/Visible even for a legacy Tl pin")
     parser.add_argument("--sa-tl-animator", action="store_true", help="Require SA Tl Animator even for a legacy SA pin")
+    parser.add_argument("--sa-reaction-gameobject", action="store_true")
     parser.add_argument("--negative-sa", action="store_true")
     args = parser.parse_args()
     if args.negative_sa and args.sa_tl_animator:
@@ -901,6 +940,7 @@ def main():
             parser.error(f"Expected repository name and full commit ID: {pin}")
         overrides[repo] = revision
     revisions = consumer_pins(recorded, overrides, args.negative_sa)
+    selected = consumer_cases(args.case, revisions, args.sa_reaction_gameobject)
     with unity_lock(args.lock):
         root = Path(tempfile.mkdtemp(prefix="consumer-", dir=args.output)).resolve()
         print(root, flush=True)
@@ -910,8 +950,11 @@ def main():
                 print(f"{repo} recorded {recorded.get(repo, 'unrecorded')}, installing {revision}", flush=True)
         if args.negative_sa:
             print(f"SA negative control at {revisions['sa']}", flush=True)
-        for case in consumer_cases(args.case, revisions):
-            run(args.editor.resolve(), root, case, revisions, args.visible, args.sa_tl_animator)
+        for case in selected:
+            if args.sa_reaction_gameobject and case in {"sa-tl", "together", SA_REACTION_CASE}:
+                run(args.editor.resolve(), root, case, revisions, args.visible, args.sa_tl_animator, reaction_gameobject=True)
+            else:
+                run(args.editor.resolve(), root, case, revisions, args.visible, args.sa_tl_animator)
             print(f"PASS {case}", flush=True)
 
 
