@@ -270,6 +270,44 @@ namespace Studio.Showcase.Tests
             Assert.That(neighbour.World.Tick, Is.EqualTo(1));
         }
 
+        [Test]
+        public void RetiredTimeLabRejectsCommandsAndKeepsItsNeighbourLive()
+        {
+            var rules = new TimeLabRules { HistoryTicks = 12, FreezeTicks = 8 };
+            using var lab = new TimeLabSimulation(rules);
+            using var neighbour = new TimeLabSimulation(rules);
+            using var control = new TimeLabSimulation(rules);
+            lab.Freeze(lab.Rock);
+            lab.Hit(lab.Rock);
+            lab.Step();
+            int before = lab.Hits(lab.Rock);
+            long tick = lab.World.Tick;
+            Assert.That(before, Is.EqualTo(1));
+            Assert.That(lab.Remaining(lab.Rock), Is.GreaterThan(0));
+            lab.Dispose();
+            Assert.That(lab.Disposed, Is.True);
+
+            System.Exception error = null;
+            try { lab.Hit(lab.Rock); }
+            catch (System.Exception caught) { error = caught; }
+            Assert.That(error, Is.TypeOf<System.ObjectDisposedException>(),
+                $"Retired charge changed from {before} to {lab.Hits(lab.Rock)}");
+            Assert.That(lab.Hits(lab.Rock), Is.EqualTo(before));
+            Assert.Throws<System.ObjectDisposedException>(() => lab.Freeze(lab.Rock));
+            Assert.Throws<System.ObjectDisposedException>(() => lab.Ghost());
+            Assert.Throws<System.ObjectDisposedException>(() => lab.Back());
+            Assert.Throws<System.ObjectDisposedException>(() => lab.PoseOf(lab.Rock));
+            Assert.Throws<System.ObjectDisposedException>(() => lab.Past(lab.Rock, 0, out _));
+            Assert.Throws<System.ObjectDisposedException>(() => lab.Step());
+            Assert.That(lab.World.Tick, Is.EqualTo(tick));
+            lab.Dispose();
+            Assert.That(neighbour.World.Digest(), Is.EqualTo(control.World.Digest()));
+            neighbour.Step();
+            control.Step();
+            Assert.That(neighbour.World.Digest(), Is.EqualTo(control.World.Digest()));
+            Assert.That(neighbour.World.Tick, Is.EqualTo(1));
+        }
+
 #if UNITY_EDITOR
         [UnityTest]
         public IEnumerator PointerKeysDisableAndReloadDuringAFreeze()
