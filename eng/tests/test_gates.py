@@ -80,6 +80,12 @@ if phase == "compile":
             timeline_menu_assembly.write_text("compiled track menu")
     sys.exit(1 if scenario == "fail" else 0)
 
+if "-nographics" in args:
+    platform = os.environ.get("S_TEST_PLATFORM")
+    assert not platform or arg("-testPlatform").name == platform
+    selector = os.environ.get("S_TEST_FILTER")
+    filters = [args[i + 1] for i, name in enumerate(args) if name == "-testFilter"]
+    assert filters == ([selector] if selector else [])
 if os.environ.get("REQUIRE_SETTLED_MENUS") and not (timeline_menu_assembly.is_file() and timeline_menu.is_file() and timeline_definition.is_file()):
     log.write_text("Reloading scripts after generating Timeline menus")
     sys.exit(0)
@@ -148,6 +154,8 @@ Path(os.environ["DOCKER_CALLS"]).touch()
 if os.environ.get("DOCKER_SCENARIO") == "lost-exec":
     sys.exit(0)
 assert args.pop(0) == "exec"
+for key in ("S_TEST_FILTER", "S_TEST_PLATFORM"):
+    assert args.count(f"{key}={os.environ.get(key, '')}") == 1
 root = Path(os.environ["STUDIO_LLM_HOME"])
 while args[0] != "ci":
     option, value = args[:2]
@@ -817,6 +825,7 @@ fi
         for platform, filter_, tests in (
             ("PlayMode", selector, 1),
             ("PlayMode", "", 1),
+            ("EditMode", "Studio;;Studio;Other Case", 1),
             ("", "Studio", 2),
         ):
             with self.subTest(platform=platform, filter=filter_):
