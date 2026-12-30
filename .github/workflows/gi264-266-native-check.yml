@@ -1,0 +1,142 @@
+name: GI 264 and 266 native editor validation only
+
+on:
+  push:
+    branches: [dot/gi264-266-native-check]
+
+permissions:
+  contents: read
+
+jobs:
+  prevalidate:
+    name: Verify exact immutable owner branch before licensed runner scheduling
+    if: >-
+      github.repository == 'IAFahim/studio' &&
+      github.repository_id == '1482216960' &&
+      github.repository_owner == 'IAFahim' &&
+      github.repository_owner_id == '63500913' &&
+      github.actor == 'IAFahim' &&
+      github.triggering_actor == 'IAFahim' &&
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/dot/gi264-266-native-check' &&
+      github.workflow_ref == 'IAFahim/studio/.github/workflows/gi264-266-native-check.yml@refs/heads/dot/gi264-266-native-check' &&
+      github.event.created == true &&
+      github.event.deleted == false &&
+      github.event.forced == false &&
+      github.event.before == '0000000000000000000000000000000000000000' &&
+      github.event.after == github.sha &&
+      github.event.repository.id == 1482216960 &&
+      github.event.sender.login == 'IAFahim' &&
+      github.event.sender.id == 63500913 &&
+      github.run_attempt == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GIT_TERMINAL_PROMPT: '0'
+      GIT_CONFIG_COUNT: '1'
+      GIT_CONFIG_KEY_0: core.autocrlf
+      GIT_CONFIG_VALUE_0: 'false'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+          submodules: false
+          lfs: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.github/workflows/gi264-266-native-check.yml
+            /.github/validation/gi264-266-native/
+      - name: Verify immutable helper files, parent, paths and current live owner tip
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha256sum -c - <<'SUMS'
+          1b26b096830acaa0de4f5122a3d3af6ef3726ae0d8a17109ced119d5e5116e43  .github/validation/gi264-266-native/validate.sh
+          18d3c2fbbd02201cfd4ef875f73d8d3f18e279dffed285f905c5dc1032377fad  .github/validation/gi264-266-native/receipt.py
+          SUMS
+          python3 -I .github/validation/gi264-266-native/receipt.py guard hosted
+
+  validation:
+    needs: prevalidate
+    if: >-
+      needs.prevalidate.result == 'success' &&
+      github.repository == 'IAFahim/studio' &&
+      github.repository_id == '1482216960' &&
+      github.repository_owner == 'IAFahim' &&
+      github.repository_owner_id == '63500913' &&
+      github.actor == 'IAFahim' &&
+      github.triggering_actor == 'IAFahim' &&
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/dot/gi264-266-native-check' &&
+      github.workflow_ref == 'IAFahim/studio/.github/workflows/gi264-266-native-check.yml@refs/heads/dot/gi264-266-native-check' &&
+      github.event.created == true &&
+      github.event.deleted == false &&
+      github.event.forced == false &&
+      github.event.before == '0000000000000000000000000000000000000000' &&
+      github.event.after == github.sha &&
+      github.event.repository.id == 1482216960 &&
+      github.event.sender.login == 'IAFahim' &&
+      github.event.sender.id == 63500913 &&
+      github.run_attempt == '1'
+    name: Standalone GI stock and exact candidate Windows native gate
+    runs-on: [self-hosted, Windows, X64, unity-win]
+    environment: studio-unity
+    concurrency:
+      group: gi264-266-native-${{ github.ref }}
+      cancel-in-progress: false
+    timeout-minutes: 150
+    defaults:
+      run:
+        shell: bash
+    env:
+      GI_VALIDATION_CHECKOUT: gi264-266-validation-${{ github.run_id }}-${{ github.run_attempt }}
+      GIT_CONFIG_COUNT: '1'
+      GIT_CONFIG_KEY_0: core.autocrlf
+      GIT_CONFIG_VALUE_0: 'false'
+      GIT_TERMINAL_PROMPT: '0'
+    steps:
+      - name: Require exact existing runner and new validation checkout
+        id: prepare
+        run: |
+          set -euo pipefail
+          [[ "$RUNNER_NAME" == studio-unity-win && "$RUNNER_OS" == Windows && "$RUNNER_ARCH" == X64 ]]
+          [[ "$GI_VALIDATION_CHECKOUT" =~ ^gi264-266-validation-[0-9]+-1$ ]]
+          [[ ! -e "$GI_VALIDATION_CHECKOUT" && ! -L "$GI_VALIDATION_CHECKOUT" ]]
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          path: ${{ env.GI_VALIDATION_CHECKOUT }}
+          fetch-depth: 2
+          persist-credentials: false
+          submodules: false
+          lfs: false
+          clean: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.github/workflows/gi264-266-native-check.yml
+            /.github/validation/gi264-266-native/
+      - name: Exact owner-gated source, installed Editor and actual native receipts
+        id: native
+        working-directory: ${{ env.GI_VALIDATION_CHECKOUT }}
+        run: |
+          set -euo pipefail
+          sha256sum -c - <<'SUMS'
+          1b26b096830acaa0de4f5122a3d3af6ef3726ae0d8a17109ced119d5e5116e43  .github/validation/gi264-266-native/validate.sh
+          18d3c2fbbd02201cfd4ef875f73d8d3f18e279dffed285f905c5dc1032377fad  .github/validation/gi264-266-native/receipt.py
+          SUMS
+          bash .github/validation/gi264-266-native/validate.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: gi264-266-native-Windows-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/gi264-266-native-${{ github.run_id }}-${{ github.run_attempt }}/artifacts
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Remove only the validation source checkout after known completion
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' && steps.native.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          [[ "$GI_VALIDATION_CHECKOUT" =~ ^gi264-266-validation-[0-9]+-1$ && ! -L "$GI_VALIDATION_CHECKOUT" ]]
+          rm -rf -- "$GI_VALIDATION_CHECKOUT"
