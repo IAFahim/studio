@@ -383,9 +383,17 @@ namespace Py.Timeline
         public void SubmitAbility(int index, in AbilityCommand command) =>
             AbilityKind.Combine(ref Abilities(index), command);
 
-        public ref PhysicsInput Input(int index) => ref inputs[index];
+        public ref PhysicsInput Input(int index)
+        {
+            EnsureLive();
+            return ref inputs[index];
+        }
 
-        internal ref JointCommand JointInput(int index) => ref constraints[index].Input;
+        internal ref JointCommand JointInput(int index)
+        {
+            EnsureLive();
+            return ref constraints[index].Input;
+        }
 
         internal Joint JointAt(int index)
         {
