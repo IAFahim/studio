@@ -90,6 +90,120 @@ namespace Studio.Showcase.Tests
         }
 
         [UnityTest]
+        public IEnumerator SyntheticInputRejectsStaleGenerationAndKeepsValidRetry()
+        {
+            var session = lab.Session;
+            var controls = lab.Controls;
+            var manager = session.Simulation.EntityManager;
+            var entity = session.Entity;
+            uint generation = controls.Generation;
+            uint stale = generation == uint.MaxValue ? generation - 1 : generation + 1;
+            var runtime = manager.GetComponentData<InputRuntime>(entity);
+            Assert.IsTrue(runtime.State.Connected(controls.Seat, generation));
+            Assert.IsFalse(runtime.State.Connected(controls.Seat, stale));
+            var clock = manager.GetComponentData<InputClock>(entity);
+            Assert.AreEqual(0, clock.Ready);
+            Assert.AreEqual(0, clock.Overflow);
+            int before = manager.GetBuffer<QueuedInput>(entity).Length;
+            Assert.Less(before, clock.QueueCapacity);
+            bool staleAccepted;
+            int afterStale;
+            try
+            {
+                controls.Generation = stale;
+                staleAccepted = lab.Send(Switch, true);
+                afterStale = manager.GetBuffer<QueuedInput>(entity).Length;
+            }
+            finally
+            {
+                controls.Generation = generation;
+                var queue = manager.GetBuffer<QueuedInput>(entity);
+                if (queue.Length > before) queue.ResizeUninitialized(before);
+            }
+            bool validAccepted;
+            int afterValid;
+            Inp.InputEvent valid;
+            try
+            {
+                validAccepted = lab.Send(Switch, true);
+                var queue = manager.GetBuffer<QueuedInput>(entity);
+                afterValid = queue.Length;
+                valid = afterValid > before ? queue[before].Value : default;
+            }
+            finally
+            {
+                var queue = manager.GetBuffer<QueuedInput>(entity);
+                if (queue.Length > before) queue.ResizeUninitialized(before);
+            }
+            Assert.IsTrue(validAccepted);
+            Assert.AreEqual(before + 1, afterValid);
+            Assert.AreEqual(controls.Seat, valid.Seat);
+            Assert.AreEqual(generation, valid.Generation);
+            Assert.IsFalse(staleAccepted);
+            Assert.AreEqual(before, afterStale);
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator SyntheticInputRejectsMissingAndForeignSeatWithoutChangingEitherQueue()
+        {
+            var controls = lab.Controls;
+            var primary = lab.Session;
+            var manager = primary.Simulation.EntityManager;
+            var entity = primary.Entity;
+            int before = manager.GetBuffer<QueuedInput>(entity).Length;
+            var clock = manager.GetComponentData<InputClock>(entity);
+            Assert.AreEqual(0, clock.Ready);
+            Assert.AreEqual(0, clock.Overflow);
+            Assert.Less(before, clock.QueueCapacity);
+            var neighbor = new GameObject("Input Lab independent session");
+            neighbor.SetActive(false);
+            bool missingAccepted = false;
+            bool missingThrew = false;
+            bool foreignAccepted;
+            int afterPrimary;
+            int beforeNeighbor;
+            int afterNeighbor;
+            try
+            {
+                var session = neighbor.AddComponent<InputSession>();
+                session.Program = primary.Program;
+                var seat = neighbor.AddComponent<InputSeat>();
+                seat.Session = session;
+                seat.Profile = controls.Profile;
+                seat.Seat = controls.Seat;
+                seat.Generation = controls.Generation;
+                neighbor.SetActive(true);
+                Assert.IsTrue(session.IsLive);
+                Assert.AreNotEqual(entity, session.Entity);
+                var separate = session.Simulation.EntityManager;
+                Assert.IsTrue(separate.GetComponentData<InputRuntime>(session.Entity).State.Connected(seat.Seat, seat.Generation));
+                beforeNeighbor = separate.GetBuffer<QueuedInput>(session.Entity).Length;
+                lab.Controls = null;
+                try { missingAccepted = lab.Send(Switch, true); }
+                catch (System.NullReferenceException) { missingThrew = true; }
+                lab.Controls = seat;
+                foreignAccepted = lab.Send(Switch, true);
+                afterPrimary = manager.GetBuffer<QueuedInput>(entity).Length;
+                afterNeighbor = separate.GetBuffer<QueuedInput>(session.Entity).Length;
+            }
+            finally
+            {
+                lab.Controls = controls;
+                var queue = manager.GetBuffer<QueuedInput>(entity);
+                if (queue.Length > before) queue.ResizeUninitialized(before);
+                neighbor.SetActive(false);
+                Object.Destroy(neighbor);
+            }
+            Assert.IsFalse(missingThrew);
+            Assert.IsFalse(missingAccepted);
+            Assert.IsFalse(foreignAccepted);
+            Assert.AreEqual(before, afterPrimary);
+            Assert.AreEqual(beforeNeighbor, afterNeighbor);
+            yield return null;
+        }
+
+        [UnityTest]
         public IEnumerator ShowComboDeliversToEverySquadMember()
         {
             Assert.IsTrue(lab.Tap(Switch));
