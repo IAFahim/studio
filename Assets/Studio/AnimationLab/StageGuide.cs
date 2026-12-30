@@ -16,11 +16,13 @@ namespace Studio.AnimationLab
         }
 
         public bool Running => tour != null;
+        public ulong RunId { get; private set; }
         public bool Completed { get; private set; }
 
         public void Start(float duration)
         {
             Stop();
+            unchecked { RunId++; }
             Completed = false;
             controls.Guide(true);
             tour = stage.StartCoroutine(Run(Mathf.Max(3, duration)));
