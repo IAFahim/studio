@@ -64,7 +64,7 @@ namespace Studio.PyDemo
         /// <summary>Builds the py world from the bodies under this object. Start calls it; calling it again does nothing.</summary>
         public void Begin()
         {
-            if (running) return;
+            if (running || this == null) return;
             bodies = GetComponentsInChildren<StudioPyBody>();
             world = PyWorld.Create(bodies.Length + 16);
             foreach (var body in bodies)
