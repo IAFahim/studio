@@ -441,6 +441,84 @@ namespace Studio.AnimationLab.Tests
         }
 
         [UnityTest]
+        public IEnumerator RejectingDuplicateStageSizesLeavesLiveDocumentUnmodified()
+        {
+            yield return RejectInvalidStageSizes(new[] { 100, 100 });
+        }
+
+        [UnityTest]
+        public IEnumerator RejectingNullStageSizesLeavesLiveDocumentUnmodified()
+        {
+            yield return RejectInvalidStageSizes(null);
+        }
+
+        IEnumerator RejectInvalidStageSizes(int[] invalid)
+        {
+            var field = typeof(AnimationStage).GetField("panel",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            var original = (StageControls)field.GetValue(stage);
+            var root = stage.Controls.rootVisualElement;
+            var deck = root.Q("deck");
+            var sizes = root.Q("sizes");
+            var pause = root.Q<Button>("pause");
+            var configured = stage.Settings.Sizes;
+            int outside = 0;
+            System.Action observer = () => outside++;
+            stage.Choose("motion");
+            original.Dispose();
+            pause.clicked += observer;
+            bool wasEnabled = deck.enabledSelf;
+            try
+            {
+                stage.Settings.Sizes = invalid;
+                var error = Assert.Catch(() => new StageControls(stage));
+                int leaked = sizes.childCount;
+                bool preservedEnabled = deck.enabledSelf == wasEnabled;
+                deck.SetEnabled(true);
+                bool paused = stage.Paused;
+                Submit(pause);
+                bool untouched = paused == stage.Paused;
+                var actual = new[]
+                {
+                    error.GetType().Name,
+                    leaked.ToString(),
+                    preservedEnabled.ToString(),
+                    untouched.ToString(),
+                    outside.ToString()
+                };
+                CollectionAssert.AreEqual(new[] { "ArgumentException", "0", "True", "True", "1" },
+                    actual, "Exception type, leaked size buttons, enabled state, unchanged pause state, unrelated observer");
+
+                stage.Settings.Sizes = configured;
+                var live = new StageControls(stage);
+                field.SetValue(stage, live);
+                stage.Choose("motion");
+                deck.SetEnabled(true);
+                Assert.AreEqual(configured.Length, sizes.childCount);
+                paused = stage.Paused;
+                Submit(pause);
+                Assert.AreEqual(!paused, stage.Paused);
+                Assert.AreEqual(2, outside);
+                live.Dispose();
+                Assert.AreEqual(0, sizes.childCount);
+                original.Dispose();
+            }
+            finally
+            {
+                stage.Settings.Sizes = configured;
+                pause.clicked -= observer;
+            }
+            yield return null;
+
+            static void Submit(Button button)
+            {
+                using var submit = NavigationSubmitEvent.GetPooled();
+                submit.target = button;
+                button.SendEvent(submit);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator DisposingStageControlsReleasesOnlyItsActivePointerCapture()
         {
             stage.Choose("targets");
