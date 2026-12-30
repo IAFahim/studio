@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
@@ -133,10 +134,14 @@ namespace Studio.PyDemo
 
         void Draw()
         {
-            var offset = TimeLabRoom.Point(Lab.PoseOf(Lab.Player).pos) - Settings.Exit;
+            var lab = Lab;
+            Span<Py.Pose> bodies = stackalloc Py.Pose[lab.Last - lab.Rock + 1];
+            Span<Py.Pose> echoes = stackalloc Py.Pose[TimeLabSimulation.RoomEchoCount];
+            uint visible = lab.CopyRoomFrame(back, bodies, echoes);
+            var offset = TimeLabRoom.Point(bodies[lab.Player - lab.Rock].pos) - Settings.Exit;
             offset.y = 0;
             Escaped = offset.magnitude < Settings.ExitRadius;
-            room.Draw(Lab, hovered, back);
+            room.Draw(lab, hovered, bodies, echoes, visible);
         }
 
         void OnGUI()

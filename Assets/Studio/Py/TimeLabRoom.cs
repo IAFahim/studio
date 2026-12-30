@@ -1,3 +1,4 @@
+using System;
 using Py;
 using UnityEngine;
 using Object = UnityEngine.Object;
@@ -15,7 +16,7 @@ namespace Studio.PyDemo
         readonly Transform arrow;
         readonly Transform shaft;
         readonly Transform head;
-        readonly Transform[] echoes = new Transform[14];
+        readonly Transform[] echoes = new Transform[TimeLabSimulation.RoomEchoCount];
         readonly Transform[] sparks = new Transform[12];
         readonly Transform cursor;
         readonly Transform timer;
@@ -191,13 +192,14 @@ namespace Studio.PyDemo
 
         public static Vector3 Point(V3 p) => new Vector3(p.x, p.y, p.z);
 
-        public void Draw(TimeLabSimulation lab, int hovered, bool back)
+        public void Draw(TimeLabSimulation lab, int hovered, ReadOnlySpan<Py.Pose> bodyPoses,
+            ReadOnlySpan<Py.Pose> echoPoses, uint visibleEchoes)
         {
             var tilt = Quaternion.Euler(style.Pitch, 0, 0);
             int focus = -1;
             for (int i = lab.Rock; i <= lab.Last; i++)
             {
-                Place(models[i], lab.PoseOf(i));
+                Place(models[i], bodyPoses[i - lab.Rock]);
                 bool frozen = lab.Remaining(i) > 0;
                 if (frozen && (focus < 0 || i == hovered)) focus = i;
                 for (int j = 0; j < faces[i].Length; j++)
@@ -226,15 +228,10 @@ namespace Studio.PyDemo
                 head.localPosition = Vector3.right * (length + 0.54f);
                 for (int j = 0; j < pips.Length; j++) pips[j].gameObject.SetActive(j < lab.Hits(focus));
             }
-            int id = back ? lab.Rock : lab.Following;
             for (int j = 0; j < echoes.Length; j++)
             {
-                bool visible = false;
-                if (id >= 0 && lab.Past(id, 2 + j * 2, out var pose))
-                {
-                    echoes[j].position = Point(pose.pos);
-                    visible = true;
-                }
+                bool visible = (visibleEchoes & (1u << j)) != 0;
+                if (visible) echoes[j].position = Point(echoPoses[j].pos);
                 echoes[j].gameObject.SetActive(visible);
             }
             float distance = Mathf.Abs(models[lab.Gate].position.x - style.Physics.GateX);
