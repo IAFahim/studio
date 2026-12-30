@@ -40,6 +40,57 @@ namespace Studio.Showcase.Tests
         }
 
         [Test]
+        public void LoweringTheSailClearsItsRangeWithoutTouchingTheOtherRaft()
+        {
+            using var river = new RapidsSimulation(new RapidsPhysics());
+            using var other = new RapidsSimulation(new RapidsPhysics { Current = 0 });
+            other.SetSail(true);
+            var neighbor = other.Digest;
+            Assert.That(river.Sheet.Count, Is.Zero);
+            Assert.That(river.Sail.Length, Is.Zero);
+
+            for (int cycle = 0; cycle < 6; cycle++)
+            {
+                river.SetSail(true);
+                Assert.That(river.Raised, Is.True);
+                Assert.That(river.Sheet.Count, Is.EqualTo(RapidsSimulation.Grid * RapidsSimulation.Grid));
+                Assert.That(river.Sheet.Count, Is.EqualTo(river.Sail.Length));
+                Assert.That(river.Sheet.Columns, Is.EqualTo(RapidsSimulation.Grid));
+                Assert.That(river.Sheet.First, Is.GreaterThanOrEqualTo(0));
+                Assert.That(river.Sheet.Last, Is.LessThan(river.Sail.Length));
+                Assert.That(river.Sheet.FirstLink + river.Sheet.LinkCount, Is.EqualTo(river.Sail.Links.Length));
+                Assert.That(river.Sail.Pins.Length, Is.EqualTo(4));
+                river.Step(cycle % 2 == 0 ? 0 : .2f);
+                var before = river.World.Digest();
+
+                for (int repeat = 0; repeat < 2; repeat++)
+                {
+                    river.SetSail(false);
+                    Assert.That(river.Raised, Is.False);
+                    Assert.That(river.Sail.Length, Is.Zero);
+                    Assert.That(river.Sail.Links.Length, Is.Zero);
+                    Assert.That(river.Sail.Pins.Length, Is.Zero);
+                    Assert.That(river.Sheet.Count, Is.Zero, "no particle range remains after lowering");
+                    Assert.That(river.Sheet.First, Is.Zero);
+                    Assert.That(river.Sheet.FirstLink, Is.Zero);
+                    Assert.That(river.Sheet.LinkCount, Is.Zero);
+                    Assert.That(river.Sheet.Columns, Is.Zero);
+                    Assert.That(river.Sheet.Last, Is.EqualTo(-1));
+                    Assert.That(river.World.Digest(), Is.EqualTo(before));
+                    Assert.That(other.Digest, Is.EqualTo(neighbor));
+                    Assert.That(other.Sheet.Count, Is.EqualTo(RapidsSimulation.Grid * RapidsSimulation.Grid));
+                }
+                river.Step();
+            }
+
+            river.SetSail(true);
+            Assert.That(river.Raised, Is.True);
+            Assert.That(river.Sheet.Count, Is.EqualTo(river.Sail.Length));
+            Assert.That(river.Sail.Pins.Length, Is.EqualTo(4));
+            Assert.That(other.Digest, Is.EqualTo(neighbor));
+        }
+
+        [Test]
         public void AHitBreaksTheGlueAndMendingRestoresItsSpacing()
         {
             using var river = new RapidsSimulation(new RapidsPhysics());
