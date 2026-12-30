@@ -32,7 +32,7 @@ class CaptureTargetsTests(unittest.TestCase):
             caller, source = root / "caller", root / "selected"
             caller.mkdir()
             source.mkdir()
-            relative = Path("Logs/s/unity.lock")
+            relative = Path("shared locks/capture.lock")
             expected = source / relative
             expected.mkdir(parents=True)
             previous = Path.cwd()
@@ -59,6 +59,10 @@ class CaptureTargetsTests(unittest.TestCase):
             default = source / "Logs/s/unity.lock"
             with patch.dict(os.environ):
                 os.environ.pop("STUDIO_UNITY_LOCK", None)
+                with capture.unity_lock(source):
+                    self.assertTrue(default.is_dir())
+                self.assertFalse(default.exists())
+            with patch.dict(os.environ, {"STUDIO_UNITY_LOCK": ""}):
                 with capture.unity_lock(source):
                     self.assertTrue(default.is_dir())
                 self.assertFalse(default.exists())
