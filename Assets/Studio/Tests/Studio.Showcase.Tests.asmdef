@@ -28,6 +28,7 @@
     "Sv.Columns",
     "Py",
     "Py.Character",
+    "Py.Vehicles",
     "Tl.Unity.UI",
     "Unity.Entities",
     "Unity.Mathematics.Extensions",
