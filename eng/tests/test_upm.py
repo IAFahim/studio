@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 from unittest.mock import patch
 from xml.sax.saxutils import quoteattr
 
@@ -23,6 +24,47 @@ INFLUENCE = [
     ["Tl.Pack.Influence.MarkClip", "Influence/Mark", "Ticks"],
 ]
 FOOT = ["SA.Tl.TimelineFootIKClip", "SA/Foot IK Weight", "Weight"]
+
+
+def nunit_report(rows, result="Passed", **overrides):
+    cases = list(ET.fromstring("<cases>" + rows + "</cases>").iter("test-case"))
+    counts = {key: sum(case.get("result") == key.capitalize() for case in cases)
+              for key in ("passed", "failed", "skipped", "inconclusive")}
+    counts["total"] = len(cases)
+    counts.update(overrides)
+    attrs = " ".join(f"{key}={quoteattr(str(value))}" for key, value in counts.items())
+    return f"<test-run result={quoteattr(result)} {attrs}>{rows}</test-run>"
+
+
+class ResultMetadataTests(unittest.TestCase):
+    def test_results_refuse_inconsistent_or_incomplete_nunit_reports(self):
+        row = '<test-case name="Py" fullname="BodyTests.Py" result="Passed"/>'
+        good = nunit_report(row)
+        failed_suite = '<test-suite fullname="BodyTests" result="Failed" site="TearDown">' + row + '</test-suite>'
+        missing_identity = '<test-case name="Py" result="Passed"/>'
+        for name, report, message in (
+                ("wrong-root", good.replace("test-run", "other-run"), "Expected an NUnit test-run"),
+                ("wrong-total", nunit_report(row, total=2), "summary and test cases disagree"),
+                ("wrong-passed", nunit_report(row, passed=2), "summary and test cases disagree"),
+                ("missing-summary", '<test-run result="Passed">' + row + '</test-run>', "summary counts"),
+                ("failed-suite", nunit_report(failed_suite), "Failed NUnit test suites"),
+                ("unnamed-case", nunit_report(missing_identity), "missing name or fullname")):
+            with self.subTest(name=name), redirect_stdout(StringIO()):
+                with self.assertRaisesRegex(ValueError, message):
+                    upm.results(StringIO(report), upm.exact(["Py"]))
+
+    def test_results_keep_passing_contracts_and_filtered_discovery_counts(self):
+        row = '<test-case name="Py" fullname="BodyTests.Py" classname="BodyTests" methodname="Py" result="Passed"/>'
+        extra = '<test-case name="Other" fullname="BodyTests.Other" classname="BodyTests" methodname="Other" result="Passed"/>'
+        with redirect_stdout(StringIO()):
+            upm.results(StringIO(nunit_report(row)), upm.exact(["Py"]))
+            upm.results(StringIO(nunit_report(row + extra, testcasecount=18)), upm.required(["BodyTests.Py"]))
+            upm.results(StringIO(nunit_report(row + extra)), upm.required_methods({"BodyTests.Py": 1}))
+            upm.results(StringIO(nunit_report('<test-suite result="Passed">' + row + '</test-suite>')), upm.exact(["Py"]))
+        for outcome in ("Failed", "Skipped", "Inconclusive"):
+            failed = row.replace('result="Passed"', f'result="{outcome}"')
+            with self.subTest(outcome=outcome), self.assertRaises(ValueError):
+                upm.results(StringIO(nunit_report(failed, result=outcome)), upm.exact(["Py"]))
 
 
 class ConsumerTests(unittest.TestCase):
@@ -242,7 +284,7 @@ class ConsumerTests(unittest.TestCase):
                         f"<test-case name={quoteattr(name)} fullname={quoteattr(name)} result='Passed'/>"
                         for name in methods[1:]
                     )
-                    xml.write_text(f"<test-run result='Passed'>{cases}</test-run>", encoding="utf-8")
+                    xml.write_text(nunit_report(cases), encoding="utf-8")
                     with self.assertRaises(ValueError):
                         upm.results(xml, suite[3])
 
@@ -470,7 +512,7 @@ class ConsumerTests(unittest.TestCase):
                 for missing in required:
                     rows = "".join(f'<test-case name={quoteattr(name)} fullname={quoteattr(name)} result="Passed"/>'
                                    for name in expected["names"] if name != missing)
-                    path.write_text(f'<test-run result="Passed">{rows}</test-run>', encoding="utf-8")
+                    path.write_text(nunit_report(rows), encoding="utf-8")
                     with self.assertRaisesRegex(ValueError, missing):
                         upm.results(path, expected)
 
@@ -503,12 +545,12 @@ class ConsumerTests(unittest.TestCase):
             self.assertNotIn(forbidden, combo["dependencies"])
         path = self.root / "director.xml"
         rows = [f'<test-case name={quoteattr(name.split(".")[-1])} fullname={quoteattr(name)} result="Passed"/>' for name in bridge]
-        path.write_text('<test-run result="Passed">' + "".join(rows) + '</test-run>')
+        path.write_text(nunit_report("".join(rows)))
         with redirect_stdout(StringIO()):
             upm.results(path, joined[1][3])
         for broken in [rows[:1], rows[1:], rows + rows, [rows[0], rows[1].replace("Passed", "Skipped")],
                        [rows[0].replace("Passed", "Failed"), rows[1]], [rows[0], rows[1].replace("Passed", "Inconclusive")]]:
-            path.write_text('<test-run result="Passed">' + "".join(broken) + '</test-run>')
+            path.write_text(nunit_report("".join(broken)))
             with self.assertRaises(ValueError):
                 upm.results(path, joined[1][3])
 
@@ -572,7 +614,7 @@ class ConsumerTests(unittest.TestCase):
                 xml = project / "extra.xml"
                 rows = "".join(f'<test-case name={quoteattr(name)} fullname={quoteattr(name)} result="Passed"/>'
                                for name in [*contract["names"], "Unexpected"])
-                xml.write_text(f'<test-run result="Passed">{rows}</test-run>', encoding="utf-8")
+                xml.write_text(nunit_report(rows), encoding="utf-8")
                 with self.assertRaisesRegex(ValueError, "Unexpected"):
                     upm.results(xml, contract)
 
@@ -615,7 +657,7 @@ class ConsumerTests(unittest.TestCase):
             for missing in contract["names"]:
                 rows = "".join(f'<test-case name={quoteattr(name)} fullname={quoteattr(name)} result="Passed"/>'
                                for name in contract["names"] if name != missing)
-                xml.write_text(f'<test-run result="Passed">{rows}</test-run>', encoding="utf-8")
+                xml.write_text(nunit_report(rows), encoding="utf-8")
                 with self.assertRaises(ValueError):
                     upm.results(xml, contract)
 
@@ -816,12 +858,12 @@ class ConsumerTests(unittest.TestCase):
         current = upm.kinds_expected(upm.addresses([upm.TL], dict(self.pins, tl="f" * 40)))
         path = self.root / "kinds.xml"
 
-        def write_xml(cases, root_attrs='result="Passed"'):
+        def write_xml(cases, result="Passed", **summary):
             body = "".join(
                 f'<test-case name={quoteattr(n.rsplit(".", 1)[-1])} fullname={quoteattr(n)} result={quoteattr(r)}/>'
                 for n, r in cases
             )
-            path.write_text(f"<test-run {root_attrs}>{body}</test-run>", encoding="utf-8")
+            path.write_text(nunit_report(body, result=result, **summary), encoding="utf-8")
 
         write_xml([(name, "Passed") for name in all_82])
         with redirect_stdout(StringIO()):
@@ -839,7 +881,7 @@ class ConsumerTests(unittest.TestCase):
         with redirect_stdout(StringIO()):
             upm.results(path, expected)
 
-        write_xml([(name, "Failed" if name == upm.RECORDER else "Passed") for name in all_82], 'result="Failed(Child)" failed="1"')
+        write_xml([(name, "Failed" if name == upm.RECORDER else "Passed") for name in all_82], result="Failed(Child)", failed=1)
         with self.assertRaises(ValueError):
             upm.results(path, expected)
 
@@ -847,7 +889,7 @@ class ConsumerTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Missing required tests"):
             upm.results(path, expected)
 
-        write_xml([(name, "Skipped" if name == upm.RECORDER else "Passed") for name in all_82], 'result="Passed" skipped="1"')
+        write_xml([(name, "Skipped" if name == upm.RECORDER else "Passed") for name in all_82], skipped=1)
         with self.assertRaises(ValueError):
             upm.results(path, expected)
 
@@ -867,24 +909,24 @@ class ConsumerTests(unittest.TestCase):
                     )
             return "".join(rows)
 
-        path.write_text(f'<test-run result="Passed">{make_cases(upm.EXPORT_METHODS)}</test-run>', encoding="utf-8")
+        path.write_text(nunit_report(make_cases(upm.EXPORT_METHODS)), encoding="utf-8")
         with redirect_stdout(StringIO()):
             upm.results(path, expected)
 
         extra = dict(upm.EXPORT_METHODS, **{"Studio.Authoring.Tests.ExtraTests.NewCheck": 1})
-        path.write_text(f'<test-run result="Passed">{make_cases(extra)}</test-run>', encoding="utf-8")
+        path.write_text(nunit_report(make_cases(extra)), encoding="utf-8")
         with redirect_stdout(StringIO()):
             upm.results(path, expected)
 
         short = dict(upm.EXPORT_METHODS)
         short["Studio.Authoring.Tests.JsonExportCatalogTests.InvalidIdentitiesAreExcluded"] = 11
-        path.write_text(f'<test-run result="Passed">{make_cases(short)}</test-run>', encoding="utf-8")
+        path.write_text(nunit_report(make_cases(short)), encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "Missing or short required test methods"):
             upm.results(path, expected)
 
         missing = dict(upm.EXPORT_METHODS)
         del missing["Studio.Authoring.Tests.UnityDiscoveryTests.TypeCacheFindsTheTestWriterAndSharedCatalogRegistersOnlyPublicAdapters"]
-        path.write_text(f'<test-run result="Passed">{make_cases(missing)}</test-run>', encoding="utf-8")
+        path.write_text(nunit_report(make_cases(missing)), encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "Missing or short required test methods"):
             upm.results(path, expected)
 
@@ -938,7 +980,7 @@ class ConsumerTests(unittest.TestCase):
                 names = ["EveryInstalledTimelineOperationHasAnAuthoringCase",
                          *(row[0] for row in upm.read(project / "menus.json"))]
             cases = "".join(f"<test-case name={quoteattr(n)} fullname={quoteattr(n)} result='{result}'/>" for n in names)
-            Path(options[options.index("-testResults") + 1]).write_text(f"<test-run result='{result}'>{cases}</test-run>")
+            Path(options[options.index("-testResults") + 1]).write_text(nunit_report(cases, result=result))
             return subprocess.CompletedProcess(command, 0 if generated.exists() else 2)
 
         with patch.object(upm.subprocess, "run", unity), redirect_stdout(StringIO()):
@@ -1040,16 +1082,15 @@ class ConsumerTests(unittest.TestCase):
     def test_discovery_failures_and_skips_are_not_success(self):
         path = self.root / "results.xml"
         case = '<test-case name="Py" fullname="BodyTests.Py" result="Passed"/>'
-        report = '<test-run result="Passed">{}</test-run>'
-        path.write_text(report.format(case))
+        path.write_text(nunit_report(case))
         with redirect_stdout(StringIO()):
             upm.results(path, upm.exact(["Py"]))
-        path.write_text(report.replace('result="Passed"', 'result="Passed" skipped="1"').format(case))
+        path.write_text(nunit_report(case, skipped=1))
         with self.assertRaises(ValueError):
             upm.results(path, upm.exact(["Py"]))
         for records in ["", case + case, case.replace("Passed", "Skipped"),
                         case.replace("Passed", "Failed"), case.replace("Py", "Unexpected")]:
-            path.write_text(report.format(records))
+            path.write_text(nunit_report(records))
             with self.assertRaises(ValueError):
                 upm.results(path, upm.exact(["Py"]))
 

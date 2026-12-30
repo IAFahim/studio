@@ -6,6 +6,7 @@ import re
 import subprocess
 import tempfile
 import xml.etree.ElementTree as ET
+from collections import Counter
 from contextlib import contextmanager
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -743,14 +744,30 @@ def check_lock(packages, urls, required_unity=(), forbidden_unity=()):
 
 def results(path, expected):
     report = ET.parse(path).getroot()
+    if report.tag != "test-run":
+        raise ValueError(f"Expected an NUnit test-run in {path}, found {report.tag}")
     if report.get("result") != "Passed":
         raise ValueError(f"Unsuccessful suite in {path}: {report.attrib} {report.findtext('.//failure/message')}")
     tests = report.findall(".//test-case")
+    try:
+        counts = {key: int(report.attrib[key]) for key in ("total", "passed", "failed", "skipped", "inconclusive")}
+    except (KeyError, ValueError) as error:
+        raise ValueError(f"Missing or invalid NUnit summary counts in {path}") from error
+    outcomes = Counter(test.get("result") for test in tests)
+    expected_outcomes = {key.capitalize(): value for key, value in counts.items() if key != "total" and value}
+    if dict(outcomes) != expected_outcomes or counts["total"] != sum(expected_outcomes.values()):
+        raise ValueError(f"NUnit summary and test cases disagree in {path}: {counts}, {dict(outcomes)}")
+    failed_suites = [suite.get("fullname") or suite.get("name") or "(unnamed)"
+                     for suite in report.iter("test-suite") if suite.get("result", "").startswith("Failed")]
+    if failed_suites:
+        raise ValueError(f"Failed NUnit test suites in {path}: {failed_suites}")
+    if any(not test.get("name") or not test.get("fullname") for test in tests):
+        raise ValueError(f"NUnit test case missing name or fullname in {path}")
     failed = [t.get("fullname") for t in tests if t.get("result") != "Passed"]
     names = sorted(t.get("name") for t in tests)
     actual = sorted(t.get("fullname") for t in tests)
     if (not tests or failed or len(set(actual)) != len(tests) or any(
-            int(report.get(key, "0")) for key in ("skipped", "failed", "inconclusive"))):
+            counts[key] for key in ("skipped", "failed", "inconclusive"))):
         raise ValueError(f"Expected {expected}, found {names}, failed or skipped {failed}: {path}")
     if not isinstance(expected, dict):
         raise ValueError(f"Expected structured test expectation, got {expected!r}")
