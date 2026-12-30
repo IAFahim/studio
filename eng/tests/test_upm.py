@@ -53,6 +53,25 @@ class ResultMetadataTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, message):
                     upm.results(StringIO(report), upm.exact(["Py"]))
 
+    def test_results_reject_false_passes_even_when_root_counts_match(self):
+        row = '<test-case name="Py" fullname="Py" result="Passed"/>'
+        failure = '<failure><message>teardown failed</message></failure>'
+        for name, report in (
+                ("blank-name", nunit_report(row.replace(' name="Py"', ' name="  "'))),
+                ("blank-fullname", nunit_report(row.replace('fullname="Py"', 'fullname="  "'))),
+                ("invalid-count", nunit_report(row, total="0_1")),
+                ("skipped-parent", nunit_report(f'<test-suite result="Skipped">{row}</test-suite>')),
+                ("inconclusive-parent", nunit_report(f'<test-suite result="Inconclusive">{row}</test-suite>')),
+                ("suite-failed", nunit_report(f'<test-suite result="Passed" failed="1">{row}</test-suite>')),
+                ("suite-total", nunit_report(f'<test-suite result="Passed" total="2">{row}</test-suite>')),
+                ("suite-failure", nunit_report(f'<test-suite result="Passed">{failure}{row}</test-suite>')),
+                ("case-failure", nunit_report(row.replace("/>", f">{failure}</test-case>"))),
+                ("case-in-output", nunit_report(f"<output>{row}</output>"))):
+            with self.subTest(name=name), redirect_stdout(StringIO()) as output:
+                with self.assertRaises(ValueError):
+                    upm.results(StringIO(report), upm.exact(["Py"]))
+                self.assertEqual("", output.getvalue())
+
     def test_results_keep_passing_contracts_and_filtered_discovery_counts(self):
         row = '<test-case name="Py" fullname="BodyTests.Py" classname="BodyTests" methodname="Py" result="Passed"/>'
         extra = '<test-case name="Other" fullname="BodyTests.Other" classname="BodyTests" methodname="Other" result="Passed"/>'
@@ -61,6 +80,14 @@ class ResultMetadataTests(unittest.TestCase):
             upm.results(StringIO(nunit_report(row + extra, testcasecount=18)), upm.required(["BodyTests.Py"]))
             upm.results(StringIO(nunit_report(row + extra)), upm.required_methods({"BodyTests.Py": 1}))
             upm.results(StringIO(nunit_report('<test-suite result="Passed">' + row + '</test-suite>')), upm.exact(["Py"]))
+            nested = ('<test-suite result="Passed" total="2" passed="2" testcasecount="18">'
+                      f'<test-suite result="Passed" total="1" passed="1" testcasecount="9">{row}</test-suite>'
+                      f'<test-suite result="Skipped" total="0" skipped="0"/>{extra}</test-suite>')
+            upm.results(StringIO(nunit_report(nested, testcasecount=24)), upm.exact(["Py", "Other"]))
+        for field in ("classname", "methodname"):
+            blank = re.sub(f'{field}="[^"]+"', f'{field}=" "', extra)
+            with self.subTest(field=field), self.assertRaises(ValueError), redirect_stdout(StringIO()):
+                upm.results(StringIO(nunit_report(row + blank)), upm.required_methods({"BodyTests.Py": 1}))
         for outcome in ("Failed", "Skipped", "Inconclusive"):
             failed = row.replace('result="Passed"', f'result="{outcome}"')
             with self.subTest(outcome=outcome), self.assertRaises(ValueError):
