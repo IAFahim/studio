@@ -43,6 +43,13 @@ namespace Studio.AnimationLab
 
         public StageControls(AnimationStage stage)
         {
+            var counts = stage.Settings.Sizes;
+            if (counts == null)
+                throw new ArgumentException("Assign stage crowd sizes.", nameof(stage));
+            var uniqueSizes = new HashSet<int>();
+            foreach (int count in counts)
+                if (!uniqueSizes.Add(count))
+                    throw new ArgumentException("Stage crowd sizes must be unique.", nameof(stage));
             this.stage = stage;
             panel = stage.Controls.panelSettings;
             original = panel.scale;
@@ -69,7 +76,7 @@ namespace Studio.AnimationLab
                 BindClick(button, () => stage.Choose(button.name));
             });
             var choices = deck.Q("sizes");
-            foreach (int count in stage.Settings.Sizes)
+            foreach (int count in counts)
             {
                 var button = new Button
                 {
