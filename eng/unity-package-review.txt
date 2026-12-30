@@ -34,6 +34,8 @@ optional com.tl.unity.ui -> com.tl.pack.stats
 libs/bond/src/Bond.Elements/Bond.Elements.csproj -> grid-influence, py, sv
 libs/bond/src/Bond.Gen/Bond.Gen.csproj -> sv
 libs/bond/src/Sv.Bond/Sv.Bond.csproj -> grid-influence, needle-cs, py, sa, sv, tl
+# Tl.Ui moved its existing portable Core/analyzer project references under src/; TlRoot is its own external/tl-kinds gitlink.
+libs/tl.unity.ui/src/Tl.Ui/Tl.Ui.csproj -> $(TlRoot)src/Tl.Core/Tl.Core.csproj, $(TlRoot)src/Tl.Gen.CSharp/Tl.Gen.CSharp.csproj
 
 # Optional providers. Recompile both ways when the source of a bridge changes.
 Bond.Unity.Sv.Tl -> com.tl.pack.motion (BOND_TL_MOTION) through Tl.Pack.Motion
