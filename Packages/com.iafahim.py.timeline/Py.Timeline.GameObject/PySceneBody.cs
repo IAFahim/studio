@@ -30,8 +30,8 @@ namespace Py.Timeline
         internal Pose Authored;
         internal PhysicsRole BoundRole;
         internal bool BoundPlatformer, BoundAnchor;
-        internal bool ProfileValid => BoundPlatformer == Platformer &&
-            (!BoundPlatformer || Role == BoundRole && UseAnchor == BoundAnchor);
+        internal bool ProfileValid => Role == BoundRole && BoundPlatformer == Platformer &&
+            (!BoundPlatformer || UseAnchor == BoundAnchor);
 
         public bool Grounded => Scene != null && Scene.Running && Scene.Grounded(Index);
 
