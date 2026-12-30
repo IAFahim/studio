@@ -34,12 +34,20 @@ namespace Studio.PyDemo
         public bool Raised { get; private set; }
         public int Broken { get; private set; }
         public bool Landed { get; private set; }
-        public ulong Digest => World.Digest() ^ Sail.Digest();
+        public ulong Digest
+        {
+            get
+            {
+                RequireLive();
+                return World.Digest() ^ Sail.Digest();
+            }
+        }
         readonly RapidsPhysics settings;
         readonly int[] glue = new int[4];
         readonly int[] motors = new int[4];
         VolumeSet valley;
         int rope = -1;
+        bool disposed;
 
         public RapidsSimulation(RapidsPhysics physics)
         {
@@ -83,6 +91,11 @@ namespace Studio.PyDemo
             }
         }
 
+        void RequireLive()
+        {
+            if (disposed) throw new ObjectDisposedException(nameof(RapidsSimulation));
+        }
+
         static Pose At(V3 position) => new Pose(Q.Identity, position);
 
         void Bank(V3 position, V3 halfSize)
@@ -100,6 +113,7 @@ namespace Studio.PyDemo
 
         public void Mend()
         {
+            RequireLive();
             if (Broken == 0) return;
             for (int i = 0; i < Logs.Length; i++)
             {
@@ -134,6 +148,7 @@ namespace Studio.PyDemo
 
         public void SetSail(bool raised)
         {
+            RequireLive();
             var next = Cloth.Create(256, 1024);
             Sail.Dispose();
             Sail = next;
@@ -157,12 +172,14 @@ namespace Studio.PyDemo
 
         public void Pick(V3 origin, V3 direction)
         {
+            RequireLive();
             if (World.CastRay(new RayInput(origin, origin + direction * 100, Filter.Default), out RayHit hit))
                 Tie(hit.Body);
         }
 
         public void Tie(int crate)
         {
+            RequireLive();
             if (Array.IndexOf(Crates, crate) < 0) return;
             var tow = Joint.Rope(Deck, V3.Zero, crate, V3.Zero, M.Max(2.5f, M.Distance(Position(Deck), Position(crate)) * 0.8f));
             if (rope < 0) rope = World.AddJoint(tow);
@@ -170,10 +187,15 @@ namespace Studio.PyDemo
             Tow = crate;
         }
 
-        public V3 Position(int body) => World.Bodies[body].Pose.pos;
+        public V3 Position(int body)
+        {
+            RequireLive();
+            return World.Bodies[body].Pose.pos;
+        }
 
         public void Step(float steer = 0, bool drive = false)
         {
+            RequireLive();
             if (steer != 0 && !Landed)
             {
                 var stern = World.Bodies[Deck].Pose;
@@ -197,6 +219,8 @@ namespace Studio.PyDemo
 
         public void Dispose()
         {
+            if (disposed) return;
+            disposed = true;
             Sail.Dispose();
             valley.Dispose();
             World.Dispose();
