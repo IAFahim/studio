@@ -26,6 +26,49 @@ def write_project(project, packages):
 
 
 class CaptureTargetsTests(unittest.TestCase):
+    def test_relative_lock_is_below_the_selected_checkout(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            caller, source = root / "caller", root / "selected"
+            caller.mkdir()
+            source.mkdir()
+            relative = Path("Logs/s/unity.lock")
+            expected = source / relative
+            expected.mkdir(parents=True)
+            previous = Path.cwd()
+            try:
+                os.chdir(caller)
+                with patch.dict(os.environ, {"STUDIO_UNITY_LOCK": str(relative)}):
+                    with self.assertRaisesRegex(RuntimeError, "already held"):
+                        with capture.unity_lock(source):
+                            self.fail("capture entered with the selected checkout locked")
+                    self.assertTrue(expected.is_dir())
+                    self.assertFalse((caller / relative).exists())
+                    expected.rmdir()
+                    with capture.unity_lock(source):
+                        self.assertTrue(expected.is_dir())
+                        self.assertFalse((caller / relative).exists())
+                    self.assertFalse(expected.exists())
+            finally:
+                os.chdir(previous)
+
+    def test_default_and_absolute_lock_paths_are_unchanged(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "selected"
+            source.mkdir()
+            default = source / "Logs/s/unity.lock"
+            with patch.dict(os.environ):
+                os.environ.pop("STUDIO_UNITY_LOCK", None)
+                with capture.unity_lock(source):
+                    self.assertTrue(default.is_dir())
+                self.assertFalse(default.exists())
+            absolute = Path(directory) / "shared.lock"
+            with patch.dict(os.environ, {"STUDIO_UNITY_LOCK": str(absolute)}):
+                with capture.unity_lock(source):
+                    self.assertTrue(absolute.is_dir())
+                    self.assertFalse(default.exists())
+                self.assertFalse(absolute.exists())
+
     def test_needle_stages_only_its_project_and_package_without_models(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
