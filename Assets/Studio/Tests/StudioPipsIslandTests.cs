@@ -15,6 +15,35 @@ namespace Studio.Showcase.Tests
 {
     public sealed class StudioPipsIslandTests
     {
+        [TestCase(float.NaN)]
+        [TestCase(float.PositiveInfinity)]
+        [TestCase(float.NegativeInfinity)]
+        public void NonfiniteAuthoredCourseValuesAreRejected(float value)
+        {
+            int count = 0;
+            foreach (var field in typeof(IslandCourse).GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance))
+            {
+                if (field.FieldType != typeof(float)) continue;
+                var course = new IslandCourse();
+                field.SetValue(course, value);
+                Assert.That(course.Problem(), Is.Not.Null, field.Name);
+                count++;
+            }
+            Assert.That(count, Is.EqualTo(30));
+        }
+
+        [Test]
+        public void FiniteCourseValuesKeepTheirExistingValidationRules()
+        {
+            Assert.That(new IslandCourse().Problem(), Is.Null);
+            Assert.That(new IslandCourse { Moves = PlatformerAbilities.None, ClimbSpeed = 2, HookX = 43, Pull = 20 }.Problem(), Is.Null);
+            Assert.That(new IslandCourse { SeaLevel = -1.99f, RescueHeight = -3.01f }.Problem(), Is.Null);
+            Assert.That(new IslandCourse { BeachEnd = 1 }.Problem(), Is.EqualTo("Place the beach, cliff, bay rock, bay end and shore in order from left to right."));
+            Assert.That(new IslandCourse { Pad = 63 }.Problem(), Is.EqualTo("Place the takeoff, hook, landing, stripes, ledge and pad in order. Leave three metres after the ledge for the flag."));
+            Assert.That(new IslandCourse { SeaLevel = -2 }.Problem(), Is.EqualTo("Keep the water above -2 m and below the rocks. Put the rescue height below the lagoon floor at -3 m."));
+            Assert.That(new IslandCourse { Pull = 0 }.Problem(), Is.EqualTo("Use positive values for moon radius, gravity, launch speed and rope reach."));
+        }
+
         [Test]
         public void TwoIndependentRacesReachTheFarFlagWithTheSameBitsEveryTick()
         {

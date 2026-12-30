@@ -26,6 +26,15 @@ namespace Studio.PyDemo
 
         public string Problem()
         {
+            if (!(Finite(BeachEnd) && Finite(CliffEdge) && Finite(BayRock) && Finite(BayEnd) && Finite(Shore) &&
+                Finite(Takeoff) && Finite(Landing) && Finite(Stripes) && Finite(Ledge) && Finite(Pad) &&
+                Finite(VineHeight) && Finite(SeaLevel) && Finite(RockHeight) && Finite(WallHeight) &&
+                Finite(MoonRadius) && Finite(Pull) && Finite(LaunchSpeed) &&
+                Finite(Speed) && Finite(ClimbSpeed) && Finite(SwimSpeed) && Finite(GlideSpeed) &&
+                Finite(HookX) && Finite(HookHeight) && Finite(RopeReach) &&
+                Finite(WallJumpOut) && Finite(WallCooldown) && Finite(PullUpSpeed) &&
+                Finite(SwimJumpSpeed) && Finite(SwimJumpDepth) && Finite(RescueHeight)))
+                return "Use finite values for all island course settings.";
             if (!(BeachEnd > 1 && CliffEdge > BeachEnd && BayRock > CliffEdge && BayEnd > BayRock && Shore > BayEnd))
                 return "Place the beach, cliff, bay rock, bay end and shore in order from left to right.";
             if (!(Takeoff > Shore + 2 && HookX > Takeoff && Landing > HookX &&
@@ -37,6 +46,8 @@ namespace Studio.PyDemo
                 return "Use positive values for moon radius, gravity, launch speed and rope reach.";
             return null;
         }
+
+        static bool Finite(float value) => value >= -float.MaxValue && value <= float.MaxValue;
     }
 
     public sealed unsafe class IslandRun : IDisposable
