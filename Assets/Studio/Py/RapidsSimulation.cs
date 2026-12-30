@@ -138,7 +138,11 @@ namespace Studio.PyDemo
             Sail.Dispose();
             Sail = next;
             Raised = raised;
-            if (!raised) return;
+            if (!raised)
+            {
+                Sheet = default;
+                return;
+            }
             Sail.Drag = settings.Drag;
             var deck = World.Bodies[Deck].Pose;
             Sheet = Sail.Sheet(deck.Apply(new V3(-1, 1, 0)), deck.Rotate(V3.Right), deck.Rotate(V3.Up),
