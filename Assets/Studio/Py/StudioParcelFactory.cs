@@ -72,9 +72,9 @@ namespace Studio.PyDemo
                 Debug.LogError("Assign factory settings, paint and camera before starting the line.", this);
                 return;
             }
+            Line = new ParcelSimulation(Settings.Rules);
             PlaceCamera();
             RenderPipelineManager.beginCameraRendering += BeginCamera;
-            Line = new ParcelSimulation(Settings.Rules);
             workshop = new ParcelWorkshop(transform, Settings);
             point = Settings.Point?.action?.Clone();
             click = Settings.Click?.action?.Clone();
