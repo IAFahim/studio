@@ -18,6 +18,8 @@ HERE = pathlib.Path(__file__).resolve().parent
 CONFIG = json.loads((HERE / "pins.json").read_text(encoding="utf-8"))
 BRANCH = "refs/heads/dot/sa-native-90-92-94"
 WORKFLOW = ".github/workflows/sa-native-90-92-94.yml"
+FAILED_CONTROLLER = "9d9da8eab52eed91d2edfea93668cae598d767fd"
+FAILED_CONTROLLER_TREE = "6af0797d198bfa70d64fe0947ccfd4c78d593493"
 FILES = {
     WORKFLOW, "eng/sa-native-validation/validate.py",
     "eng/sa-native-validation/pins.json", "eng/sa-native-validation/SaNativeQualificationProbe.cs",
@@ -67,23 +69,28 @@ def guard_controller(controller):
         "GITHUB_TRIGGERING_ACTOR": "IAFahim", "GITHUB_EVENT_NAME": "push",
         "GITHUB_REF": BRANCH, "GITHUB_RUN_ATTEMPT": "1",
     }
-    need(all(e.get(k) == v for k, v in expected.items()), "not exact first owner push")
+    need(all(e.get(k) == v for k, v in expected.items()), "not exact reviewed owner repair push")
     sha = e["GITHUB_SHA"]
     event = json.loads(pathlib.Path(e["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
-    need(re.fullmatch(r"[0-9a-f]{40}", sha) and event["created"] is True and
-         event["deleted"] is False and event["forced"] is False and event["before"] == "0"*40 and
+    need(re.fullmatch(r"[0-9a-f]{40}", sha) and event["created"] is False and
+         event["deleted"] is False and event["forced"] is False and event["before"] == FAILED_CONTROLLER and
          event["after"] == sha and event["ref"] == BRANCH and
          event["sender"]["login"] == "IAFahim" and event["repository"]["full_name"] == "IAFahim/studio" and
-         str(event["repository"]["id"]) == CONFIG["studio"]["repo_id"], "wrong creation event")
+         str(event["repository"]["id"]) == CONFIG["studio"]["repo_id"], "wrong repair event")
     tip = subprocess.check_output(["git", "ls-remote", "--exit-code", "--refs",
                                   "https://github.com/IAFahim/studio.git", BRANCH],
                                  text=True, stderr=subprocess.STDOUT, timeout=60).strip()
     need(tip == sha + "\t" + BRANCH, "validation branch tip moved")
     need(git(controller, "rev-list", "--parents", "-n", "1", "HEAD") ==
-         sha + " " + CONFIG["studio"]["sha"], "wrong controller parent")
-    need(git(controller, "rev-parse", "HEAD^1^{tree}") == CONFIG["studio"]["tree"], "wrong controller base tree")
-    need(set(git(controller, "diff-tree", "--no-commit-id", "--name-only", "-r", "HEAD").splitlines()) == FILES,
-         "unexpected controller changes")
+         sha + " " + FAILED_CONTROLLER and
+         git(controller, "rev-list", "--parents", "-n", "1", FAILED_CONTROLLER) ==
+         FAILED_CONTROLLER + " " + CONFIG["studio"]["sha"], "wrong failed-controller ancestry")
+    need(git(controller, "rev-parse", FAILED_CONTROLLER+"^{tree}") == FAILED_CONTROLLER_TREE and
+         git(controller, "rev-parse", "HEAD^1^1^{tree}") == CONFIG["studio"]["tree"], "wrong controller base tree")
+    repair = {WORKFLOW, "eng/sa-native-validation/validate.py"}
+    need(set(git(controller,"diff","--name-status",FAILED_CONTROLLER,"HEAD").splitlines()) == {"M\t"+p for p in repair} and
+         set(git(controller,"diff","--name-status",CONFIG["studio"]["sha"],"HEAD").splitlines()) == {"A\t"+p for p in FILES},
+         "unexpected route-only controller changes")
     need(not git(controller, "status", "--porcelain", "--untracked-files=all"), "dirty controller")
     for name in FILES:
         p = controller / name
@@ -178,13 +185,13 @@ def safe_lock_path(value):
     return p
 
 class Machine:
-    def __init__(self, out, scratch, work):
+    def __init__(self, out, scratch, work, route):
         self.out = out
         self.scratch = scratch
         self.work = work
         self.lock = safe_lock_path(os.environ.get("STUDIO_UNITY_LOCK") or str(pathlib.Path.home() / ".studio-unity.lock"))
         self.sa_lock = safe_lock_path(os.environ.get("SA_UNITY_LOCK") or "/tmp/sa-unity.lock")
-        safety(self.lock == pathlib.Path("/home/runner/.studio-unity.lock") and
+        safety(self.lock == pathlib.Path(route["studio_lock"]) and
                self.sa_lock == pathlib.Path("/tmp/sa-unity.lock"), "unverified Studio or SA lock route")
         safety(self.sa_lock != self.lock and self.sa_lock.parent != self.lock, "overlapping real machine locks")
         self.token = "IAFahim/studio/" + os.environ["GITHUB_RUN_ID"] + "/1/" + os.environ["GITHUB_SHA"]
@@ -638,13 +645,39 @@ def arm_run(machine, scratch, out, roots, maps, key, stock):
     print("SAQ_ARM",key,mode,dict(counts),flush=True)
     return graph, summary
 
+def verified_route(env):
+    name = env.get("RUNNER_NAME")
+    safety(name == env.get("SAQ_RUNNER_NAME"), "runner context and environment disagree")
+    if name == "studio-unity-llm":
+        home = "/home/runner"
+        hook_start, hook_end = "", ""
+        evidence = [162087004870,163065997528]
+    elif name == "studio-unity-local-linux":
+        home = "/home/i"
+        hook_start = "/home/i/actions-runners/hooks/job-started.sh"
+        hook_end = "/home/i/actions-runners/hooks/job-completed.sh"
+        evidence = [163644745267]
+    else:
+        raise SafetyStop("not an actually observed Studio Linux native runner")
+    safety(pathlib.Path.home().resolve(strict=True) == pathlib.Path(home), "unverified Studio runner HOME")
+    safety((env.get("ACTIONS_RUNNER_HOOK_JOB_STARTED") or "") == hook_start and
+           (env.get("ACTIONS_RUNNER_HOOK_JOB_COMPLETED") or "") == hook_end,
+           "unexpected inherited runner hook configuration")
+    expected = home + "/.studio-unity.lock"
+    observed = safe_lock_path(env.get("STUDIO_UNITY_LOCK") or expected)
+    sa = safe_lock_path(env.get("SA_UNITY_LOCK") or "/tmp/sa-unity.lock")
+    safety(observed == pathlib.Path(expected) and sa == pathlib.Path("/tmp/sa-unity.lock"),
+           "effective Studio shared lock or SA flock differs; no Editor")
+    return {"runner":name,"home":home,"studio_lock":str(observed),"sa_flock":str(sa),
+            "hook_started":hook_start or None,"hook_completed":hook_end or None,
+            "verified_studio_job_ids":evidence,
+            "sa_flock_source":"SA accepted eng/unity.sh cb60f2117e35553b00b4e4e969d38c9b758d05f6",
+            "lock_path_runtime_checked_before_any_editor":True}
+
 def native(controller):
     safety(sys.version_info >= (3,9) and sys.platform == "linux" and os.environ["RUNNER_OS"] == "Linux" and os.environ["RUNNER_ARCH"] == "X64",
            "wrong native runner")
-    safety(os.environ.get("RUNNER_NAME") == os.environ.get("SAQ_RUNNER_NAME") == "studio-unity-llm",
-           "not the previously verified Studio Linux runner; no alternate route")
-    safety(not os.environ.get("ACTIONS_RUNNER_HOOK_JOB_STARTED") and not os.environ.get("ACTIONS_RUNNER_HOOK_JOB_COMPLETED"),
-           "unexpected inherited hook configuration on this Studio route; no alternate runner assumptions")
+    route = verified_route(os.environ)
     work = pathlib.Path(os.environ["GITHUB_WORKSPACE"]).resolve(strict=True)
     scratch_base = pathlib.Path(os.environ["RUNNER_TEMP"]).resolve(strict=True)
     run = os.environ["GITHUB_RUN_ID"]
@@ -659,11 +692,8 @@ def native(controller):
     scratch.mkdir()
     (out/"scope.txt").write_text(SCOPE+"\n",encoding="utf-8")
     roots,maps=verify_sources(src,out)
-    machine=Machine(out,scratch,work)
-    dump(out/"runner-route.json",{"runner_context":os.environ["SAQ_RUNNER_NAME"],"runner_env":os.environ["RUNNER_NAME"],
-         "studio_lock":str(machine.lock),"sa_flock":str(machine.sa_lock),
-         "inherited_hook_configured":False,"verified_studio_job_ids":[162087004870,163065997528],
-         "sa_flock_source":"SA accepted eng/unity.sh cb60f2117e35553b00b4e4e969d38c9b758d05f6"})
+    machine=Machine(out,scratch,work,route)
+    dump(out/"runner-route.json",route)
     for sig in (signal.SIGHUP,signal.SIGINT,signal.SIGTERM):
         signal.signal(sig,machine.mark_interruption)
     summary={}
