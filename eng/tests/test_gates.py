@@ -811,6 +811,33 @@ fi
             self.assertIn("already holds", result.stdout)
             self.assertFalse(self.docker_calls.exists())
 
+    def test_filtered_llm_gate_prepares_fresh_demo_prerequisites(self):
+        self.prepare_llm()
+        selector = "Studio.Showcase.Tests.StudioShowcaseTests.DestroyingTheShowcaseReleasesItsQueriesInTheSurvivingWorld"
+        for platform, filter_, tests in (
+            ("PlayMode", selector, 1),
+            ("PlayMode", "", 1),
+            ("", "Studio", 2),
+        ):
+            with self.subTest(platform=platform, filter=filter_):
+                self.calls.unlink(missing_ok=True)
+                result = self.gate("filtered", self.commit, S_TEST_PLATFORM=platform,
+                                   S_TEST_FILTER=filter_, TEST_SCENARIO="showcase-skipped")
+                self.assertEqual(result.returncode, 0, result.stdout)
+                self.assertEqual(self.calls.read_text().splitlines(),
+                                 ["compile", "import", "build", "compile"] + ["tests"] * tests)
+
+        self.calls.unlink()
+        result = self.gate("filtered", self.commit, S_TEST_PLATFORM="PlayMode", DEMO_FAIL="build")
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(self.calls.read_text().splitlines(), ["compile", "import", "build"])
+
+    def test_direct_filtered_ci_keeps_the_prepared_project_fast_path(self):
+        result = self.studio("ci", S_TEST_PLATFORM="PlayMode", TEST_SCENARIO="showcase-skipped",
+                             STUDIO_CI_PREPARE_DEMOS="")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(self.calls.read_text().splitlines(), ["compile", "tests"])
+
     def test_llm_propagates_gate_failure_and_keeps_receipts_separate(self):
         self.prepare_llm()
         result = self.gate("repeat", self.commit, COMPILE_SCENARIO="fail")
