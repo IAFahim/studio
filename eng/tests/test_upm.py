@@ -241,7 +241,7 @@ class ConsumerTests(unittest.TestCase):
         self.assertEqual(upm.TL_WITH_LIFT, upm.consumer_pins(old, {"tl": upm.TL_WITH_LIFT}, False)["tl"])
         self.assertEqual(bumped["sa"], upm.consumer_pins(old, {"sa": bumped["sa"]}, False)["sa"])
 
-    def project(self, case, tl=None, sa=None):
+    def project(self, case, tl=None, sa=None, reaction_gameobject=False):
         overrides = {repo: sha for repo, sha in (("tl", tl), ("sa", sa)) if sha}
         pins = upm.consumer_pins(self.pins, overrides, False)
         project = self.root / f"{pins['tl'][:8]}-{pins['sa'][:8]}" / case
@@ -249,11 +249,101 @@ class ConsumerTests(unittest.TestCase):
         (project / "Packages").mkdir()
         manifest = project / "Packages/manifest.json"
         upm.write(manifest, {"dependencies": {upm.URP: "17.7.0"}})
-        packages = upm.case_packages(case, pins)
+        packages = upm.case_packages(case, pins, reaction_gameobject=reaction_gameobject)
         urls = upm.addresses(packages, pins)
-        suites = upm.prepare(project, case, urls, upm.CASES[case][1])
+        references = [] if case == upm.SA_REACTION_CASE else upm.CASES[case][1]
+        suites = upm.prepare(project, case, urls, references)
         self.assertTrue(suites)
         return project, upm.read(manifest), suites
+
+    def test_reaction_opt_in_preserves_default_cases_and_rejects_unsupported_choices(self):
+        accepted = dict(self.pins, sa="5c1507d21f0870c09a043c6c8f2928c517405522",
+                        tl="fe0d4ab39226c10af20fc7c74e05b584195abafd")
+        isolated = upm.SA_REACTION_CASE
+        reaction = upm.SA_TL_REACTION
+        old = dict(accepted, sa="f91e7eccdf7a1baab00c16817937b5c1f5d15b9a")
+        self.assertNotIn(isolated, upm.CASES)
+        for revisions in (old, accepted):
+            cases = upm.consumer_cases("matrix", revisions)
+            self.assertNotIn(isolated, cases)
+            for case in ("sa-tl", "together"):
+                self.assertNotIn(reaction, upm.case_packages(case, revisions))
+        default = upm.consumer_cases("matrix", accepted)
+        self.assertEqual(default + [isolated], upm.consumer_cases("matrix", accepted, True))
+        for case in ("sa-tl", "together"):
+            self.assertEqual(upm.case_packages(case, accepted) + [reaction],
+                             upm.case_packages(case, accepted, reaction_gameobject=True))
+        for case in set(upm.CASES) - {"sa-tl", "together"}:
+            with self.subTest(case=case):
+                with self.assertRaisesRegex(ValueError, "requires matrix"):
+                    upm.consumer_cases(case, accepted, True)
+                with self.assertRaisesRegex(ValueError, "requires matrix"):
+                    upm.case_packages(case, accepted, reaction_gameobject=True)
+        for revisions in (old, dict(accepted, sa="f" * 40), dict(accepted, tl=upm.TL_BEFORE_LIFT)):
+            for case in ("matrix", "sa-tl", "together", isolated):
+                with self.assertRaisesRegex(ValueError, "verified SA and Tl revision"):
+                    upm.consumer_cases(case, revisions, True)
+        with self.assertRaisesRegex(ValueError, "requires --sa-reaction-gameobject"):
+            upm.consumer_cases(isolated, accepted)
+        with self.assertRaisesRegex(ValueError, "requires --sa-reaction-gameobject"):
+            upm.case_packages(isolated, accepted)
+
+    def test_reaction_opt_in_prepares_exact_isolated_and_integrated_projects(self):
+        sa = "5c1507d21f0870c09a043c6c8f2928c517405522"
+        tl = "fe0d4ab39226c10af20fc7c74e05b584195abafd"
+        reaction = upm.SA_TL_REACTION
+        names = ["SA.Tl.Reactions.Tests.ReactionDriveTests." + name for name in (
+            "ARealReactionOnlyHitsOnLiveTicksAndRebindsToTheSelectedRig",
+            "TheLatestSampleIsConsumedOnceAndTheWarmReceiverDoesNotAllocate",
+            "AnotherActorsBodyIsRejectedBeforeChangingEitherRig",
+            "NestedReceiverTakesTheRigBeforeTheOuterReceiverTicks",
+            "NestedReceiverTakesTheRigAfterTheOuterReceiverTicks",
+            "RestoringBeforeAnUnrelatedMovePreservesTheAuthoredDriveBaseline",
+            "AnOverflowingTorqueDoesNotDeliverEvenTheFinitePartOfTheImpulse",
+            "SavedReactionTrackRetainsItsPhysicsTargetAndExportsTheExistingPayload",
+        )]
+        for case in ("sa-tl", "together", upm.SA_REACTION_CASE):
+            project, data, suites = self.project(case, tl=tl, sa=sa, reaction_gameobject=True)
+            deps = data["dependencies"]
+            self.assertEqual(f"https://github.com/IAFahim/sa.git?path=/packages/{reaction}#{sa}", deps[reaction])
+            self.assertEqual(f"https://github.com/IAFahim/sa.git?path=/packages/com.sa.unity.tl#{sa}", deps[upm.SA + ".tl"])
+            self.assertEqual(f"https://github.com/IAFahim/tl.git?path=/unity/com.tl.unity#{tl}", deps[upm.TL])
+            self.assertEqual(1, data["testables"].count(reaction))
+            suite = ("EditMode", ["SA.Tl.Reactions.GameObject.Tests"], [], upm.required(names))
+            self.assertEqual([suite], [item for item in suites if item[1] == suite[1]])
+            if case == upm.SA_REACTION_CASE:
+                self.assertEqual({upm.TL, upm.SA + ".tl", reaction},
+                                 {name for name in deps if not name.startswith("com.unity.")})
+                self.assertEqual(["com.sa.unity.tl.reactions.gameobject"], data["testables"])
+                self.assertEqual([suite], suites)
+                self.assertEqual("1.4.0", deps["com.unity.mathematics"])
+                self.assertEqual("1.0.0", deps["com.unity.modules.physics"])
+                for forbidden in (*upm.NO_ENTITIES, "com.unity.physics"):
+                    self.assertNotIn(forbidden, deps)
+                self.assertFalse((project / "Assets/Menus").exists())
+                self.assertFalse((project / "Assets/Consumer").exists())
+
+    def test_reaction_cli_refuses_noop_and_routes_only_related_matrix_cases(self):
+        args = ["upm.py", "py", "--editor", "editor", "--output", str(self.root),
+                "--pin", "sa=5c1507d21f0870c09a043c6c8f2928c517405522",
+                "--pin", "tl=fe0d4ab39226c10af20fc7c74e05b584195abafd", "--sa-reaction-gameobject"]
+        with (
+            patch.object(upm, "ROOT", self.root),
+            patch.object(upm, "pins", return_value=self.pins),
+            patch.object(upm, "run") as launch,
+            patch.object(sys, "argv", args),
+            redirect_stdout(StringIO()),
+        ):
+            with self.assertRaisesRegex(ValueError, "requires matrix"):
+                upm.main()
+            launch.assert_not_called()
+            self.assertFalse((self.root / "Logs/s/unity.lock").exists())
+            args[1] = "matrix"
+            upm.main()
+            self.assertEqual({"sa-tl", "together", upm.SA_REACTION_CASE},
+                             {call.args[2] for call in launch.call_args_list if call.kwargs.get("reaction_gameobject")})
+            self.assertIn("py", {call.args[2] for call in launch.call_args_list if not call.kwargs})
+            self.assertFalse((self.root / "Logs/s/unity.lock").exists())
 
     def test_clean_projects_and_complete_matrix(self):
         combined = set()
