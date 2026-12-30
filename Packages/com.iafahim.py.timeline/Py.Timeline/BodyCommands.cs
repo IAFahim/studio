@@ -13,8 +13,9 @@ namespace Py.Timeline
         public static bool TryCreate(ref World world, int shape, in Filter filter, Material surface, out ColliderPreset value)
         {
             value = default;
-            if ((uint)shape >= (uint)world.Shapes.Shapes.Length || (uint)surface.Response > 3 ||
-                world.Materials.Length > ushort.MaxValue - 3) return false;
+            if ((uint)shape >= (uint)world.Shapes.Shapes.Length || (uint)surface.Response > 3) return false;
+            if (world.Materials.Length > ushort.MaxValue - 3)
+                return TryCreateNearLimit(ref world, shape, filter, surface, out value);
             var response = surface.Response;
             value.Shape = shape;
             value.Filter = filter;
@@ -26,6 +27,43 @@ namespace Py.Timeline
             value.Trigger = FindOrAdd(ref world, surface);
             surface.Response = CollisionResponse.None;
             value.Ghost = FindOrAdd(ref world, surface);
+            value.Surface = value.WithResponse(response);
+            return true;
+        }
+
+        static bool TryCreateNearLimit(ref World world, int shape, in Filter filter, Material surface, out ColliderPreset value)
+        {
+            value = default;
+            const int capacity = ushort.MaxValue + 1;
+            int count = world.Materials.Length;
+            if (count > capacity) return false;
+            int missing = 4, solid = -1, events = -1, trigger = -1, ghost = -1;
+            var match = surface;
+            for (int i = 0; i < count && missing != 0; i++)
+            {
+                ref readonly var existing = ref world.Materials[i];
+                match.Response = existing.Response;
+                if (!existing.Equals(match)) continue;
+                switch (existing.Response)
+                {
+                    case CollisionResponse.Collide when solid < 0: solid = i; missing--; break;
+                    case CollisionResponse.CollideRaiseEvents when events < 0: events = i; missing--; break;
+                    case CollisionResponse.RaiseTriggerEvents when trigger < 0: trigger = i; missing--; break;
+                    case CollisionResponse.None when ghost < 0: ghost = i; missing--; break;
+                }
+            }
+            if (missing > capacity - count) return false;
+            var response = surface.Response;
+            value.Shape = shape;
+            value.Filter = filter;
+            surface.Response = CollisionResponse.Collide;
+            value.Solid = solid < 0 ? world.AddMaterial(surface) : (ushort)solid;
+            surface.Response = CollisionResponse.CollideRaiseEvents;
+            value.Events = events < 0 ? world.AddMaterial(surface) : (ushort)events;
+            surface.Response = CollisionResponse.RaiseTriggerEvents;
+            value.Trigger = trigger < 0 ? world.AddMaterial(surface) : (ushort)trigger;
+            surface.Response = CollisionResponse.None;
+            value.Ghost = ghost < 0 ? world.AddMaterial(surface) : (ushort)ghost;
             value.Surface = value.WithResponse(response);
             return true;
         }
@@ -65,7 +103,8 @@ namespace Py.Timeline
         {
             if ((uint)body >= (uint)world.BodyCount) return false;
             ref var b = ref world.Bodies[body];
-            if (!b.IsAlive || !ColliderPreset.TryCreate(ref world, b.Shape, b.BaseFilter, world.Materials[b.Material], out Original)) return false;
+            if (!b.IsAlive || !ColliderPreset.TryCreate(ref world, b.Shape, b.BaseFilter, world.Materials[b.Material], out var original)) return false;
+            Original = original;
             Original.Surface = b.Material;
             ref var motion = ref world.MotionRef(body);
             gravity = motion.GravityFactor;

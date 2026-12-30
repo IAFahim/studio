@@ -41,8 +41,20 @@ namespace Studio.PyDemo
         public float Travel { get; private set; }
         public Pose Arm => At(arm);
         public Pose Deck => At(lift);
-        public Pose At(int id) => World.BodyRef(id).Pose;
-        public bool Red(int id) => World.BodyRef(id).User == 1;
+        public Pose At(int id)
+        {
+            RequireLive();
+            return ReadPose(id);
+        }
+
+        public bool Red(int id)
+        {
+            RequireLive();
+            return ReadRed(id);
+        }
+
+        Pose ReadPose(int id) => World.BodyRef(id).Pose;
+        bool ReadRed(int id) => World.BodyRef(id).User == 1;
         public int Held => held;
         private bool Diverting => World.Joints[servo].Drive.TargetPosition != 0;
         public bool Holding => grab >= 0;
@@ -83,12 +95,18 @@ namespace Studio.PyDemo
 
         int Box(float x, float y, float z) => World.Shapes.AddBox(V3.Zero, new V3(x, y, z), Q.Identity);
 
+        void RequireLive()
+        {
+            if (Disposed) throw new ObjectDisposedException(nameof(ParcelSimulation));
+        }
+
         public void Drop()
         {
+            RequireLive();
             if (boxes.Count >= Capacity) return;
             for (int i = 0; i < boxes.Count; i++)
             {
-                var at = At(boxes[i]).pos;
+                var at = ReadPose(boxes[i]).pos;
                 if (Math.Abs(at.x + 5.4f) < .65f && at.y > .4f && Math.Abs(at.z) < .65f) return;
             }
             int id = World.AddDynamic(shape, new Pose(Q.Identity, new V3(-5.4f, 1, 0)), 1, new Filter(2, uint.MaxValue), rubber, (ulong)(1 + Sent%2));
@@ -100,7 +118,7 @@ namespace Studio.PyDemo
 
         public void Step()
         {
-            if (Disposed) throw new ObjectDisposedException(nameof(ParcelSimulation));
+            RequireLive();
             next -= World.FixedDelta * Speed / rules.Speed;
             if (next <= 0 && Sent < rules.Batch) Drop();
             World.MotionRef(belt).Linear = V3.Right * Speed;
@@ -114,7 +132,7 @@ namespace Studio.PyDemo
                 var hit = World.Events[i];
                 if (hit.IsTrigger == 0 || hit.Kind != ContactKind.Enter || hit.BodyA != eye) continue;
                 Seen++;
-                LastRed = Red(hit.BodyB);
+                LastRed = ReadRed(hit.BodyB);
                 Aim(LastRed != Swap);
                 hold = rules.Interval;
             }
@@ -122,14 +140,14 @@ namespace Studio.PyDemo
             for (int i = boxes.Count - 1; i >= 0; i--)
             {
                 int id = boxes[i];
-                var p = At(id).pos;
+                var p = ReadPose(id).pos;
                 if (id == held) continue;
                 bool chute = p.z > 3 && p.y < -1 && p.x > -1 && p.x < 3;
-                bool truck = Deck.pos.y > 1.5f && p.x > 2.25f && p.x < 4 && p.y > 2.15f && Math.Abs(p.z) < .9f;
+                bool truck = ReadPose(lift).pos.y > 1.5f && p.x > 2.25f && p.x < 4 && p.y > 2.15f && Math.Abs(p.z) < .9f;
                 bool lost = p.y < -6;
                 if (chute || truck || lost)
                 {
-                    if (!lost && chute == Red(id))
+                    if (!lost && chute == ReadRed(id))
                     {
                         Right++;
                         if (chute) BySlide++;
@@ -153,10 +171,11 @@ namespace Studio.PyDemo
 
         public void Grab(int id)
         {
+            RequireLive();
             if (!boxes.Contains(id)) return;
             Release();
             held = id;
-            var joint = Joint.Grab(id, V3.Zero, Joint.World, At(id).pos, 500, 40, rules.CraneForce);
+            var joint = Joint.Grab(id, V3.Zero, Joint.World, ReadPose(id).pos, 500, 40, rules.CraneForce);
             if (socket < 0) socket = World.AddJoint(joint);
             else
             {

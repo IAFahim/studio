@@ -299,16 +299,23 @@ namespace Studio.Showcase
             Disconnect();
             if (world != null && world.IsCreated)
             {
-                if (hasLeaderQueries)
-                {
-                    leaders.Dispose();
-                    libraries.Dispose();
-                    publishers.Dispose();
-                }
-                if (world.EntityManager.Exists(data)) world.EntityManager.DestroyEntity(data);
+                var entities = world.EntityManager;
+                DisposeQuery(entities, ref publishers);
+                DisposeQuery(entities, ref libraries);
+                DisposeQuery(entities, ref leaders);
+                DisposeQuery(entities, ref fieldStats);
+                DisposeQuery(entities, ref followers);
+                DisposeQuery(entities, ref playbacks);
+                if (entities.Exists(data)) entities.DestroyEntity(data);
             }
             Session?.Dispose();
             Session = null;
+        }
+
+        static void DisposeQuery(EntityManager manager, ref EntityQuery query)
+        {
+            if (manager.IsQueryValid(query)) query.Dispose();
+            query = default;
         }
     }
 }

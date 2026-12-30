@@ -1170,6 +1170,128 @@ namespace Py.Timeline.Tests
             Assert.AreEqual(live, PyMemory.Live);
         }
 
+
+        [TestCase(PhysicsRole.Character, PhysicsRole.Static)]
+        [TestCase(PhysicsRole.Character, PhysicsRole.Dynamic)]
+        [TestCase(PhysicsRole.Character, PhysicsRole.Kinematic)]
+        [TestCase(PhysicsRole.Static, PhysicsRole.Character)]
+        [TestCase(PhysicsRole.Static, PhysicsRole.Dynamic)]
+        [TestCase(PhysicsRole.Static, PhysicsRole.Kinematic)]
+        [TestCase(PhysicsRole.Dynamic, PhysicsRole.Character)]
+        [TestCase(PhysicsRole.Dynamic, PhysicsRole.Static)]
+        [TestCase(PhysicsRole.Dynamic, PhysicsRole.Kinematic)]
+        [TestCase(PhysicsRole.Kinematic, PhysicsRole.Character)]
+        [TestCase(PhysicsRole.Kinematic, PhysicsRole.Static)]
+        [TestCase(PhysicsRole.Kinematic, PhysicsRole.Dynamic)]
+        public void OrdinaryRoleChangeRetiresTheManualOwnerAndRequiresAFreshRole(
+            PhysicsRole before, PhysicsRole after)
+        {
+            long live = PyMemory.Live;
+            var origin = Vector3.up * 5;
+            var actor = Body(before, origin, new Vector3(1, 2, 1));
+            var neighborRoot = new GameObject("Independent", typeof(PySceneWorld));
+            bool retired = false, restored = false;
+            try
+            {
+                var neighbor = neighborRoot.GetComponent<PySceneWorld>();
+                var other = new GameObject("Other");
+                other.transform.SetParent(neighborRoot.transform, false);
+                other.transform.position = origin + Vector3.right * 5;
+                var neighborBody = other.AddComponent<PySceneBody>();
+                neighborBody.Role = PhysicsRole.Dynamic;
+                neighborBody.Size = new Vector3(1, 2, 1);
+                using var control = neighbor.StartManual(60);
+                using var original = host.StartManual(60);
+                Assert.IsTrue(original.Step());
+                Assert.IsTrue(control.Step());
+                Assert.AreEqual(before, actor.BoundRole);
+                var digest = neighbor.Digest;
+                long tick = neighbor.Steps;
+
+                actor.Role = after;
+                retired = !original.Step() && !original.Active && !host.Running;
+                restored = actor.transform.position == origin;
+                Assert.IsTrue(control.Active);
+                Assert.AreEqual(digest, neighbor.Digest);
+                Assert.AreEqual(tick, neighbor.Steps);
+
+                original.Dispose();
+                Assert.AreEqual(origin, actor.transform.position);
+                using (var replacement = host.StartManual(60))
+                {
+                    Assert.AreEqual(after, actor.BoundRole);
+                    Assert.IsFalse(original.SetInput(actor, default));
+                    Assert.IsFalse(original.Rewind());
+                    Assert.IsFalse(original.Step());
+                    Assert.IsTrue(replacement.Step());
+                    if (after == PhysicsRole.Dynamic || after == PhysicsRole.Character)
+                        Assert.Less(actor.transform.position.y, origin.y);
+                    else
+                        Assert.AreEqual(origin, actor.transform.position);
+                    Assert.AreEqual(tick, neighbor.Steps);
+                    Assert.AreEqual(digest, neighbor.Digest);
+                    Assert.IsTrue(control.Step());
+                }
+                Assert.AreEqual(origin, actor.transform.position);
+            }
+            finally { Object.DestroyImmediate(neighborRoot); }
+            Assert.AreEqual(live, PyMemory.Live);
+            Assert.IsTrue(retired && restored,
+                $"Ordinary role {before} -> {after}: old session retired={retired}, authored pose restored={restored}.");
+        }
+
+        [Test]
+        public void DirectorAndCharacterReaderRetireAnOrdinaryBodyAfterItsRoleChanges()
+        {
+            long live = PyMemory.Live;
+            var origin = Vector3.up * 3;
+            var body = Body(PhysicsRole.Dynamic, origin, Vector3.one);
+            var player = root.AddComponent<PlayableDirector>();
+            player.playOnAwake = false;
+            var timeline = ScriptableObject.CreateInstance<TimelineAsset>();
+            try
+            {
+                player.playableAsset = timeline;
+                Author(player, body, new Py_Timeline_ImpulseClip_TlData { NewtonSeconds = new Float3(2, 0, 0) }, 0, 1);
+                body.gameObject.AddComponent<PyImpulseBinding>();
+                using (var reader = new CharacterTimeline(host, player, 60))
+                {
+                    Assert.IsTrue(reader.Seek(15));
+                    Assert.Greater(body.transform.position.x, 0);
+                    body.Role = PhysicsRole.Static;
+                    Assert.IsFalse(reader.Seek(16));
+                    Assert.IsFalse(host.Running);
+                    Assert.AreEqual(origin, body.transform.position);
+                }
+                body.Role = PhysicsRole.Dynamic;
+
+                var clock = root.AddComponent<TlDirector>();
+                clock.Seek(0.25);
+                Assert.IsNull(clock.BindingError);
+                Assert.IsTrue(host.Running);
+                Assert.Greater(body.transform.position.x, 0);
+                body.Role = PhysicsRole.Static;
+                clock.Seek(0.5);
+                bool retired = !host.Running;
+                bool restored = body.transform.position == origin;
+                clock.Stop();
+                using (var replacement = host.StartManual(60))
+                {
+                    Assert.AreEqual(PhysicsRole.Static, body.BoundRole);
+                    Assert.IsTrue(replacement.Step());
+                    Assert.AreEqual(origin, body.transform.position);
+                }
+                Assert.AreEqual(live, PyMemory.Live);
+                Assert.IsTrue(retired && restored,
+                    $"Ordinary director role changed: old session retired={retired}, authored pose restored={restored}.");
+            }
+            finally
+            {
+                player.playableAsset = null;
+                Object.DestroyImmediate(timeline);
+            }
+        }
+
         [Test]
         public void TeardownReleasesOnlyOwnedBodiesAndTheNextSessionGetsNewSlots()
         {

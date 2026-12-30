@@ -49,6 +49,55 @@ namespace Studio.Showcase.Tests
         }
 
         [Test]
+        public void RetiredParcelCommandsCannotReachReusedBodySlots()
+        {
+            using var retired = new ParcelSimulation(new ParcelRules());
+            using var neighbor = new ParcelSimulation(new ParcelRules());
+            var history = retired.Boxes;
+            int id = history[0];
+            retired.Grab(id);
+            Assert.That(retired.Holding, Is.True);
+            neighbor.Step();
+            retired.Dispose();
+            Assert.That(retired.Disposed, Is.True);
+            Assert.That(retired.Holding, Is.False);
+            Assert.That(retired.World.Bodies.IsCreated, Is.False);
+
+            using var fresh = new ParcelSimulation(new ParcelRules());
+            Assert.That(fresh.Boxes[0], Is.EqualTo(id));
+            var neighborDigest = neighbor.World.Digest();
+            var freshDigest = fresh.World.Digest();
+            Assert.Throws<System.ObjectDisposedException>(() => retired.Grab(-1));
+            Assert.Throws<System.ObjectDisposedException>(() => retired.Grab(id));
+            Assert.Throws<System.ObjectDisposedException>(() => retired.Drop());
+            Assert.Throws<System.ObjectDisposedException>(() => retired.At(id));
+            Assert.Throws<System.ObjectDisposedException>(() => retired.Red(id));
+            Assert.Throws<System.ObjectDisposedException>(() => _ = retired.Arm);
+            Assert.Throws<System.ObjectDisposedException>(() => _ = retired.Deck);
+            Assert.Throws<System.ObjectDisposedException>(() => retired.Step());
+            Assert.DoesNotThrow(() => retired.Drag(new Py.V3(0, 1, 0)));
+            Assert.DoesNotThrow(retired.Release);
+            Assert.DoesNotThrow(retired.Dispose);
+            Assert.That(retired.Held, Is.EqualTo(-1));
+            Assert.That(retired.Holding, Is.False);
+            Assert.That(retired.Boxes, Is.SameAs(history));
+            Assert.That(history.Count, Is.EqualTo(1));
+            Assert.That(history[0], Is.EqualTo(id));
+            Assert.That(retired.World.Bodies.IsCreated, Is.False);
+            Assert.That(neighbor.World.Digest(), Is.EqualTo(neighborDigest));
+            Assert.That(fresh.World.Digest(), Is.EqualTo(freshDigest));
+
+            fresh.Grab(id);
+            Assert.That(fresh.Holding, Is.True);
+            fresh.Drag(new Py.V3(-3, 1.6f, 0));
+            fresh.Step();
+            fresh.Release();
+            Assert.That(fresh.Holding, Is.False);
+            neighbor.Step();
+            Assert.That(neighbor.Disposed, Is.False);
+        }
+
+        [Test]
         public void RushingTheLineAndSwappingTheRouteCostPoints()
         {
             var settings = new ParcelRules();
