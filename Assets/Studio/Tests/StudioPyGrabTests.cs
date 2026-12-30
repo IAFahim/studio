@@ -189,6 +189,62 @@ namespace Studio.Showcase.Tests
             finally { Object.DestroyImmediate(neighborRoot); }
         }
 
+        [UnityTest]
+        public IEnumerator FailedBeginReleasesItsWorldAndViewsAndCanRetry()
+        {
+            var neighbor = MakeDemo();
+            var origin = Py.PyMemory.Live;
+            var neighborDigest = neighbor.Digest;
+            var host = new GameObject("Rejected Py Grab");
+            var invalid = ScriptableObject.CreateInstance<StudioPyGrabSettings>();
+            try
+            {
+                invalid.Crates = new List<StudioPyGrabCrate> { settings.Crates[0], null };
+                var demo = host.AddComponent<StudioPyGrab>();
+                demo.enabled = false;
+                demo.Settings = invalid;
+                System.Exception failure = null;
+                try { demo.Begin(); }
+                catch (System.Exception error) { failure = error; }
+                var retained = Py.PyMemory.Live - origin;
+                var partialCrates = demo.CrateCount;
+                if (retained > 0 && !demo.IsRunning)
+                {
+                    var field = typeof(StudioPyGrab).GetField("world", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                    var owner = (Py.World)field.GetValue(demo);
+                    if (owner.Bodies.Capacity > 0)
+                    {
+                        owner.Dispose();
+                        field.SetValue(demo, default(Py.World));
+                    }
+                }
+                Assert.That(failure, Is.TypeOf<System.NullReferenceException>());
+                Assert.That(demo.IsRunning, Is.False);
+                Assert.That(demo.IsHolding, Is.False);
+                yield return null;
+                var partialViews = host.transform.childCount;
+
+                invalid.Crates.RemoveAt(1);
+                demo.Begin();
+                Assert.That(demo.IsRunning, Is.True);
+                Assert.That(demo.CrateCount, Is.EqualTo(1));
+                Assert.That(demo.Tick, Is.Zero);
+                Assert.That(neighbor.Digest, Is.EqualTo(neighborDigest));
+                Object.Destroy(host);
+                yield return null;
+                Assert.That(Py.PyMemory.Live, Is.EqualTo(origin));
+                Assert.That(neighbor.Digest, Is.EqualTo(neighborDigest));
+                Assert.That(retained, Is.Zero);
+                Assert.That(partialCrates, Is.Zero);
+                Assert.That(partialViews, Is.Zero);
+            }
+            finally
+            {
+                if (host != null) Object.DestroyImmediate(host);
+                Object.DestroyImmediate(invalid);
+            }
+        }
+
 #if UNITY_EDITOR
         const string ScenePath = "Assets/Py Grab/Py Grab.unity";
 
