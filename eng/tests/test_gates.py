@@ -80,6 +80,12 @@ if phase == "compile":
             timeline_menu_assembly.write_text("compiled track menu")
     sys.exit(1 if scenario == "fail" else 0)
 
+if "-nographics" in args:
+    platform = os.environ.get("S_TEST_PLATFORM")
+    assert not platform or arg("-testPlatform").name == platform
+    selector = os.environ.get("S_TEST_FILTER")
+    filters = [args[i + 1] for i, name in enumerate(args) if name == "-testFilter"]
+    assert filters == ([selector] if selector else [])
 if os.environ.get("REQUIRE_SETTLED_MENUS") and not (timeline_menu_assembly.is_file() and timeline_menu.is_file() and timeline_definition.is_file()):
     log.write_text("Reloading scripts after generating Timeline menus")
     sys.exit(0)
@@ -148,6 +154,8 @@ Path(os.environ["DOCKER_CALLS"]).touch()
 if os.environ.get("DOCKER_SCENARIO") == "lost-exec":
     sys.exit(0)
 assert args.pop(0) == "exec"
+for key in ("S_TEST_FILTER", "S_TEST_PLATFORM"):
+    assert args.count(f"{key}={os.environ.get(key, '')}") == 1
 root = Path(os.environ["STUDIO_LLM_HOME"])
 while args[0] != "ci":
     option, value = args[:2]
@@ -810,6 +818,34 @@ fi
             self.assertNotEqual(result.returncode, 0, result.stdout)
             self.assertIn("already holds", result.stdout)
             self.assertFalse(self.docker_calls.exists())
+
+    def test_filtered_llm_gate_prepares_fresh_demo_prerequisites(self):
+        self.prepare_llm()
+        selector = "Studio.Showcase.Tests.StudioShowcaseTests.DestroyingTheShowcaseReleasesItsQueriesInTheSurvivingWorld"
+        for platform, filter_, tests in (
+            ("PlayMode", selector, 1),
+            ("PlayMode", "", 1),
+            ("EditMode", "Studio;;Studio;Other Case", 1),
+            ("", "Studio", 2),
+        ):
+            with self.subTest(platform=platform, filter=filter_):
+                self.calls.unlink(missing_ok=True)
+                result = self.gate("filtered", self.commit, S_TEST_PLATFORM=platform,
+                                   S_TEST_FILTER=filter_, TEST_SCENARIO="showcase-skipped")
+                self.assertEqual(result.returncode, 0, result.stdout)
+                self.assertEqual(self.calls.read_text().splitlines(),
+                                 ["compile", "import", "build", "compile"] + ["tests"] * tests)
+
+        self.calls.unlink()
+        result = self.gate("filtered", self.commit, S_TEST_PLATFORM="PlayMode", DEMO_FAIL="build")
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(self.calls.read_text().splitlines(), ["compile", "import", "build"])
+
+    def test_direct_filtered_ci_keeps_the_prepared_project_fast_path(self):
+        result = self.studio("ci", S_TEST_PLATFORM="PlayMode", TEST_SCENARIO="showcase-skipped",
+                             STUDIO_CI_PREPARE_DEMOS="")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(self.calls.read_text().splitlines(), ["compile", "tests"])
 
     def test_llm_propagates_gate_failure_and_keeps_receipts_separate(self):
         self.prepare_llm()
