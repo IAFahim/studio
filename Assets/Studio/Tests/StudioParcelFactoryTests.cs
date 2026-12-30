@@ -179,6 +179,87 @@ namespace Studio.Showcase.Tests
             Assert.That(line.Boxes.Count, Is.Zero);
         }
 
+        [UnityTest]
+        public IEnumerator RejectedFactoryRulesDoNotAcquireCameraCallbacks()
+        {
+            Assert.That(File.Exists(ScenePath), Is.True, "Build Parcel Factory before running Play Mode.");
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode(ScenePath, new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            var neighbor = Object.FindAnyObjectByType<StudioParcelFactory>();
+            Assert.That(neighbor, Is.Not.Null);
+            var live = neighbor.Line;
+            Assert.That(live, Is.Not.Null);
+            const System.Reflection.BindingFlags flags =
+                System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic;
+            var callbacks = typeof(UnityEngine.Rendering.RenderPipelineManager).GetField("beginCameraRendering", flags);
+            Assert.That(callbacks, Is.Not.Null, "The Unity render event exposes its managed subscriber list");
+            Assert.That(SubscriberCount(neighbor), Is.EqualTo(1));
+
+            var host = new GameObject("Rejected Parcel Factory");
+            host.SetActive(false);
+            var camera = host.AddComponent<Camera>();
+            camera.enabled = false;
+            camera.orthographic = false;
+            camera.orthographicSize = 2;
+            var position = new Vector3(1, 2, 3);
+            camera.transform.position = position;
+            var settings = ScriptableObject.CreateInstance<StudioParcelFactorySettings>();
+            settings.Paint = neighbor.Settings.Paint;
+            settings.Rules = new ParcelRules { Speed = 0 };
+            var invalid = host.AddComponent<StudioParcelFactory>();
+            invalid.Settings = settings;
+            invalid.View = camera;
+            long baseline = Py.PyMemory.Live;
+            try
+            {
+                Assert.That(SubscriberCount(invalid), Is.Zero);
+                LogAssert.Expect(LogType.Exception, new System.Text.RegularExpressions.Regex(
+                    "ArgumentOutOfRangeException: Set positive Speed and Interval and keep Max Speed at or above Speed"));
+                host.SetActive(true);
+
+                Assert.That(invalid.Line, Is.Null);
+                Assert.That(Py.PyMemory.Live, Is.EqualTo(baseline));
+                Assert.That(neighbor.Line, Is.SameAs(live));
+                Assert.That(SubscriberCount(neighbor), Is.EqualTo(1));
+                CollectionAssert.AreEqual(new[] { 0, 0, 0 }, new[]
+                {
+                    SubscriberCount(invalid), camera.orthographic ? 1 : 0,
+                    camera.transform.position == position ? 0 : 1
+                }, "Rejected owner retained render callback or changed camera");
+
+                host.SetActive(false);
+                Assert.That(SubscriberCount(invalid), Is.Zero);
+                settings.Rules = new ParcelRules();
+                host.SetActive(true);
+                Assert.That(invalid.Line, Is.Not.Null);
+                Assert.That(SubscriberCount(invalid), Is.EqualTo(1));
+                Assert.That(camera.orthographic, Is.True);
+                host.SetActive(false);
+                Assert.That(invalid.Line, Is.Null);
+                Assert.That(SubscriberCount(invalid), Is.Zero);
+                Assert.That(SubscriberCount(neighbor), Is.EqualTo(1));
+                Assert.That(neighbor.Line, Is.SameAs(live));
+                Assert.That(Py.PyMemory.Live, Is.EqualTo(baseline));
+            }
+            finally
+            {
+                host.SetActive(false);
+                Object.Destroy(host);
+                Object.Destroy(settings);
+            }
+            yield return null;
+
+            int SubscriberCount(StudioParcelFactory owner)
+            {
+                var list = (callbacks.GetValue(null) as System.Delegate)?.GetInvocationList();
+                int count = 0;
+                if (list != null)
+                    foreach (var callback in list)
+                        if (ReferenceEquals(callback.Target, owner) && callback.Method.Name == "BeginCamera") count++;
+                return count;
+            }
+        }
+
         static IEnumerator Until(System.Func<bool> ready, string message)
         {
             for (int frame = 0; frame < 60 && !ready(); frame++) yield return null;
