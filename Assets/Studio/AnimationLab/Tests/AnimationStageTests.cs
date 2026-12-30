@@ -581,6 +581,69 @@ namespace Studio.AnimationLab.Tests
         }
 
         [UnityTest]
+        public IEnumerator DisablingStageGameObjectStopsGuideAndAllowsRestart() => DisableGuideOwner(true);
+
+        [UnityTest]
+        public IEnumerator DisablingStageComponentStopsGuideAndAllowsRestart() => DisableGuideOwner(false);
+
+        IEnumerator DisableGuideOwner(bool wholeObject)
+        {
+            var root = stage.Controls.rootVisualElement;
+            var button = root.Q<Button>("guide");
+            Assert.IsNotNull(button);
+            var hero = stage.Hero;
+            var model = stage.Model;
+            bool guidingWhileDisabled = false;
+            string captionWhileDisabled = null;
+            bool restarted = false;
+            string captionAfterRestart = null;
+            bool deactivated = false;
+            try
+            {
+                stage.PlayGuide(30);
+                Assert.IsTrue(stage.Guiding);
+                Assert.AreEqual("Stop", button.text);
+                if (wholeObject)
+                {
+                    stage.gameObject.SetActive(false);
+                    deactivated = true;
+                }
+                else stage.enabled = false;
+                guidingWhileDisabled = stage.Guiding;
+                captionWhileDisabled = button.text;
+                if (wholeObject) stage.gameObject.SetActive(true);
+                else stage.enabled = true;
+                if (!guidingWhileDisabled)
+                {
+                    stage.Choose("guide");
+                    restarted = stage.Guiding;
+                    captionAfterRestart = button.text;
+                }
+            }
+            finally
+            {
+                if (stage)
+                {
+                    if (!stage.gameObject.activeSelf) stage.gameObject.SetActive(true);
+                    stage.enabled = true;
+                    if (!deactivated || !guidingWhileDisabled) stage.StopGuide();
+                }
+            }
+            Assert.IsFalse(guidingWhileDisabled);
+            Assert.AreEqual("Tour", captionWhileDisabled);
+            Assert.IsTrue(restarted);
+            Assert.AreEqual("Stop", captionAfterRestart);
+            Assert.IsFalse(stage.Guiding);
+            Assert.AreEqual("Tour", button.text);
+            Assert.AreSame(root, stage.Controls.rootVisualElement);
+            Assert.AreEqual(hero, stage.Hero);
+            Assert.AreEqual(model, stage.Model);
+            Assert.IsTrue(manager.Exists(hero));
+            Assert.IsTrue(manager.Exists(model));
+            yield return null;
+        }
+
+        [UnityTest]
         public IEnumerator TheArmFollowsTheTargetAndTheRightFootFindsTheStep()
         {
             stage.Choose("targets");

@@ -536,6 +536,8 @@ namespace Studio.AnimationLab
             frames = 0;
         }
 
+        void OnDisable() => guide?.Stop();
+
         void OnDestroy()
         {
             panel?.Dispose();
