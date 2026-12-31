@@ -380,7 +380,15 @@ namespace Studio.AnimationLab.Tests
                         context += readbacks == 0
                             ? "; no readback: stage bounds did not match within 2px"
                             : $"; firstReadback={firstReadback:F3}s, readbackStage={readbackArea.x:F3}x{readbackArea.y:F3}px, readbackPanelScale={readbackScale:F5}, readbackTitle={Describe(readbackBounds)}";
-                        if (lit <= 150) context += Drawn(target, lastBounds, lastScale, $"Logs/shape-title-pass-{pass}.png");
+                        if (lit <= 150)
+                        {
+                            context += Drawn(target, lastBounds, lastScale, $"Logs/shape-title-pass-{pass}.png");
+                            var heading = root.Q<Label>(className: "title");
+                            context += $"; heading \"{heading.text}\": {BrightPixels(target, heading.worldBound, lastScale)} bright pixels";
+                            title.MarkDirtyRepaint();
+                            yield return new WaitForSecondsRealtime(.1f);
+                            context += $"; title after its own repaint: {BrightPixels(target, title.worldBound, panel.scale)} bright pixels";
+                        }
                         Assert.Greater(lit, 150, $"Shape title missing at {width} × {height}. {context}");
                         yield return null;
                         float nextScale = panel.scale;
@@ -456,12 +464,20 @@ namespace Studio.AnimationLab.Tests
             int height = Mathf.FloorToInt(title.height * scale);
             Assert.Greater(width, 50);
             Assert.Greater(height, 15);
+            return BrightPixels(target, title, scale);
+        }
+
+        static int BrightPixels(RenderTexture target, Rect area, float scale)
+        {
+            int width = Mathf.FloorToInt(area.width * scale);
+            int height = Mathf.FloorToInt(area.height * scale);
+            if (width <= 0 || height <= 0) return 0;
             var active = RenderTexture.active;
             var image = new Texture2D(width, height, TextureFormat.RGBA32, false);
             try
             {
                 RenderTexture.active = target;
-                var origin = new Vector2(Mathf.Round(title.xMin * scale), target.height - Mathf.Round(title.yMax * scale));
+                var origin = new Vector2(Mathf.Round(area.xMin * scale), target.height - Mathf.Round(area.yMax * scale));
                 image.ReadPixels(new Rect(origin, new Vector2(width, height)), 0, 0);
                 return image.GetPixels32().Count(pixel => pixel.r > 180 && pixel.g > 180 && pixel.b > 180);
             }
