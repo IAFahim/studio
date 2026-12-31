@@ -32,6 +32,55 @@ static class PlaybackProof
         SceneRecordingProof.Check();
         CheckSlots();
         foreach (uint rate in new uint[] { 37, 50, 60, 120 }) Check(rate);
+        MaterialCapacityProof.Run();
+        CheckRetiredInputs();
+    }
+
+    static void CheckRetiredInputs()
+    {
+        var actors = new[]
+        {
+            Actor(PhysicsRole.Static, V3.Zero, V3.One),
+            Actor(PhysicsRole.Dynamic, new V3(0, 2, 0), V3.One)
+        };
+        var joints = new[]
+        {
+            new PhysicsJoint { BodyA = 0, BodyB = 1, Pivot = Pose.Identity }
+        };
+        long memory = PyMemory.Live;
+        int rejected = 0;
+        bool unchanged = false;
+        using (var neighbor = new PhysicsPlayback(actors, 60, joints))
+        {
+            var retired = new PhysicsPlayback(actors, 60, joints);
+            bool disposed = false;
+            try
+            {
+                ref var oldInput = ref retired.Input(0);
+                ref var oldJoint = ref retired.JointInput(0);
+                oldInput.Options.Gravity = 7f;
+                oldJoint.Reset = false;
+                retired.Dispose();
+                disposed = true;
+                try { retired.Input(0).Options.Gravity = 19f; }
+                catch (ObjectDisposedException) { rejected++; }
+                try { retired.JointInput(0).Reset = true; }
+                catch (ObjectDisposedException) { rejected++; }
+                unchanged = oldInput.Options.Gravity == 7f && !oldJoint.Reset;
+                neighbor.Input(0).Options.Gravity = 11f;
+                neighbor.JointInput(0).Reset = true;
+                if (neighbor.Input(0).Options.Gravity != 11f || !neighbor.JointInput(0).Reset)
+                    throw new InvalidDataException("Retiring one playback changed its neighbor's input ownership.");
+            }
+            finally
+            {
+                if (!disposed) retired.Dispose();
+            }
+        }
+        if (PyMemory.Live != memory) throw new InvalidDataException("Playback lifetime test leaked native Py memory.");
+        Console.WriteLine($"Retired playback input acquisitions rejected {rejected}/2; retained managed staging unchanged {unchanged}.");
+        if (rejected != 2 || !unchanged)
+            throw new InvalidDataException("A retired playback owner exposed fresh mutable command staging.");
     }
 
     static void CheckSlots()

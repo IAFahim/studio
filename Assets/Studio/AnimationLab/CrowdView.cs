@@ -166,6 +166,7 @@ namespace Studio.AnimationLab
         Vector4 sheet;
         Vector4 view;
         bool layoutChanged;
+        bool disposed;
         uint version;
         int frame;
 
@@ -227,6 +228,7 @@ namespace Studio.AnimationLab
 
         public void Layout(int count, CrowdPlayback mode, bool allGeometry, bool highDetail = false)
         {
+            if (disposed) throw new ObjectDisposedException(nameof(CrowdView));
             bool independent = mode is CrowdPlayback.Burst or CrowdPlayback.Individual;
             bool cached = mode == CrowdPlayback.Cached;
             if (count < 0 || independent && count > IndependentLimit)
@@ -423,6 +425,8 @@ namespace Studio.AnimationLab
 
         public void Dispose()
         {
+            if (disposed) return;
+            disposed = true;
             RenderPipelineManager.beginCameraRendering -= Prepare;
             commands.Dispose();
             foreach (var batch in geometry) batch.Dispose();

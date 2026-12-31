@@ -1,7 +1,11 @@
 using NUnit.Framework;
 using Py.Unity;
 using Tl;
+using Unity.Burst;
+using Unity.Collections;
+using Unity.Collections.LowLevel.Unsafe;
 using Unity.Entities;
+using Unity.Jobs;
 using Unity.Mathematics;
 using Unity.Transforms;
 using EcsWorld = global::Unity.Entities.World;
@@ -172,6 +176,201 @@ namespace Py.Timeline
                 py.Dispose();
                 Object.DestroyImmediate(player);
             }
+        }
+    }
+
+    public sealed unsafe class PyMaterialCapacityTests
+    {
+        const int Capacity = ushort.MaxValue + 1;
+
+        static Material Surface(int response)
+        {
+            var material = Material.Default;
+            material.Friction = .125f;
+            material.Restitution = .75f;
+            material.CustomTags = 233;
+            material.Response = (CollisionResponse)response;
+            return material;
+        }
+
+        static Material Filler(int index)
+        {
+            var material = Material.Default;
+            material.Friction = 2f + index / 65536f;
+            material.CustomTags = 112;
+            return material;
+        }
+
+        struct Result
+        {
+            public ColliderPreset Preset;
+            public int Accepted;
+            public int RanInBurst;
+        }
+
+        [BurstCompile(FloatMode = FloatMode.Strict, CompileSynchronously = true)]
+        struct Prepare : IJob
+        {
+            [NativeDisableUnsafePtrRestriction] public World* World;
+            public int Shape;
+            public Filter Filter;
+            public Material Surface;
+            public NativeArray<Result> Output;
+
+            public void Execute()
+            {
+                int ranInBurst = 1;
+                Managed(ref ranInBurst);
+                bool accepted = ColliderPreset.TryCreate(ref *World, Shape, Filter, Surface, out var preset);
+                Output[0] = new Result { Preset = preset, Accepted = accepted ? 1 : 0, RanInBurst = ranInBurst };
+            }
+
+            [BurstDiscard]
+            static void Managed(ref int ranInBurst) => ranInBurst = 0;
+        }
+
+        [TestCase(4, 0, true, false)]
+        [TestCase(4, 0, true, true)]
+        [TestCase(0, 15, true, false)]
+        [TestCase(0, 15, true, true)]
+        [TestCase(1, 7, true, false)]
+        [TestCase(1, 7, true, true)]
+        [TestCase(2, 3, true, true)]
+        [TestCase(3, 1, true, true)]
+        [TestCase(0, 7, false, true)]
+        [TestCase(1, 3, false, true)]
+        [TestCase(2, 1, false, false)]
+        public void CapacityDependsOnMissingResponseVariants(int free, int mask, bool expected, bool burst)
+        {
+            long live = PyMemory.Live;
+            var owner = PyWorld.Create(4, 1);
+            try
+            {
+                ref var world = ref *owner.Value;
+                int shape = world.Shapes.AddSphere(default, .5f);
+                var filter = new Filter(7, 19, -1);
+                int matching = 0;
+                int[] ids = { -1, -1, -1, -1 };
+                for (int i = 0; i < ids.Length; i++) if ((mask & (1 << i)) != 0) matching++;
+                int length = Capacity - free;
+                while (world.Materials.Length < length - matching)
+                    world.AddMaterial(Filler(world.Materials.Length));
+                for (int i = 0; i < ids.Length; i++)
+                    if ((mask & (1 << i)) != 0) ids[i] = world.AddMaterial(Surface(i));
+                ColliderPreset preset;
+                bool accepted;
+                if (burst)
+                {
+                    using var output = new NativeArray<Result>(1, Allocator.TempJob);
+                    new Prepare { World = owner.Value, Shape = shape, Filter = filter, Surface = Surface(3), Output = output }.Schedule().Complete();
+                    Assert.AreEqual(1, output[0].RanInBurst, "The actual material preparation job must run in Burst.");
+                    accepted = output[0].Accepted != 0;
+                    preset = output[0].Preset;
+                }
+                else accepted = ColliderPreset.TryCreate(ref world, shape, filter, Surface(3), out preset);
+                Assert.AreEqual(expected, accepted);
+                Assert.AreEqual(length + (expected ? 4 - matching : 0), world.Materials.Length);
+                if (!accepted)
+                {
+                    Assert.AreEqual(default(ColliderPreset), preset);
+                }
+                else
+                {
+                    Assert.AreEqual(shape, preset.Shape);
+                    Assert.AreEqual(filter, preset.Filter);
+                    int next = length;
+                    for (int i = 0; i < ids.Length; i++)
+                    {
+                        int id = ids[i] < 0 ? next++ : ids[i];
+                        Assert.AreEqual(id, preset.WithResponse((CollisionResponse)i));
+                        Assert.AreEqual(Surface(i), world.Materials[id]);
+                    }
+                    Assert.AreEqual(preset.Ghost, preset.Surface);
+                    int count = world.Materials.Length;
+                    Assert.IsTrue(ColliderPreset.TryCreate(ref world, shape, filter, Surface(0), out var again));
+                    Assert.AreEqual(preset.Solid, again.Surface);
+                    Assert.AreEqual(count, world.Materials.Length);
+                }
+            }
+            finally { owner.Dispose(); }
+            Assert.AreEqual(live, PyMemory.Live);
+        }
+
+        [Test]
+        public void ReusedBodyCanCaptureFullTableAndFailedCaptureKeepsThePriorOwner()
+        {
+            long live = PyMemory.Live;
+            var owner = PyWorld.Create(4, 1);
+            try
+            {
+                ref var world = ref *owner.Value;
+                int shape = world.Shapes.AddSphere(default, .5f);
+                int otherShape = world.Shapes.AddSphere(default, .75f);
+                var filter = new Filter(7, 19, -1);
+                ushort[] first = new ushort[4], last = new ushort[4];
+                for (int i = 0; i < first.Length; i++)
+                {
+                    var close = Surface(i);
+                    close.CustomTags++;
+                    world.AddMaterial(close);
+                    close = Surface(i);
+                    close.FrictionCombine = CombinePolicy.Minimum;
+                    world.AddMaterial(close);
+                    close = Surface(i);
+                    close.RestitutionCombine = CombinePolicy.ArithmeticMean;
+                    world.AddMaterial(close);
+                    first[i] = world.AddMaterial(Surface(i));
+                }
+                while (world.Materials.Length < Capacity - 5) world.AddMaterial(Filler(world.Materials.Length));
+                for (int i = 0; i < last.Length; i++) last[i] = world.AddMaterial(Surface(i));
+                var novel = Material.Default;
+                novel.Friction = 1.125f;
+                novel.CustomTags = 31;
+                ushort novelId = world.AddMaterial(novel);
+                Assert.AreEqual(ushort.MaxValue, novelId);
+                var pose = new Pose(Q.Identity, new V3(0, 2, 0));
+                int neighbor = world.AddDynamic(otherShape, new Pose(Q.Identity, new V3(4, 2, 0)), 1, Filter.Default, novelId);
+                int previous = -1;
+                BodyCommands commands = default;
+                for (int cycle = 0; cycle < 2; cycle++)
+                {
+                    int body = world.AddDynamic(shape, pose, 1, filter, last[3]);
+                    if (previous >= 0) Assert.AreEqual(previous, body);
+                    previous = body;
+                    ref var motion = ref world.MotionRef(body);
+                    motion.GravityFactor = .75f + cycle;
+                    motion.LinearDamping = .125f + cycle;
+                    motion.AngularDamping = .25f + cycle;
+                    Assert.IsTrue(commands.Capture(ref world, body));
+                    var baseline = commands.Original;
+                    Assert.AreEqual(last[3], baseline.Surface);
+                    for (int i = 0; i < first.Length; i++) Assert.AreEqual(first[i], baseline.WithResponse((CollisionResponse)i));
+                    var options = new Options
+                    {
+                        Channels = BodyChannel.Response | BodyChannel.Gravity | BodyChannel.Damping,
+                        Response = CollisionResponse.CollideRaiseEvents
+                    };
+                    Assert.IsTrue(commands.Apply(ref world, body, options, baseline, baseline, baseline, out _));
+                    Assert.AreEqual(first[1], world.Bodies[body].Material);
+                    Assert.AreEqual(0, motion.GravityFactor);
+                    Assert.IsFalse(commands.Capture(ref world, neighbor));
+                    Assert.AreEqual(baseline, commands.Original);
+                    Assert.AreEqual(options.Channels, commands.Active);
+                    Assert.AreEqual(shape, commands.CurrentShape);
+                    Assert.IsTrue(commands.Apply(ref world, body, default, baseline, baseline, baseline, out _));
+                    Assert.AreEqual(last[3], world.Bodies[body].Material);
+                    Assert.AreEqual(.75f + cycle, motion.GravityFactor);
+                    Assert.AreEqual(.125f + cycle, motion.LinearDamping);
+                    Assert.AreEqual(.25f + cycle, motion.AngularDamping);
+                    Assert.AreEqual(filter, world.Bodies[body].BaseFilter);
+                    Assert.AreEqual(novelId, world.Bodies[neighbor].Material);
+                    Assert.AreEqual(otherShape, world.Bodies[neighbor].Shape);
+                    Assert.AreEqual(Capacity, world.Materials.Length);
+                    world.Remove(body);
+                }
+            }
+            finally { owner.Dispose(); }
+            Assert.AreEqual(live, PyMemory.Live);
         }
     }
 }

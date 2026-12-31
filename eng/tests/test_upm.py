@@ -1,12 +1,13 @@
 import ast
 import re
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 from unittest.mock import patch
 from xml.sax.saxutils import quoteattr
 
@@ -23,6 +24,121 @@ INFLUENCE = [
     ["Tl.Pack.Influence.MarkClip", "Influence/Mark", "Ticks"],
 ]
 FOOT = ["SA.Tl.TimelineFootIKClip", "SA/Foot IK Weight", "Weight"]
+
+
+def nunit_report(rows, result="Passed", **overrides):
+    cases = list(ET.fromstring("<cases>" + rows + "</cases>").iter("test-case"))
+    counts = {key: sum(case.get("result") == key.capitalize() for case in cases)
+              for key in ("passed", "failed", "skipped", "inconclusive")}
+    counts["total"] = len(cases)
+    counts.update(overrides)
+    attrs = " ".join(f"{key}={quoteattr(str(value))}" for key, value in counts.items())
+    return f"<test-run result={quoteattr(result)} {attrs}>{rows}</test-run>"
+
+
+class ResultMetadataTests(unittest.TestCase):
+    def test_results_refuse_inconsistent_or_incomplete_nunit_reports(self):
+        row = '<test-case name="Py" fullname="BodyTests.Py" result="Passed"/>'
+        good = nunit_report(row)
+        failed_suite = '<test-suite fullname="BodyTests" result="Failed" site="TearDown">' + row + '</test-suite>'
+        missing_identity = '<test-case name="Py" result="Passed"/>'
+        for name, report, message in (
+                ("wrong-root", good.replace("test-run", "other-run"), "Expected an NUnit test-run"),
+                ("wrong-total", nunit_report(row, total=2), "summary and test cases disagree"),
+                ("wrong-passed", nunit_report(row, passed=2), "summary and test cases disagree"),
+                ("missing-summary", '<test-run result="Passed">' + row + '</test-run>', "summary counts"),
+                ("failed-suite", nunit_report(failed_suite), "Failed NUnit test suites"),
+                ("unnamed-case", nunit_report(missing_identity), "missing name or fullname")):
+            with self.subTest(name=name), redirect_stdout(StringIO()):
+                with self.assertRaisesRegex(ValueError, message):
+                    upm.results(StringIO(report), upm.exact(["Py"]))
+
+    def test_results_reject_false_passes_even_when_root_counts_match(self):
+        row = '<test-case name="Py" fullname="Py" result="Passed"/>'
+        failure = '<failure><message>teardown failed</message></failure>'
+        for name, report in (
+                ("blank-name", nunit_report(row.replace(' name="Py"', ' name="  "'))),
+                ("blank-fullname", nunit_report(row.replace('fullname="Py"', 'fullname="  "'))),
+                ("invalid-count", nunit_report(row, total="0_1")),
+                ("skipped-parent", nunit_report(f'<test-suite result="Skipped">{row}</test-suite>')),
+                ("inconclusive-parent", nunit_report(f'<test-suite result="Inconclusive">{row}</test-suite>')),
+                ("suite-failed", nunit_report(f'<test-suite result="Passed" failed="1">{row}</test-suite>')),
+                ("suite-total", nunit_report(f'<test-suite result="Passed" total="2">{row}</test-suite>')),
+                ("suite-failure", nunit_report(f'<test-suite result="Passed">{failure}{row}</test-suite>')),
+                ("case-failure", nunit_report(row.replace("/>", f">{failure}</test-case>"))),
+                ("case-in-output", nunit_report(f"<output>{row}</output>"))):
+            with self.subTest(name=name), redirect_stdout(StringIO()) as output:
+                with self.assertRaises(ValueError):
+                    upm.results(StringIO(report), upm.exact(["Py"]))
+                self.assertEqual("", output.getvalue())
+
+    def test_results_keep_passing_contracts_and_filtered_discovery_counts(self):
+        row = '<test-case name="Py" fullname="BodyTests.Py" classname="BodyTests" methodname="Py" result="Passed"/>'
+        extra = '<test-case name="Other" fullname="BodyTests.Other" classname="BodyTests" methodname="Other" result="Passed"/>'
+        with redirect_stdout(StringIO()):
+            upm.results(StringIO(nunit_report(row)), upm.exact(["Py"]))
+            upm.results(StringIO(nunit_report(row + extra, testcasecount=18)), upm.required(["BodyTests.Py"]))
+            upm.results(StringIO(nunit_report(row + extra)), upm.required_methods({"BodyTests.Py": 1}))
+            upm.results(StringIO(nunit_report('<test-suite result="Passed">' + row + '</test-suite>')), upm.exact(["Py"]))
+            nested = ('<test-suite result="Passed" total="2" passed="2" testcasecount="18">'
+                      f'<test-suite result="Passed" total="1" passed="1" testcasecount="9">{row}</test-suite>'
+                      f'<test-suite result="Skipped" total="0" skipped="0"/>{extra}</test-suite>')
+            upm.results(StringIO(nunit_report(nested, testcasecount=24)), upm.exact(["Py", "Other"]))
+        for field in ("classname", "methodname"):
+            blank = re.sub(f'{field}="[^"]+"', f'{field}=" "', extra)
+            with self.subTest(field=field), self.assertRaises(ValueError), redirect_stdout(StringIO()):
+                upm.results(StringIO(nunit_report(row + blank)), upm.required_methods({"BodyTests.Py": 1}))
+        for outcome in ("Failed", "Skipped", "Inconclusive"):
+            failed = row.replace('result="Passed"', f'result="{outcome}"')
+            with self.subTest(outcome=outcome), self.assertRaises(ValueError):
+                upm.results(StringIO(nunit_report(failed, result=outcome)), upm.exact(["Py"]))
+
+
+class PinArgumentTests(unittest.TestCase):
+    def test_conflicting_pin_revisions_are_rejected_before_the_lock(self):
+        for repo, first, second in (
+                ("sa", upm.SA_BEFORE_MENU, upm.SA_WITH_MENU),
+                ("tl", upm.TL_BEFORE_LIFT, upm.TL_WITH_LIFT),
+                ("sa", upm.SA_WITH_MENU, upm.SA_BEFORE_MENU)):
+            with self.subTest(repo=repo, first=first, second=second):
+                argv = ["upm.py", "sa-tl", "--editor", "editor",
+                        "--pin", f"{repo}={first}", "--pin", f"{repo}={second}"]
+                with (patch.object(sys, "argv", argv),
+                      patch.object(upm, "unity_lock", side_effect=RuntimeError("Reached Unity lock")) as lock,
+                      redirect_stderr(StringIO()) as errors,
+                      self.assertRaises(SystemExit) as failure):
+                    upm.main()
+                self.assertEqual(2, failure.exception.code)
+                self.assertIn(f"Conflicting pin revisions for {repo}: {first} and {second}", errors.getvalue())
+                lock.assert_not_called()
+
+    def test_identical_pin_duplicates_and_negative_control_are_unchanged(self):
+        first = upm.SA_WITH_MENU
+        tl = upm.TL_WITH_LIFT
+        for options, expected_sa in (
+                (["--pin", f"sa={first}"], first),
+                (["--pin", f"sa={first}", "--pin", f"sa={first}"], first),
+                (["--pin", f"sa={first}", "--pin", f"tl={tl}"], first),
+                (["--pin", f"sa={first}", "--negative-sa"], upm.SA_BEFORE_MENU)):
+            with self.subTest(options=options):
+                argv = ["upm.py", "sa-tl", "--editor", "editor", *options]
+                real = upm.consumer_pins
+                selected = []
+
+                def record(*args):
+                    revisions = real(*args)
+                    selected.append(revisions)
+                    return revisions
+
+                with (patch.object(sys, "argv", argv),
+                      patch.object(upm, "consumer_pins", side_effect=record),
+                      patch.object(upm, "unity_lock", side_effect=RuntimeError("Reached Unity lock")),
+                      self.assertRaisesRegex(RuntimeError, "Reached Unity lock")):
+                    upm.main()
+                self.assertEqual(1, len(selected))
+                self.assertEqual(expected_sa, selected[0]["sa"])
+                if f"tl={tl}" in options:
+                    self.assertEqual(tl, selected[0]["tl"])
 
 
 class ConsumerTests(unittest.TestCase):
@@ -125,7 +241,7 @@ class ConsumerTests(unittest.TestCase):
         self.assertEqual(upm.TL_WITH_LIFT, upm.consumer_pins(old, {"tl": upm.TL_WITH_LIFT}, False)["tl"])
         self.assertEqual(bumped["sa"], upm.consumer_pins(old, {"sa": bumped["sa"]}, False)["sa"])
 
-    def project(self, case, tl=None, sa=None):
+    def project(self, case, tl=None, sa=None, reaction_gameobject=False):
         overrides = {repo: sha for repo, sha in (("tl", tl), ("sa", sa)) if sha}
         pins = upm.consumer_pins(self.pins, overrides, False)
         project = self.root / f"{pins['tl'][:8]}-{pins['sa'][:8]}" / case
@@ -133,11 +249,115 @@ class ConsumerTests(unittest.TestCase):
         (project / "Packages").mkdir()
         manifest = project / "Packages/manifest.json"
         upm.write(manifest, {"dependencies": {upm.URP: "17.7.0"}})
-        packages = upm.case_packages(case, pins)
+        packages = upm.case_packages(case, pins, reaction_gameobject=reaction_gameobject)
         urls = upm.addresses(packages, pins)
-        suites = upm.prepare(project, case, urls, upm.CASES[case][1])
+        references = [] if case == upm.SA_REACTION_CASE else upm.CASES[case][1]
+        suites = upm.prepare(project, case, urls, references)
         self.assertTrue(suites)
         return project, upm.read(manifest), suites
+
+    def test_reaction_opt_in_preserves_default_cases_and_rejects_unsupported_choices(self):
+        accepted = dict(self.pins, sa="5c1507d21f0870c09a043c6c8f2928c517405522",
+                        tl="fe0d4ab39226c10af20fc7c74e05b584195abafd")
+        isolated = upm.SA_REACTION_CASE
+        reaction = upm.SA_TL_REACTION
+        old = dict(accepted, sa="f91e7eccdf7a1baab00c16817937b5c1f5d15b9a")
+        self.assertNotIn(isolated, upm.CASES)
+        for revisions in (old, accepted):
+            cases = upm.consumer_cases("matrix", revisions)
+            self.assertNotIn(isolated, cases)
+            for case in ("sa-tl", "together"):
+                self.assertNotIn(reaction, upm.case_packages(case, revisions))
+        default = upm.consumer_cases("matrix", accepted)
+        self.assertEqual(default + [isolated], upm.consumer_cases("matrix", accepted, True))
+        for case in ("sa-tl", "together"):
+            self.assertEqual(upm.case_packages(case, accepted) + [reaction],
+                             upm.case_packages(case, accepted, reaction_gameobject=True))
+        for case in set(upm.CASES) - {"sa-tl", "together"}:
+            with self.subTest(case=case):
+                with self.assertRaisesRegex(ValueError, "requires matrix"):
+                    upm.consumer_cases(case, accepted, True)
+                with self.assertRaisesRegex(ValueError, "requires matrix"):
+                    upm.case_packages(case, accepted, reaction_gameobject=True)
+        for revisions in (old, dict(accepted, sa="f" * 40), dict(accepted, tl=upm.TL_BEFORE_LIFT)):
+            for case in ("matrix", "sa-tl", "together", isolated):
+                with self.assertRaisesRegex(ValueError, "verified SA and Tl revision"):
+                    upm.consumer_cases(case, revisions, True)
+        with self.assertRaisesRegex(ValueError, "requires --sa-reaction-gameobject"):
+            upm.consumer_cases(isolated, accepted)
+        with self.assertRaisesRegex(ValueError, "requires --sa-reaction-gameobject"):
+            upm.case_packages(isolated, accepted)
+
+    def test_reaction_opt_in_prepares_exact_isolated_and_integrated_projects(self):
+        sa = "5c1507d21f0870c09a043c6c8f2928c517405522"
+        tl = "fe0d4ab39226c10af20fc7c74e05b584195abafd"
+        reaction = upm.SA_TL_REACTION
+        names = ["SA.Tl.Reactions.Tests.ReactionDriveTests." + name for name in (
+            "ARealReactionOnlyHitsOnLiveTicksAndRebindsToTheSelectedRig",
+            "TheLatestSampleIsConsumedOnceAndTheWarmReceiverDoesNotAllocate",
+            "AnotherActorsBodyIsRejectedBeforeChangingEitherRig",
+            "NestedReceiverTakesTheRigBeforeTheOuterReceiverTicks",
+            "NestedReceiverTakesTheRigAfterTheOuterReceiverTicks",
+            "RestoringBeforeAnUnrelatedMovePreservesTheAuthoredDriveBaseline",
+            "AnOverflowingTorqueDoesNotDeliverEvenTheFinitePartOfTheImpulse",
+            "SavedReactionTrackRetainsItsPhysicsTargetAndExportsTheExistingPayload",
+        )]
+        for case in ("sa-tl", "together", upm.SA_REACTION_CASE):
+            project, data, suites = self.project(case, tl=tl, sa=sa, reaction_gameobject=True)
+            deps = data["dependencies"]
+            self.assertEqual(f"https://github.com/IAFahim/sa.git?path=/packages/{reaction}#{sa}", deps[reaction])
+            self.assertEqual(f"https://github.com/IAFahim/sa.git?path=/packages/com.sa.unity.tl#{sa}", deps[upm.SA + ".tl"])
+            self.assertEqual(f"https://github.com/IAFahim/tl.git?path=/unity/com.tl.unity#{tl}", deps[upm.TL])
+            self.assertEqual(1, data["testables"].count(reaction))
+            suite = ("EditMode", ["SA.Tl.Reactions.GameObject.Tests"], [], upm.required(names))
+            self.assertEqual([suite], [item for item in suites if item[1] == suite[1]])
+            if case == upm.SA_REACTION_CASE:
+                self.assertEqual({upm.TL, upm.SA + ".tl", reaction},
+                                 {name for name in deps if not name.startswith("com.unity.")})
+                self.assertEqual(["com.sa.unity.tl.reactions.gameobject"], data["testables"])
+                self.assertEqual([suite], suites)
+                self.assertEqual("1.4.0", deps["com.unity.mathematics"])
+                self.assertEqual("1.0.0", deps["com.unity.modules.physics"])
+                for forbidden in (*upm.NO_ENTITIES, "com.unity.physics"):
+                    self.assertNotIn(forbidden, deps)
+                self.assertFalse((project / "Assets/Menus").exists())
+                self.assertFalse((project / "Assets/Consumer").exists())
+
+    def test_reaction_cli_refuses_noop_and_routes_only_related_matrix_cases(self):
+        args = ["upm.py", "py", "--editor", "editor", "--output", str(self.root),
+                "--pin", "sa=5c1507d21f0870c09a043c6c8f2928c517405522",
+                "--pin", "tl=fe0d4ab39226c10af20fc7c74e05b584195abafd", "--sa-reaction-gameobject"]
+        with (
+            patch.object(upm, "ROOT", self.root),
+            patch.object(upm, "pins", return_value=self.pins),
+            patch.object(upm, "run") as launch,
+            patch.object(sys, "argv", args),
+            redirect_stdout(StringIO()),
+        ):
+            with self.assertRaisesRegex(ValueError, "requires matrix"):
+                upm.main()
+            launch.assert_not_called()
+            self.assertFalse((self.root / "Logs/s/unity.lock").exists())
+            args[1] = "matrix"
+            upm.main()
+            self.assertEqual({"sa-tl", "together", upm.SA_REACTION_CASE},
+                             {call.args[2] for call in launch.call_args_list if call.kwargs.get("reaction_gameobject")})
+            self.assertIn("py", {call.args[2] for call in launch.call_args_list if not call.kwargs})
+            self.assertFalse((self.root / "Logs/s/unity.lock").exists())
+
+    def test_matrix_never_plans_a_case_its_pins_cannot_install(self):
+        base = upm.pins()
+        tls = sorted(upm.TL_LEGACY_PINS)
+        sas = [upm.SA_BEFORE_MENU, upm.SA_WITH_MENU, upm.SA_FIRST_ANIMATOR, upm.SA_CURRENT]
+        for tl in tls:
+            for sa in sas:
+                revisions = dict(base, tl=tl, sa=sa)
+                with self.subTest(tl=tl[:8], sa=sa[:8]):
+                    cases = upm.consumer_cases("matrix", revisions)
+                    for case in cases:
+                        upm.case_packages(case, revisions)
+                    self.assertEqual("tl-pure" in cases, tl != upm.TL_BEFORE_LIFT)
+                    self.assertEqual("sa-animator" in cases, sa not in upm.SA_WITHOUT_ANIMATOR)
 
     def test_clean_projects_and_complete_matrix(self):
         combined = set()
@@ -242,7 +462,7 @@ class ConsumerTests(unittest.TestCase):
                         f"<test-case name={quoteattr(name)} fullname={quoteattr(name)} result='Passed'/>"
                         for name in methods[1:]
                     )
-                    xml.write_text(f"<test-run result='Passed'>{cases}</test-run>", encoding="utf-8")
+                    xml.write_text(nunit_report(cases), encoding="utf-8")
                     with self.assertRaises(ValueError):
                         upm.results(xml, suite[3])
 
@@ -470,7 +690,7 @@ class ConsumerTests(unittest.TestCase):
                 for missing in required:
                     rows = "".join(f'<test-case name={quoteattr(name)} fullname={quoteattr(name)} result="Passed"/>'
                                    for name in expected["names"] if name != missing)
-                    path.write_text(f'<test-run result="Passed">{rows}</test-run>', encoding="utf-8")
+                    path.write_text(nunit_report(rows), encoding="utf-8")
                     with self.assertRaisesRegex(ValueError, missing):
                         upm.results(path, expected)
 
@@ -503,12 +723,12 @@ class ConsumerTests(unittest.TestCase):
             self.assertNotIn(forbidden, combo["dependencies"])
         path = self.root / "director.xml"
         rows = [f'<test-case name={quoteattr(name.split(".")[-1])} fullname={quoteattr(name)} result="Passed"/>' for name in bridge]
-        path.write_text('<test-run result="Passed">' + "".join(rows) + '</test-run>')
+        path.write_text(nunit_report("".join(rows)))
         with redirect_stdout(StringIO()):
             upm.results(path, joined[1][3])
         for broken in [rows[:1], rows[1:], rows + rows, [rows[0], rows[1].replace("Passed", "Skipped")],
                        [rows[0].replace("Passed", "Failed"), rows[1]], [rows[0], rows[1].replace("Passed", "Inconclusive")]]:
-            path.write_text('<test-run result="Passed">' + "".join(broken) + '</test-run>')
+            path.write_text(nunit_report("".join(broken)))
             with self.assertRaises(ValueError):
                 upm.results(path, joined[1][3])
 
@@ -572,7 +792,7 @@ class ConsumerTests(unittest.TestCase):
                 xml = project / "extra.xml"
                 rows = "".join(f'<test-case name={quoteattr(name)} fullname={quoteattr(name)} result="Passed"/>'
                                for name in [*contract["names"], "Unexpected"])
-                xml.write_text(f'<test-run result="Passed">{rows}</test-run>', encoding="utf-8")
+                xml.write_text(nunit_report(rows), encoding="utf-8")
                 with self.assertRaisesRegex(ValueError, "Unexpected"):
                     upm.results(xml, contract)
 
@@ -615,7 +835,7 @@ class ConsumerTests(unittest.TestCase):
             for missing in contract["names"]:
                 rows = "".join(f'<test-case name={quoteattr(name)} fullname={quoteattr(name)} result="Passed"/>'
                                for name in contract["names"] if name != missing)
-                xml.write_text(f'<test-run result="Passed">{rows}</test-run>', encoding="utf-8")
+                xml.write_text(nunit_report(rows), encoding="utf-8")
                 with self.assertRaises(ValueError):
                     upm.results(xml, contract)
 
@@ -816,12 +1036,12 @@ class ConsumerTests(unittest.TestCase):
         current = upm.kinds_expected(upm.addresses([upm.TL], dict(self.pins, tl="f" * 40)))
         path = self.root / "kinds.xml"
 
-        def write_xml(cases, root_attrs='result="Passed"'):
+        def write_xml(cases, result="Passed", **summary):
             body = "".join(
                 f'<test-case name={quoteattr(n.rsplit(".", 1)[-1])} fullname={quoteattr(n)} result={quoteattr(r)}/>'
                 for n, r in cases
             )
-            path.write_text(f"<test-run {root_attrs}>{body}</test-run>", encoding="utf-8")
+            path.write_text(nunit_report(body, result=result, **summary), encoding="utf-8")
 
         write_xml([(name, "Passed") for name in all_82])
         with redirect_stdout(StringIO()):
@@ -839,7 +1059,7 @@ class ConsumerTests(unittest.TestCase):
         with redirect_stdout(StringIO()):
             upm.results(path, expected)
 
-        write_xml([(name, "Failed" if name == upm.RECORDER else "Passed") for name in all_82], 'result="Failed(Child)" failed="1"')
+        write_xml([(name, "Failed" if name == upm.RECORDER else "Passed") for name in all_82], result="Failed(Child)", failed=1)
         with self.assertRaises(ValueError):
             upm.results(path, expected)
 
@@ -847,7 +1067,7 @@ class ConsumerTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Missing required tests"):
             upm.results(path, expected)
 
-        write_xml([(name, "Skipped" if name == upm.RECORDER else "Passed") for name in all_82], 'result="Passed" skipped="1"')
+        write_xml([(name, "Skipped" if name == upm.RECORDER else "Passed") for name in all_82], skipped=1)
         with self.assertRaises(ValueError):
             upm.results(path, expected)
 
@@ -867,24 +1087,24 @@ class ConsumerTests(unittest.TestCase):
                     )
             return "".join(rows)
 
-        path.write_text(f'<test-run result="Passed">{make_cases(upm.EXPORT_METHODS)}</test-run>', encoding="utf-8")
+        path.write_text(nunit_report(make_cases(upm.EXPORT_METHODS)), encoding="utf-8")
         with redirect_stdout(StringIO()):
             upm.results(path, expected)
 
         extra = dict(upm.EXPORT_METHODS, **{"Studio.Authoring.Tests.ExtraTests.NewCheck": 1})
-        path.write_text(f'<test-run result="Passed">{make_cases(extra)}</test-run>', encoding="utf-8")
+        path.write_text(nunit_report(make_cases(extra)), encoding="utf-8")
         with redirect_stdout(StringIO()):
             upm.results(path, expected)
 
         short = dict(upm.EXPORT_METHODS)
         short["Studio.Authoring.Tests.JsonExportCatalogTests.InvalidIdentitiesAreExcluded"] = 11
-        path.write_text(f'<test-run result="Passed">{make_cases(short)}</test-run>', encoding="utf-8")
+        path.write_text(nunit_report(make_cases(short)), encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "Missing or short required test methods"):
             upm.results(path, expected)
 
         missing = dict(upm.EXPORT_METHODS)
         del missing["Studio.Authoring.Tests.UnityDiscoveryTests.TypeCacheFindsTheTestWriterAndSharedCatalogRegistersOnlyPublicAdapters"]
-        path.write_text(f'<test-run result="Passed">{make_cases(missing)}</test-run>', encoding="utf-8")
+        path.write_text(nunit_report(make_cases(missing)), encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "Missing or short required test methods"):
             upm.results(path, expected)
 
@@ -938,7 +1158,7 @@ class ConsumerTests(unittest.TestCase):
                 names = ["EveryInstalledTimelineOperationHasAnAuthoringCase",
                          *(row[0] for row in upm.read(project / "menus.json"))]
             cases = "".join(f"<test-case name={quoteattr(n)} fullname={quoteattr(n)} result='{result}'/>" for n in names)
-            Path(options[options.index("-testResults") + 1]).write_text(f"<test-run result='{result}'>{cases}</test-run>")
+            Path(options[options.index("-testResults") + 1]).write_text(nunit_report(cases, result=result))
             return subprocess.CompletedProcess(command, 0 if generated.exists() else 2)
 
         with patch.object(upm.subprocess, "run", unity), redirect_stdout(StringIO()):
@@ -1040,16 +1260,15 @@ class ConsumerTests(unittest.TestCase):
     def test_discovery_failures_and_skips_are_not_success(self):
         path = self.root / "results.xml"
         case = '<test-case name="Py" fullname="BodyTests.Py" result="Passed"/>'
-        report = '<test-run result="Passed">{}</test-run>'
-        path.write_text(report.format(case))
+        path.write_text(nunit_report(case))
         with redirect_stdout(StringIO()):
             upm.results(path, upm.exact(["Py"]))
-        path.write_text(report.replace('result="Passed"', 'result="Passed" skipped="1"').format(case))
+        path.write_text(nunit_report(case, skipped=1))
         with self.assertRaises(ValueError):
             upm.results(path, upm.exact(["Py"]))
         for records in ["", case + case, case.replace("Passed", "Skipped"),
                         case.replace("Passed", "Failed"), case.replace("Py", "Unexpected")]:
-            path.write_text(report.format(records))
+            path.write_text(nunit_report(records))
             with self.assertRaises(ValueError):
                 upm.results(path, upm.exact(["Py"]))
 

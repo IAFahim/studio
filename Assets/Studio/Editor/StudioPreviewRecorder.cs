@@ -107,9 +107,8 @@ namespace Studio.Editor
                 return;
             }
 
-            var only = Environment.GetEnvironmentVariable("STUDIO_PREVIEW_ONLY");
-            var chosen = All().Where(candidate => string.IsNullOrEmpty(only) ||
-                only.Split(',').Any(part => candidate.Preview.IndexOf(part.Trim(), StringComparison.OrdinalIgnoreCase) >= 0)).ToList();
+            var filter = PreviewFilter(Environment.GetEnvironmentVariable("STUDIO_PREVIEW_ONLY"));
+            var chosen = All().Where(candidate => filter(candidate.Preview)).ToList();
             if (chosen.Count == 0)
             {
                 Debug.LogError("STUDIO_PREVIEW No built demo scene matches. Run ./s d first.");
@@ -120,6 +119,13 @@ namespace Studio.Editor
             Directory.CreateDirectory(StudioPreview.Folder);
             var recorder = new StudioPreviewRecorder(chosen);
             EditorApplication.delayCall += () => EditorApplication.update += recorder.Tick;
+        }
+
+        internal static Func<string, bool> PreviewFilter(string only)
+        {
+            if (string.IsNullOrEmpty(only)) return _ => true;
+            var terms = only.Split(',').Select(part => part.Trim()).Where(part => part.Length != 0).ToArray();
+            return preview => terms.Any(part => preview.IndexOf(part, StringComparison.OrdinalIgnoreCase) >= 0);
         }
 
         static IEnumerable<Target> All()

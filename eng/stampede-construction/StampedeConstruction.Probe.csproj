@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../libs/py/src/Py/Py.csproj" />
+    <ProjectReference Include="../../libs/py/src/Py.Character/Py.Character.csproj" />
+    <Compile Include="../../Assets/Studio/Py/StampedeRun.cs" Link="StampedeRun.cs" />
+    <Compile Include="../../Assets/Studio/Tests/StudioStampedeTests.cs" Link="StudioStampedeTests.cs" />
+    <PackageReference Include="NUnit" Version="3.14.0" />
+  </ItemGroup>
+</Project>

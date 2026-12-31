@@ -501,6 +501,27 @@ namespace Studio.Editor.Tests
         public void RemoveFolder() => Directory.Delete(folder, true);
 
         [Test]
+        public void PreviewSelectionIgnoresBlankTokensWithoutExpandingRecordings()
+        {
+            var paths = StudioPreviewShots.Load().Shots.Select(shot => StudioPreview.Folder + "/" + shot.Preview + ".jpg").ToArray();
+            var input = paths.Single(path => path.EndsWith("/inp - Input Lab.jpg", StringComparison.Ordinal));
+            var time = paths.Single(path => path.EndsWith("/py - Time Lab.jpg", StringComparison.Ordinal));
+            Assert.Greater(paths.Length, 2);
+            string[] Selected(string only) => paths.Where(StudioPreviewRecorder.PreviewFilter(only)).ToArray();
+
+            Assert.That(Selected(null), Is.EqualTo(paths));
+            Assert.That(Selected(""), Is.EqualTo(paths));
+            foreach (var only in new[] { "Input Lab", " iNpUt LaB ", "Input Lab,", ", Input Lab,, " })
+                Assert.That(Selected(only), Is.EqualTo(new[] { input }), only);
+            foreach (var only in new[] { "Input Lab, Time Lab", ", Input Lab, , Time Lab, " })
+                Assert.That(Selected(only), Is.EquivalentTo(new[] { input, time }), only);
+            foreach (var only in new[] { " ", ",", " , , ", "preview-that-does-not-exist" })
+                Assert.That(Selected(only), Is.Empty, only);
+            Assert.That(new[] { "ONE", "someone", "two" }.Where(StudioPreviewRecorder.PreviewFilter("one")),
+                Is.EqualTo(new[] { "ONE", "someone" }));
+        }
+
+        [Test]
         public void FindAMechanicAcrossLibrariesAndRestoreTheCatalog()
         {
             var page = new ScrollView();
@@ -630,6 +651,91 @@ namespace Studio.Editor.Tests
             Assert.That(card.media[1].CaptionAt(2.9f), Is.EqualTo("Before"));
             Assert.That(card.media[1].CaptionAt(3), Is.EqualTo("After"));
             Assert.That(card.media[1].CaptionAt(6), Is.Empty);
+        }
+
+        [UnityTest]
+        public IEnumerator ReadCaptionChangesInsideOneSpriteFrame() =>
+            CaptionChangesWithinFrame("com.gi.entities", "Read", 5.4d, 5.5d);
+
+        [UnityTest]
+        public IEnumerator ParcelCaptionChangesInsideOneSpriteFrame() =>
+            CaptionChangesWithinFrame(null, "Parcel Factory", 1.11d, 1.21d);
+
+        [UnityTest]
+        public IEnumerator ParcelCaptionHidesInsideOneSpriteFrame() =>
+            CaptionChangesWithinFrame(null, "Parcel Factory", 3.17d, 3.27d);
+
+        [UnityTest]
+        public IEnumerator ParcelCaptionAppearsInsideOneSpriteFrame() =>
+            CaptionChangesWithinFrame(null, "Parcel Factory", 5.44d, 5.54d);
+
+        IEnumerator CaptionChangesWithinFrame(string package, string sample, double before, double after)
+        {
+            var manifest = package == null ? StudioManifest.Load(".") : StudioManifest.Installed()[package];
+            Assert.IsNotNull(manifest);
+            var authored = manifest.Find(sample).Single().media.Single(item => item.IsVideo);
+            var media = new StudioMedia
+            {
+                kind = authored.kind, url = Url, seconds = authored.seconds,
+                captions = authored.captions, captionAtTop = authored.captionAtTop
+            };
+            var frame = (int)(before * StudioPreview.Frames / media.Duration);
+            Assert.AreEqual(frame, (int)(after * StudioPreview.Frames / media.Duration));
+            string first = media.CaptionAt((float)before);
+            string second = media.CaptionAt((float)after);
+            Assert.AreNotEqual(first, second, "The authored timing moves to a different caption inside this frame.");
+
+            int width = StudioPreview.Columns * StudioPreview.FrameWidth;
+            int height = StudioPreview.Rows * StudioPreview.FrameHeight;
+            var sheet = new Texture2D(width, height, TextureFormat.RGBA32, false);
+            byte[] data;
+            try
+            {
+                sheet.SetPixels32(new Color32[width * height]);
+                sheet.Apply();
+                data = sheet.EncodeToPNG();
+            }
+            finally { UnityEngine.Object.DestroyImmediate(sheet); }
+            var cache = new StudioMediaCache(folder, (_, _) => Task.FromResult(data));
+            var preview = new StudioPreview(new StudioCard { media = new[] { media } }, cache);
+            bool animate = StudioPreview.Animate;
+            try
+            {
+                StudioPreview.Animate = false;
+                var deadline = EditorApplication.timeSinceStartup + 10;
+                while (preview.Sheet == null && EditorApplication.timeSinceStartup < deadline)
+                {
+                    preview.UpdatePreview(true);
+                    yield return null;
+                }
+                Assert.IsNotNull(preview.Sheet, "Decode the owned synthetic sprite sheet.");
+                var decoded = preview.Sheet;
+                var clock = typeof(StudioPreview).GetField("elapsed", BindingFlags.Instance | BindingFlags.NonPublic);
+                Assert.IsNotNull(clock);
+                var caption = preview.Q<Label>("studio-caption");
+                var image = preview.Q<Image>();
+
+                clock.SetValue(preview, before);
+                preview.UpdatePreview(true);
+                Assert.AreEqual(frame, preview.ShownFrame);
+                Assert.AreEqual(StudioPreview.FrameRect(frame), image.uv);
+                Assert.AreEqual(first, caption.text);
+                Assert.AreEqual(first.Length == 0 ? DisplayStyle.None : DisplayStyle.Flex, caption.style.display.value);
+
+                clock.SetValue(preview, after);
+                preview.UpdatePreview(true);
+                Assert.AreSame(decoded, preview.Sheet);
+                Assert.AreEqual(frame, preview.ShownFrame);
+                Assert.AreEqual(StudioPreview.FrameRect(frame), image.uv);
+                Assert.AreEqual(second, caption.text, "Author timings are independent of the current sprite frame.");
+                Assert.AreEqual(second.Length == 0 ? DisplayStyle.None : DisplayStyle.Flex, caption.style.display.value);
+                LogAssert.NoUnexpectedReceived();
+            }
+            finally
+            {
+                preview.UpdatePreview(false);
+                StudioPreview.Animate = animate;
+            }
         }
 
         [UnityTest]

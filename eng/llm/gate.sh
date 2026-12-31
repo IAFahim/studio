@@ -89,7 +89,7 @@ run_gate() {
     -e STUDIO_UNITY_TIMEOUT=40m -w "$container_out/project" ci bash -c '
       export PATH="$HOME/.dotnet:$HOME/.local/bin:$PATH" DOTNET_ROOT="$HOME/.dotnet"
       code=0
-      ./s ci || code=$?
+      STUDIO_CI_PREPARE_DEMOS=1 ./s ci || code=$?
       printf "%s\n" "$code" > ../exit.txt || exit 1
       exit "$code"
     ' || code=$?

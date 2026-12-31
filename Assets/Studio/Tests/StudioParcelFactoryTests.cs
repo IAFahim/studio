@@ -49,6 +49,55 @@ namespace Studio.Showcase.Tests
         }
 
         [Test]
+        public void RetiredParcelCommandsCannotReachReusedBodySlots()
+        {
+            using var retired = new ParcelSimulation(new ParcelRules());
+            using var neighbor = new ParcelSimulation(new ParcelRules());
+            var history = retired.Boxes;
+            int id = history[0];
+            retired.Grab(id);
+            Assert.That(retired.Holding, Is.True);
+            neighbor.Step();
+            retired.Dispose();
+            Assert.That(retired.Disposed, Is.True);
+            Assert.That(retired.Holding, Is.False);
+            Assert.That(retired.World.Bodies.IsCreated, Is.False);
+
+            using var fresh = new ParcelSimulation(new ParcelRules());
+            Assert.That(fresh.Boxes[0], Is.EqualTo(id));
+            var neighborDigest = neighbor.World.Digest();
+            var freshDigest = fresh.World.Digest();
+            Assert.Throws<System.ObjectDisposedException>(() => retired.Grab(-1));
+            Assert.Throws<System.ObjectDisposedException>(() => retired.Grab(id));
+            Assert.Throws<System.ObjectDisposedException>(() => retired.Drop());
+            Assert.Throws<System.ObjectDisposedException>(() => retired.At(id));
+            Assert.Throws<System.ObjectDisposedException>(() => retired.Red(id));
+            Assert.Throws<System.ObjectDisposedException>(() => _ = retired.Arm);
+            Assert.Throws<System.ObjectDisposedException>(() => _ = retired.Deck);
+            Assert.Throws<System.ObjectDisposedException>(() => retired.Step());
+            Assert.DoesNotThrow(() => retired.Drag(new Py.V3(0, 1, 0)));
+            Assert.DoesNotThrow(retired.Release);
+            Assert.DoesNotThrow(retired.Dispose);
+            Assert.That(retired.Held, Is.EqualTo(-1));
+            Assert.That(retired.Holding, Is.False);
+            Assert.That(retired.Boxes, Is.SameAs(history));
+            Assert.That(history.Count, Is.EqualTo(1));
+            Assert.That(history[0], Is.EqualTo(id));
+            Assert.That(retired.World.Bodies.IsCreated, Is.False);
+            Assert.That(neighbor.World.Digest(), Is.EqualTo(neighborDigest));
+            Assert.That(fresh.World.Digest(), Is.EqualTo(freshDigest));
+
+            fresh.Grab(id);
+            Assert.That(fresh.Holding, Is.True);
+            fresh.Drag(new Py.V3(-3, 1.6f, 0));
+            fresh.Step();
+            fresh.Release();
+            Assert.That(fresh.Holding, Is.False);
+            neighbor.Step();
+            Assert.That(neighbor.Disposed, Is.False);
+        }
+
+        [Test]
         public void RushingTheLineAndSwappingTheRouteCostPoints()
         {
             var settings = new ParcelRules();
@@ -128,6 +177,87 @@ namespace Studio.Showcase.Tests
             Assert.That(line.Right, Is.EqualTo(batch));
             Assert.That(line.Wrong, Is.Zero);
             Assert.That(line.Boxes.Count, Is.Zero);
+        }
+
+        [UnityTest]
+        public IEnumerator RejectedFactoryRulesDoNotAcquireCameraCallbacks()
+        {
+            Assert.That(File.Exists(ScenePath), Is.True, "Build Parcel Factory before running Play Mode.");
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode(ScenePath, new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            var neighbor = Object.FindAnyObjectByType<StudioParcelFactory>();
+            Assert.That(neighbor, Is.Not.Null);
+            var live = neighbor.Line;
+            Assert.That(live, Is.Not.Null);
+            const System.Reflection.BindingFlags flags =
+                System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic;
+            var callbacks = typeof(UnityEngine.Rendering.RenderPipelineManager).GetField("beginCameraRendering", flags);
+            Assert.That(callbacks, Is.Not.Null, "The Unity render event exposes its managed subscriber list");
+            Assert.That(SubscriberCount(neighbor), Is.EqualTo(1));
+
+            var host = new GameObject("Rejected Parcel Factory");
+            host.SetActive(false);
+            var camera = host.AddComponent<Camera>();
+            camera.enabled = false;
+            camera.orthographic = false;
+            camera.orthographicSize = 2;
+            var position = new Vector3(1, 2, 3);
+            camera.transform.position = position;
+            var settings = ScriptableObject.CreateInstance<StudioParcelFactorySettings>();
+            settings.Paint = neighbor.Settings.Paint;
+            settings.Rules = new ParcelRules { Speed = 0 };
+            var invalid = host.AddComponent<StudioParcelFactory>();
+            invalid.Settings = settings;
+            invalid.View = camera;
+            long baseline = Py.PyMemory.Live;
+            try
+            {
+                Assert.That(SubscriberCount(invalid), Is.Zero);
+                LogAssert.Expect(LogType.Exception, new System.Text.RegularExpressions.Regex(
+                    "ArgumentOutOfRangeException: Set positive Speed and Interval and keep Max Speed at or above Speed"));
+                host.SetActive(true);
+
+                Assert.That(invalid.Line, Is.Null);
+                Assert.That(Py.PyMemory.Live, Is.EqualTo(baseline));
+                Assert.That(neighbor.Line, Is.SameAs(live));
+                Assert.That(SubscriberCount(neighbor), Is.EqualTo(1));
+                CollectionAssert.AreEqual(new[] { 0, 0, 0 }, new[]
+                {
+                    SubscriberCount(invalid), camera.orthographic ? 1 : 0,
+                    camera.transform.position == position ? 0 : 1
+                }, "Rejected owner retained render callback or changed camera");
+
+                host.SetActive(false);
+                Assert.That(SubscriberCount(invalid), Is.Zero);
+                settings.Rules = new ParcelRules();
+                host.SetActive(true);
+                Assert.That(invalid.Line, Is.Not.Null);
+                Assert.That(SubscriberCount(invalid), Is.EqualTo(1));
+                Assert.That(camera.orthographic, Is.True);
+                host.SetActive(false);
+                Assert.That(invalid.Line, Is.Null);
+                Assert.That(SubscriberCount(invalid), Is.Zero);
+                Assert.That(SubscriberCount(neighbor), Is.EqualTo(1));
+                Assert.That(neighbor.Line, Is.SameAs(live));
+                Assert.That(Py.PyMemory.Live, Is.EqualTo(baseline));
+            }
+            finally
+            {
+                host.SetActive(false);
+                Object.Destroy(host);
+                Object.Destroy(settings);
+            }
+            yield return null;
+
+            int SubscriberCount(StudioParcelFactory owner)
+            {
+                var list = (callbacks.GetValue(null) as System.Delegate)?.GetInvocationList();
+                int count = 0;
+                if (list != null)
+                    foreach (var callback in list)
+                        if (ReferenceEquals(callback.Target, owner) && callback.Method.Name == "BeginCamera") count++;
+                return count;
+            }
         }
 
         static IEnumerator Until(System.Func<bool> ready, string message)

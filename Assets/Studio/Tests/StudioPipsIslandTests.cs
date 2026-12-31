@@ -15,6 +15,35 @@ namespace Studio.Showcase.Tests
 {
     public sealed class StudioPipsIslandTests
     {
+        [TestCase(float.NaN)]
+        [TestCase(float.PositiveInfinity)]
+        [TestCase(float.NegativeInfinity)]
+        public void NonfiniteAuthoredCourseValuesAreRejected(float value)
+        {
+            int count = 0;
+            foreach (var field in typeof(IslandCourse).GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance))
+            {
+                if (field.FieldType != typeof(float)) continue;
+                var course = new IslandCourse();
+                field.SetValue(course, value);
+                Assert.That(course.Problem(), Is.Not.Null, field.Name);
+                count++;
+            }
+            Assert.That(count, Is.EqualTo(30));
+        }
+
+        [Test]
+        public void FiniteCourseValuesKeepTheirExistingValidationRules()
+        {
+            Assert.That(new IslandCourse().Problem(), Is.Null);
+            Assert.That(new IslandCourse { Moves = PlatformerAbilities.None, ClimbSpeed = 2, HookX = 43, Pull = 20 }.Problem(), Is.Null);
+            Assert.That(new IslandCourse { SeaLevel = -1.99f, RescueHeight = -3.01f }.Problem(), Is.Null);
+            Assert.That(new IslandCourse { BeachEnd = 1 }.Problem(), Is.EqualTo("Place the beach, cliff, bay rock, bay end and shore in order from left to right."));
+            Assert.That(new IslandCourse { Pad = 63 }.Problem(), Is.EqualTo("Place the takeoff, hook, landing, stripes, ledge and pad in order. Leave three metres after the ledge for the flag."));
+            Assert.That(new IslandCourse { SeaLevel = -2 }.Problem(), Is.EqualTo("Keep the water above -2 m and below the rocks. Put the rescue height below the lagoon floor at -3 m."));
+            Assert.That(new IslandCourse { Pull = 0 }.Problem(), Is.EqualTo("Use positive values for moon radius, gravity, launch speed and rope reach."));
+        }
+
         [Test]
         public void TwoIndependentRacesReachTheFarFlagWithTheSameBitsEveryTick()
         {
@@ -169,6 +198,55 @@ namespace Studio.Showcase.Tests
                 if (keys != null && keys.added) InputSystem.RemoveDevice(keys);
                 input.editorInputBehaviorInPlayMode = routing;
                 input.backgroundBehavior = background;
+            }
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator InvalidRestartKeepsTheLiveRunAndCanRetry()
+        {
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode("Assets/Pip's Island/Pip's Island.unity",
+                new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            var demo = Object.FindAnyObjectByType<StudioPipsIsland>();
+            var active = demo.Run;
+            var course = demo.Settings.Course;
+            using var neighbor = new IslandRun(new IslandCourse());
+            try
+            {
+                active.Step(1, false, false);
+                ulong digest = active.Digest;
+                ulong other = neighbor.Digest;
+                int ticks = active.Ticks;
+                long live = Py.PyMemory.Live;
+                Assert.That(digest, Is.Not.Zero);
+                demo.Settings.Course = new IslandCourse { BeachEnd = float.NaN };
+                Assert.Throws<System.ArgumentException>(() => demo.Restart(true));
+                Assert.That(demo.Run, Is.SameAs(active));
+                Assert.That(active.Digest, Is.EqualTo(digest), "Invalid restart retired the existing runner");
+                Assert.That(active.Ticks, Is.EqualTo(ticks));
+                Assert.That(demo.Touring, Is.False);
+                Assert.That(Py.PyMemory.Live, Is.EqualTo(live));
+                Assert.That(neighbor.Digest, Is.EqualTo(other));
+
+                demo.Settings.Course = null;
+                Assert.Throws<System.ArgumentNullException>(() => demo.Restart(true));
+                Assert.That(active.Digest, Is.EqualTo(digest));
+                Assert.That(Py.PyMemory.Live, Is.EqualTo(live));
+
+                demo.Settings.Course = course;
+                demo.Restart(true);
+                Assert.That(demo.Run, Is.Not.SameAs(active));
+                Assert.That(active.Digest, Is.Zero);
+                Assert.That(demo.Run.Digest, Is.Not.Zero);
+                Assert.That(demo.Touring, Is.True);
+                Assert.That(neighbor.Digest, Is.EqualTo(other));
+            }
+            finally
+            {
+                demo.Settings.Course = course;
+                demo.enabled = false;
+                Object.Destroy(demo.gameObject);
             }
             yield return null;
         }

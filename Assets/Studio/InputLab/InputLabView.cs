@@ -61,8 +61,10 @@ namespace Studio.InputLab
 
         public bool Send(ushort action, bool down)
         {
-            if (!Session || !Session.IsLive) return false;
+            if (!Session || !Session.IsLive || !Controls || Controls.Session != Session) return false;
             var manager = Session.Simulation.EntityManager;
+            if (!manager.GetComponentData<InputRuntime>(Session.Entity).State.Connected(Controls.Seat, Controls.Generation))
+                return false;
             var tick = manager.GetComponentData<InputClock>(Session.Entity).NextTick;
             return InputSimulation.Enqueue(manager, Session.Entity, tick, new InputEvent
             {

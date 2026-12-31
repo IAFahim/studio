@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Text.Json.Nodes;
 using System.Text.Json;
 using Tl;
@@ -88,11 +89,91 @@ static class JsonProof
             Reject(directory, json.Replace("\"mass\": 2", "\"mass\": -1"), "Ball");
             CharacterShapes(directory);
             IndependentJointStartup(directory);
+            MaterialIdBoundary(library);
         }
         finally
         {
             Directory.Delete(directory, true);
         }
+    }
+
+    static void MaterialIdBoundary(byte[] library)
+    {
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+        var type = typeof(PhysicsRig);
+        var worldField = type.GetField("world", flags)!;
+        var spawn = type.GetMethod("Spawn", flags)!;
+        var actorType = type.Assembly.GetType("Py.Timeline.RigActor", true)!;
+        var shapeType = type.Assembly.GetType("Py.Timeline.RigShape", true)!;
+        var bytes = PyRigJson.Build(library, Example);
+        Material Value(float friction)
+        {
+            var material = Material.Default;
+            material.Friction = friction;
+            return material;
+        }
+        var last = Value(.12345f);
+        var absent = Value(.23456f);
+
+        bool Case(string label, int count, bool uniqueLast, Material wanted, bool reject, ushort expected, int resultCount)
+        {
+            long memory = PyMemory.Live;
+            bool pass;
+            using (var rig = new PhysicsRig(library, bytes))
+            {
+                var world = (World)worldField.GetValue(rig)!;
+                int beforeBodies = world.BodyCount;
+                try
+                {
+                    for (int i = 0; i < world.Materials.Length; i++)
+                        if (world.Materials[i].Equals(last) || world.Materials[i].Equals(absent))
+                            throw new Exception("Boundary material must be unique in the seed fixture.");
+                    while (world.Materials.Length < count)
+                    {
+                        int at = world.Materials.Length;
+                        var material = uniqueLast && at == ushort.MaxValue ? last : Material.Default;
+                        if (world.AddMaterial(material) != at)
+                            throw new Exception("Material seed ID differs from the actual table index.");
+                    }
+                }
+                finally
+                {
+                    worldField.SetValue(rig, world);
+                }
+                var actor = Activator.CreateInstance(actorType, nonPublic: true)!;
+                actorType.GetField("Name", flags)!.SetValue(actor, "Material boundary");
+                actorType.GetField("Initial", flags)!.SetValue(actor, Pose.Identity);
+                var shape = Activator.CreateInstance(shapeType, flags, null,
+                    new object[] { (byte)1, V3.Zero, new V3(.5f, .5f, .5f), Filter.Default, wanted }, null)!;
+                actorType.GetField("Shape", flags)!.SetValue(actor, shape);
+                Exception? failure = null;
+                try
+                {
+                    spawn.Invoke(rig, new[] { (object)beforeBodies, actor });
+                }
+                catch (TargetInvocationException error)
+                {
+                    failure = error.InnerException ?? error;
+                }
+                world = (World)worldField.GetValue(rig)!;
+                pass = reject
+                    ? failure is InvalidDataException && failure.Message == "Too many Py materials." &&
+                      world.BodyCount == beforeBodies && world.Materials.Length == count && world.Materials[ushort.MaxValue].Equals(last)
+                    : failure == null && world.BodyCount == beforeBodies + 1 && world.Materials.Length == resultCount &&
+                      world.Bodies[beforeBodies].Material == expected && world.Materials[expected].Equals(wanted);
+                Console.WriteLine($"Material ID {label}: {(pass ? "pass" : "fail")}, table {world.Materials.Length}, {failure?.GetType().Name ?? "no error"}.");
+            }
+            if (PyMemory.Live != memory) throw new Exception("Material boundary test leaked native Py memory.");
+            return pass;
+        }
+
+        int passed = 0;
+        if (Case("append final", ushort.MaxValue, false, last, false, ushort.MaxValue, ushort.MaxValue + 1)) passed++;
+        if (Case("reuse final", ushort.MaxValue + 1, true, last, false, ushort.MaxValue, ushort.MaxValue + 1)) passed++;
+        if (Case("reject full unseen", ushort.MaxValue + 1, true, absent, true, 0, ushort.MaxValue + 1)) passed++;
+        if (Case("reuse earlier at full", ushort.MaxValue + 1, true, Material.Default, false, 0, ushort.MaxValue + 1)) passed++;
+        if (passed != 4) throw new Exception($"Material ID boundary: {passed}/4 cases passed.");
+        Console.WriteLine("Material ID boundary: 4/4 cases passed.");
     }
 
     static void IndependentJointStartup(string directory)

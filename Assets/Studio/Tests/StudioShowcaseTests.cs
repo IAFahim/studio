@@ -99,6 +99,130 @@ namespace Studio.Showcase.Tests
         }
 
         [UnityTest]
+        public IEnumerator DestroyingTheShowcaseReleasesItsQueriesInTheSurvivingWorld()
+        {
+            Assert.That(File.Exists(ScenePath), Is.True, "Run Studio > Build Showcase first.");
+            yield return PlayTheShowcase(0f, CheckQueryLifetimes);
+        }
+
+        static IEnumerator CheckQueryLifetimes(TlUiPanel panel)
+        {
+            var showcase = Object.FindAnyObjectByType<StudioShowcase>();
+            var world = World.DefaultGameObjectInjectionWorld;
+            var manager = world.EntityManager;
+            using var neighbor = manager.CreateEntityQuery(ComponentType.ReadOnly<BondFollower>());
+            Assert.That(neighbor.CalculateEntityCount(), Is.GreaterThan(0));
+
+            const System.Reflection.BindingFlags fields =
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            var names = new[] { "playbacks", "followers", "fieldStats", "leaders", "libraries", "publishers" };
+            EntityQuery Query(StudioShowcase owner, string field) =>
+                (EntityQuery)typeof(StudioShowcase).GetField(field, fields).GetValue(owner);
+            var data = (Entity)typeof(StudioShowcase).GetField("data", fields).GetValue(showcase);
+            var old = names.Select(name => Query(showcase, name)).ToArray();
+
+            Assert.That(old.All(query => manager.IsQueryValid(query)), Is.True);
+            Assert.That(manager.Exists(data), Is.True);
+            showcase.enabled = false;
+            Assert.That(old.All(query => manager.IsQueryValid(query)), Is.True,
+                "disable keeps queries needed by the same owner on re-enable");
+            showcase.enabled = true;
+
+            var owner = showcase.gameObject;
+            var settings = showcase.SvWorld;
+            var rule = showcase.PackRuleName;
+            var pull = showcase.LeaderPull;
+            var timeline = showcase.LeaderTimeline;
+            Object.Destroy(showcase);
+            yield return null;
+            Assert.That(showcase == null, Is.True);
+            Assert.That(World.DefaultGameObjectInjectionWorld, Is.SameAs(world));
+            Assert.That(world.IsCreated, Is.True);
+            Assert.That(manager.Exists(data), Is.False);
+            var retained = names.Where((name, i) => manager.IsQueryValid(old[i])).ToArray();
+            foreach (var query in old)
+                if (manager.IsQueryValid(query)) query.Dispose(); // Restore the stock world after recording the failure.
+            Assert.That(retained, Is.Empty, "queries retained after destroying their owner");
+            Assert.That(manager.IsQueryValid(neighbor), Is.True);
+            Assert.That(neighbor.CalculateEntityCount(), Is.GreaterThan(0));
+
+            var replacement = owner.AddComponent<StudioShowcase>();
+            replacement.SvWorld = settings;
+            replacement.PackRuleName = rule;
+            replacement.LeaderPull = pull;
+            replacement.LeaderTimeline = timeline;
+            try
+            {
+                var until = Time.realtimeSinceStartup + 5f;
+                while ((replacement.Session == null || names.Any(name => !manager.IsQueryValid(Query(replacement, name)))) &&
+                    Time.realtimeSinceStartup < until)
+                    yield return null;
+                Assert.That(replacement.Session, Is.Not.Null);
+                Assert.That(names.All(name => manager.IsQueryValid(Query(replacement, name))), Is.True);
+                Assert.That(old.Any(query => manager.IsQueryValid(query)), Is.False,
+                    "new query allocations must not revive old handles");
+                Assert.That(manager.IsQueryValid(neighbor), Is.True);
+            }
+            finally { if (replacement) Object.Destroy(replacement); }
+        }
+
+        [UnityTest]
+        public IEnumerator RejectingAnEmptyCastDoesNotRetainASession()
+        {
+            Assert.That(File.Exists(ScenePath), Is.True, "Run Studio > Build Showcase first.");
+            yield return PlayTheShowcase(0f, CheckRejectedSession);
+        }
+
+        static IEnumerator CheckRejectedSession(TlUiPanel panel)
+        {
+            var neighbor = Object.FindAnyObjectByType<StudioShowcase>();
+            var live = neighbor.Session;
+            int liveCount = live.Units.Count;
+            var manager = World.DefaultGameObjectInjectionWorld.EntityManager;
+            using var query = manager.CreateEntityQuery(ComponentType.ReadOnly<BondFollower>());
+            int followerCount = query.CalculateEntityCount();
+            int bondWorlds = BondWorlds();
+            Assert.That(bondWorlds, Is.GreaterThan(0), "The integrated scene has the live Bond TL bridge");
+            var settings = ScriptableObject.CreateInstance<Bond.Unity.SvLego.BondSvLegoWorldSettings>();
+            settings.Cast.Clear();
+            settings.HistoryFrames = Bond.Unity.SvLego.BondSvLegoWorldSettings.MinHistoryFrames;
+            var invalidHost = new GameObject("Rejected Showcase");
+            invalidHost.SetActive(false);
+            var invalid = invalidHost.AddComponent<StudioShowcase>();
+            invalid.SvWorld = settings;
+            try
+            {
+                LogAssert.Expect(LogType.Error, "Studio Showcase: the sv Lego world has no unit, or no hit and heal verbs.");
+                invalidHost.SetActive(true);
+                yield return null;
+                yield return null;
+                Assert.That(invalid.enabled, Is.False);
+                Assert.That(neighbor.Session, Is.SameAs(live));
+                Assert.That(live.Units.Count, Is.EqualTo(liveCount));
+                Assert.That(manager.IsQueryValid(query), Is.True);
+                Assert.That(query.CalculateEntityCount(), Is.EqualTo(followerCount));
+                CollectionAssert.AreEqual(new[] { 0, 0 },
+                    new[] { invalid.Session == null ? 0 : 1, BondWorlds() - bondWorlds },
+                    "Failed Start retained its session and private Bond TL worlds");
+            }
+            finally
+            {
+                Object.Destroy(invalidHost);
+                Object.Destroy(settings);
+            }
+            yield return null;
+            Assert.That(BondWorlds(), Is.EqualTo(bondWorlds));
+
+            static int BondWorlds()
+            {
+                int count = 0;
+                foreach (var world in World.All)
+                    if (world.IsCreated && world.Name == "bond-tl-world") count++;
+                return count;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator ThePanelDrawsTheLiveNumbers()
         {
             yield return PlayTheShowcase(2f, PanelNumbers);
@@ -162,7 +286,7 @@ namespace Studio.Showcase.Tests
             if (!File.Exists(ScenePath)) Assert.Ignore("Run Studio > Build Showcase first (./s d builds it).");
 
             var world = World.DefaultGameObjectInjectionWorld;
-            var followers = world.EntityManager.CreateEntityQuery(ComponentType.ReadOnly<BondFollower>());
+            using var followers = world.EntityManager.CreateEntityQuery(ComponentType.ReadOnly<BondFollower>());
             yield return EditorSceneManager.LoadSceneAsyncInPlayMode(ScenePath, new LoadSceneParameters(LoadSceneMode.Single));
             try
             {

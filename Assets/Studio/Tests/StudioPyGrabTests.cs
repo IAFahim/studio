@@ -130,6 +130,121 @@ namespace Studio.Showcase.Tests
             Assert.That(demo.Digest, Is.EqualTo(first), "py repeats the run bit for bit");
         }
 
+
+        [UnityTest]
+        public IEnumerator DisablingDuringAHoldReleasesOnlyThatGrabAndAllowsAnother()
+        {
+            var demo = MakeDemo();
+            var neighborRoot = new GameObject("Neighbor Py Grab");
+            try
+            {
+                var neighbor = neighborRoot.AddComponent<StudioPyGrab>();
+                neighbor.Settings = settings;
+                neighbor.enabled = false;
+                neighbor.Begin();
+                yield return null;
+
+                demo.Step(20);
+                neighbor.Step(20);
+                float rest = demo.CratePosition(LightCrate).y;
+                demo.enabled = neighbor.enabled = true;
+                Assert.That(HighestWhileHolding(demo, LightCrate, 1.5f, 120), Is.GreaterThan(rest + 1f));
+                Assert.That(HighestWhileHolding(neighbor, LightCrate, 1.5f, 120), Is.GreaterThan(rest + 1f));
+                ulong neighborBefore = neighbor.Digest;
+                long tick = demo.Tick;
+                var heavy = demo.CratePosition(HeavyCrate);
+
+                demo.enabled = false;
+                bool released = !demo.IsHolding && demo.HeldCrate == -1;
+                Assert.That(demo.IsRunning, Is.True);
+                Assert.That(demo.Tick, Is.EqualTo(tick), "disabling does not advance or reset the world");
+                Assert.That(demo.CratePosition(HeavyCrate), Is.EqualTo(heavy));
+                Assert.That(neighbor.Digest, Is.EqualTo(neighborBefore), "only the disabled owner's joint changes");
+                Assert.That(neighbor.IsHolding, Is.True);
+
+                yield return null;
+                demo.enabled = true;
+                yield return null;
+                bool releasedAfterEnable = !demo.IsHolding && demo.HeldCrate == -1;
+                demo.enabled = false;
+                demo.Step(240);
+                float dropped = demo.CratePosition(LightCrate).y;
+                Assert.That(neighbor.IsHolding, Is.True);
+                demo.EndGrab();
+                demo.Step(240);
+                float settled = demo.CratePosition(LightCrate).y;
+                Assert.That(settled, Is.EqualTo(rest).Within(0.05f));
+
+                demo.enabled = true;
+                Assert.That(HighestWhileHolding(demo, LightCrate, 1.5f, 120), Is.GreaterThan(settled + 1f));
+                demo.enabled = false;
+                bool releasedAgain = !demo.IsHolding && demo.HeldCrate == -1;
+                Assert.That(demo.BeginGrab(DownOnto(demo, LightCrate)), Is.True);
+                demo.EndGrab();
+                Assert.That(demo.IsHolding, Is.False);
+                Assert.IsTrue(released && releasedAfterEnable && releasedAgain && Mathf.Abs(dropped - rest) <= .05f,
+                    $"Release at disable={released}, after re-enable={releasedAfterEnable}, second disable={releasedAgain}; " +
+                    $"rest height={rest}, dropped height={dropped}.");
+            }
+            finally { Object.DestroyImmediate(neighborRoot); }
+        }
+
+        [UnityTest]
+        public IEnumerator FailedBeginReleasesItsWorldAndViewsAndCanRetry()
+        {
+            var neighbor = MakeDemo();
+            var origin = Py.PyMemory.Live;
+            var neighborDigest = neighbor.Digest;
+            var host = new GameObject("Rejected Py Grab");
+            var invalid = ScriptableObject.CreateInstance<StudioPyGrabSettings>();
+            try
+            {
+                invalid.Crates = new List<StudioPyGrabCrate> { settings.Crates[0], null };
+                var demo = host.AddComponent<StudioPyGrab>();
+                demo.enabled = false;
+                demo.Settings = invalid;
+                System.Exception failure = null;
+                try { demo.Begin(); }
+                catch (System.Exception error) { failure = error; }
+                var retained = Py.PyMemory.Live - origin;
+                var partialCrates = demo.CrateCount;
+                if (retained > 0 && !demo.IsRunning)
+                {
+                    var field = typeof(StudioPyGrab).GetField("world", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                    var owner = (Py.World)field.GetValue(demo);
+                    if (owner.Bodies.Capacity > 0)
+                    {
+                        owner.Dispose();
+                        field.SetValue(demo, default(Py.World));
+                    }
+                }
+                Assert.That(failure, Is.TypeOf<System.NullReferenceException>());
+                Assert.That(demo.IsRunning, Is.False);
+                Assert.That(demo.IsHolding, Is.False);
+                yield return null;
+                var partialViews = host.transform.childCount;
+
+                invalid.Crates.RemoveAt(1);
+                demo.Begin();
+                Assert.That(demo.IsRunning, Is.True);
+                Assert.That(demo.CrateCount, Is.EqualTo(1));
+                Assert.That(demo.Tick, Is.Zero);
+                Assert.That(neighbor.Digest, Is.EqualTo(neighborDigest));
+                Object.Destroy(host);
+                yield return null;
+                Assert.That(Py.PyMemory.Live, Is.EqualTo(origin));
+                Assert.That(neighbor.Digest, Is.EqualTo(neighborDigest));
+                Assert.That(retained, Is.Zero);
+                Assert.That(partialCrates, Is.Zero);
+                Assert.That(partialViews, Is.Zero);
+            }
+            finally
+            {
+                if (host != null) Object.DestroyImmediate(host);
+                Object.DestroyImmediate(invalid);
+            }
+        }
+
 #if UNITY_EDITOR
         const string ScenePath = "Assets/Py Grab/Py Grab.unity";
 

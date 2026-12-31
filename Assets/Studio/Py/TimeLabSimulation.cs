@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.CompilerServices;
 using Py;
 
 namespace Studio.PyDemo
@@ -31,12 +32,18 @@ namespace Studio.PyDemo
         internal readonly int[] Rim = new int[32];
         public const uint Walls = 2;
         public const int Crates = 6;
+        internal const int RoomEchoCount = 14;
         public bool Disposed { get; private set; }
         public bool Broken => state.Broken;
         public int Hits(int body) => charges[body].Count;
         public long Remaining(int body) => Math.Max(0, charges[body].Until - World.Tick);
         public bool Ghosting => state.GhostUntil > World.Tick;
-        public Pose PoseOf(int id) => World.Bodies[id].Pose;
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public Pose PoseOf(int id)
+        {
+            RequireLive();
+            return World.Bodies[id].Pose;
+        }
         public int Following => state.Target;
         public long Oldest { get; private set; }
 
@@ -110,6 +117,15 @@ namespace Studio.PyDemo
             }
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        void RequireLive()
+        {
+            if (Disposed) throw CreateDisposedException();
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        static ObjectDisposedException CreateDisposedException() => new ObjectDisposedException(nameof(TimeLabSimulation));
+
         static Pose At(float x, float y, float z) => new Pose(Q.Identity, new V3(x, y, z));
 
         int Box(V3 center, V3 half, Q rotation, Filter filter) =>
@@ -120,6 +136,7 @@ namespace Studio.PyDemo
 
         public void Freeze(int id)
         {
+            RequireLive();
             if (!Selectable(id) || Remaining(id) > 0) return;
             if (charges[id].Count > 0)
             {
@@ -140,11 +157,13 @@ namespace Studio.PyDemo
 
         public void Hit(int id)
         {
+            RequireLive();
             if (Selectable(id) && Remaining(id) > 0) charges[id].Count++;
         }
 
         public void Ghost()
         {
+            RequireLive();
             if (Ghosting) return;
             state.GhostUntil = World.Tick + rules.GhostTicks;
             var filter = World.Bodies[Player].Filter;
@@ -167,6 +186,7 @@ namespace Studio.PyDemo
 
         public bool Back()
         {
+            RequireLive();
             if (World.Tick <= Oldest) return false;
             int slot = (int)((World.Tick - 1) % saves.Length);
             World.Restore(saves[slot].Ptr);
@@ -175,11 +195,36 @@ namespace Studio.PyDemo
             return true;
         }
 
-        public bool Past(int id, int ago, out Pose pose) =>
-            history.TryGetPose((Following == id ? state.Cursor : World.Tick) - ago, id, out pose);
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public bool Past(int id, int ago, out Pose pose)
+        {
+            RequireLive();
+            return history.TryGetPose((Following == id ? state.Cursor : World.Tick) - ago, id, out pose);
+        }
+
+        internal uint CopyRoomFrame(bool back, Span<Pose> poses, Span<Pose> echoes)
+        {
+            RequireLive();
+            int count = Last - Rock + 1;
+            if (poses.Length != count || echoes.Length != RoomEchoCount)
+                throw new ArgumentException("Room readback buffers must match the body and echo counts.");
+            var bodies = World.Bodies.AsSpan().Slice(Rock, count);
+            for (int i = 0; i < bodies.Length; i++)
+                poses[i] = bodies[i].Pose;
+
+            int target = back ? Rock : Following;
+            if (target < 0) return 0;
+            long tick = Following == target ? state.Cursor : World.Tick;
+            uint visible = 0;
+            for (int i = 0; i < echoes.Length; i++)
+                if (history.TryGetPose(tick - (2 + i * 2), target, out echoes[i]))
+                    visible |= 1u << i;
+            return visible;
+        }
 
         public void Step(int rewind = -1, float x = 0, float z = 0)
         {
+            RequireLive();
             Save();
             if (rewind != Following)
             {

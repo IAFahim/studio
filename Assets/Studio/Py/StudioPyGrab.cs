@@ -67,33 +67,42 @@ namespace Studio.PyDemo
             PlaceCamera();
             var crates = Settings.Crates;
             world = PyWorld.Create(crates.Count + 16);
-            var material = PyMaterial.Default;
-            material.Friction = Settings.Friction;
-            var surface = world.AddMaterial(material);
-            var half = Settings.FloorSize * 0.5f;
-            var floor = world.Shapes.AddBox(new V3(0f, -0.5f, 0f), new V3(half, 0.5f, half), Q.Identity);
-            world.AddStatic(floor, PyPose.Identity, Filter.Default, surface);
-            MakeView("Floor", new Vector3(0f, -0.5f, 0f), new Vector3(Settings.FloorSize, 1f, Settings.FloorSize), Settings.FloorMaterial, null);
-
-            crateBodies = new int[crates.Count];
-            crateViews = new Transform[crates.Count];
-            for (var i = 0; i < crates.Count; i++)
+            try
             {
-                var crate = crates[i];
-                var shape = world.Shapes.AddBox(V3.Zero, ToPy(crate.Size * 0.5f), Q.Identity);
-                crateBodies[i] = world.AddDynamic(shape, new PyPose(Q.Identity, ToPy(crate.Position)), crate.Mass, Filter.Default, surface);
-                crateViews[i] = MakeView(crate.Name, crate.Position, crate.Size, Settings.CrateMaterial, crate.Colour);
-            }
+                var material = PyMaterial.Default;
+                material.Friction = Settings.Friction;
+                var surface = world.AddMaterial(material);
+                var half = Settings.FloorSize * 0.5f;
+                var floor = world.Shapes.AddBox(new V3(0f, -0.5f, 0f), new V3(half, 0.5f, half), Q.Identity);
+                world.AddStatic(floor, PyPose.Identity, Filter.Default, surface);
+                MakeView("Floor", new Vector3(0f, -0.5f, 0f), new Vector3(Settings.FloorSize, 1f, Settings.FloorSize), Settings.FloorMaterial, null);
 
-            world.UpdateBroadphase();
-            grab = -1;
-            heldCrate = -1;
-            clock = 0f;
-            running = true;
-            putBack = Own(Settings.PutBack);
-            point = Own(Settings.Point);
-            press = Own(Settings.Press);
-            if (isActiveAndEnabled) EnableControls();
+                crateBodies = new int[crates.Count];
+                crateViews = new Transform[crates.Count];
+                for (var i = 0; i < crates.Count; i++)
+                {
+                    var crate = crates[i];
+                    var shape = world.Shapes.AddBox(V3.Zero, ToPy(crate.Size * 0.5f), Q.Identity);
+                    crateBodies[i] = world.AddDynamic(shape, new PyPose(Q.Identity, ToPy(crate.Position)), crate.Mass, Filter.Default, surface);
+                    crateViews[i] = MakeView(crate.Name, crate.Position, crate.Size, Settings.CrateMaterial, crate.Colour);
+                }
+
+                world.UpdateBroadphase();
+                grab = -1;
+                heldCrate = -1;
+                clock = 0f;
+                running = true;
+                putBack = Own(Settings.PutBack);
+                point = Own(Settings.Point);
+                press = Own(Settings.Press);
+                if (isActiveAndEnabled) EnableControls();
+            }
+            catch
+            {
+                if (!running) world.Dispose();
+                End();
+                throw;
+            }
         }
 
         static InputAction Own(InputActionReference reference) => reference == null ? null : reference.action?.Clone();
@@ -112,6 +121,7 @@ namespace Studio.PyDemo
             putBack?.Disable();
             point?.Disable();
             press?.Disable();
+            EndGrab();
         }
 
         public void PlaceCamera()

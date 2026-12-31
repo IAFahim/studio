@@ -70,12 +70,17 @@ namespace Studio.Showcase
                 return;
             }
 
+            if (SvWorld.Cast == null || SvWorld.Cast.Count == 0)
+            {
+                RejectSession();
+                return;
+            }
+
             Session = new BondSvLegoSession(SvWorld);
             Session.Driver.Paused = false;
             if (Session.Units.Count == 0 || !Session.TryVerb("hit", out hit) || !Session.TryVerb("heal", out heal))
             {
-                Debug.LogError("Studio Showcase: the sv Lego world has no unit, or no hit and heal verbs.", this);
-                enabled = false;
+                RejectSession();
                 return;
             }
 
@@ -88,6 +93,14 @@ namespace Studio.Showcase
             playbacks = entities.CreateEntityQuery(ComponentType.ReadOnly<Playback>());
             followers = entities.CreateEntityQuery(ComponentType.ReadOnly<BondFollower>());
             fieldStats = entities.CreateEntityQuery(ComponentType.ReadOnly<GiStats>());
+        }
+
+        void RejectSession()
+        {
+            Session?.Dispose();
+            Session = null;
+            Debug.LogError("Studio Showcase: the sv Lego world has no unit, or no hit and heal verbs.", this);
+            enabled = false;
         }
 
         void ArmPowerRule()
@@ -299,16 +312,23 @@ namespace Studio.Showcase
             Disconnect();
             if (world != null && world.IsCreated)
             {
-                if (hasLeaderQueries)
-                {
-                    leaders.Dispose();
-                    libraries.Dispose();
-                    publishers.Dispose();
-                }
-                if (world.EntityManager.Exists(data)) world.EntityManager.DestroyEntity(data);
+                var entities = world.EntityManager;
+                DisposeQuery(entities, ref publishers);
+                DisposeQuery(entities, ref libraries);
+                DisposeQuery(entities, ref leaders);
+                DisposeQuery(entities, ref fieldStats);
+                DisposeQuery(entities, ref followers);
+                DisposeQuery(entities, ref playbacks);
+                if (entities.Exists(data)) entities.DestroyEntity(data);
             }
             Session?.Dispose();
             Session = null;
+        }
+
+        static void DisposeQuery(EntityManager manager, ref EntityQuery query)
+        {
+            if (manager.IsQueryValid(query)) query.Dispose();
+            query = default;
         }
     }
 }
