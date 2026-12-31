@@ -345,6 +345,20 @@ class ConsumerTests(unittest.TestCase):
             self.assertIn("py", {call.args[2] for call in launch.call_args_list if not call.kwargs})
             self.assertFalse((self.root / "Logs/s/unity.lock").exists())
 
+    def test_matrix_never_plans_a_case_its_pins_cannot_install(self):
+        base = upm.pins()
+        tls = sorted(upm.TL_LEGACY_PINS)
+        sas = [upm.SA_BEFORE_MENU, upm.SA_WITH_MENU, upm.SA_FIRST_ANIMATOR, upm.SA_CURRENT]
+        for tl in tls:
+            for sa in sas:
+                revisions = dict(base, tl=tl, sa=sa)
+                with self.subTest(tl=tl[:8], sa=sa[:8]):
+                    cases = upm.consumer_cases("matrix", revisions)
+                    for case in cases:
+                        upm.case_packages(case, revisions)
+                    self.assertEqual("tl-pure" in cases, tl != upm.TL_BEFORE_LIFT)
+                    self.assertEqual("sa-animator" in cases, sa not in upm.SA_WITHOUT_ANIMATOR)
+
     def test_clean_projects_and_complete_matrix(self):
         combined = set()
         self.pins.update(tl="a" * 40, sa="b" * 40)
