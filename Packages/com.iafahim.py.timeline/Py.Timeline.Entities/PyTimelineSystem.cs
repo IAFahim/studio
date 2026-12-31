@@ -26,6 +26,7 @@ namespace Py.Timeline
         EntityQuery pushes;
         EntityQuery options;
         EntityQuery edited;
+        EntityQuery retired;
         ComponentTypeHandle<PyBody> bodies;
         ComponentTypeHandle<BodyForces> forces;
         ComponentTypeHandle<BodyOptions> values;
@@ -36,6 +37,7 @@ namespace Py.Timeline
         BufferLookup<PyTimelinePreset> presetLookup;
         int preparedGeneration;
         int preparedVersion;
+        int retiredBodyOrder;
         bool prepared;
 
         public void OnCreate(ref SystemState state)
@@ -47,6 +49,12 @@ namespace Py.Timeline
             edited = state.GetEntityQuery(ComponentType.ReadOnly<BodyOptions>(), ComponentType.ReadOnly<PyBody>(),
                 ComponentType.ReadOnly<PyTimelineBinding>(), ComponentType.ReadOnly<PyTimelinePreset>());
             edited.SetChangedVersionFilter(ComponentType.ReadOnly<PyTimelinePreset>());
+            retired = state.GetEntityQuery(new EntityQueryDesc
+            {
+                All = new[] { ComponentType.ReadWrite<PyTimelineBinding>() },
+                None = new[] { ComponentType.ReadOnly<PyBody>() },
+                Options = EntityQueryOptions.IncludeDisabledEntities
+            });
             bodies = state.GetComponentTypeHandle<PyBody>(true);
             forces = state.GetComponentTypeHandle<BodyForces>();
             values = state.GetComponentTypeHandle<BodyOptions>();
@@ -56,7 +64,7 @@ namespace Py.Timeline
             bindingLookup = state.GetComponentLookup<PyTimelineBinding>();
             presetLookup = state.GetBufferLookup<PyTimelinePreset>();
             shapes.OnCreate(ref state);
-            state.RequireAnyForUpdate(pushes, options, shapes.Receivers);
+            state.RequireAnyForUpdate(pushes, options, shapes.Receivers, retired);
             state.RequireForUpdate(worlds);
         }
 
@@ -79,8 +87,14 @@ namespace Py.Timeline
             bool hasOptions = !options.IsEmptyIgnoreFilter;
             bool hasForces = !pushes.IsEmptyIgnoreFilter;
             bool hasShapes = !shapes.Receivers.IsEmptyIgnoreFilter;
+            int bodyOrder = state.EntityManager.GetComponentOrderVersion<PyBody>();
+            bool hasRetired = bodyOrder != retiredBodyOrder && !retired.IsEmptyIgnoreFilter;
+            retiredBodyOrder = bodyOrder;
             if (hasOptions || hasForces) bodies.Update(ref state);
             if (hasOptions || hasShapes) values.Update(ref state);
+            if (hasOptions || hasRetired) bindings.Update(ref state);
+            if (hasRetired)
+                state.Dependency = new RetireBindings { Bindings = bindings }.Schedule(retired, state.Dependency);
             if (hasOptions)
             {
                 int version = options.GetCombinedComponentOrderVersion(false);
@@ -100,7 +114,6 @@ namespace Py.Timeline
                     preparedVersion = version;
                     prepared = true;
                 }
-                bindings.Update(ref state);
                 presets.Update(ref state);
                 state.Dependency = new ApplyOptions
                 {
@@ -118,6 +131,24 @@ namespace Py.Timeline
             }
             if (hasShapes)
                 shapes.Schedule(ref state, instance, bodyLookup, values);
+        }
+
+        [BurstCompile(FloatMode = FloatMode.Strict)]
+        struct RetireBindings : IJobChunk
+        {
+            public ComponentTypeHandle<PyTimelineBinding> Bindings;
+
+            public void Execute(in ArchetypeChunk chunk, int index, bool useEnabledMask, in v128 mask)
+            {
+                var bindings = chunk.GetComponentDataPtrRW(ref Bindings);
+                for (int i = 0; i < chunk.Count; i++)
+                {
+                    ref var binding = ref bindings[i];
+                    if (!binding.Initialized || binding.Body < 0) continue;
+                    binding.Body = -1;
+                    binding.ActiveShape = 0;
+                }
+            }
         }
 
         [BurstCompile(FloatMode = FloatMode.Strict)]
