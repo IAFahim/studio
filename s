@@ -520,6 +520,7 @@ run_tests() {
         Studio.Showcase.Tests.StudioPySurfacesTests.TheBuiltSceneRunsWithItsSettingsAsset
         Studio.Showcase.Tests.StudioBondElementsTests.TheBuiltPlaygroundSpreadsFireAndKeepsTheSoakedCrateWet
         Bond.Unity.Sv.Tl.Tests.PlayMode.BondTimelineUnitPlayModeTests.ARulePlaysTheDesignersTimelineInTheRealSceneAndRewindPutsItBack
+        Bond.Unity.Sv.Tl.Tests.PlayMode.BondTimelineUnitPlayModeTests.DefaultLowHealthRuleStartsRetreatFromSvAndReentersOnce
       )
     fi
     if summary=$("${python[@]}" "$ROOT/eng/unity-test-results.py" "$xml" "${required[@]}"); then

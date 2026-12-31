@@ -262,7 +262,7 @@ You don't have to press Play for these. Click **Build and open** on the card and
 <table>
 <tr>
 <td valign="top" width="33%"><a href="https://github.com/IAFahim/bond/blob/main/unity/BondPlayground/Assets/BondSvPlayground/Designer%20Guide.md"><img src="https://github.com/IAFahim/studio/releases/download/media/bondsvplayground-v2.png" width="270" alt="Eight coloured units in a ring beside a panel of commands"></a><br><b><a href="https://github.com/IAFahim/bond/blob/main/unity/BondPlayground/Assets/BondSvPlayground/Designer%20Guide.md">Sv playground</a></b><br>Hit or heal a unit, then write a rule for it.</td>
-<td valign="top" width="33%"><a href="https://github.com/IAFahim/bond/blob/main/unity/BondPlayground/Assets/BondTimelineUnit/Designer%20Guide.md"><img src="https://github.com/IAFahim/studio/releases/download/media/bond-timeline-unit-v2.png" width="270" alt="A unit with a white ring under it, stepping away from the others"></a><br><b><a href="https://github.com/IAFahim/bond/blob/main/unity/BondPlayground/Assets/BondTimelineUnit/Designer%20Guide.md">Timeline Unit</a></b><br>A hurt unit runs away when you press a button.</td>
+<td valign="top" width="33%"><a href="https://github.com/IAFahim/bond/blob/main/unity/BondPlayground/Assets/BondTimelineUnit/Designer%20Guide.md"><img src="https://github.com/IAFahim/studio/releases/download/media/bond-timeline-unit-v2.png" width="270" alt="A unit with a white ring under it, stepping away from the others"></a><br><b><a href="https://github.com/IAFahim/bond/blob/main/unity/BondPlayground/Assets/BondTimelineUnit/Designer%20Guide.md">Timeline Unit</a></b><br>A unit retreats when sv reports low health.</td>
 <td valign="top" width="33%"><a href="https://github.com/IAFahim/bond/blob/main/unity/BondPlayground/Assets/BondInfluencePlayground/Designer%20Guide.md"><img src="https://github.com/IAFahim/studio/releases/download/media/influence-playground-v2.png" width="270" alt="Followers streaming after a leader across coloured tiles"></a><br><b><a href="https://github.com/IAFahim/bond/blob/main/unity/BondPlayground/Assets/BondInfluencePlayground/Designer%20Guide.md">Influence playground</a></b><br>A leader pulls a crowd along.</td>
 </tr>
 <tr>
@@ -522,15 +522,15 @@ While you move, compare the **Noise** and **Sight** layers in **Gi > Field Windo
 
 **A unit that gets angry.** Click **Reset** and arm this rule: `WHEN value Health drops THEN boost_power 20 for 60 frames`. Then hit the beast. If the hit only touches its shield, nothing happens. The trace on screen shows when a rule fires, so try one rule at a time.
 
-**A unit that runs away** (**Bond > Build Timeline Unit Playground**)
-1. Choose **beast** and arm this rule:
+**A unit that runs away when health becomes low** (**Bond > Build Timeline Unit Playground**)
+1. Choose **beast** and enter this rule. Freshly built settings already contain it; older or customized settings are preserved. Click **Check**, then **Arm rule**, and run the simulation.
 
    ```text
-   When HitButton is pressed, if Health is below 50% of MaxHealth, then play_tl Retreat.
+   WHEN event LowHealth starts THEN play_tl Retreat
    ```
 
-2. Press **HitButton** while the beast is healthy, and it stays where it is. Hit it until it has less than half its health and press again. Now it runs six metres.
-3. To bring it back, choose **Return** and press **play_tl**.
+2. Press **hit** until sv reports LowHealth (health below 30% of MaxHealth). Bond asks tl to play the existing Retreat timeline, moving the display capsule six metres. sv owns its health; no second button is needed. Additional hits while LowHealth stays do not start Retreat again. Keep the beast alive.
+3. Heal the beast to at least 40% of MaxHealth to clear LowHealth. After Retreat finishes, choose **Return** and press **play_tl** to reset the capsule. Let Return finish, then enter LowHealth again to see a new reaction.
 4. For a shorter run, stop Play, open `Assets/BondTimelineUnit/Retreat.playable` and change the **Move** clip's **To** Z from `6` to `3`. Set it back to `6` before you use **Return**, which starts from there.
 
 **A torch that can't light the grass** (**Bond > Elements > Build Elements Playground**). In `Assets/BondElements`, set **ElementsTuning > Heat Stamp > Radius** to `0`. The torch still burns, but the fire doesn't spread. Set it back to `2` afterwards.

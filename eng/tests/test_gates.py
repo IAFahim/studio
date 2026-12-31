@@ -104,7 +104,7 @@ if scenario == "all-skipped":
     cases = cases.replace('Passed', 'Skipped')
 if scenario == "inconsistent":
     cases = cases.replace('Passed', 'Failed')
-if arg("-testPlatform").name == "EditMode" and scenario in ("pass", "showcase-skipped", "retreat-missing", "input-missing"):
+if arg("-testPlatform").name == "EditMode" and scenario in ("pass", "showcase-skipped", "retreat-missing", "low-health-missing", "input-missing"):
     namespace = "Studio.MotionMatching.Tests.StudioWalkProgramTests"
     cases += '<test-case fullname="Inp.UnityHost.Tests.StarterTests.StarterCreatesLinkedAssetsAndKeepsDesignerEdits" result="Passed" />'
     cases += f'<test-case fullname="{namespace}.SeveralWholeCyclesPreserveTheCurrentStepsElapsedTime" result="Passed" />'
@@ -112,7 +112,7 @@ if arg("-testPlatform").name == "EditMode" and scenario in ("pass", "showcase-sk
     cases += '<test-case fullname="Studio.Editor.Tests.StudioPyDemoListTests.PyGrabAndPySurfacesAreListedUnderPyWithTheirCards" result="Passed" />'
     cases += '<test-case fullname="Studio.Editor.Tests.StudioBondElementsListTests.SetUpAllDemosBuildsTheElementsPlaygroundAndTheWindowShowsItsCard" result="Passed" />'
     counts = counts.replace('total="2"', 'total="7"').replace('passed="1"', 'passed="6"')
-if arg("-testPlatform").name == "PlayMode" and scenario in ("pass", "showcase-skipped", "walk-missing", "retreat-missing", "input-missing"):
+if arg("-testPlatform").name == "PlayMode" and scenario in ("pass", "showcase-skipped", "walk-missing", "retreat-missing", "low-health-missing", "input-missing"):
     namespace = "Studio.Showcase.Tests.StudioShowcaseTests"
     live_numbers = "Skipped" if scenario == "showcase-skipped" else "Passed"
     cases += '<test-case fullname="Studio.Showcase.Tests.MotionMatchingPlaybackTests.TheMotionMatchingDemoPlaysEveryRequestedGait" result="Passed" />'
@@ -126,6 +126,8 @@ if arg("-testPlatform").name == "PlayMode" and scenario in ("pass", "showcase-sk
             cases += f'<test-case fullname="Studio.Showcase.Tests.InputLabTests.{method}" result="Passed" />'
     if scenario != "retreat-missing":
         cases += '<test-case fullname="Bond.Unity.Sv.Tl.Tests.PlayMode.BondTimelineUnitPlayModeTests.ARulePlaysTheDesignersTimelineInTheRealSceneAndRewindPutsItBack" result="Passed" />'
+    if scenario != "low-health-missing":
+        cases += '<test-case fullname="Bond.Unity.Sv.Tl.Tests.PlayMode.BondTimelineUnitPlayModeTests.DefaultLowHealthRuleStartsRetreatFromSvAndReentersOnce" result="Passed" />'
     passed = cases.count('result="Passed"')
     skipped = cases.count('result="Skipped"')
     counts = f'result="Skipped:Ignored" total="{passed + skipped}" passed="{passed}" failed="0" skipped="{skipped}" inconclusive="0"'
@@ -524,6 +526,12 @@ net
         result = self.studio("ci", TEST_SCENARIO="retreat-missing")
         self.assertNotEqual(result.returncode, 0, result.stdout)
         self.assertIn("BondTimelineUnitPlayModeTests.ARulePlaysTheDesignersTimeline", result.stdout)
+
+    def test_full_ci_requires_the_bond_low_health_default(self):
+        result = self.studio("ci", TEST_SCENARIO="low-health-missing")
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("BondTimelineUnitPlayModeTests.DefaultLowHealthRuleStartsRetreatFromSvAndReentersOnce", result.stdout)
+        self.assertNotIn("BondTimelineUnitPlayModeTests.ARulePlaysTheDesignersTimeline", result.stdout)
 
     def test_full_ci_requires_showcase_tests(self):
         result = self.studio("ci", TEST_SCENARIO="showcase-skipped")
