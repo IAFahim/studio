@@ -92,6 +92,20 @@ namespace Py.Timeline
                 entities.CompleteAllTrackedJobs();
             }
 
+            public void SpawnOnly(int tick)
+            {
+                ecs.SetTime(new global::Unity.Core.TimeData(tick / 60d, 1f / 60f));
+                spawn.Update(ecs.Unmanaged);
+                Entities.CompleteAllTrackedJobs();
+            }
+
+            public void ApplyOptionsAndStep()
+            {
+                options.Update(ecs.Unmanaged);
+                step.Update(ecs.Unmanaged);
+                Entities.CompleteAllTrackedJobs();
+            }
+
             public void Dispose()
             {
                 ecs.Dispose();
@@ -222,6 +236,163 @@ namespace Py.Timeline
             Verify(session, 1, 1, Drum(1));
             session.Tick(10, 0);
             Verify(session, 1, 0, Definition(1, 0));
+        }
+
+        static readonly Options NonShapeOptions = new Options
+        {
+            Channels = BodyChannel.Gravity | BodyChannel.Damping | BodyChannel.Response | BodyChannel.Layers,
+            Gravity = .25f, Linear = .5f, Angular = .75f,
+            Response = CollisionResponse.None, Layers = 1
+        };
+
+        static PyBodyDefinition WithNonShapeOptions(int actor, PyBodyDefinition original)
+        {
+            original.GravityFactor = NonShapeOptions.Gravity;
+            original.LinearDamping = NonShapeOptions.Linear;
+            original.AngularDamping = NonShapeOptions.Angular;
+            original.Material.Response = NonShapeOptions.Response;
+            original.Filter = Definition(actor, 1).Filter;
+            return original;
+        }
+
+        static BodyFlags AuthoredReports(in PyBodyDefinition definition)
+        {
+            var flags = (BodyFlags)0;
+            if (definition.Material.Response == CollisionResponse.CollideRaiseEvents) flags |= BodyFlags.ReportContacts;
+            if (definition.ReportTriggers != 0 || definition.Material.Response == CollisionResponse.RaiseTriggerEvents)
+                flags |= BodyFlags.ReportTriggers;
+            return flags;
+        }
+
+        static void AssertNativeBody(Session session, int id, int shapeId, in PyBodyDefinition expected, BodyFlags? reporting = null)
+        {
+            var body = session.Value->Bodies[id];
+            Assert.IsTrue(body.IsAlive);
+            Assert.AreEqual(shapeId, body.Shape, "Native shape identity");
+            var shape = session.Value->Shapes[shapeId];
+            Assert.AreEqual(ShapeType.Sphere, shape.Type);
+            Assert.AreEqual(expected.Size.x, shape.Radius);
+            Assert.AreEqual(expected.Center, shape.A);
+            var motion = session.Value->MotionRef(id);
+            Assert.AreEqual(expected.GravityFactor, motion.GravityFactor, "Authored gravity");
+            Assert.AreEqual(expected.LinearDamping, motion.LinearDamping, "Authored linear damping");
+            Assert.AreEqual(expected.AngularDamping, motion.AngularDamping, "Authored angular damping");
+            Assert.AreEqual(expected.Material, session.Value->Materials[body.Material], "Authored material");
+            Assert.AreEqual(expected.Filter, body.BaseFilter, "Authored filter");
+            Assert.AreEqual(reporting ?? AuthoredReports(expected),
+                body.Flags & (BodyFlags.ReportContacts | BodyFlags.ReportTriggers), "Authored reporting");
+        }
+
+        [TestCase(false, false)]
+        [TestCase(false, true)]
+        [TestCase(true, false)]
+        [TestCase(true, true)]
+        public void RecycledBodyCapturesItsNewAuthoredOptionsWithoutReloadingPresets(bool allDormant, bool edit)
+        {
+            using var session = new Session();
+            session.Spawn(false, true);
+            var entities = session.Entities;
+            var target = session.Actor(1);
+            var neighbor = session.Actor(2);
+            var baseline = Definition(1, 0);
+            var neighborBaseline = Definition(2, 0);
+            var command = new BodyOptions { Value = NonShapeOptions };
+            int tick = 1;
+            int targetId = entities.GetComponentData<PyBody>(target).Id;
+            int targetShape = session.Value->Bodies[targetId].Shape;
+            int neighborId = entities.GetComponentData<PyBody>(neighbor).Id;
+            int neighborShape = session.Value->Bodies[neighborId].Shape;
+            Assert.AreNotEqual(targetId, neighborId);
+
+            // First real options update prepares every preset and the original body snapshot.
+            session.SpawnOnly(tick++);
+            session.ApplyOptionsAndStep();
+            int shapes = session.Value->Shapes.Shapes.Length;
+            var targetPresets = new PyTimelinePreset[2];
+            var neighborPresets = new PyTimelinePreset[2];
+            for (int i = 0; i < 2; i++)
+            {
+                targetPresets[i] = entities.GetBuffer<PyTimelinePreset>(target, true)[i];
+                neighborPresets[i] = entities.GetBuffer<PyTimelinePreset>(neighbor, true)[i];
+            }
+
+            for (int cycle = 0; cycle < 4; cycle++)
+            {
+                entities.SetComponentData(target, command);
+                entities.SetComponentData(neighbor, command);
+                session.SpawnOnly(tick++);
+                session.ApplyOptionsAndStep();
+                AssertNativeBody(session, targetId, targetShape, WithNonShapeOptions(1, baseline), AuthoredReports(baseline));
+                AssertNativeBody(session, neighborId, neighborShape, WithNonShapeOptions(2, neighborBaseline), AuthoredReports(neighborBaseline));
+                Assert.AreEqual(NonShapeOptions.Channels, entities.GetComponentData<PyTimelineBinding>(target).Commands.Active);
+
+                for (int actor = 0; actor < Count; actor++)
+                    if (allDormant || actor == 1) entities.SetEnabled(session.Actor(actor), false);
+                session.SpawnOnly(tick++);
+                for (int actor = 0; actor < Count; actor++)
+                {
+                    var e = session.Actor(actor);
+                    Assert.AreEqual(!allDormant && actor != 1, entities.HasComponent<PyBody>(e));
+                    Assert.IsTrue(entities.HasComponent<PyBodyDefinition>(e));
+                    Assert.IsTrue(entities.HasComponent<PyTimelineBinding>(e));
+                }
+                Assert.IsFalse(session.Value->Bodies[targetId].IsAlive);
+                if (!allDormant) entities.SetComponentData(neighbor, command);
+                session.ApplyOptionsAndStep(); // A complete real options update with target lacking PyBody.
+                if (!allDormant) AssertNativeBody(session, neighborId, neighborShape, WithNonShapeOptions(2, neighborBaseline), AuthoredReports(neighborBaseline));
+                TestContext.WriteLine($"Dormant options: cycle={cycle}, allDormant={allDormant}, edited={edit}, absent id={targetId}, shape={targetShape}");
+
+                if (edit)
+                {
+                    baseline.GravityFactor = 1f + cycle * .25f;
+                    baseline.LinearDamping = .125f + cycle * .0625f;
+                    baseline.AngularDamping = .375f + cycle * .0625f;
+                    baseline.Material.Friction = .125f + cycle * .03125f;
+                    baseline.Material.CustomTags = (byte)(91 + cycle);
+                    baseline.Material.Response = CollisionResponse.CollideRaiseEvents;
+                    baseline.Filter = new Filter(0x80000000u >> cycle, 0x40u, -3 - cycle);
+                    baseline.ReportTriggers = 1;
+                }
+                entities.SetComponentData(target, baseline);
+                for (int actor = 0; actor < Count; actor++)
+                    if (allDormant || actor == 1) entities.SetEnabled(session.Actor(actor), true);
+                session.SpawnOnly(tick++);
+                int actualId = entities.GetComponentData<PyBody>(target).Id;
+                int actualShape = session.Value->Bodies[actualId].Shape;
+                TestContext.WriteLine($"Resumed options: cycle={cycle}, id {targetId} -> {actualId}, shape {targetShape} -> {actualShape}");
+                Assert.AreEqual(targetId, actualId, "Actual numerical body slot reused");
+                Assert.AreEqual(targetShape, actualShape, "Actual suspended shape slot reused");
+                Assert.AreEqual(neighborId, entities.GetComponentData<PyBody>(neighbor).Id);
+                AssertNativeBody(session, actualId, actualShape, baseline); // Real spawn verified before timeline evaluation.
+
+                entities.SetComponentData(target, default(BodyOptions));
+                entities.SetComponentData(neighbor, command);
+                session.ApplyOptionsAndStep();
+                AssertNativeBody(session, actualId, actualShape, baseline); // Old owner is not restored onto this body.
+                AssertNativeBody(session, neighborId, neighborShape, WithNonShapeOptions(2, neighborBaseline), AuthoredReports(neighborBaseline));
+                var binding = entities.GetComponentData<PyTimelineBinding>(target);
+                Assert.IsTrue(binding.Initialized);
+                Assert.AreEqual(actualId, binding.Body);
+                Assert.AreEqual(actualShape, binding.Commands.Original.Shape);
+                Assert.AreEqual((BodyChannel)0, binding.Commands.Active);
+                Assert.AreEqual(0, binding.ActiveShape);
+                Assert.IsFalse(binding.InvalidPreset);
+                for (int i = 0; i < 2; i++)
+                {
+                    Assert.AreEqual(targetPresets[i], entities.GetBuffer<PyTimelinePreset>(target, true)[i], "Preserve own preset");
+                    Assert.AreEqual(neighborPresets[i], entities.GetBuffer<PyTimelinePreset>(neighbor, true)[i], "Preserve neighbor preset");
+                }
+                Assert.AreEqual(shapes, session.Value->Shapes.Shapes.Length, "No duplicate shapes after reactivation");
+                Assert.AreEqual(baseline, entities.GetComponentData<PyBodyDefinition>(target), "Authored definition unchanged by timeline");
+            }
+
+            // Prove the live neighbor's own baseline can still be restored.
+            entities.SetComponentData(neighbor, default(BodyOptions));
+            session.SpawnOnly(tick);
+            session.ApplyOptionsAndStep();
+            AssertNativeBody(session, neighborId, neighborShape, neighborBaseline);
+            AssertNativeBody(session, targetId, targetShape, baseline);
+            Assert.AreEqual(shapes, session.Value->Shapes.Shapes.Length);
         }
 
         [TestCase(false)]
