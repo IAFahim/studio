@@ -460,6 +460,10 @@ def consumer_cases(case, revisions, reaction_gameobject=False):
     supported = list(CASES)
     if reaction_gameobject:
         supported.append(SA_REACTION_CASE)
+    if revisions["tl"] == TL_BEFORE_LIFT:
+        supported.remove("tl-pure")
+    if revisions["sa"] in SA_WITHOUT_ANIMATOR:
+        supported.remove("sa-animator")
     if revisions["tl"] in TL_LEGACY_PINS:
         supported.remove("tl-authoring")
         supported.remove("py-tl-pure")
