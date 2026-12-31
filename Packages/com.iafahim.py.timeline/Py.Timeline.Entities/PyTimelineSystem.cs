@@ -37,6 +37,7 @@ namespace Py.Timeline
         BufferLookup<PyTimelinePreset> presetLookup;
         int preparedGeneration;
         int preparedVersion;
+        int retiredBodyOrder;
         bool prepared;
 
         public void OnCreate(ref SystemState state)
@@ -86,7 +87,9 @@ namespace Py.Timeline
             bool hasOptions = !options.IsEmptyIgnoreFilter;
             bool hasForces = !pushes.IsEmptyIgnoreFilter;
             bool hasShapes = !shapes.Receivers.IsEmptyIgnoreFilter;
-            bool hasRetired = !retired.IsEmptyIgnoreFilter;
+            int bodyOrder = state.EntityManager.GetComponentOrderVersion<PyBody>();
+            bool hasRetired = bodyOrder != retiredBodyOrder && !retired.IsEmptyIgnoreFilter;
+            retiredBodyOrder = bodyOrder;
             if (hasOptions || hasForces) bodies.Update(ref state);
             if (hasOptions || hasShapes) values.Update(ref state);
             if (hasOptions || hasRetired) bindings.Update(ref state);
