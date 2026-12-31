@@ -395,6 +395,74 @@ namespace Py.Timeline
             Assert.AreEqual(shapes, session.Value->Shapes.Shapes.Length);
         }
 
+        [TestCase(1)]
+        [TestCase(2)]
+        public void BodyReusedBeforeTheNextOptionsUpdateKeepsItsOwnSettings(int reuses)
+        {
+            using var session = new Session();
+            session.Spawn(false, true);
+            var entities = session.Entities;
+            var target = session.Actor(1);
+            var neighbor = session.Actor(2);
+            var baseline = Definition(1, 0);
+            var neighborBaseline = Definition(2, 0);
+            var command = new BodyOptions { Value = NonShapeOptions };
+            int body = entities.GetComponentData<PyBody>(target).Id;
+            int shape = session.Value->Bodies[body].Shape;
+            int neighborBody = entities.GetComponentData<PyBody>(neighbor).Id;
+            int neighborShape = session.Value->Bodies[neighborBody].Shape;
+            int tick = 1;
+            for (int cycle = 0; cycle < 3; cycle++)
+            {
+                entities.SetComponentData(target, command);
+                entities.SetComponentData(neighbor, command);
+                session.SpawnOnly(tick++);
+                session.ApplyOptionsAndStep();
+                AssertNativeBody(session, body, shape, WithNonShapeOptions(1, baseline), AuthoredReports(baseline));
+                var before = entities.GetComponentData<PyTimelineBinding>(neighbor);
+
+                for (int reuse = 0; reuse < reuses; reuse++)
+                {
+                    entities.SetEnabled(target, false);
+                    session.SpawnOnly(tick);
+                    baseline.GravityFactor = 1f + cycle * .25f + reuse * .125f;
+                    baseline.LinearDamping = .125f + cycle * .0625f + reuse * .03125f;
+                    baseline.AngularDamping = .375f + cycle * .0625f;
+                    baseline.Material.Friction = .125f + cycle * .03125f + reuse * .015625f;
+                    baseline.Material.Response = CollisionResponse.CollideRaiseEvents;
+                    baseline.Filter = new Filter(0x80000000u >> cycle, 0x40u, -3 - cycle);
+                    entities.SetComponentData(target, baseline);
+                    entities.SetEnabled(target, true);
+                    session.SpawnOnly(tick);
+                }
+                tick++;
+                Assert.AreEqual(body, entities.GetComponentData<PyBody>(target).Id, "Same body id");
+                Assert.AreEqual(shape, session.Value->Bodies[body].Shape, "Same shape id");
+
+                entities.SetComponentData(target, default(BodyOptions));
+                entities.SetComponentData(neighbor, command);
+                session.ApplyOptionsAndStep();
+                AssertNativeBody(session, body, shape, baseline);
+                AssertNativeBody(session, neighborBody, neighborShape, WithNonShapeOptions(2, neighborBaseline), AuthoredReports(neighborBaseline));
+                Assert.AreEqual(before.Commands.Original, entities.GetComponentData<PyTimelineBinding>(neighbor).Commands.Original);
+
+                entities.SetComponentData(target, command);
+                entities.SetComponentData(neighbor, command);
+                session.SpawnOnly(tick++);
+                session.ApplyOptionsAndStep();
+                AssertNativeBody(session, body, shape, WithNonShapeOptions(1, baseline), AuthoredReports(baseline));
+                entities.SetComponentData(target, default(BodyOptions));
+                entities.SetComponentData(neighbor, command);
+                session.SpawnOnly(tick++);
+                session.ApplyOptionsAndStep();
+                AssertNativeBody(session, body, shape, baseline);
+            }
+            entities.SetComponentData(neighbor, default(BodyOptions));
+            session.SpawnOnly(tick);
+            session.ApplyOptionsAndStep();
+            AssertNativeBody(session, neighborBody, neighborShape, neighborBaseline);
+        }
+
         [TestCase(false)]
         [TestCase(true)]
         public void SpawnOrderStabilizesCaptureAndPresetIdsAcrossArchetypesAndReactivation(bool presets)

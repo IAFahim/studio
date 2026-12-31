@@ -116,6 +116,7 @@ namespace Py.Timeline
         public BodyCommands Commands;
         public int Generation;
         public int Body;
+        public int BodyGeneration;
         public int ActiveShape;
         public bool Initialized;
         public bool InvalidPreset;
