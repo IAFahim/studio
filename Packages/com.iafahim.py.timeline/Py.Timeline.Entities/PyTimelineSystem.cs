@@ -33,6 +33,7 @@ namespace Py.Timeline
         ComponentTypeHandle<PyTimelineBinding> bindings;
         BufferTypeHandle<PyTimelinePreset> presets;
         ComponentLookup<PyBody> bodyLookup;
+        ComponentLookup<PyBodyCleanup> spawnLookup;
         ComponentLookup<PyTimelineBinding> bindingLookup;
         BufferLookup<PyTimelinePreset> presetLookup;
         int preparedGeneration;
@@ -61,6 +62,7 @@ namespace Py.Timeline
             bindings = state.GetComponentTypeHandle<PyTimelineBinding>();
             presets = state.GetBufferTypeHandle<PyTimelinePreset>(true);
             bodyLookup = state.GetComponentLookup<PyBody>(true);
+            spawnLookup = state.GetComponentLookup<PyBodyCleanup>(true);
             bindingLookup = state.GetComponentLookup<PyTimelineBinding>();
             presetLookup = state.GetBufferLookup<PyTimelinePreset>();
             shapes.OnCreate(ref state);
@@ -102,13 +104,14 @@ namespace Py.Timeline
                 if (rebuild || !edited.IsEmpty)
                 {
                     bodyLookup.Update(ref state);
+                    spawnLookup.Update(ref state);
                     bindingLookup.Update(ref state);
                     presetLookup.Update(ref state);
                     state.Dependency = new PrepareOptions
                     {
                         World = instance.Value, Generation = instance.Generation,
                         Actors = (rebuild ? options : edited).ToEntityArray(Allocator.TempJob),
-                        Bodies = bodyLookup, Bindings = bindingLookup, Presets = presetLookup
+                        Bodies = bodyLookup, Spawns = spawnLookup, Bindings = bindingLookup, Presets = presetLookup
                     }.Schedule(state.Dependency);
                     preparedGeneration = instance.Generation;
                     preparedVersion = version;
@@ -181,6 +184,7 @@ namespace Py.Timeline
             public int Generation;
             [DeallocateOnJobCompletion, ReadOnly] public NativeArray<Entity> Actors;
             [ReadOnly] public ComponentLookup<PyBody> Bodies;
+            [ReadOnly] public ComponentLookup<PyBodyCleanup> Spawns;
             public ComponentLookup<PyTimelineBinding> Bindings;
             public BufferLookup<PyTimelinePreset> Presets;
 
@@ -199,16 +203,19 @@ namespace Py.Timeline
                     var actor = entry.Entity;
                     var binding = Bindings[actor];
                     bool fresh = !binding.Initialized || binding.Generation != Generation;
+                    int spawn = Spawns.TryGetComponent(actor, out var spawned) ? spawned.Generation : 0;
                     var slots = Presets[actor];
                     if (!fresh)
                     {
                         Refresh(slots);
-                        if (binding.Body == entry.Body && binding.Commands.CurrentShape == World->Bodies[entry.Body].Shape) continue;
+                        if (binding.Body == entry.Body && binding.BodyGeneration == spawn &&
+                            binding.Commands.CurrentShape == World->Bodies[entry.Body].Shape) continue;
                     }
                     binding.Initialized = binding.Commands.Capture(ref *World, entry.Body) && (!fresh || Preload(slots));
                     binding.InvalidPreset = !binding.Initialized;
                     binding.Generation = Generation;
                     binding.Body = entry.Body;
+                    binding.BodyGeneration = spawn;
                     binding.ActiveShape = 0;
                     Bindings[actor] = binding;
                 }
