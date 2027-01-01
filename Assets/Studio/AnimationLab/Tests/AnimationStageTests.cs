@@ -1,5 +1,6 @@
 #if UNITY_EDITOR
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -19,6 +20,8 @@ using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityEngine.UIElements;
+using FontAsset = UnityEngine.TextCore.Text.FontAsset;
+using TextSettings = UnityEngine.TextCore.Text.TextSettings;
 
 namespace Studio.AnimationLab.Tests
 {
@@ -41,6 +44,9 @@ namespace Studio.AnimationLab.Tests
             Assert.IsTrue(stage.Ready, "The two actors streamed in");
             yield return null;
         }
+
+        [TearDown]
+        public void RecordFont() => Record($"{TestContext.CurrentContext.Test.Name}: {FontState(ShapeTitle())}");
 
         [UnityTest]
         public IEnumerator LayersAndLiveProportionsRemainInteractiveWhenPaused()
@@ -388,6 +394,9 @@ namespace Studio.AnimationLab.Tests
                             title.MarkDirtyRepaint();
                             yield return new WaitForSecondsRealtime(.1f);
                             context += $"; title after its own repaint: {BrightPixels(target, title.worldBound, panel.scale)} bright pixels";
+                            var found = new List<string>();
+                            yield return BringTextBack(title, target, panel, found);
+                            context += "; " + string.Join("; ", found);
                         }
                         Assert.Greater(lit, 150, $"Shape title missing at {width} × {height}. {context}");
                         yield return null;
@@ -423,6 +432,174 @@ namespace Studio.AnimationLab.Tests
                 panel.colorClearValue = color;
                 panel.clearColor = clear;
                 panel.scale = scale;
+            }
+        }
+
+        [UnityTest, Explicit("Reloads the stage many times to find when its text stops being drawn."), Timeout(3600000)]
+        public IEnumerator StageKeepsItsTextAcrossReloads()
+        {
+            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null)
+                Assert.Ignore("Reading the rendered UI needs a graphics device.");
+            for (int round = 1; round <= Rounds(150); round++)
+            {
+                yield return Load();
+                stage.Choose("shape");
+                var root = stage.Controls.rootVisualElement;
+                var panel = stage.Controls.panelSettings;
+                var previous = panel.targetTexture;
+                var target = RenderTexture.GetTemporary(720, 1570, 24, RenderTextureFormat.ARGB32);
+                try
+                {
+                    panel.targetTexture = target;
+                    root.MarkDirtyRepaint();
+                    var title = ShapeTitle();
+                    float deadline = Time.realtimeSinceStartup + 3;
+                    int lit;
+                    do
+                    {
+                        yield return new WaitForSecondsRealtime(.05f);
+                        lit = BrightPixels(target, title.worldBound, panel.scale);
+                    }
+                    while (lit <= 150 && Time.realtimeSinceStartup < deadline);
+                    string state = $"reload {round}: title {lit} bright pixels; {FontState(title)}";
+                    Record(state);
+                    if (lit > 150) continue;
+                    state += Drawn(target, title.worldBound, panel.scale, $"Logs/stage-reload-{round}.png");
+                    var found = new List<string>();
+                    yield return BringTextBack(title, target, panel, found);
+                    Assert.Fail($"{state}; {string.Join("; ", found)}");
+                }
+                finally
+                {
+                    panel.targetTexture = previous;
+                    RenderTexture.ReleaseTemporary(target);
+                }
+            }
+        }
+
+        [UnityTest, Explicit("Unloads unused assets many times to find whether the stage loses its font."), Timeout(3600000)]
+        public IEnumerator StageFontOutlivesUnusedAssetSweeps()
+        {
+            for (int round = 1; round <= Rounds(60); round++)
+            {
+                System.GC.Collect();
+                System.GC.WaitForPendingFinalizers();
+                System.GC.Collect();
+                yield return Resources.UnloadUnusedAssets();
+                yield return null;
+                var title = ShapeTitle();
+                string state = $"sweep {round}: {FontState(title)}";
+                Record(state);
+                Assert.IsTrue(LabelFont(title) != null, state);
+            }
+        }
+
+        static int Rounds(int usual) =>
+            int.TryParse(System.Environment.GetEnvironmentVariable("STUDIO_TEXT_ROUNDS"), out int asked) && asked > 0 ? asked : usual;
+
+        Label ShapeTitle()
+        {
+            if (stage == null || stage.Controls == null) return null;
+            return stage.Controls.rootVisualElement?.Q("shape-page")?.Q<Label>(className: "headline");
+        }
+
+        IEnumerator BringTextBack(Label title, RenderTexture target, PanelSettings panel, List<string> found)
+        {
+            found.Add(FontState(title));
+            var font = LabelFont(title);
+            if (font != null)
+                foreach (var atlas in font.atlasTextures)
+                    if (atlas != null) atlas.Apply(false, false);
+            yield return new WaitForSecondsRealtime(.2f);
+            found.Add($"after uploading the font picture again: {BrightPixels(target, title.worldBound, panel.scale)} bright pixels");
+
+            var labels = stage.Controls.rootVisualElement.Query<TextElement>().ToList();
+            foreach (var label in labels) label.MarkDirtyText();
+            yield return new WaitForSecondsRealtime(.2f);
+            found.Add($"after laying out every label again: {BrightPixels(target, title.worldBound, panel.scale)} bright pixels, {FontState(title)}");
+
+            if (font != null)
+                found.Add($"font face: {typeof(FontAsset).GetMethod("LoadFontFace", Hidden, null, System.Type.EmptyTypes, null)?.Invoke(font, null) ?? "unknown"}");
+            if (Member(typeof(PanelTextSettings), null, "s_DefaultPanelTextSettings") is PanelTextSettings settings && settings != null)
+                typeof(TextSettings).GetField("m_FontLookup", Hidden)?.SetValue(settings, null);
+            foreach (var label in labels)
+            {
+                typeof(TextElement).GetMethod("RefreshCachedFontAsset", Hidden)?.Invoke(label, null);
+                label.MarkDirtyText();
+            }
+            yield return new WaitForSecondsRealtime(.2f);
+            found.Add($"after making the font again: {BrightPixels(target, title.worldBound, panel.scale)} bright pixels, {FontState(title)}");
+        }
+
+        const BindingFlags Hidden = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+
+        static void Record(string line)
+        {
+            Directory.CreateDirectory("Logs");
+            File.AppendAllText("Logs/stage-font.log", $"{System.DateTime.UtcNow:HH:mm:ss.fff} {line}\n");
+        }
+
+        static object Member(System.Type type, object owner, string name)
+        {
+            for (; type != null; type = type.BaseType)
+            {
+                var field = type.GetField(name, Hidden | BindingFlags.DeclaredOnly);
+                if (field != null) return field.GetValue(owner);
+                var property = type.GetProperty(name, Hidden | BindingFlags.DeclaredOnly);
+                if (property != null) return property.GetValue(owner);
+            }
+            return null;
+        }
+
+        static object Member(object owner, string name) => owner == null ? null : Member(owner.GetType(), owner, name);
+
+        static FontAsset LabelFont(Label label) => Member(label, "cachedFontAsset") as FontAsset;
+
+        static string Known(Object value) => value is null ? "none" : value == null ? "destroyed" : $"\"{value.name}\" {value.GetEntityId()}";
+
+        static string FontState(Label label)
+        {
+            if (label == null) return "no label";
+            var settings = Member(typeof(PanelTextSettings), null, "s_DefaultPanelTextSettings") as PanelTextSettings;
+            var kept = Member(settings, "m_FontLookup") as Dictionary<int, FontAsset>;
+            var vertices = Member(Member(Member(Member(label, "renderData"), "headMesh"), "allocVerts"), "size");
+            var font = LabelFont(label);
+            string state = $"label {Describe(label.worldBound)} with {vertices ?? "no"} vertices, text settings {Known(settings)}, " +
+                $"{kept?.Count ?? 0} fonts kept and {kept?.Values.Count(value => value == null) ?? 0} of them destroyed, label font {Known(font)}";
+            if (font == null) return state;
+            state += $", {(Member(font, "m_GlyphTable") as ICollection)?.Count ?? -1} glyphs, native {Member(font, "m_NativeFontAsset")}, source {Known(font.sourceFontFile)}, material {Known(font.material)}";
+            foreach (var atlas in font.atlasTextures) state += $", picture {Known(atlas)}{(atlas == null ? "" : Filled(atlas))}";
+            return state;
+        }
+
+        static string Filled(Texture2D atlas)
+        {
+            int kept = 0;
+            if (atlas.isReadable)
+            {
+                var raw = atlas.GetRawTextureData<byte>();
+                for (int i = 0; i < raw.Length; i++)
+                    if (raw[i] != 0) kept++;
+            }
+            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null)
+                return $" {atlas.width}x{atlas.height} {atlas.format}, {kept} bytes filled in memory";
+            var active = RenderTexture.active;
+            var copy = RenderTexture.GetTemporary(atlas.width, atlas.height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
+            var image = new Texture2D(atlas.width, atlas.height, TextureFormat.RGBA32, false, true);
+            try
+            {
+                Graphics.Blit(atlas, copy);
+                RenderTexture.active = copy;
+                image.ReadPixels(new Rect(0, 0, atlas.width, atlas.height), 0, 0);
+                var pixels = image.GetPixels32();
+                return $" {atlas.width}x{atlas.height} {atlas.format}, {kept} bytes filled in memory, " +
+                    $"{pixels.Count(pixel => pixel.a > 0)} by alpha and {pixels.Count(pixel => pixel.r > 0)} by red on the GPU";
+            }
+            finally
+            {
+                RenderTexture.active = active;
+                RenderTexture.ReleaseTemporary(copy);
+                Object.Destroy(image);
             }
         }
 
