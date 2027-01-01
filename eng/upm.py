@@ -936,9 +936,10 @@ def diagnostics(log, urls):
         if re.search(r"\berror (?:[A-Z]+\d+|:)|Scripts have compiler errors|Compilation failed", line):
             failures.add(line)
         elif re.search(r"\bwarning [A-Z]+\d+:", line):
-            package = re.search(r"(?:^|/)(?:Library/PackageCache|Packages)/(com\.unity\.[^/@(]+)",
+            package = re.search(r"(?:^|/)(?:Library/PackageCache|Packages)/(com\.unity\.[^/@(]+)"
+                                r"|^/?(com\.unity\.[^/@(]+)@[^/]+/",
                                 line.replace("\\", "/"))
-            if package and package[1] not in urls:
+            if package and (package[1] or package[2]) not in urls:
                 external.add(line)
             else:
                 failures.add(line)
