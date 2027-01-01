@@ -6,6 +6,7 @@
     bottom: 0;
     color: #f0f6ff;
     font-size: 22px;
+    -unity-text-generator: standard;
     justify-content: center;
 }
 .deck {
