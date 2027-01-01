@@ -19,10 +19,12 @@ SA_ANIMATOR = "com.sa.unity.animator"
 SA_TL_ANIMATOR = SA + ".tl.animator"
 SA_TL_REACTION = SA + ".tl.reactions.gameobject"
 SA_REACTION_CASE = "sa-reaction-gameobject"
-SA_REACTION_PINS = {"5c1507d21f0870c09a043c6c8f2928c517405522"}
+SA_REACTION_PINS = {"5c1507d21f0870c09a043c6c8f2928c517405522",
+                    "32851307a4c18c36b1d44d41e08eca3d59c36a7b"}
 TL_REACTION_PINS = {"aea547f13dc5989aebd718aef365cdc2a9dd8dda",
                     "fe0d4ab39226c10af20fc7c74e05b584195abafd",
-                    "92195bc3728a8f7664a9078c908bf83e711e3744"}
+                    "92195bc3728a8f7664a9078c908bf83e711e3744",
+                    "fb42b4e9394d131dad67713746e15cb743c6725f"}
 UI = "com.tl.ui"
 UNITY_UI = "com.tl.unity.ui"
 UI_REPO = "tl.unity.ui"
@@ -343,6 +345,14 @@ TL_DIRECTOR_PLAY_TESTS = [
     "DirectorExample.TlDirectorPlayTests.UnloadingTheOwnerReleasesAnExternalTargetAndReloadUsesFreshState",
     "DirectorExample.TlDirectorPlayTests.PauseSeekResumeDisableDestroyAndReplayBesideALiveDirector",
 ]
+TARGET_PLAY_METHODS = {
+    "Tl.Targeting.Clips.Tests.GoesBackTests." + method: count for method, count in (
+        ("SetTargetGivesBackWhatWasThere", 1),
+        ("TwoWhoSetTheTargetOfOneAreUndoneOneByOne", 1),
+        ("MoveToGoesBackTheWayItCame", 4),
+        ("MoveToGoesBackInATurnedParent", 1),
+    )
+}
 MOTION_PLAY_METHODS = {
     "TlPacks.Motion.Tests.MotionGameObjectTests." + method: count for method, count in (
         ("StepStartsWhereTheObjectStandsAndStaysThereAfterStop", 1),
@@ -753,6 +763,9 @@ def prepare(project, case, urls, references, visible=False):
     if TL_MOTION in urls:
         data["testables"].append(TL_MOTION)
         suites.append(("PlayMode", ["Tl.Unity.Pack.Motion.GameObject.Tests"], [], required_methods(MOTION_PLAY_METHODS)))
+    if TARGET in urls:
+        data["testables"].append(TARGET)
+        suites.append(("PlayMode", ["Tl.Target.Clips.GameObject.Play.Tests"], [], required_methods(TARGET_PLAY_METHODS)))
     if SA_TL_ANIMATOR in urls:
         data["testables"].append(SA_TL_ANIMATOR)
         suites.append(("EditMode", ["SA.Tl.Animator.Tests"], [], required_methods(SA_TL_ANIMATOR_METHODS)))

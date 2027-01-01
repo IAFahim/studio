@@ -967,6 +967,10 @@ class ConsumerTests(unittest.TestCase):
             self.assertEqual(20, sum(motion[3]["counts"].values()))
             self.assertEqual(4, motion[3]["counts"]["TlPacks.Motion.Tests.MotionGameObjectTests.RewindReturnsToTheStartOfThePassInEitherTrackOrder"])
             self.assertEqual(upm.MOTION_PLAY_METHODS, motion[3]["counts"])
+            self.assertIn(upm.TARGET, data["testables"])
+            target = next(s for s in suites if s[1] == ["Tl.Target.Clips.GameObject.Play.Tests"])
+            self.assertEqual(("PlayMode", [], upm.required_methods(upm.TARGET_PLAY_METHODS)), (target[0], *target[2:]))
+            self.assertEqual(7, sum(target[3]["counts"].values()))
         for name in ("com.tl.pack.inventory", "com.tl.pack.stats", upm.TL_MOTION):
             broken = {key: dict(source="git", version=url, hash=url.split("#")[1]) for key, url in urls.items()}
             broken[name]["hash"] = "0" * 40
