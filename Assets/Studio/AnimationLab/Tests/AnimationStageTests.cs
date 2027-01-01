@@ -19,6 +19,7 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using UnityEngine.TextCore;
 using UnityEngine.UIElements;
 using FontAsset = UnityEngine.TextCore.Text.FontAsset;
 using TextSettings = UnityEngine.TextCore.Text.TextSettings;
@@ -505,30 +506,32 @@ namespace Studio.AnimationLab.Tests
 
         IEnumerator BringTextBack(Label title, RenderTexture target, PanelSettings panel, List<string> found)
         {
-            found.Add(FontState(title));
-            var font = LabelFont(title);
-            if (font != null)
-                foreach (var atlas in font.atlasTextures)
-                    if (atlas != null) atlas.Apply(false, false);
-            yield return new WaitForSecondsRealtime(.2f);
-            found.Add($"after uploading the font picture again: {BrightPixels(target, title.worldBound, panel.scale)} bright pixels");
-
-            var labels = stage.Controls.rootVisualElement.Query<TextElement>().ToList();
-            foreach (var label in labels) label.MarkDirtyText();
-            yield return new WaitForSecondsRealtime(.2f);
-            found.Add($"after laying out every label again: {BrightPixels(target, title.worldBound, panel.scale)} bright pixels, {FontState(title)}");
-
-            if (font != null)
-                found.Add($"font face: {typeof(FontAsset).GetMethod("LoadFontFace", Hidden, null, System.Type.EmptyTypes, null)?.Invoke(font, null) ?? "unknown"}");
-            if (Member(typeof(PanelTextSettings), null, "s_DefaultPanelTextSettings") is PanelTextSettings settings && settings != null)
-                typeof(TextSettings).GetField("m_FontLookup", Hidden)?.SetValue(settings, null);
-            foreach (var label in labels)
+            void Note(string line)
             {
-                typeof(TextElement).GetMethod("RefreshCachedFontAsset", Hidden)?.Invoke(label, null);
-                label.MarkDirtyText();
+                Record($"bringing text back: {line}");
+                found.Add(line);
             }
-            yield return new WaitForSecondsRealtime(.2f);
-            found.Add($"after making the font again: {BrightPixels(target, title.worldBound, panel.scale)} bright pixels, {FontState(title)}");
+
+            Note(FontState(title));
+            var font = LabelFont(title);
+            var labels = stage.Controls.rootVisualElement.Query<TextElement>().ToList();
+
+            foreach (var label in labels) label.style.unityTextGenerator = TextGeneratorType.Standard;
+            yield return new WaitForSecondsRealtime(.3f);
+            Note($"with the standard text generator: {BrightPixels(target, title.worldBound, panel.scale)} bright pixels");
+            Record(Drawn(target, title.worldBound, panel.scale, "Logs/stage-standard.png"));
+
+            foreach (var label in labels) label.style.unityTextGenerator = TextGeneratorType.Advanced;
+            yield return new WaitForSecondsRealtime(.3f);
+            Note($"back on the advanced text generator: {BrightPixels(target, title.worldBound, panel.scale)} bright pixels");
+
+            if (font == null) yield break;
+            typeof(FontAsset).GetMethod("DestroyNativeFontAsset", Hidden, null, System.Type.EmptyTypes, null)?.Invoke(font, null);
+            var settings = Member(typeof(PanelTextSettings), null, "s_DefaultPanelTextSettings") as PanelTextSettings;
+            if (settings != null) typeof(TextSettings).GetMethod("SetNativeTextSettingsDirty", Hidden)?.Invoke(settings, null);
+            foreach (var label in labels) label.MarkDirtyText();
+            yield return new WaitForSecondsRealtime(.3f);
+            Note($"after reading the font file again: {BrightPixels(target, title.worldBound, panel.scale)} bright pixels, {FontState(title)}");
         }
 
         const BindingFlags Hidden = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
@@ -553,7 +556,7 @@ namespace Studio.AnimationLab.Tests
 
         static object Member(object owner, string name) => owner == null ? null : Member(owner.GetType(), owner, name);
 
-        static FontAsset LabelFont(Label label) => Member(label, "cachedFontAsset") as FontAsset;
+        static FontAsset LabelFont(Label label) => Member(label, "cachedFontAsset") as FontAsset ?? Member(typeof(TextSettings), null, "s_RuntimeDefault") as FontAsset;
 
         static string Known(Object value) => value is null ? "none" : value == null ? "destroyed" : $"\"{value.name}\" {value.GetEntityId()}";
 
@@ -567,10 +570,33 @@ namespace Studio.AnimationLab.Tests
             string state = $"label {Describe(label.worldBound)} with {vertices ?? "no"} vertices, text settings {Known(settings)}, " +
                 $"{kept?.Count ?? 0} fonts kept and {kept?.Values.Count(value => value == null) ?? 0} of them destroyed, label font {Known(font)}";
             if (font == null) return state;
-            state += $", {(Member(font, "m_GlyphTable") as ICollection)?.Count ?? -1} glyphs, native {Member(font, "m_NativeFontAsset")}, source {Known(font.sourceFontFile)}, material {Known(font.material)}";
+            state += $", {(Member(font, "m_GlyphTable") as ICollection)?.Count ?? -1} glyphs, native {Member(font, "m_NativeFontAsset")}, file {Member(font, "m_SourceFontFilePath")}, {Letters(font)}";
             foreach (var atlas in font.atlasTextures) state += $", picture {Known(atlas)}{(atlas == null ? "" : Filled(atlas))}";
             return state;
         }
+
+        static string Letters(FontAsset font)
+        {
+            if (Member(font, "m_NativeFontAsset") is not System.IntPtr native || native == System.IntPtr.Zero) return "font file not read yet";
+            var drawn = (Member(font, "m_GlyphTable") as List<Glyph>)?.ToDictionary(glyph => glyph.index, glyph => glyph.metrics);
+            int found = 0, compared = 0, same = 0;
+            string differing = "";
+            foreach (char letter in "Live proportionsMJFE")
+            {
+                if (letter == ' ' || !font.TryGetGlyphIndex(letter, out uint index)) continue;
+                found++;
+                bool read = font.TryGetGlyphMetrics(index, out var metrics);
+                if (drawn == null || !drawn.TryGetValue(index, out var expected)) continue;
+                compared++;
+                if (read && Mathf.Abs(metrics.width - expected.width) <= 2 && Mathf.Abs(metrics.height - expected.height) <= 2 &&
+                    Mathf.Abs(metrics.horizontalBearingX - expected.horizontalBearingX) <= 2 && Mathf.Abs(metrics.horizontalBearingY - expected.horizontalBearingY) <= 2) same++;
+                else differing += $" {letter}#{index} {Box(metrics)} for {Box(expected)}";
+            }
+            return $"letters in the file: {found} found, {same} of {compared} with the size that was drawn{differing}";
+        }
+
+        static string Box(GlyphMetrics metrics) =>
+            $"({metrics.horizontalBearingX:F1},{metrics.horizontalBearingY:F1} {metrics.width:F1}x{metrics.height:F1} +{metrics.horizontalAdvance:F1})";
 
         static string Filled(Texture2D atlas)
         {
