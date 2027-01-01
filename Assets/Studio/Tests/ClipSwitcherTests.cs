@@ -135,6 +135,57 @@ namespace Studio.Showcase.Tests
             yield return SelectClip("Zombie_Walk_Fwd_Loop");
         }
 
+        [UnityTest]
+        public IEnumerator EveryListedClipCanBePickedAndTakesOver()
+        {
+            var scene = ClipSwitcherScene();
+            if (scene == null)
+                Assert.Ignore("The Clip Switcher is not built here. ./s d builds it.");
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode(scene, new LoadSceneParameters(LoadSceneMode.Single));
+            var entities = World.DefaultGameObjectInjectionWorld.EntityManager;
+            using var rigs = entities.CreateEntityQuery(ComponentType.ReadOnly<Rig>(), ComponentType.ReadOnly<ClipState>());
+            var root = Object.FindObjectsByType<UIDocument>().Select(d => d.rootVisualElement.Q("clip-switcher")).Single(item => item != null);
+            var deadline = Time.realtimeSinceStartup + 60f;
+            while ((rigs.IsEmpty || !root.enabledInHierarchy) && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            Assert.AreEqual(1, rigs.CalculateEntityCount());
+            var rig = rigs.GetSingletonEntity();
+            var choices = root.Q("clips").Query<Button>().ToList();
+            var motions = new[] { "UAL1_Standard.fbx", "UAL2_Standard.fbx" }
+                .SelectMany(file => AssetDatabase.LoadAllAssetsAtPath("Packages/com.humanoid.clips/Models/" + file).OfType<AnimationClip>())
+                .Select(clip => clip.name)
+                .Where(name => !name.StartsWith("__preview__") && !name.Contains("TPose"))
+                .ToList();
+            Assert.AreEqual(84, motions.Count, "the two libraries hold 84 motions besides the T pose");
+            CollectionAssert.AreEquivalent(motions, choices.Select(button => button.text).ToList(), "the panel lists each motion once");
+            var failed = new List<string>();
+            foreach (var choice in choices.Concat(choices.AsEnumerable().Reverse()))
+            {
+                var name = choice.text;
+                var target = Names.Clip(entities.GetBuffer<ClipAsset>(rig, true), new FixedString64Bytes(name));
+                if (target.IsNone)
+                {
+                    failed.Add(name + " is not on the rig");
+                    continue;
+                }
+                Submit(choice);
+                var until = Time.realtimeSinceStartup + 5f;
+                var tookOver = false;
+                while (!tookOver && Time.realtimeSinceStartup < until)
+                {
+                    yield return null;
+                    foreach (var state in entities.GetBuffer<ClipState>(rig, true))
+                        tookOver |= state.Clip.Is(target) && state.Weight * state.Fade > .99f && state.Phase > 0f;
+                }
+                if (!tookOver)
+                    failed.Add(name + " never reached full weight");
+                else if (root.Q<Label>("playing").text != name)
+                    failed.Add(name + " is not named as playing");
+            }
+            Debug.Log($"Clip Switcher: picked {choices.Count} motions forwards and back, {failed.Count} failed");
+            Assert.IsEmpty(failed, string.Join("; ", failed));
+        }
+
         internal static float LargestChange(Matrix4x4[] before, Matrix4x4[] after)
         {
             Assert.AreEqual(before.Length, after.Length);
