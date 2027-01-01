@@ -36,6 +36,8 @@
   ["Tl.Ui.TextClip","UI/Text","Target.Id"],
   ["Tl.Ui.SignalClip","UI/Signal","Code"],
   ["Tl.Ui.FocusClip","UI/Focus","Target.Id"],
+  ["Tl.Targeting.Clips.MoveToClip","Target/Move To","Speed"],
+  ["Tl.Targeting.Clips.SetTargetClip","Target/Set Target","Role"],
   ["Py.Timeline.ImpulseClip","Physics/Impulse","NewtonSeconds.y"],
   ["Py.Timeline.AngularImpulseClip","Physics/Angular impulse","NewtonMetreSeconds.z"],
   ["Py.Timeline.VelocityChangeClip","Physics/Velocity change","MetresPerSecond.x"],
