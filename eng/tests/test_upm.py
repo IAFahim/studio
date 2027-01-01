@@ -1277,6 +1277,19 @@ class ConsumerTests(unittest.TestCase):
         log.write_text("\n".join([rider, bridge, error, probe]))
         self.assertEqual(sorted([bridge, error, probe]), upm.diagnostics(log, {}))
 
+    def test_a_unity_warning_split_in_the_log_is_still_external(self):
+        log = self.root / "editor.log"
+        head = "Library/PackageCache"
+        tail = "/com.unity.scriptablebuildpipeline@abc/Editor/Tasks.cs(1,1): warning CS0618: obsolete"
+        ours = ["/com.sa.unity@abc/SA.Runtime/Rig.cs(1,1): warning CS0618: obsolete",
+                "/Assets/com.unity.fake@abc/Py.cs(1,1): warning CS0618: obsolete",
+                "pipeline@abc/Editor/Tasks.cs(1,1): warning CS0618: obsolete"]
+        log.write_text("\n".join([head, tail, tail[1:], *ours]))
+        self.assertEqual(sorted(ours), upm.diagnostics(log, {}))
+        error = tail.replace("warning CS0618", "error CS1234")
+        log.write_text("\n".join([head, error]))
+        self.assertEqual([error], upm.diagnostics(log, {}))
+
     def test_missing_effect_contract(self):
         (self.root / "Assets").mkdir()
         (self.root / "Packages").mkdir()
