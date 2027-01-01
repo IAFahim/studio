@@ -212,6 +212,8 @@ PY_PRESET_TESTS = [
     "BoxChannelsSelectLocalSlotsAndRestoreOnEmptyTicks",
     "SceneBodyRowsRoundTripSizeResponseAndBothLayerMasks",
 ]
+PY_BODY_ROLES = ("Static", "Kinematic", "Dynamic", "Character")
+PY_ROLE_TEST = "OrdinaryRoleChangeRetiresTheManualOwnerAndRequiresAFreshRole"
 PY_SCENE_TESTS = [
     (
         "DirectorOwnershipRejectsASecondWriterAndRetiresInvalidActorsBeforeAnyNewSession",
@@ -228,6 +230,10 @@ PY_SCENE_TESTS = [
     (
         "VehicleControlsRejectOrdinaryBoxesAndInvalidWheelSettings",
         "VehicleDirectorTargetsTwoCarsAndReplaysAfterInputGapsBackwardSeeksAndDisable",
+    ),
+    (
+        "DirectorAndCharacterReaderRetireAnOrdinaryBodyAfterItsRoleChanges",
+        *(f"{PY_ROLE_TEST}({old},{new})" for old in PY_BODY_ROLES for new in PY_BODY_ROLES if old != new),
     ),
 ]
 PY_SCENE_GROUPS = {
@@ -256,6 +262,7 @@ PY_SCENE_GROUPS = {
     "dacdc27f9fe3ebef90916d650c6772fae851c72b": 3,
     "cfef7d9289494c33d2f878268677941a8efe486f": 3,
     "107f24bd90c8d3fc08584cca97d716d1755b189e": 3,
+    "c8504d4cd3d3f18e1be84020a1fa66dc0d2212b6": 4,
 }
 ANIMATION_TESTS = [
     "PlayClipDeliversTheSelectedAssetToTheCharacterRequestOnce",
@@ -397,6 +404,12 @@ def studio_tree_paths(revision, candidates):
             raise ValueError(f"Studio {revision} has no regular source file at {path}")
         paths.append(path)
     return paths
+
+
+def studio_lacks_py_test(revision, method):
+    search = subprocess.run(["git", "--no-replace-objects", "grep", "-qwF", method, revision, "--", PY_TIMELINE_ROOT],
+                            cwd=ROOT, capture_output=True, env={**os.environ, "GIT_NO_LAZY_FETCH": "1"})
+    return search.returncode == 1
 
 
 def verify_py_driving_fixture(revision):
@@ -555,6 +568,8 @@ def menu_entries(urls, visible=False):
             package = "com.tl.pack." + PACKS[operation.split(".")[2]]
         elif operation.startswith("Tl.Ui."):
             package = UI
+        elif operation.startswith("Tl.Targeting."):
+            package = TARGET
         elif operation.startswith("Tl.Unity."):
             package = TL
         else:
@@ -664,7 +679,7 @@ def prepare(project, case, urls, references, visible=False):
                 tests.extend(PY_BODY_TESTS)
             if revision not in PY_BEFORE_PRESETS:
                 tests.extend(PY_PRESET_TESTS)
-                groups = PY_SCENE_GROUPS.get(revision, len(PY_SCENE_TESTS))
+                groups = PY_SCENE_GROUPS.get(revision, len(PY_SCENE_TESTS) - studio_lacks_py_test(revision, PY_ROLE_TEST))
                 for group in PY_SCENE_TESTS[:groups]:
                     tests.extend(group)
             suites.append(("PlayMode", ["Py.Timeline.GameObject.Tests"], [], exact(tests)))

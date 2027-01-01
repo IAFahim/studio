@@ -8,6 +8,7 @@ using Tl.Unity;
 using Tl.Unity.Editor;
 using UnityEditor;
 using UnityEditor.Compilation;
+using UnityEditorInternal;
 using UnityEngine;
 using UnityEngine.Timeline;
 
@@ -62,7 +63,7 @@ namespace Studio.TimelineSurface.Tests
 #endif
             var fixtures = assemblies
                 .Where(assembly => assembly.sources.Any(path => path.Replace('\\', '/').Contains("/Tests/")))
-                .Select(assembly => assembly.name).ToHashSet(StringComparer.Ordinal);
+                .Select(assembly => assembly.name).Concat(TestOnly()).ToHashSet(StringComparer.Ordinal);
             var declared = Declarations(fixtures).ToArray();
             CollectionAssert.AreEquivalent(names, declared.Select(type => type.FullName).ToArray(), "Clip and marker declarations");
 
@@ -126,6 +127,20 @@ namespace Studio.TimelineSurface.Tests
                 }
             }
         }
+
+        [Serializable]
+        sealed class Definition
+        {
+            public string name = "";
+            public string[] defineConstraints = Array.Empty<string>();
+        }
+
+        static IEnumerable<string> TestOnly()
+            => AssetDatabase.FindAssets("t:AssemblyDefinitionAsset")
+                .Select(guid => AssetDatabase.LoadAssetAtPath<AssemblyDefinitionAsset>(AssetDatabase.GUIDToAssetPath(guid)))
+                .Select(asset => JsonUtility.FromJson<Definition>(asset.text))
+                .Where(definition => definition.defineConstraints.Contains("UNITY_INCLUDE_TESTS"))
+                .Select(definition => definition.name);
 
         static string Stub(string operation, bool marker)
             => operation.Replace('.', '_') + (marker ? "_TlMarkerMenu" : "_TlMenu");

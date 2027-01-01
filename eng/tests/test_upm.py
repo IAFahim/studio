@@ -19,6 +19,7 @@ SA_BEFORE_FOOT = "3071d90ad46192193c96a6271b61a2d7b473acf5"
 SA_WITH_FOOT = "1a3d8bcdeae920ea0afc1bf3bff73ffc18dcfd5a"
 INPUT_WITH_ACTOR = "6ace6c07eb5470a729affad62ff9f550ac23c55c"
 PY_WITH_DRIVING = "8266ac0e57ce213727627cc0f27335219315fa5f"
+TARGET_CLIPS = ["Tl.Targeting.Clips.MoveToClip", "Tl.Targeting.Clips.SetTargetClip"]
 INFLUENCE = [
     ["Tl.Pack.Influence.AuraClip", "Influence/Aura", "Gain"],
     ["Tl.Pack.Influence.MarkClip", "Influence/Mark", "Ticks"],
@@ -782,6 +783,7 @@ class ConsumerTests(unittest.TestCase):
             ("135879158988a1afe12a804f5d2ba3fdf22687ff", 27),
             ("791ce81cb9f232fa0a511d5a1fc60d327e28201d", 29),
             ("c8504d4cd3d3f18e1be84020a1fa66dc0d2212b6", 31),
+            ("3b904167cfdf27772618b5004822056108d5586c", 44),
         ]:
             with self.subTest(studio=revision), patch.object(self, "root", self.root / revision):
                 self.pins.update(studio=revision)
@@ -795,6 +797,20 @@ class ConsumerTests(unittest.TestCase):
                 xml.write_text(nunit_report(rows), encoding="utf-8")
                 with self.assertRaisesRegex(ValueError, "Unexpected"):
                     upm.results(xml, contract)
+
+    def test_body_role_cases_follow_the_selected_studio_tree(self):
+        repo, fixture = self.py_bridge_repo()
+        before = self.commit_py_bridge(repo, fixture, upm.PY_DRIVING_TESTS)
+        after = self.commit_py_bridge(repo, fixture, [*upm.PY_DRIVING_TESTS, upm.PY_ROLE_TEST])
+        roles = set(upm.PY_SCENE_TESTS[-1])
+        self.assertEqual(13, len(roles))
+        for revision, expected in ((before, set()), (after, roles), ("f" * 40, roles)):
+            with (self.subTest(studio=revision), patch.object(self, "root", self.root / revision),
+                  patch.object(upm, "ROOT", repo)):
+                self.pins.update(tl="a" * 40, studio=revision)
+                _, _, suites = self.project("py-tl-pure")
+                self.assertEqual(expected, roles & set(suites[1][3]["names"]))
+                self.assertEqual(31 + len(expected), len(suites[1][3]["names"]))
 
     def test_pure_py_has_the_full_menu_and_play_contract_without_entities(self):
         self.pins.update(tl="a" * 40, studio="e" * 40)
@@ -814,7 +830,7 @@ class ConsumerTests(unittest.TestCase):
         self.assertIn("EntitiesIsNotLoaded", suites[0][3]["names"])
         self.assertIn("Py.Timeline.MovementClip", suites[0][3]["names"])
         self.assertIn("Py.Timeline.JumpClip", suites[0][3]["names"])
-        self.assertEqual(31, len(suites[1][3]["names"]))
+        self.assertEqual(44, len(suites[1][3]["names"]))
         self.assertIn("SharingTracksUsesEachSceneBodysOwnShapeSlotsAndRetriesBlockedStanding", suites[1][3]["names"])
         self.assertIn("BoxChannelsSelectLocalSlotsAndRestoreOnEmptyTicks", suites[1][3]["names"])
         self.assertIn("SceneBodyRowsRoundTripSizeResponseAndBothLayerMasks", suites[1][3]["names"])
@@ -905,7 +921,7 @@ class ConsumerTests(unittest.TestCase):
         urls = upm.addresses(upm.case_packages("together", revisions, animator_bridge=True), revisions)
         self.assertIn(upm.SA_TL_ANIMATOR, urls)
         self.assertTrue(urls[upm.UI].endswith("#" + overrides[upm.UI_REPO]))
-        self.assertEqual(69, len(upm.menu_entries(urls, visible=True)))
+        self.assertEqual(71, len(upm.menu_entries(urls, visible=True)))
         self.assertEqual(128, len(upm.kinds_expected(urls, visible=True)["fullnames"]))
         negative = upm.consumer_pins(self.pins, overrides, True)
         negative_urls = upm.addresses(upm.case_packages("sa-tl", negative), negative)
@@ -1000,6 +1016,7 @@ class ConsumerTests(unittest.TestCase):
                 self.assertIn("CompilationPipeline.GetAssemblies(AssembliesType.Editor)", legacy)
                 self.assertIn("assembly.sourceFiles", legacy)
                 self.assertIn('Contains("/Tests/")', shared)
+                self.assertIn('defineConstraints.Contains("UNITY_INCLUDE_TESTS")', shared)
 
     def test_menu_inventory_and_negative_control(self):
         for case, count in [("sa-tl", 8), ("inp-tl", 1), ("bond-tl", 3), ("py-tl", 32),
@@ -1009,7 +1026,9 @@ class ConsumerTests(unittest.TestCase):
                 project, _, suites = self.project(case, tl=revision, sa=SA_BEFORE_FOOT)
                 rows = upm.read(project / "menus.json")
                 operations = [row[0] for row in rows]
-                self.assertEqual(count + len(clips), len(set(operations)))
+                targets = [name for name in operations if name.startswith("Tl.Targeting.")]
+                self.assertEqual(TARGET_CLIPS if revision == "5" * 40 and case in {"tl", "together"} else [], targets)
+                self.assertEqual(count + len(clips) + len(targets), len(set(operations)))
                 self.assertEqual(clips, [name for name in operations if name in {upm.LIFT, upm.VISIBLE}])
                 expected = next(item["names"] for _, assemblies, _, item in suites if assemblies == ["Menus"])
                 self.assertEqual(sorted(operations), sorted(set(expected) & set(operations)))
