@@ -141,6 +141,10 @@ TL_BEFORE_ACTOR_SUITES = TL_LEGACY_PINS | TL_WITHOUT_CLIP_SOURCE | {
     "d6a4d566b9f5b69867023db02df2a73f59c04c84",
     "52f4c7ee8820c4b4d62399695e9f2ef667f95ec6",
 }
+TL_BEFORE_PACK_PLAY_TESTS = TL_BEFORE_ACTOR_SUITES | {
+    "d38a7bf170469fc9664d1b6f19fac93226e1b02c",
+    "aea547f13dc5989aebd718aef365cdc2a9dd8dda",
+}
 INPUT_BEFORE_ACTOR_TESTS = {INP_BEFORE_CURRENT, INP_CURRENT}
 PY_TIMELINE_ROOT = f"Packages/{BODY}.timeline"
 PY_DRIVING_FIXTURES = tuple(f"{PY_TIMELINE_ROOT}/{folder}/PyDrivingTests.cs"
@@ -345,13 +349,48 @@ TL_DIRECTOR_PLAY_TESTS = [
     "DirectorExample.TlDirectorPlayTests.UnloadingTheOwnerReleasesAnExternalTargetAndReloadUsesFreshState",
     "DirectorExample.TlDirectorPlayTests.PauseSeekResumeDisableDestroyAndReplayBesideALiveDirector",
 ]
-TARGET_PLAY_METHODS = {
-    "Tl.Targeting.Clips.Tests.GoesBackTests." + method: count for method, count in (
-        ("SetTargetGivesBackWhatWasThere", 1),
-        ("TwoWhoSetTheTargetOfOneAreUndoneOneByOne", 1),
-        ("MoveToGoesBackTheWayItCame", 4),
-        ("MoveToGoesBackInATurnedParent", 1),
-    )
+PACK_PLAY_TESTS = {
+    TARGET: ("Tl.Target.Clips.GameObject.Play.Tests", "Tl.Targeting.Clips.Tests.GoesBackTests.", {
+        "SetTargetGivesBackWhatWasThere": 1,
+        "TwoWhoSetTheTargetOfOneAreUndoneOneByOne": 1,
+        "MoveToGoesBackTheWayItCame": 4,
+        "MoveToGoesBackInATurnedParent": 1,
+    }),
+    "com.tl.pack.stats": ("Tl.Unity.Pack.Stats.GameObject.Tests", "TlPacks.Stats.Tests.StatsGameObjectTests.", dict.fromkeys((
+        "OneLiteralBuffMatchesAllSixHundredDotNetTicks",
+        "AJumpOverAllFourTracksAndARewindRebuildOnlyTheCurrentPass",
+        "ConsecutiveAndOneTickBuffsReleaseOnTheLastActiveTick",
+        "OneOverlapOnATrackMakesOneWindowAndAnotherTrackAddsItsOwnBuff",
+        "StopAndDisableClearOnlyTheBoundContributions",
+        "ChangingTargetMidClipLeavesTheSecondDirectorOnItsOwnTrack",
+        "WarmPoisonTicksAllocateNothing",
+    ), 1)),
+    "com.tl.pack.inventory": ("Tl.Unity.Pack.Inventory.GameObject.Tests", "TlPacks.Inventory.Tests.InventoryGameObjectTests.", dict.fromkeys((
+        "LootRunReplaysThePortableAndEntityBagAtEveryStep",
+        "CraftConsumesOnceAndProducesOnTheLastTickIncludingASingleTickClip",
+        "FirstAndLastPickupsReachAMarkerOnlyReceiverExactlyOnce",
+        "RebindingAGlobalMarkerLeavesNoItemsOnItsPreviousOwner",
+        "ATrackMarkerAndCraftFollowTheirNewBindingAfterARebuild",
+        "StoppingOneDirectorDoesNotClearAnotherReceiversItems",
+        "ARowOfPickupsAloneExplainsTheMissingPlaybackTrack",
+        "WarmCraftTicksAllocateNothing",
+    ), 1)),
+    UI: ("Tl.Ui.Director.Tests", "TlUi.Tests.TlUiDirectorTests.", dict.fromkeys((
+        "RebindingClearsOneScreenAndSkipsHistoricalCommands",
+        "TwoActorsOnOneDirectorStayIndependentAtTheEndOfEveryTick",
+        "AnUnloadedScreenCanBeReplacedWithoutReplayingItsCommands",
+        "AuthoredAndSlotTextRevealWholeSurrogatePairsAndRestoreOnStop",
+        "RemovingAnUnrelatedReceiverDoesNotForgetCompletedHeldAnimation",
+        "AnimateValueRestoresExactIntegerAfterClipAndStop",
+        "WarmTicksThroughTheDirectorAllocateNothing",
+        "DirectorMatchesThePortableScreenAndRestoresIt",
+    ), 1)),
+}
+UI_BEFORE_PLAY_TESTS = {
+    UI_CURRENT,
+    "882f5031404ecd0c6079a29eb830d3df34bd606a",
+    "f11118ef1b170a9b665975ea2909977e52d98f5f",
+    "444dbb96d11f598c78010666367a140ebdcdcad9",
 }
 MOTION_PLAY_METHODS = {
     "TlPacks.Motion.Tests.MotionGameObjectTests." + method: count for method, count in (
@@ -625,6 +664,13 @@ def kinds_expected(urls, visible=False):
     return required(names)
 
 
+def pack_play_tests(urls):
+    if TL not in urls or urls[TL].rpartition("#")[2] in TL_BEFORE_PACK_PLAY_TESTS:
+        return {}
+    return {name: tests for name, tests in PACK_PLAY_TESTS.items() if name in urls
+            and not (name == UI and urls[UI].rpartition("#")[2] in UI_BEFORE_PLAY_TESTS)}
+
+
 def assembly(project, name, references, editor, *sources):
     folder = project / "Assets" / name
     folder.mkdir()
@@ -763,9 +809,11 @@ def prepare(project, case, urls, references, visible=False):
     if TL_MOTION in urls:
         data["testables"].append(TL_MOTION)
         suites.append(("PlayMode", ["Tl.Unity.Pack.Motion.GameObject.Tests"], [], required_methods(MOTION_PLAY_METHODS)))
-    if TARGET in urls:
-        data["testables"].append(TARGET)
-        suites.append(("PlayMode", ["Tl.Target.Clips.GameObject.Play.Tests"], [], required_methods(TARGET_PLAY_METHODS)))
+    played = pack_play_tests(urls)
+    if played:
+        data["testables"].extend(played)
+        suites.append(("PlayMode", [assembly for assembly, _, _ in played.values()], [], required_methods(
+            {prefix + method: count for _, prefix, counts in played.values() for method, count in counts.items()})))
     if SA_TL_ANIMATOR in urls:
         data["testables"].append(SA_TL_ANIMATOR)
         suites.append(("EditMode", ["SA.Tl.Animator.Tests"], [], required_methods(SA_TL_ANIMATOR_METHODS)))

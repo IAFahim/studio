@@ -967,15 +967,31 @@ class ConsumerTests(unittest.TestCase):
             self.assertEqual(20, sum(motion[3]["counts"].values()))
             self.assertEqual(4, motion[3]["counts"]["TlPacks.Motion.Tests.MotionGameObjectTests.RewindReturnsToTheStartOfThePassInEitherTrackOrder"])
             self.assertEqual(upm.MOTION_PLAY_METHODS, motion[3]["counts"])
-            self.assertIn(upm.TARGET, data["testables"])
-            target = next(s for s in suites if s[1] == ["Tl.Target.Clips.GameObject.Play.Tests"])
-            self.assertEqual(("PlayMode", [], upm.required_methods(upm.TARGET_PLAY_METHODS)), (target[0], *target[2:]))
-            self.assertEqual(7, sum(target[3]["counts"].values()))
         for name in ("com.tl.pack.inventory", "com.tl.pack.stats", upm.TL_MOTION):
             broken = {key: dict(source="git", version=url, hash=url.split("#")[1]) for key, url in urls.items()}
             broken[name]["hash"] = "0" * 40
             with self.assertRaisesRegex(ValueError, name):
                 upm.check_lock(broken, urls)
+
+    def test_packs_play_their_own_clips_where_the_selected_revisions_have_the_tests(self):
+        packs = [upm.TARGET, "com.tl.pack.stats", "com.tl.pack.inventory", upm.UI]
+        assemblies = [upm.PACK_PLAY_TESTS[name][0] for name in packs]
+        self.pins[upm.UI_REPO] = "c" * 40
+        for case in ("tl", "together"):
+            _, data, suites = self.project(case, tl="d" * 40, sa="a" * 40)
+            self.assertEqual([1] * 4, [data["testables"].count(name) for name in packs])
+            played = next(s for s in suites if s[1] == assemblies)
+            self.assertEqual(("PlayMode", [], "required_methods"), (played[0], played[2], played[3]["mode"]))
+            self.assertEqual((27, 30), (len(played[3]["counts"]), sum(played[3]["counts"].values())))
+            self.assertEqual(4, played[3]["counts"]["Tl.Targeting.Clips.Tests.GoesBackTests.MoveToGoesBackTheWayItCame"])
+        urls = upm.addresses([upm.TL, *packs], dict(self.pins, tl="d" * 40, **{upm.UI_REPO: "c" * 40}))
+        self.assertEqual(packs, list(upm.pack_play_tests(urls)))
+        for ui in upm.UI_BEFORE_PLAY_TESTS:
+            self.assertEqual(packs[:3], list(upm.pack_play_tests(dict(urls, **{upm.UI: "#" + ui}))))
+        for tl in upm.TL_BEFORE_PACK_PLAY_TESTS:
+            self.assertFalse(upm.pack_play_tests(dict(urls, **{upm.TL: "#" + tl})))
+        self.assertFalse(upm.pack_play_tests({name: url for name, url in urls.items() if name != upm.TL}))
+        self.assertFalse(upm.pack_play_tests(upm.addresses([upm.TL], dict(self.pins, tl="d" * 40))))
 
     def test_tl_revisions_select_matching_director_and_edit_mode_inventories(self):
         for revision, count, directors in [
