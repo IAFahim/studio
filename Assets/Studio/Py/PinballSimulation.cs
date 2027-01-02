@@ -15,6 +15,7 @@ namespace Studio.PyDemo
         public float ChargeSeconds = 0.8f;
         public float Nudge = 2.5f;
         public int TiltAt = 3;
+        public float RestSeconds = 5f;
         public float BatMass = 5f;
         public float Swing = 0.5f;
         public float FlipSpeed = 21f;
@@ -31,6 +32,8 @@ namespace Studio.PyDemo
 
     public sealed class PinballSimulation : IDisposable
     {
+        const float RestSpeed = 0.05f;
+        const float BatReach = 1.5f;
         public World World;
         public readonly int[] Bumpers = new int[3];
         public readonly int[] Bats = new int[2];
@@ -47,6 +50,7 @@ namespace Studio.PyDemo
         public float Charge { get; private set; }
         public int Saves { get; private set; }
         readonly PinballRules rules;
+        readonly int[] restingSince = new int[3];
         readonly int sphere;
         readonly ushort rubber;
         readonly ushort steel;
@@ -73,7 +77,7 @@ namespace Studio.PyDemo
                 Rail(6, -2.85f, -1.78f, 2.55f, 0.18f, -0.52f);
                 Rail(7, 2.25f, -1.78f, 2.25f, 0.18f, 0.59f);
                 Rail(8, -3.15f, 3.3f, 2.1f, 0.18f, 0.7f);
-                Rail(9, -3.25f, 0, 1.6f, 0.16f, 0.9f);
+                Rail(9, -3.4f, 0, 1.6f, 0.16f, -0.9f);
                 Bumpers[0] = Bumper(-1.65f, 1.1f);
                 Bumpers[1] = Bumper(1.05f, 1.1f);
                 Bumpers[2] = Bumper(-0.3f, 2.35f);
@@ -125,6 +129,7 @@ namespace Studio.PyDemo
             else World.Joints[slot] = plane;
             World.BodyRef(id).Flags |= BodyFlags.ReportContacts;
             World.SetBullet(id, true);
+            restingSince[Count] = Tick;
             Balls[Count++] = id;
             return id;
         }
@@ -170,12 +175,19 @@ namespace Studio.PyDemo
             for (int i = Count - 1; i >= 0; i--)
             {
                 var at = World.BodyRef(Balls[i]).Pose.pos;
-                if (at.y > -4.25f && (Ready || at.x < 3.33f || at.y > -3.39f || World.MotionRef(Balls[i]).Linear.y > 0)) continue;
+                var speed = World.MotionRef(Balls[i]).Linear;
+                bool held = left && !Tilt && IsNear(at, Bats[0]) || right && !Tilt && IsNear(at, Bats[1]);
+                if (Ready || held || M.Length(speed) > RestSpeed) restingSince[i] = Tick;
+                bool stuck = Tick - restingSince[i] >= rules.RestSeconds * rules.Hertz;
+                if (!stuck && at.y > -4.25f && (Ready || at.x < 3.33f || at.y > -3.39f || speed.y > 0)) continue;
                 World.Remove(Balls[i]);
                 Balls[i] = Balls[--Count];
+                restingSince[i] = restingSince[Count];
             }
             if (Count == 0) Serve();
         }
+
+        bool IsNear(V3 ball, int bat) => M.Length(ball - World.BodyRef(bat).Pose.pos) < BatReach;
 
         void Drive(int index, bool held, int direction)
         {
