@@ -213,11 +213,12 @@ internal sealed unsafe class RigCharacters : IDisposable
     {
         for (int i = 0; i < characters.Count; i++)
         {
-            hash.Column(characters.States[i]);
-            hash.Column(characters.Props[i]);
-            hash.Column(characters.RestStates[i]);
+            CharacterHash.Append(ref hash, characters.States[i]);
+            CharacterHash.Append(ref hash, characters.Props[i]);
+            CharacterHash.Append(ref hash, characters.RestStates[i]);
             hash.Int(characters.StatefulCount(i));
-            for (int j = 0; j < characters.StatefulCount(i); j++) hash.Column(characters.StatefulAt(i, j));
+            for (int j = 0; j < characters.StatefulCount(i); j++)
+                CharacterHash.Append(ref hash, characters.StatefulAt(i, j));
             if (data.Actors[first + i].Character!.HasProfile) hash.Column(platformer.States[i]);
         }
         if (Selected.Length != 0)
