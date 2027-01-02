@@ -105,6 +105,26 @@ namespace Studio.Showcase.Tests
             Assert.That(light.Tilt, Is.False);
         }
 
+        static float Lift(PinballSimulation game, int bat)
+        {
+            var along = game.World.BodyRef(game.Bats[bat]).Pose.rot * new V3(bat == 0 ? 1 : -1, 0, 0);
+            return Mathf.Asin(along.y);
+        }
+
+        [TestCase(0.3f)]
+        [TestCase(0.5f)]
+        [TestCase(0.7f)]
+        public void BothFlippersRiseAndFallAsFarAsTheirSwing(float swing)
+        {
+            using var game = new PinballSimulation(new PinballRules { Swing = swing });
+            for (int i = 0; i < 60; i++) game.Step(left: true, right: true);
+            Assert.That(Lift(game, 0), Is.EqualTo(swing).Within(0.02f));
+            Assert.That(Lift(game, 1), Is.EqualTo(swing).Within(0.02f));
+            for (int i = 0; i < 60; i++) game.Step();
+            Assert.That(Lift(game, 0), Is.EqualTo(-swing).Within(0.02f));
+            Assert.That(Lift(game, 1), Is.EqualTo(-swing).Within(0.02f));
+        }
+
         static bool LiesStill(PinballSimulation game, int ball) =>
             M.Length(game.World.MotionRef(game.Balls[ball]).Linear) < 0.05f;
 
