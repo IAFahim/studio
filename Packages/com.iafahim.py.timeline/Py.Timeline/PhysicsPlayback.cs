@@ -306,6 +306,7 @@ namespace Py.Timeline
         }
 
         public long Tick => world.Tick;
+        public int BodyCount => actors.Length;
         public ulong Digest
         {
             get
@@ -315,6 +316,37 @@ namespace Py.Timeline
                 if (vehicles != null) value ^= vehicles.Digest();
                 return profiles == null ? value : value ^ profiles.Digest();
             }
+        }
+
+        public bool CastRay(in RayInput input, out RayHit hit)
+        {
+            EnsureLive();
+            return world.CastRay(in input, out hit);
+        }
+
+        public ReadOnlySpan<ContactEvent> Contacts
+        {
+            get
+            {
+                EnsureLive();
+                return new ReadOnlySpan<ContactEvent>(world.Events.Ptr, world.Events.Length);
+            }
+        }
+
+        public uint BodyLayers(int index)
+        {
+            EnsureLive();
+            if ((uint)index >= (uint)actors.Length) throw new ArgumentOutOfRangeException(nameof(index));
+            return world.Bodies[index].Filter.BelongsTo;
+        }
+
+        public void EnableContactReporting(int index, bool triggers = true, bool contacts = true)
+        {
+            EnsureLive();
+            if ((uint)index >= (uint)actors.Length) throw new ArgumentOutOfRangeException(nameof(index));
+            ref var flags = ref world.Bodies[index].Flags;
+            if (triggers) flags |= BodyFlags.ReportTriggers;
+            if (contacts) flags |= BodyFlags.ReportContacts;
         }
 
         public Pose PoseAt(int index)

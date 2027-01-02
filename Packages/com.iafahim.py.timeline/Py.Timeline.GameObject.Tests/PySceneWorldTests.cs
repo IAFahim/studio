@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Reflection;
 using NUnit.Framework;
 using Tl;
 using Tl.Generated;
@@ -15,16 +17,26 @@ namespace Py.Timeline.Tests
     {
         GameObject root;
         PySceneWorld host;
+        FieldInfo authoringRateField;
+        object savedAuthoringRate;
 
         [SetUp]
         public void Open()
         {
+            authoringRateField = typeof(TlPreviewHook).GetField("AuthoringRate", BindingFlags.NonPublic | BindingFlags.Static);
+            savedAuthoringRate = authoringRateField?.GetValue(null);
+            authoringRateField?.SetValue(null, 60u);
             root = new GameObject("Actors");
             host = root.AddComponent<PySceneWorld>();
         }
 
         [TearDown]
-        public void Close() => Object.DestroyImmediate(root);
+        public void Close()
+        {
+            Object.DestroyImmediate(root);
+            if (authoringRateField != null && savedAuthoringRate != null)
+                authoringRateField.SetValue(null, savedAuthoringRate);
+        }
 
         PySceneBody Body(PhysicsRole role, Vector3 origin, Vector3 size)
         {
@@ -1312,6 +1324,62 @@ namespace Py.Timeline.Tests
             host.Unload();
             host.Unload();
             Assert.AreEqual(Vector3.forward, next.transform.position);
+        }
+
+        [Test]
+        public void PublicCastRayAndDigestWorkOnPySceneWorld()
+        {
+            var floor = Body(PhysicsRole.Static, Vector3.down * 0.5f, new Vector3(20, 1, 20));
+            var wall = Body(PhysicsRole.Static, new Vector3(3, 1, 0), new Vector3(1, 2, 1));
+            Assert.AreEqual(0UL, host.Digest);
+            Assert.IsFalse(host.CastRay(new Ray(Vector3.up * 5, Vector3.down), 10f, Filter.Default, out _, out _));
+
+            host.Load(60);
+            Assert.AreEqual(2, host.BodyCount);
+            Assert.AreSame(floor, host.BodyAt(0));
+            Assert.AreSame(wall, host.BodyAt(1));
+            Assert.AreNotEqual(0UL, host.Digest);
+
+            Assert.IsTrue(host.CastRay(new Ray(new Vector3(0, 5, 0), Vector3.down), 10f, Filter.Default, out var floorHit, out var floorBody));
+            Assert.AreSame(floor, floorBody);
+            Assert.That(floorHit.Position.y, Is.EqualTo(0f).Within(0.01f));
+
+            Assert.IsTrue(host.CastRay(new Ray(new Vector3(0, 1, 0), Vector3.right), 10f, Filter.Default, out var wallHit, out var wallBody));
+            Assert.AreSame(wall, wallBody);
+            Assert.That(wallHit.Position.x, Is.EqualTo(2.5f).Within(0.01f));
+        }
+
+        [Test]
+        public void SceneContactCueReceivesSolidCollisionSignalsAndDrainsCleanly()
+        {
+            Body(PhysicsRole.Static, Vector3.down * 0.5f, new Vector3(20, 1, 20));
+            var ball = Body(PhysicsRole.Dynamic, new Vector3(0, 0.55f, 0), Vector3.one);
+            var cue = ball.gameObject.AddComponent<PySceneContactCue>();
+            cue.Rules = new[]
+            {
+                new PySceneContactRule
+                {
+                    Action = PyContactAction.Signal,
+                    SignalId = 42,
+                    When = PyContactMoment.Enter,
+                    Contacts = PyContactType.Collision
+                }
+            };
+
+            var observed = new List<ContactSignal>();
+            cue.OnSignal.AddListener(observed.Add);
+
+            host.Load(60);
+            for (int tick = 0; tick < 30; tick++) host.Advance(tick);
+
+            Assert.GreaterOrEqual(observed.Count, 1);
+            Assert.AreEqual(42, observed[0].Id);
+            Assert.AreEqual(PyContactType.Collision, observed[0].Type);
+            Assert.AreEqual(PyContactMoment.Enter, observed[0].When);
+
+            var drained = new List<ContactSignal>();
+            Assert.AreEqual(observed.Count, cue.DrainSignals(drained));
+            Assert.AreEqual(0, cue.PendingSignalCount);
         }
     }
 }

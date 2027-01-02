@@ -13,6 +13,8 @@ namespace Py.Timeline
     {
         PySceneBody[] bodies;
         PySceneJoint[] joints;
+        PySceneContactCue[] cues;
+        int[] cueBodyIndices;
         PhysicsPlayback simulation;
 
         ManualSession owner;
@@ -101,9 +103,44 @@ namespace Py.Timeline
             }
         }
 
-        internal ulong Digest => simulation.Digest;
+        public ulong Digest => simulation != null ? simulation.Digest : 0UL;
+        public int BodyCount => bodies?.Length ?? 0;
         public bool Running => simulation != null;
         public long Steps => simulation?.Tick ?? 0;
+        public ReadOnlySpan<ContactEvent> Contacts => simulation != null ? simulation.Contacts : default;
+
+        public PySceneBody BodyAt(int index)
+        {
+            if (bodies == null || (uint)index >= (uint)bodies.Length)
+                throw new ArgumentOutOfRangeException(nameof(index));
+            return bodies[index];
+        }
+
+        public bool CastRay(in RayInput input, out RayHit hit)
+        {
+            if (simulation == null)
+            {
+                hit = default;
+                return false;
+            }
+            return simulation.CastRay(in input, out hit);
+        }
+
+        public bool CastRay(Ray ray, float maxDistance, Filter filter, out RayHit hit, out PySceneBody body)
+        {
+            body = null;
+            if (simulation == null)
+            {
+                hit = default;
+                return false;
+            }
+            var origin = ray.origin;
+            var end = origin + ray.direction * maxDistance;
+            var input = new RayInput(new V3(origin.x, origin.y, origin.z), new V3(end.x, end.y, end.z), filter);
+            if (!simulation.CastRay(in input, out hit)) return false;
+            if (bodies != null && (uint)hit.Body < (uint)bodies.Length) body = bodies[hit.Body];
+            return true;
+        }
 
         internal PhysicsActor[] Describe(out PySceneBody[] roster)
         {
@@ -163,6 +200,25 @@ namespace Py.Timeline
                 body.Authored = actors[i].Start;
                 body.Scene = this;
             }
+            cues = GetComponentsInChildren<PySceneContactCue>();
+            cueBodyIndices = cues.Length == 0 ? Array.Empty<int>() : new int[cues.Length];
+            for (int i = 0; i < cues.Length; i++)
+            {
+                var attached = cues[i].GetComponent<PySceneBody>();
+                int index = attached != null && attached.Scene == this ? attached.Index : -1;
+                cueBodyIndices[i] = index;
+                if (index < 0 || cues[i].Rules == null) continue;
+                bool triggers = false;
+                bool solids = false;
+                for (int r = 0; r < cues[i].Rules.Length; r++)
+                {
+                    var rule = cues[i].Rules[r];
+                    if (rule == null) continue;
+                    triggers |= (rule.Contacts & PyContactType.Trigger) != 0;
+                    solids |= (rule.Contacts & PyContactType.Collision) != 0;
+                }
+                if (triggers || solids) simulation.EnableContactReporting(index, triggers, solids);
+            }
         }
 
         internal ref AbilityCommand Abilities(int index) => ref simulation.Abilities(index);
@@ -193,6 +249,40 @@ namespace Py.Timeline
                     return;
                 }
                 if (body.BoundRole != PhysicsRole.Static) body.Present(simulation.PoseAt(i));
+            }
+            DispatchContactCues();
+        }
+
+        void DispatchContactCues()
+        {
+            if (cues == null || cues.Length == 0) return;
+            var events = simulation.Contacts;
+            if (events.IsEmpty) return;
+            long stepTick = simulation.Tick - 1;
+            for (int c = 0; c < cues.Length; c++)
+            {
+                var cue = cues[c];
+                int self = cueBodyIndices[c];
+                if (cue == null || self < 0 || cue.Rules == null) continue;
+                for (int e = 0; e < events.Length; e++)
+                {
+                    ref readonly var hit = ref events[e];
+                    int other;
+                    if (hit.BodyA == self) other = hit.BodyB;
+                    else if (hit.BodyB == self) other = hit.BodyA;
+                    else continue;
+                    uint otherLayers = simulation.BodyLayers(other);
+                    for (int r = 0; r < cue.Rules.Length; r++)
+                    {
+                        var rule = cue.Rules[r];
+                        if (rule == null) continue;
+                        var policy = rule.Policy;
+                        bool matchesOther = rule.OnlyOther == null || rule.OnlyOther.Index == other;
+                        if (!policy.Matches(in hit, otherLayers, true, matchesOther, false)) continue;
+                        var signal = policy.Signal(stepTick, r, self, other, in hit, true);
+                        cue.Receive(in signal, rule);
+                    }
+                }
             }
         }
 
@@ -233,6 +323,8 @@ namespace Py.Timeline
                 }
             joints = null;
             bodies = null;
+            cues = null;
+            cueBodyIndices = null;
         }
 
         void OnDisable() => Unload();

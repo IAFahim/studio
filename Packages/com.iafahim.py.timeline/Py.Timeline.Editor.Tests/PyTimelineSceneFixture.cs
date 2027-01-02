@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using NUnit.Framework;
+using Tl.Unity;
+using Tl.Unity.Editor;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -13,6 +16,13 @@ namespace Py.Timeline
     public abstract class PyTimelineSceneFixture
     {
         Scene sandbox;
+        FieldInfo ticksField;
+        FieldInfo authoringRateField;
+        int savedTicksPerSecond;
+        object savedAuthoringRate;
+        bool rateOverridden;
+
+        protected virtual int FixtureTicksPerSecond => 60;
 
         protected static T CreateTransient<T>() where T : ScriptableObject
         {
@@ -53,6 +63,16 @@ namespace Py.Timeline
         [SetUp]
         public void OpenTestScene()
         {
+            if (FixtureTicksPerSecond > 0)
+            {
+                ticksField = typeof(TlProjectSettings).GetField("_ticksPerSecond", BindingFlags.NonPublic | BindingFlags.Instance);
+                authoringRateField = typeof(TlPreviewHook).GetField("AuthoringRate", BindingFlags.NonPublic | BindingFlags.Static);
+                savedTicksPerSecond = (int)ticksField.GetValue(TlProjectSettings.instance);
+                savedAuthoringRate = authoringRateField.GetValue(null);
+                ticksField.SetValue(TlProjectSettings.instance, FixtureTicksPerSecond);
+                authoringRateField.SetValue(null, (uint)FixtureTicksPerSecond);
+                rateOverridden = true;
+            }
             Undo.IncrementCurrentGroup();
             sandbox = EditorSceneManager.NewPreviewScene();
         }
@@ -67,6 +87,12 @@ namespace Py.Timeline
             }
             finally
             {
+                if (rateOverridden)
+                {
+                    ticksField.SetValue(TlProjectSettings.instance, savedTicksPerSecond);
+                    authoringRateField.SetValue(null, savedAuthoringRate);
+                    rateOverridden = false;
+                }
                 Undo.IncrementCurrentGroup();
             }
         }
