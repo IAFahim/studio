@@ -1,6 +1,7 @@
 using System.Collections;
 using System.IO;
 using NUnit.Framework;
+using Py;
 using Studio.PyDemo;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -102,6 +103,113 @@ namespace Studio.Showcase.Tests
             Assert.That(full.World.Joints[0].MotorSpeed, Is.Negative);
             Assert.That(full.World.Joints[1].MotorSpeed, Is.Positive);
             Assert.That(light.Tilt, Is.False);
+        }
+
+        static float Lift(PinballSimulation game, int bat)
+        {
+            var along = game.World.BodyRef(game.Bats[bat]).Pose.rot * new V3(bat == 0 ? 1 : -1, 0, 0);
+            return Mathf.Asin(along.y);
+        }
+
+        [TestCase(0.3f)]
+        [TestCase(0.5f)]
+        [TestCase(0.7f)]
+        public void BothFlippersRiseAndFallAsFarAsTheirSwing(float swing)
+        {
+            using var game = new PinballSimulation(new PinballRules { Swing = swing });
+            for (int i = 0; i < 60; i++) game.Step(left: true, right: true);
+            Assert.That(Lift(game, 0), Is.EqualTo(swing).Within(0.02f));
+            Assert.That(Lift(game, 1), Is.EqualTo(swing).Within(0.02f));
+            for (int i = 0; i < 60; i++) game.Step();
+            Assert.That(Lift(game, 0), Is.EqualTo(-swing).Within(0.02f));
+            Assert.That(Lift(game, 1), Is.EqualTo(-swing).Within(0.02f));
+        }
+
+        static bool LiesStill(PinballSimulation game, int ball) =>
+            M.Length(game.World.MotionRef(game.Balls[ball]).Linear) < 0.05f;
+
+        [Test]
+        public void RandomPlayNeverLeavesABallLyingForMoreThanFiveSeconds()
+        {
+            for (int seed = 0; seed < 4; seed++)
+            {
+                using var game = new PinballSimulation(new PinballRules());
+                var random = new System.Random(seed);
+                int charge = 0, flip = 0, side = 0, still = 0;
+                for (int i = 0; i < 5 * 60 * 120; i++)
+                {
+                    if (game.Ready && charge == 0 && random.Next(60) == 0) charge = random.Next(2, 120);
+                    if (flip == 0 && random.Next(60) == 0)
+                    {
+                        flip = random.Next(5, 60);
+                        side = random.Next(3);
+                    }
+                    game.Step(charge > 1, flip > 0 && side != 1, flip > 0 && side != 0);
+                    if (charge > 0) charge--;
+                    if (flip > 0) flip--;
+                    still = !game.Ready && LiesStill(game, 0) ? still + 1 : 0;
+                    if (still < 6 * 120) continue;
+                    var at = game.World.BodyRef(game.Balls[0]).Pose.pos;
+                    Assert.Fail($"Game {seed}: the ball lies still at ({at.x}, {at.y}) after {i / 120} seconds.");
+                }
+                Assert.That(game.Score, Is.GreaterThan(1000));
+            }
+        }
+
+        static void Launch(PinballSimulation game)
+        {
+            game.Step(charge: true);
+            game.Step();
+            Assert.That(game.Ready, Is.False);
+        }
+
+        static void PlaceTheBall(PinballSimulation game, float x, float y)
+        {
+            game.World.BodyRef(game.Balls[0]).Pose.pos = new V3(x, y, 0);
+            game.World.MotionRef(game.Balls[0]).Linear = V3.Zero;
+        }
+
+        [Test]
+        public void TheLeftRailSendsTheBallBackToTheTable()
+        {
+            using var game = new PinballSimulation(new PinballRules());
+            Launch(game);
+            PlaceTheBall(game, -3.7f, 1.1f);
+            for (int i = 0; i < 3 * 120 && !game.Ready; i++)
+            {
+                game.Step();
+                if (!game.Ready && game.World.BodyRef(game.Balls[0]).Pose.pos.y < -1f) return;
+            }
+            Assert.Fail("The ball never came off the left rail.");
+        }
+
+        [Test]
+        public void ABallThatRestsForFiveSecondsGoesBackToTheLaunchLaneEvenAfterATilt()
+        {
+            using var game = new PinballSimulation(new PinballRules());
+            Launch(game);
+            for (int i = 0; i < 3; i++) game.Step(nudge: true);
+            Assert.That(game.Tilt, Is.True);
+            PlaceTheBall(game, 3.25f, 1.895f);
+            for (int i = 0; i < 4 * 120; i++) game.Step(left: true);
+            Assert.That(game.Ready, Is.False);
+            Assert.That(LiesStill(game, 0), Is.True);
+            for (int i = 0; i < 2 * 120; i++) game.Step(left: true);
+            Assert.That(game.Ready, Is.True);
+            Assert.That(game.Tilt, Is.False);
+            Assert.That(game.Count, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void ARaisedFlipperMayHoldTheBallForAsLongAsThePlayerWants()
+        {
+            using var game = new PinballSimulation(new PinballRules());
+            Launch(game);
+            for (int i = 0; i < 60; i++) game.Step(right: true);
+            PlaceTheBall(game, 1.1f, -2f);
+            for (int i = 0; i < 12 * 120; i++) game.Step(right: true);
+            Assert.That(game.Ready, Is.False);
+            Assert.That(LiesStill(game, 0), Is.True);
         }
 
 #if UNITY_EDITOR

@@ -388,6 +388,7 @@ static class JsonProof
         other["character"]!["capsules"]![0]!["radius"] = 0.25f;
         actors.Add(other);
         BoundMovement(directory, document.DeepClone());
+        CharacterDigestProof.Run(library, document);
         var bytes = PyRigJson.Build(library, document.ToJsonString());
         var json = PyRigJson.Export(library, bytes, ["Ball", "Neighbor"], []);
         if (!bytes.AsSpan().SequenceEqual(PyRigJson.Build(library, json))) throw new Exception("Capsule round trip failed.");
@@ -722,7 +723,7 @@ static class JsonProof
         Console.WriteLine($"Two Movement targets, blocked at {blocked:R}, released at {released:R}, replay {expected:X16}.");
     }
 
-    const string Example = """
+    internal const string Example = """
         {
           "version": 5, "tickRate": 60, "capacity": 64, "solverIterations": 4, "substeps": 1,
           "gravity": [0, -9.81, 0],

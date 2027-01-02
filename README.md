@@ -647,7 +647,7 @@ Stop Play and select **Factory settings** on the card. **Speed** sets metres per
 
 **Save the ball** (Pinball, **Studio > Build Pinball**)
 
-Pinball is a flat arcade table. Each bumper flashes, swells and adds 100 points when the ball hits it. The score carries over when the next ball rolls into the launch lane.
+Pinball is a flat arcade table. Each bumper flashes, swells and adds 100 points when the ball hits it. The score carries over when the next ball rolls into the launch lane. A ball that lies still for five seconds is taken off the table, unless a raised flipper holds it.
 
 1. Press **Play** and click the Game view. Hold **Space** to fill the pink bar on the right. Release to fire. A short press gives a gentler launch.
 2. Press **Left** or **Right** just before the ball reaches that flipper. Try a short launch and a late left flip to send the ball back up the ramp.

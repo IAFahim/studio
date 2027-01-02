@@ -16,6 +16,7 @@ namespace Studio.PyDemo
         public float BeachDistance = 19f;
         public float WheelSpeed = 10f;
         public float MotorTorque = 80f;
+        public float ReelSpeed = 1f;
     }
 
     public sealed unsafe class RapidsSimulation : IDisposable
@@ -47,6 +48,8 @@ namespace Studio.PyDemo
         readonly int[] motors = new int[4];
         VolumeSet valley;
         int rope = -1;
+        float ropeLength;
+        float shortestRope;
         bool disposed;
 
         public RapidsSimulation(RapidsPhysics physics)
@@ -181,10 +184,22 @@ namespace Studio.PyDemo
         {
             RequireLive();
             if (Array.IndexOf(Crates, crate) < 0) return;
-            var tow = Joint.Rope(Deck, V3.Zero, crate, V3.Zero, M.Max(2.5f, M.Distance(Position(Deck), Position(crate)) * 0.8f));
+            float distance = M.Distance(Position(Deck), Position(crate));
+            shortestRope = M.Max(2.5f, distance * 0.8f);
+            ropeLength = M.Max(shortestRope, distance);
+            var tow = Joint.Rope(Deck, V3.Zero, crate, V3.Zero, ropeLength);
             if (rope < 0) rope = World.AddJoint(tow);
             else World.Joints[rope] = tow;
             Tow = crate;
+        }
+
+        void ReelIn()
+        {
+            if (rope < 0 || ropeLength <= shortestRope) return;
+            ropeLength = M.Max(shortestRope, ropeLength - settings.ReelSpeed * World.FixedDelta);
+            World.Wake(Deck);
+            World.Wake(Tow);
+            World.Joints[rope].MaxDistance = ropeLength;
         }
 
         public V3 Position(int body)
@@ -205,6 +220,7 @@ namespace Studio.PyDemo
             if (drive && Landed) World.Wake(Cart);
             foreach (int motor in motors)
                 World.Joints[motor].MotorSpeed = drive && Landed ? settings.WheelSpeed : 0;
+            ReelIn();
             valley.Apply(ref World);
             if (Raised)
             {

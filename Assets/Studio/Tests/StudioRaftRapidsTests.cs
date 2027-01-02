@@ -168,6 +168,25 @@ namespace Studio.Showcase.Tests
             Assert.That(river.Position(river.Cart).z, Is.GreaterThan(start + 3));
         }
 
+        [TestCase(0)]
+        [TestCase(1)]
+        [TestCase(2)]
+        public void TheRopePullsAnyCrateCloserWithoutBreakingTheRaft(int which)
+        {
+            using var river = new RapidsSimulation(new RapidsPhysics());
+            int crate = river.Crates[which];
+            Advance(river, 30);
+            float clicked = M.Distance(river.Position(crate), river.Position(river.Deck));
+            river.Tie(crate);
+            for (int i = 0; i < 150; i++)
+            {
+                river.Step();
+                Assert.That(river.Broken, Is.Zero, "Tick " + i);
+            }
+            Assert.That(M.Distance(river.Position(crate), river.Position(river.Deck)),
+                Is.LessThan(M.Max(2.5f, clicked * 0.8f) + 0.05f));
+        }
+
         [Test]
         public void SteeringAndReplayAreIndependentAcrossWorlds()
         {
